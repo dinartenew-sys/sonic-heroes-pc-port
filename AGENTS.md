@@ -8,8 +8,9 @@ are separate workspaces; changes here must not alter them.
   that checkout; Windows-specific work belongs in this repository.
 - Do not describe this bootstrap as a playable game, complete decompilation or
   verified retail-compatible PC port. State the exact component executed.
-- Original GameCube inputs are currently unavailable. The user owns the Windows
-  PC version; that does not establish interchangeable GameCube assets.
+- A user-supplied North American GameCube revision 0 reference is available in
+  ignored `orig/G9SE8P/`. Its full-disc hash and eighteen configured input hashes
+  were verified. This does not establish a source rebuild or console runtime parity.
 - Keep build outputs, local reports, game assets, executables, extracted code,
   proprietary SDKs and credentials outside commits. Use ignored local paths.
 - Pin upstream commit and source hashes. Preserve attribution and licenses.

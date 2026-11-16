@@ -12,11 +12,16 @@ changed by this project.
 configured/completed. Consequently the upstream game's matching final artifact
 hashes do not prove a completely reconstructed, independently buildable game.
 
-**UNAVAILABLE:** local GameCube reference build, objdiff report, retail runtime
-comparison and artifact hashes. The user has only the Windows PC game; no
-`G9SE8P` original input exists in this checkout. The read-only upstream doctor
-also reported missing reference toolchain/build dependencies. Host validation
-does not change that result.
+**VERIFIED INPUTS, later on 16 November:** the user supplied a North American
+revision 0 RVZ. Its decompressed disc SHA-1 matches the known reference, and its
+extracted executable plus seventeen configured modules match the pinned input
+hashes. Originals remain outside the read-only upstream checkout, under ignored
+`orig/G9SE8P/` in the separate port project.
+
+**UNAVAILABLE:** GameCube source build, objdiff report and retail runtime
+comparison. The read-only upstream doctor reported missing reference toolchain
+and build dependencies. Original-input validation and host execution do not
+establish a matching source rebuild.
 
 ## Boundaries found in source
 
@@ -43,12 +48,19 @@ original-input/runtime comparison. See MATRIX_PORT.md.
 The diagnostic graphics host exercises these transforms in native D3D11. It
 contains authored test geometry, not Sonic Heroes assets or a gameplay scene.
 
+## Second selected component
+
+Three unchanged reconstructed RenderWare chunk units now compile and execute
+on Windows with explicit bounded stream, local error and little-endian host
+adapters. The actual reference's 213 standalone texture dictionaries and 23
+model streams pass top-level header inspection. This does not decode their
+payloads or reproduce RenderWare rendering. See RESOURCE_STREAM.md.
+
 ## Next decision
 
-Choose and validate a lawful resource input path: GameCube reference data if
-available later, or separately investigated conversions/readers for the user's
-PC files. Interchangeability is **UNKNOWN**. Then map the renderer, platform
-services and outstanding module dependencies before attempting game boot.
+Use the verified local GameCube data to investigate archive/resource payloads,
+then map the renderer, platform services and outstanding module dependencies
+before attempting game boot. Interchangeability with PC assets is **UNKNOWN**.
 
 Public references: [upstream project](https://github.com/Jovinull/sonicheroes),
 [upstream FAQ](https://jovinull.github.io/sonicheroes/about/),

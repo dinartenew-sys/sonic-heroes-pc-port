@@ -1,4 +1,42 @@
-# Milestone 0.1: Windows maths and DX11 host
+# Current milestone 0.2: verified references and resource headers
+
+Recorded 16 November 2026, after the user supplied the North American GameCube
+revision 0 RVZ. The host still does not boot menus or run a stage.
+
+- **Reference inputs verified:** `G9SE8P`, revision 0. The actual decompressed
+  disc matches the known SHA-1
+  `dd752c8aa64f2f043c32be0f0bd5b8617357bfe6` and dtk's bundled Redump entry.
+  The extracted main executable and seventeen configured modules pass all
+  eighteen expected input hashes from the clean pinned reconstruction.
+- **Resource code executes on Windows:** three unchanged reconstructed
+  RenderWare chunk units run through explicit bounded Windows read/skip,
+  error and little-endian adapters. Unknown payload schemas stay unknown.
+- **Actual resource inspection:** all 236 standalone streams (213 texture
+  dictionaries, 23 models) pass top-level header and payload-bound checks.
+  The payloads are not decoded or displayed.
+- **Validation:** Win32 Release /W4 /WX build passes; 54 matrix checks, 25 resource
+  checks and actual headless DX11 rendering pass (3/3 CTest tests). Import reuse
+  and full resource inspection pass. Missing/corrupt originals, wrong-region
+  headers, wrong/missing whole-disc hashes and protected report paths were
+  independently rejected. The upstream checkout remains unchanged.
+- **Repeatability:** public analysis tool checksum is pinned. Import requires
+  the exact decompressed SHA-1 rather than trusting the tool's exit status.
+  Extraction completion is tied to the image and file count. Game images,
+  extracted files and raw evidence remain in ignored local directories.
+
+The actual GameCube source build, objdiff and runtime comparison have not been
+run. The original CodeWarrior toolchain is not configured. Passing input hashes
+does not establish source reconstruction completeness or source-build matching.
+
+Next: investigate ONE archives and one native texture/model payload, then
+connect its decoded resource to the Windows renderer. Current renderer output
+remains authored diagnostic geometry. The full menu/gameplay dependency map,
+animation, input, audio and saving remain future work.
+
+See `REFERENCE_VALIDATION.md` and `RESOURCE_STREAM.md` for exact commands and
+scope. The following section preserves the earlier graphics milestone.
+
+# Earlier milestone 0.1: Windows maths and DX11 host
 
 Recorded 16 November 2026. This milestone executes a reconstructed game-code
 component on Windows. It does not boot Sonic Heroes, display menus or load stages.
@@ -34,9 +72,10 @@ zero counter fields do not assert an empty render.
 
 ## Limits
 
-The user currently has only the Windows PC game. No GameCube `G9SE8P` inputs,
-matching console build or retail runtime comparison are available. The host
-math contracts have not established console floating-point or flag parity.
+At milestone 0.1 the user had supplied only the Windows PC game; GameCube inputs
+arrived afterward (see current milestone above). A matching console source
+build and retail runtime comparison remain unavailable. Host math has not
+established console floating-point or flag parity.
 
 No game assets, game executable or proprietary SDK is included. PC and
 GameCube assets have not been proven interchangeable. Menus, gameplay,
@@ -46,8 +85,8 @@ manually verified.
 
 ## Next work
 
-1. Inventory the user's PC resource formats read-only, map their relation to the
-   reconstruction's readers, and choose a concrete resource-input strategy.
+1. The input strategy now uses the verified local GameCube reference. Investigate
+   actual archive/resource payloads after the completed header inspection.
 2. Record remaining boot/module dependencies and select the next reconstructed
    unit with a meaningful Windows execution path.
 3. Add explicit Windows timing, file and input services and renderer resource

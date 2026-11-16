@@ -2,10 +2,19 @@
   "repository": "https://github.com/Jovinull/sonicheroes.git",
   "commit": "2bef91384a8b4bf9ad3cec57b8e8bd0f06c0c208",
   "target": "G9SE8P North America revision 0",
+  "disc_sha1": "dd752c8aa64f2f043c32be0f0bd5b8617357bfe6",
   "hash_normalization": "UTF-8 source with CRLF normalized to LF",
   "files": {
     "src/game/matrix.cpp": "db1ef7de821e719ac86830ef23cd681f4476b691acee7b2443bbc0c30a163d8c",
     "include/game/matrix.h": "52d2fdd6ad484213b563867b7edf0873e11dc033d999374f28b78f58079af8a5",
-    "include/types.h": "f4550b373f541bbffb88db060b64e5a0a40ecca79e5090dddff4e3a665febbb9"
+    "include/types.h": "f4550b373f541bbffb88db060b64e5a0a40ecca79e5090dddff4e3a665febbb9",
+    "src/game/fn_80192CCC.cpp": "cb676fca8088afac3461577e8bdaa9a1825c9502fc9fe2cd491d07337a466f3b",
+    "src/game/fn_80192D88.cpp": "4bceac6fc4f232981c33591f1d22112b6304e37bcf996a3a349ad48907c03941",
+    "src/game/fn_80192F38.cpp": "6a88717cbeb77b127870fc388e9fc2d08d52862cca00d66984e04e4699d9eb45",
+    "include/game/rw_stream_chunk.h": "ce693ab909d66b1b6e81423bf8a31fc3a962c4f240391d29fe6241376ffa98e7",
+    "include/game/rw_engine.h": "fd45aed9409f8964a09460990812763051e1602d1e2f538cff1ef438c5a37792",
+    "include/game/object.h": "2d0c2a637be376406f7461ba68174a5973e7a210069af5cfc61a7d342c80ef72",
+    "include/game/pathctrl.h": "7a3bc6f540b1ee2d72bff5f90345a462dd03f5c8e63055a9b5327d19ed4633ff",
+    "include/game/plugin/materialcolorchange.h": "566572002a1fc2f728d2889207c69fde11d31c3a28859de272230f1307dc9710"
   }
 }

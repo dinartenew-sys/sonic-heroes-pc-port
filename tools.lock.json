@@ -1,0 +1,8 @@
+{
+  "dtk": {
+    "version": "1.8.3-sh1",
+    "source_commit": "f5a2aae1b9425fff8f8174f58fd047153220b14f",
+    "url": "https://github.com/Jovinull/decomp-toolkit/releases/download/v1.8.3-sh1/dtk-windows-x86_64.exe",
+    "sha256": "48beb01b1c2c47581a90f826022d0614968f452442620e4fcc214797ed037298"
+  }
+}

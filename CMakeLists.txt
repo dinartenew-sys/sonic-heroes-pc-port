@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(HeroesPCPortBootstrap VERSION 0.1.0 LANGUAGES CXX)
+project(HeroesPCPortBootstrap VERSION 0.2.0 LANGUAGES CXX)
 
 if(NOT WIN32 OR NOT MSVC)
   message(FATAL_ERROR "This first host target requires Windows with MSVC.")
@@ -22,7 +22,10 @@ execute_process(COMMAND "${GIT_EXECUTABLE}" -C "${PORT_UPSTREAM_DIR}" status --p
 if(NOT GIT_RESULT EQUAL 0 OR NOT UPSTREAM_DIRTY STREQUAL "")
   message(FATAL_ERROR "The reference checkout must be clean; preserve any changes before continuing.")
 endif()
-foreach(REFERENCE_FILE "src/game/matrix.cpp" "include/game/matrix.h" "include/types.h")
+string(JSON REFERENCE_FILE_COUNT LENGTH "${UPSTREAM_LOCK}" files)
+math(EXPR REFERENCE_LAST_FILE "${REFERENCE_FILE_COUNT} - 1")
+foreach(REFERENCE_FILE_INDEX RANGE ${REFERENCE_LAST_FILE})
+  string(JSON REFERENCE_FILE MEMBER "${UPSTREAM_LOCK}" files ${REFERENCE_FILE_INDEX})
   string(JSON EXPECTED_HASH GET "${UPSTREAM_LOCK}" files "${REFERENCE_FILE}")
   file(READ "${PORT_UPSTREAM_DIR}/${REFERENCE_FILE}" REFERENCE_TEXT)
   string(REPLACE "\r\n" "\n" REFERENCE_TEXT "${REFERENCE_TEXT}")
@@ -41,15 +44,29 @@ target_compile_features(heroes_math PUBLIC cxx_std_17)
 add_executable(matrix_host_tests tests/matrix_host_tests.cpp)
 target_link_libraries(matrix_host_tests PRIVATE heroes_math)
 
+add_library(heroes_resources STATIC
+  "${PORT_UPSTREAM_DIR}/src/game/fn_80192CCC.cpp"
+  "${PORT_UPSTREAM_DIR}/src/game/fn_80192D88.cpp"
+  "${PORT_UPSTREAM_DIR}/src/game/fn_80192F38.cpp"
+  host/src/resource_stream.cpp)
+target_include_directories(heroes_resources PRIVATE "${PORT_UPSTREAM_DIR}/include" PUBLIC host/include)
+target_compile_features(heroes_resources PUBLIC cxx_std_17)
+
+add_executable(resource_stream_tests tests/resource_stream_tests.cpp)
+target_link_libraries(resource_stream_tests PRIVATE heroes_resources)
+add_executable(HeroesResourceInspect host/src/resource_inspect_main.cpp)
+target_link_libraries(HeroesResourceInspect PRIVATE heroes_resources)
+
 add_executable(HeroesPortHost WIN32 host/src/windows_host.cpp)
 target_link_libraries(HeroesPortHost PRIVATE heroes_math d3d11 dxgi d3dcompiler user32 gdi32 shell32)
-foreach(PORT_TARGET heroes_math matrix_host_tests HeroesPortHost)
+foreach(PORT_TARGET heroes_math matrix_host_tests HeroesPortHost heroes_resources resource_stream_tests HeroesResourceInspect)
   target_compile_options(${PORT_TARGET} PRIVATE /W4 /WX /permissive- /fp:precise /utf-8)
   target_compile_definitions(${PORT_TARGET} PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
 endforeach()
 
 enable_testing()
 add_test(NAME matrix_host_execution COMMAND matrix_host_tests)
+add_test(NAME resource_stream_execution COMMAND resource_stream_tests)
 add_test(NAME d3d11_headless_render COMMAND HeroesPortHost --self-test
   --report "${CMAKE_BINARY_DIR}/renderer-self-test.json"
   --capture "${CMAKE_BINARY_DIR}/renderer-self-test.bmp")
