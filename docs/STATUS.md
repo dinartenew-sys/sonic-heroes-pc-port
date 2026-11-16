@@ -1,4 +1,33 @@
-# Current milestone 0.5: multiobject scenes
+# Current milestone 0.6: compressed archive resources
+
+Recorded 16 November 2026. A bounded ONE index and Expand2/PRS reader now exposes
+real stage and character resource bytes without invoking the retail loader.
+The reconstructed chunk reader executes at archive boundaries; decompression is
+new checked host code replacing the original unchecked pointer arithmetic.
+
+- All 40 authored archive checks passed, including overlapping references,
+  operand truncation, backward/output bounds, end markers and archive padding.
+- A fresh exported source snapshot built and passed all ten CTest groups.
+  It uses the clean pinned reference checkout and authored default fixtures;
+  no original asset is needed by those tests. The separate snapshot avoids
+  mixing in the next world's in-progress renderer changes.
+- Actual port extraction agrees byte for byte with the separately compiled,
+  unchanged MIT Solybum/PRS decoder for all 198 selected entries: 76 in
+  `s01.one`, 112 in `s01obj.one`, and 10 in `playmodel/so_dff.one`.
+- A textured non-native world resource from Seaside Hill is now available for
+  the next reader: `S01_ONS_10.BSP`, entry 55, 54,461 expanded bytes. The resource
+  audit found native RG1 worlds alongside portable BSP worlds; these remain
+  distinct implementation boundaries.
+
+Original inputs, expanded buffers, external tool sources/binaries and raw
+reports stay local and ignored. Source hashes pin the reconstruction's ONE and
+Expand2 evidence. No full game loader, native GX world pipeline, skinning or
+gameplay is claimed. See ARCHIVE_FORMAT.md and STAGE_ASSET_AUDIT.md.
+
+Next: display the portable textured world subset, then investigate original
+placement and native stage resources.
+
+# Earlier milestone 0.5: multiobject scenes
 
 Recorded 16 November 2026. Authored preview scenes now combine several real
 objects in their original relative model coordinates, apply per-instance

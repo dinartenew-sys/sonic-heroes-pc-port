@@ -1,0 +1,37 @@
+# Active Windows port work
+
+The user's standing request is to keep advancing this separate port until the
+app's credit/usage limit stops the run. Do not claim to know the credit balance,
+do not purchase credits, and do not stop merely because a milestone is saved.
+The active thread goal records this request. Continue with tested increments
+and push source/progress to the existing private repository.
+
+Workspace: `C:\Users\dinar\SonicHeroesPCPort`.
+Co-op workspace: `C:\Users\dinar\HeroesStoryCoop`, managed separately; do not edit it.
+Private remote: `dinartenew-sys/sonic-heroes-pc-port`, local branch
+`port/windows-bootstrap-20261116`, tracking `origin/main`.
+
+Original RVZ/extraction are ignored under `orig/G9SE8P/`; they passed the known
+whole-disc hash and all eighteen configured input hashes. Upstream stays clean,
+read-only and pinned in `upstream.lock.json`. Never commit assets, expanded
+resources, model dumps, captured images or tool binaries.
+
+At milestone 0.6, math, resource, texture, static-model, authored-scene and
+archive components execute on Windows. A fresh staged-source export at
+`local/checkpoint-0.6/` passed ten CTest groups. Actual archive comparison
+reports under `build/archive-validation/` cover 198 entries with no differences.
+See STATUS.md for earlier actual GPU evidence and scope limits.
+
+Current parallel next work: portable non-native RWWorld/BSP reader
+(`host/include/port/world.hpp`, `host/src/world.cpp`, `tests/world_tests.cpp`)
+and Windows host `--world`, `--world-textures`, `--world-self-test` support.
+These in-progress files are separate from the 0.6 source export. Integrate and
+test before claiming world rendering. The actual candidate is
+`build/world-validation/s01-ons-10.bsp` (s01.one entry55), with
+`orig/G9SE8P/disc/files/textures/s01.txd`. It has 1,292 vertices/triangles,
+eleven leaves and ten planes. Nine leaves are empty. Triangle records differ
+from DFF: material/a/b/c as four u16s. Native RG1 resources need another path.
+
+The stage audit and independent reference agent also identified source SET
+records and resource variants. Preserve hypotheses about runtime selection;
+do not present an authored layout or world subset as the original stage boot.

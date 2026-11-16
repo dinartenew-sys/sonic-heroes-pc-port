@@ -50,8 +50,11 @@ The model milestone added 36 checks and actual textured static-model rendering.
 Two propeller parts also pass independent
 geometry comparisons and bounded RTX 5080 runs. Game boot remains future work.
 
-The latest scene milestone adds 33 checks and an authored nine-object preview
-with relative placement, one camera and depth buffer. All nine CTest groups pass.
+The scene milestone adds 33 checks and an authored nine-object preview with
+relative placement, one camera and depth buffer. The archive milestone adds
+40 checks and bounded ONE/PRS extraction. All ten CTest groups pass in a fresh
+source snapshot. All 198 entries in three actual archives match an independent
+unchanged PRS decoder byte for byte.
 
 ## Optional local reference data
 
@@ -124,7 +127,7 @@ The validation script checks the data with a separately authored Python reader
 and tests the actual GPU result at two orientations and with/without textures.
 See [model format](docs/MODEL_FORMAT.md) and [independent model comparison](docs/MODEL_REFERENCE.md).
 
-## Next milestones
+## Multiobject scene preview
 
 For a multiobject preview, run `scripts/create-prop-scene.ps1`, then open
 `HeroesPortHost.exe --scene build/scene-validation/propeller.scene`. The
@@ -132,6 +135,23 @@ For a multiobject preview, run `scripts/create-prop-scene.ps1`, then open
 layout. Preview arrows orbit, WASD pans, Q/E zooms, R resets and Space toggles
 rotation. See [scene manifests and evidence](docs/SCENES.md). This is an authored
 layout using original models, not original stage placement.
+
+## Local archive inspection
+
+```powershell
+build/win32/Release/HeroesArchive.exe --input orig/G9SE8P/disc/files/s01.one --report build/s01-index.json
+build/win32/Release/HeroesArchive.exe --input orig/G9SE8P/disc/files/s01.one --entry 55 --output build/s01-ons-10.bsp
+powershell -ExecutionPolicy Bypass -File scripts/validate-archives.ps1
+```
+
+The archive tool expands explicit entries into bounded buffers. Output paths are
+chosen by the caller, not archive names; existing different extraction outputs
+are preserved. Expanded game resources remain local and ignored. Validation
+compiles checksum-pinned public MIT PRS sources separately and compares complete
+output bytes. See [archive format](docs/ARCHIVE_FORMAT.md) and
+[Seaside Hill resource audit](docs/STAGE_ASSET_AUDIT.md).
+
+## Next milestones
 
 1. Open the compressed archives and investigate actual stage/object placement.
    Keep assets and proprietary SDKs out of commits.

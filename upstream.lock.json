@@ -19,6 +19,10 @@
     "src/game/fn_801B1960.cpp": "a93be647e6e1a77d424479f7e9e0f26cc3a1b8eea3a3f35b33b46b1f16d486b1",
     "src/game/fn_801AEC10.cpp": "594acd5e7eb2ac7422c527a150117c9859b647b0c7de3663efadc51a4f4858a1",
     "src/game/fn_801AE528.cpp": "527e173d46c6c6412eb6f7f8796405ac35e08c06f7bd7ae476b24d052c03a807",
-    "include/dolphin/gx/GXEnum.h": "f574ed06c94c36accddc4844d8d70bcf7cbcacb3ddc86d3088dd72189c013641"
+    "include/dolphin/gx/GXEnum.h": "f574ed06c94c36accddc4844d8d70bcf7cbcacb3ddc86d3088dd72189c013641",
+    "src/game/one.cpp": "ab0318f01b86a06dc64fb896868f5f623a60b1f5f3bb38eb6f45c6fb42c84865",
+    "include/game/one.h": "5985ab7e9934059fdbb770442448ef4ebe007a9c528f001060446e85cb3acaf7",
+    "src/game/expasm.cpp": "34c23fba09bb939860fe12ac7b01ba9b8f894d190a76b73b306f2d94fb44130c",
+    "include/game/expasm.h": "47623aa1d64048a66b2b6a13dc4ab11e4e1a62884caf8c18f4befde4cd61f346"
   }
 }
