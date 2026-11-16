@@ -1,4 +1,27 @@
-# Current milestone 0.4: textured static game models
+# Current milestone 0.5: multiobject scenes
+
+Recorded 16 November 2026. Authored preview scenes now combine several real
+objects in their original relative model coordinates, apply per-instance
+scale/rotation/translation, and use one camera and depth buffer.
+
+The scene parser passed 33 authored checks. The integrated Win32 Release build
+passes all nine CTest groups, including a generated two-object GPU fixture.
+The actual-data preview combines three Base/Handle/Top assemblies: nine scene
+entries, 894 vertices, 954 triangles and fifteen material ranges. All nine
+entries contribute visible pixels in omission tests across two views. GPU
+checks also establish rotation and real-texture contribution and verify
+540,672 uploaded texture bytes. The RTX 5080 completed 120 window frames; its
+capture was visually inspected.
+
+Keyboard orbit/pan/zoom/reset/spin controls are implemented; manual keyboard
+interaction remains unverified. The scene is an authored layout, not original
+SET placement or a playable stage. See SCENES.md and WINDOWS_HOST.md.
+
+Next work is the compressed ONE archives and actual stage/object resource paths.
+Original assets, scene captures and raw evidence stay local. The co-op workspace
+and upstream reference remain unchanged.
+
+# Earlier milestone 0.4: textured static game models
 
 Recorded 16 November 2026. The Windows host now renders actual standard DFF
 static models with their referenced GameCube textures. It still does not boot

@@ -1,7 +1,8 @@
 # Windows host bring-up
 
 This native Windows host displays diagnostic geometry, a decoded GameCube
-texture, or supported static DFF models through Direct3D 11. It does not boot Sonic Heroes
+texture, supported static DFF models, or an authored multiobject scene through
+Direct3D 11. It does not boot Sonic Heroes
 gameplay or menus, and does not replace the separate PC co-op installation.
 
 The host compiles and calls reconstructed `upstream/src/game/matrix.cpp` through
@@ -41,11 +42,20 @@ nearest filtering for mode 1 and linear base-level filtering otherwise. Mip
 filter modes still display only the decoded base image. This limited preview
 does not claim the complete original sampler/material pipeline.
 
+Scene mode reads an explicit authored preview manifest through `port::scene`.
+Each object names a DFF and its texture dictionary, plus a uniform scale,
+X/Y/Z rotation and translation. These transforms apply after the DFF's own
+frame hierarchy. The host merges positions, indices and material ranges, then
+fits the combined bounds once; it never centers or scales the objects
+individually. Original relative placement is therefore retained when authored
+transforms are identities. This manifest is not the game's stage/SET format.
+
 ## Build contract
 
 - Native Windows executable with `wWinMain`, C++17, initially Win32/x86.
 - Include `host/include` and `upstream/include`.
-- Link the host with `heroes_math`, `heroes_models` and `heroes_textures`; the latter uses the
+- Link the host with `heroes_math`, `heroes_models`, `heroes_scenes` and
+  `heroes_textures`; the latter uses the
   unchanged reconstructed chunk units through `heroes_resources`.
 - Link `d3d11`, `dxgi`, `d3dcompiler` and `shell32`, plus ordinary Win32 libraries.
 - The current shaders target shader model 4.0; device creation accepts feature
@@ -68,6 +78,8 @@ HeroesPortHost.exe --texture private-copy.txd --frames 120 --report texture.json
 HeroesPortHost.exe --texture-self-test --texture private-copy.txd --report texture-test.json --capture texture-test.bmp
 HeroesPortHost.exe --model private-copy.dff --model-textures private-copy.txd
 HeroesPortHost.exe --model-self-test --model private-copy.dff --model-textures private-copy.txd --report model-test.json --capture model-test.bmp
+HeroesPortHost.exe --scene authored-preview.scene
+HeroesPortHost.exe --scene-self-test --scene authored-preview.scene --report scene-test.json --capture scene-test.bmp
 ```
 
 `--self-test` creates a headless WARP device and a 128x128 RGBA render target.
@@ -97,7 +109,16 @@ The white-binding check is an explicit test comparison, never a runtime fallback
 for a missing material. A textured-model test requires at least one named texture.
 The capture is the first textured view; counters report the three-frame check.
 
-Cube, texture and model self-tests are separate modes. `--texture-index` defaults to
+`--scene-self-test` extends the static model checks to a combined scene. It
+requires at least two declared objects, performs the same two-view and texture
+contribution tests, then omits each object's mesh ranges at both views. The
+report records the larger number of changed pixels for each object. At least
+two objects must visibly affect those renders. An object's zero contribution
+can mean it is occluded or outside those views; the host does not fabricate
+visibility by moving it. Scene depth testing uses the same depth target as the
+single-model path.
+
+Cube, texture, model and scene self-tests are separate modes. `--texture-index` defaults to
 zero and selects another texture in the dictionary when supplied. Only the
 base mip is displayed. Unsupported or malformed inputs fail through the
 decoder rather than substituting a dummy image.
@@ -107,6 +128,18 @@ options. The model rotates around its fitted center. It is a static mesh viewer,
 not an original stage camera or running game object. Renderer budgets cap
 material count at 4,096 and decoded material image storage at 128 MiB; model and
 texture readers enforce their own input/geometry limits before rendering.
+
+Scene preview starts stationary. With the viewer focused, arrow keys orbit,
+W/A/S/D pan, Q/E move nearer/farther, R resets the camera, and Space toggles
+automatic rotation. Manual navigation pauses automatic rotation. These are
+bounded host preview controls; they do not control the separate game/co-op
+windows. Scene and model input is handled by their own window messages.
+The previous single-model preview still starts with automatic rotation.
+
+Combined scenes have aggregate limits of one million vertices, one million
+triangles, 4,096 materials, 65,536 mesh ranges and 128 MiB of assigned texture
+pixels. The scene loader separately limits manifest bytes and object count.
+Self-tests use fixed camera settings and do not depend on keyboard input.
 
 `--report <path>` writes a JSON result containing the selected adapter, feature
 level, software-rendering flag, dimensions, frame count, checked pixel counts,
@@ -121,6 +154,12 @@ textured-material count, resolved texture names and verified GPU upload bytes.
 In model self-test, colored/changed counters describe geometry coverage and
 rotation; `texture_effect_pixels` describes the real-versus-white comparison.
 Those rendering counters remain zero in an ordinary bounded window run.
+
+Scene reports add declared object names/count and per-object visible
+contribution counts for the self-test. Source frame/geometry/atomic counts are
+summed across instances, not deduplicated source files. Camera pitch, pan and
+distance are recorded for ordinary preview runs. Original asset and manifest
+aliases are protected from output overwrites.
 
 `--capture <path>` writes a 32-bit top-down BMP from actual GPU readback. In cube
 self-test mode this is the second rotation; texture self-test captures the
@@ -139,6 +178,8 @@ adds actual resource image display and a byte/pixel check of the Windows GPU
 path. Separate decoder and reference checks establish their own contracts.
 Model mode adds static textured geometry display and contribution checks using
 its declared host camera and material behavior.
+Scene mode adds authored instance placement and shared-depth rendering of
+multiple supported objects; it does not load an original game world or SET file.
 These checks do not establish a matching GameCube source build, console runtime
 or full appearance parity, RenderWare/GX materials, animation, input, audio,
 stage modules or playable gameplay. The user's reference input hashes have been

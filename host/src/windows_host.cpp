@@ -32,6 +32,7 @@
 #include "port/math_bridge.hpp"
 #include "port/model.hpp"
 #include "port/resource_stream.hpp"
+#include "port/scene.hpp"
 #include "port/texture.hpp"
 
 namespace {
@@ -102,6 +103,11 @@ struct Report {
     std::size_t texturedMaterials = 0, textureEffectPixels = 0, verifiedTextureBytes = 0;
     unsigned int modelFrames = 0, modelGeometries = 0, modelAtomics = 0;
     std::vector<std::string> modelTextureNames;
+    bool hasScene = false;
+    std::size_t sceneObjects = 0;
+    std::vector<std::string> sceneObjectNames;
+    std::vector<std::size_t> objectContributionPixels;
+    float cameraPitch = -4500, cameraPanX = 0, cameraPanY = 0, cameraDistance = 3.2f;
     std::string adapter;
     std::string error;
     std::vector<std::string> checks;
@@ -114,7 +120,8 @@ void WriteReport(const std::filesystem::path& path, const Report& report) {
     MakeParent(path);
     std::ofstream out(path, std::ios::binary);
     if (!out) throw std::runtime_error("Opening JSON report failed");
-    out << "{\n  \"milestone\": " << JsonString(report.hasModel ?
+    out << "{\n  \"milestone\": " << JsonString(report.hasScene ?
+            "Authored multiobject scene with GameCube static assets; no game stage boot" : report.hasModel ?
             "Static GameCube model geometry and textured D3D11 display; no game boot" : report.hasTexture ?
             "GameCube texture decoding and native D3D11 display; no game boot" :
             "Windows matrix and D3D11 bootstrap; no game content") << ",\n"
@@ -147,7 +154,22 @@ void WriteReport(const std::filesystem::path& path, const Report& report) {
         if (i) out << ',';
         out << JsonString(report.modelTextureNames[i]);
     }
-    out << "],\n  \"error\": " << JsonString(report.error) << ",\n  \"checks\": [";
+    out << "],\n  \"scene_objects\": " << report.sceneObjects << ",\n"
+        << "  \"scene_object_names\": [";
+    for (std::size_t i = 0; i < report.sceneObjectNames.size(); ++i) {
+        if (i) out << ',';
+        out << JsonString(report.sceneObjectNames[i]);
+    }
+    out << "],\n  \"object_contribution_pixels\": [";
+    for (std::size_t i = 0; i < report.objectContributionPixels.size(); ++i) {
+        if (i) out << ',';
+        out << report.objectContributionPixels[i];
+    }
+    out << "],\n  \"camera_pitch_units\": " << report.cameraPitch << ",\n"
+        << "  \"camera_pan_x\": " << report.cameraPanX << ",\n"
+        << "  \"camera_pan_y\": " << report.cameraPanY << ",\n"
+        << "  \"camera_distance\": " << report.cameraDistance << ",\n"
+        << "  \"error\": " << JsonString(report.error) << ",\n  \"checks\": [";
     for (std::size_t i = 0; i < report.checks.size(); ++i) {
         if (i) out << ',';
         out << "\n    " << JsonString(report.checks[i]);
@@ -165,6 +187,9 @@ struct LoadedModel {
     std::vector<port::texture::Image> materialImages;
     std::vector<std::string> resolvedNames;
     std::size_t texturedMaterials = 0;
+    struct ObjectRange { std::size_t first_mesh = 0, mesh_count = 0; };
+    std::vector<ObjectRange> objectRanges;
+    std::vector<std::string> objectNames;
 };
 struct ModelVertex {
     float clip[4];
@@ -335,6 +360,7 @@ public:
                 throw std::runtime_error("Model mesh range or material is invalid");
         }
         modelGeometry_ = geometry;
+        modelObjectRanges_ = source.objectRanges;
         modelPositions_.resize(geometry.vertices.size());
         double center[3] = {}, radiusSquared = 0;
         for (std::size_t axis = 0; axis < 3; ++axis)
@@ -399,10 +425,18 @@ public:
         UploadModelImage(white, modelWhiteTexture_, modelWhiteView_);
     }
     std::size_t VerifiedModelTextureBytes() const noexcept { return modelVerifiedTextureBytes_; }
-    void DrawModel(std::int32_t angle, bool forceWhite = false) {
+    void SetPreviewCamera(float pitch, float panX, float panY, float distance) {
+        if (!std::isfinite(pitch) || !std::isfinite(panX) || !std::isfinite(panY) || !std::isfinite(distance))
+            throw std::runtime_error("Invalid preview camera");
+        cameraPitch_ = (std::clamp)(pitch, -15000.0f, 15000.0f);
+        cameraPanX_ = (std::clamp)(panX, -5.0f, 5.0f); cameraPanY_ = (std::clamp)(panY, -5.0f, 5.0f);
+        cameraDistance_ = (std::clamp)(distance, 1.35f, 12.0f);
+    }
+    void DrawModel(std::int32_t angle, bool forceWhite = false,
+                   std::size_t omittedObject = (std::numeric_limits<std::size_t>::max)()) {
         if (modelGeometry_.vertices.empty() || !modelVertexBuffer_) throw std::runtime_error("No static model is loaded");
         RwMatrixTag transform = {};
-        UnitMatrix(&transform); RotateY(&transform, angle); RotateX(&transform, -4500);
+        UnitMatrix(&transform); RotateY(&transform, angle); RotateX(&transform, static_cast<std::int32_t>(cameraPitch_));
         std::vector<RwV3d> transformed(modelPositions_.size());
         CalcPoints(&transform, modelPositions_.data(), transformed.data(), static_cast<u32>(transformed.size()));
         std::vector<ModelVertex> vertices(transformed.size());
@@ -410,11 +444,11 @@ public:
         constexpr float nearPlane = .1f, farPlane = 10.0f;
         for (std::size_t index = 0; index < transformed.size(); ++index) {
             const auto& p = transformed[index];
-            const float z = p.z + 3.2f;
+            const float z = p.z + cameraDistance_;
             if (!std::isfinite(p.x) || !std::isfinite(p.y) || !std::isfinite(z) || z <= nearPlane)
                 throw std::runtime_error("Model camera produced invalid clip coordinates");
             auto& vertex = vertices[index];
-            vertex.clip[0] = p.x * 2.15f / aspect; vertex.clip[1] = p.y * 2.15f;
+            vertex.clip[0] = (p.x + cameraPanX_) * 2.15f / aspect; vertex.clip[1] = (p.y + cameraPanY_) * 2.15f;
             vertex.clip[2] = farPlane / (farPlane - nearPlane) * z - farPlane * nearPlane / (farPlane - nearPlane);
             vertex.clip[3] = z;
             std::copy(modelGeometry_.vertices[index].uv.begin(), modelGeometry_.vertices[index].uv.end(), vertex.uv);
@@ -441,7 +475,12 @@ public:
         context_->VSSetShader(modelVertexShader_.Get(),nullptr,0);
         context_->PSSetShader(modelPixelShader_.Get(),nullptr,0);
         const auto constants = modelTintBuffer_.Get(); context_->PSSetConstantBuffers(0,1,&constants);
-        for (const auto& mesh : modelGeometry_.meshes) {
+        for (std::size_t meshIndex = 0; meshIndex < modelGeometry_.meshes.size(); ++meshIndex) {
+            if (omittedObject < modelObjectRanges_.size()) {
+                const auto& range = modelObjectRanges_[omittedObject];
+                if (meshIndex >= range.first_mesh && meshIndex - range.first_mesh < range.mesh_count) continue;
+            }
+            const auto& mesh = modelGeometry_.meshes[meshIndex];
             const auto& source = modelGeometry_.materials[mesh.material_index];
             const auto& material = modelMaterials_[mesh.material_index];
             float tint[4];
@@ -522,6 +561,8 @@ public:
         report.software = software_; report.adapter = adapter_;
         report.featureLevel = static_cast<unsigned int>(featureLevel_);
         report.width = width_; report.height = height_;
+        report.cameraPitch = cameraPitch_; report.cameraPanX = cameraPanX_; report.cameraPanY = cameraPanY_;
+        report.cameraDistance = cameraDistance_;
         return report;
     }
 private:
@@ -689,7 +730,9 @@ private:
     port::model::Model modelGeometry_;
     std::vector<RwV3d> modelPositions_;
     std::vector<ModelMaterialResource> modelMaterials_;
+    std::vector<LoadedModel::ObjectRange> modelObjectRanges_;
     std::size_t modelVerifiedTextureBytes_ = 0;
+    float cameraPitch_ = -4500, cameraPanX_ = 0, cameraPanY_ = 0, cameraDistance_ = 3.2f;
     D3D_FEATURE_LEVEL featureLevel_ = D3D_FEATURE_LEVEL_10_0;
     unsigned int width_ = 0, height_ = 0;
     unsigned int textureWidth_ = 0, textureHeight_ = 0;
@@ -698,10 +741,10 @@ private:
 };
 
 struct Options {
-    bool selfTest = false, textureSelfTest = false, modelSelfTest = false, warp = false;
+    bool selfTest = false, textureSelfTest = false, modelSelfTest = false, sceneSelfTest = false, warp = false;
     unsigned int frameLimit = 0;
     std::size_t textureIndex = 0;
-    std::filesystem::path report, capture, texture, model, modelTextures;
+    std::filesystem::path report, capture, texture, model, modelTextures, scene;
 };
 Options ParseOptions() {
     int count = 0;
@@ -717,15 +760,17 @@ Options ParseOptions() {
         if (arg == L"--self-test") options.selfTest = true;
         else if (arg == L"--texture-self-test") options.textureSelfTest = true;
         else if (arg == L"--model-self-test") options.modelSelfTest = true;
+        else if (arg == L"--scene-self-test") options.sceneSelfTest = true;
         else if (arg == L"--warp") options.warp = true;
         else if (arg == L"--report" || arg == L"--capture" || arg == L"--frames" ||
-                 arg == L"--texture" || arg == L"--texture-index" || arg == L"--model" || arg == L"--model-textures") {
+                 arg == L"--texture" || arg == L"--texture-index" || arg == L"--model" || arg == L"--model-textures" || arg == L"--scene") {
             if (++i == args.size()) throw std::runtime_error("An option value is missing");
             if (arg == L"--report") options.report = args[i];
             else if (arg == L"--capture") options.capture = args[i];
             else if (arg == L"--texture") options.texture = args[i];
             else if (arg == L"--model") options.model = args[i];
             else if (arg == L"--model-textures") options.modelTextures = args[i];
+            else if (arg == L"--scene") options.scene = args[i];
             else {
                 std::size_t used = 0;
                 const unsigned long value = std::stoul(args[i], &used);
@@ -740,21 +785,27 @@ Options ParseOptions() {
             }
         } else throw std::runtime_error("Unknown option");
     }
-    if ((options.selfTest && (options.textureSelfTest || options.modelSelfTest || !options.texture.empty() || !options.model.empty())) ||
-        (options.textureSelfTest && (options.modelSelfTest || !options.model.empty())) ||
-        (!options.texture.empty() && !options.model.empty()))
-        throw std::runtime_error("Choose one cube, texture or model mode");
+    const unsigned int explicitModes = static_cast<unsigned int>(!options.texture.empty()) +
+        static_cast<unsigned int>(!options.model.empty()) + static_cast<unsigned int>(!options.scene.empty());
+    const unsigned int selfTestModes = static_cast<unsigned int>(options.selfTest) + static_cast<unsigned int>(options.textureSelfTest) +
+        static_cast<unsigned int>(options.modelSelfTest) + static_cast<unsigned int>(options.sceneSelfTest);
+    if (explicitModes > 1 || selfTestModes > 1 || (options.selfTest && explicitModes != 0) ||
+        (options.textureSelfTest && (!options.model.empty() || !options.scene.empty())) ||
+        (options.modelSelfTest && (!options.texture.empty() || !options.scene.empty())) ||
+        (options.sceneSelfTest && (!options.texture.empty() || !options.model.empty())))
+        throw std::runtime_error("Choose one cube, texture, model or scene mode");
     if (options.textureSelfTest && options.texture.empty())
         throw std::runtime_error("Texture self-test requires --texture <TXD>");
     if (options.textureIndex != 0 && options.texture.empty())
         throw std::runtime_error("Texture index requires --texture <TXD>");
     if (options.modelSelfTest && options.model.empty()) throw std::runtime_error("Model self-test requires --model <DFF>");
     if (!options.modelTextures.empty() && options.model.empty()) throw std::runtime_error("Model textures require --model <DFF>");
+    if (options.sceneSelfTest && options.scene.empty()) throw std::runtime_error("Scene self-test requires --scene <manifest>");
     if (!options.report.empty() && options.report.extension() != L".json")
         throw std::runtime_error("Report must use a .json extension");
     if (!options.capture.empty() && options.capture.extension() != L".bmp")
         throw std::runtime_error("Capture must use a .bmp extension");
-    for (const auto& input : {options.texture, options.model, options.modelTextures}) {
+    for (const auto& input : {options.texture, options.model, options.modelTextures, options.scene}) {
         if (input.empty()) continue;
         for (const auto& output : {options.report, options.capture}) {
             if (output.empty()) continue;
@@ -846,6 +897,73 @@ LoadedModel LoadModel(const Options& options) {
     }
     return result;
 }
+LoadedModel LoadScene(const Options& options) {
+    const auto loaded = port::scene::LoadFile(options.scene);
+    if (!loaded.ok) throw std::runtime_error("Load authored scene: " + loaded.error);
+    LoadedModel merged;
+    merged.geometry.bounds_min.fill((std::numeric_limits<float>::max)());
+    merged.geometry.bounds_max.fill(-(std::numeric_limits<float>::max)());
+    std::size_t imageBytes = 0;
+    for (const auto& object : loaded.scene.objects) {
+        for (const auto& input : {object.model_path, object.texture_path}) {
+            if (input.empty()) continue;
+            for (const auto& output : {options.report, options.capture}) {
+                if (!output.empty() && (std::filesystem::weakly_canonical(input) == std::filesystem::weakly_canonical(output) ||
+                    (std::filesystem::exists(output) && std::filesystem::exists(input) && std::filesystem::equivalent(input, output))))
+                    throw std::runtime_error("Scene output must not overwrite a referenced resource");
+            }
+        }
+        Options sourceOptions = options;
+        sourceOptions.model = object.model_path; sourceOptions.modelTextures = object.texture_path;
+        auto source = LoadModel(sourceOptions);
+        constexpr std::size_t maxVertices = 1024u * 1024u, maxIndices = 3u * 1024u * 1024u;
+        if (source.geometry.vertices.size() > maxVertices - merged.geometry.vertices.size() ||
+            source.geometry.indices.size() > maxIndices - merged.geometry.indices.size() ||
+            source.geometry.materials.size() > 4096u - merged.geometry.materials.size() ||
+            source.geometry.meshes.size() > 65536u - merged.geometry.meshes.size())
+            throw std::runtime_error("Combined scene geometry exceeds preview budgets");
+        const auto vertexOffset = static_cast<std::uint32_t>(merged.geometry.vertices.size());
+        const auto indexOffset = static_cast<std::uint32_t>(merged.geometry.indices.size());
+        const auto materialOffset = static_cast<std::uint32_t>(merged.geometry.materials.size());
+        merged.objectRanges.push_back({merged.geometry.meshes.size(), source.geometry.meshes.size()});
+        merged.objectNames.push_back(object.name);
+        for (auto vertex : source.geometry.vertices) {
+            std::array<float, 3> transformed;
+            if (!port::scene::TransformPosition(object, vertex.position, transformed))
+                throw std::runtime_error("Authored scene transform produced invalid coordinates");
+            vertex.position = transformed;
+            for (std::size_t axis = 0; axis < 3; ++axis) {
+                merged.geometry.bounds_min[axis] = (std::min)(merged.geometry.bounds_min[axis], transformed[axis]);
+                merged.geometry.bounds_max[axis] = (std::max)(merged.geometry.bounds_max[axis], transformed[axis]);
+            }
+            merged.geometry.vertices.push_back(vertex);
+        }
+        for (auto index : source.geometry.indices) merged.geometry.indices.push_back(index + vertexOffset);
+        for (auto mesh : source.geometry.meshes) {
+            mesh.first_index += indexOffset; mesh.material_index += materialOffset;
+            merged.geometry.meshes.push_back(mesh);
+        }
+        for (auto& material : source.geometry.materials) merged.geometry.materials.push_back(std::move(material));
+        for (auto& image : source.materialImages) {
+            if (image.rgba.size() > 128u * 1024u * 1024u - imageBytes)
+                throw std::runtime_error("Combined scene textures exceed preview memory budget");
+            imageBytes += image.rgba.size(); merged.materialImages.push_back(std::move(image));
+        }
+        for (auto& name : source.resolvedNames)
+            if (std::find(merged.resolvedNames.begin(), merged.resolvedNames.end(), name) == merged.resolvedNames.end())
+                merged.resolvedNames.push_back(std::move(name));
+        merged.texturedMaterials += source.texturedMaterials;
+        const auto addCount = [](unsigned int& target, unsigned int count) {
+            if (count > (std::numeric_limits<unsigned int>::max)() - target) throw std::runtime_error("Scene source count overflow");
+            target += count;
+        };
+        addCount(merged.geometry.frame_count, source.geometry.frame_count);
+        addCount(merged.geometry.geometry_count, source.geometry.geometry_count);
+        addCount(merged.geometry.atomic_count, source.geometry.atomic_count);
+    }
+    if (merged.geometry.vertices.empty() || merged.objectRanges.empty()) throw std::runtime_error("Authored scene is empty");
+    return merged;
+}
 void DescribeModel(Report& report, const LoadedModel& model, const Renderer& renderer) {
     report.hasModel = true;
     report.modelVertices = model.geometry.vertices.size(); report.modelTriangles = model.geometry.indices.size() / 3;
@@ -853,10 +971,15 @@ void DescribeModel(Report& report, const LoadedModel& model, const Renderer& ren
     report.modelGeometries = model.geometry.geometry_count; report.modelAtomics = model.geometry.atomic_count;
     report.texturedMaterials = model.texturedMaterials; report.modelTextureNames = model.resolvedNames;
     report.verifiedTextureBytes = renderer.VerifiedModelTextureBytes();
+    if (!model.objectRanges.empty()) {
+        report.hasScene = true; report.sceneObjects = model.objectRanges.size(); report.sceneObjectNames = model.objectNames;
+    }
 }
 
 int ModelSelfTest(const Options& options, Report& report) {
-    const LoadedModel model = LoadModel(options);
+    const LoadedModel model = options.scene.empty() ? LoadModel(options) : LoadScene(options);
+    if (options.sceneSelfTest && model.objectRanges.size() < 2)
+        throw std::runtime_error("Multiobject scene test requires at least two declared objects");
     if (model.texturedMaterials == 0) throw std::runtime_error("Textured model test needs at least one named texture");
     Renderer renderer; renderer.Initialize(nullptr, 320, 320, true);
     renderer.SetModel(model); port::math::Initialize();
@@ -878,6 +1001,30 @@ int ModelSelfTest(const Options& options, Report& report) {
     }
     if (report.coloredPixels < 64 || report.changedPixels < 16 || report.textureEffectPixels < 16)
         throw std::runtime_error("Model readback did not establish visible rotated and texture-dependent geometry");
+    if (options.sceneSelfTest) {
+        const auto differenceCount = [](const Pixels& a, const Pixels& b) {
+            std::size_t differences = 0;
+            for (std::size_t offset = 0; offset < a.rgba.size(); offset += 4) {
+                bool different = false;
+                for (std::size_t channel = 0; channel < 3; ++channel)
+                    different |= std::abs(static_cast<int>(a.rgba[offset + channel]) - static_cast<int>(b.rgba[offset + channel])) > 3;
+                differences += different ? 1u : 0u;
+            }
+            return differences;
+        };
+        std::size_t contributingObjects = 0;
+        for (std::size_t object = 0; object < model.objectRanges.size(); ++object) {
+            renderer.DrawModel(3500, false, object); const Pixels omittedFirst = renderer.Readback();
+            renderer.DrawModel(13500, false, object); const Pixels omittedSecond = renderer.Readback();
+            const auto contribution = (std::max)(differenceCount(first, omittedFirst), differenceCount(second, omittedSecond));
+            report.objectContributionPixels.push_back(contribution);
+            if (contribution >= 4) ++contributingObjects;
+            report.frames += 2;
+        }
+        if (contributingObjects < 2) throw std::runtime_error("Readback did not establish at least two visible scene object contributions");
+        report.checks.push_back("Compared object-omission renders at two views; recorded each object's largest visible contribution");
+        report.checks.push_back("Combined original coordinates and authored transforms before one scene-wide fit; depth handles occlusion");
+    }
     report.checks.push_back("Decoded static model vertices, triangle ranges, baked frame transforms and named material bindings");
     report.checks.push_back("Read back every uploaded model texture RGBA byte and matched decoded source");
     report.checks.push_back("Rendered depth-tested perspective model at two orientations and observed changed pixels");
@@ -965,6 +1112,8 @@ int SelfTest(const Options& options, Report& report) {
 struct Application {
     Renderer renderer;
     bool minimized = false;
+    bool navigable = false, autoRotate = true;
+    float yaw = 3500, pitch = -4500, panX = 0, panY = 0, distance = 3.2f;
     std::string failure;
 };
 LRESULT CALLBACK WindowProcedure(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
@@ -986,6 +1135,29 @@ LRESULT CALLBACK WindowProcedure(HWND window, UINT message, WPARAM wParam, LPARA
             return 0;
         case WM_KEYDOWN:
             if (wParam == VK_ESCAPE) DestroyWindow(window);
+            else if (application && application->navigable) {
+                bool cameraChanged = true;
+                switch (wParam) {
+                case VK_LEFT: application->yaw -= 700; break;
+                case VK_RIGHT: application->yaw += 700; break;
+                case VK_UP: application->pitch = (std::max)(-15000.0f, application->pitch - 500); break;
+                case VK_DOWN: application->pitch = (std::min)(15000.0f, application->pitch + 500); break;
+                case 'W': application->panY = (std::min)(5.0f, application->panY + .05f); break;
+                case 'S': application->panY = (std::max)(-5.0f, application->panY - .05f); break;
+                case 'A': application->panX = (std::max)(-5.0f, application->panX - .05f); break;
+                case 'D': application->panX = (std::min)(5.0f, application->panX + .05f); break;
+                case 'Q': application->distance = (std::max)(1.35f, application->distance - .15f); break;
+                case 'E': application->distance = (std::min)(12.0f, application->distance + .15f); break;
+                case 'R':
+                    application->yaw = 3500; application->pitch = -4500;
+                    application->panX = application->panY = 0; application->distance = 3.2f; break;
+                case VK_SPACE:
+                    if ((static_cast<std::uintptr_t>(lParam) & (1u << 30)) == 0) application->autoRotate = !application->autoRotate;
+                    cameraChanged = false; break;
+                default: cameraChanged = false; break;
+                }
+                if (cameraChanged) application->autoRotate = false;
+            }
             return 0;
         case WM_CLOSE: DestroyWindow(window); return 0;
         case WM_DESTROY: PostQuitMessage(0); return 0;
@@ -1003,9 +1175,10 @@ int Interactive(HINSTANCE instance, int show, const Options& options, Report& re
     LoadedTexture texture;
     LoadedModel model;
     const bool textureMode = !options.texture.empty();
-    const bool modelMode = !options.model.empty();
+    const bool sceneMode = !options.scene.empty();
+    const bool modelMode = !options.model.empty() || sceneMode;
     if (textureMode) texture = LoadTexture(options);
-    if (modelMode) model = LoadModel(options);
+    if (modelMode) model = sceneMode ? LoadScene(options) : LoadModel(options);
     const wchar_t* className = L"HeroesPCPortBootstrap";
     WNDCLASSEXW windowClass = {};
     windowClass.cbSize = sizeof(windowClass); windowClass.hInstance = instance;
@@ -1015,9 +1188,11 @@ int Interactive(HINSTANCE instance, int show, const Options& options, Report& re
     if (!RegisterClassExW(&windowClass) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS)
         throw std::runtime_error("Registering host window failed");
     Application application;
+    application.navigable = modelMode; application.autoRotate = !sceneMode;
     RECT bounds = {0,0,960,640};
     if (!AdjustWindowRectEx(&bounds, WS_OVERLAPPEDWINDOW, FALSE, 0)) throw std::runtime_error("Sizing host window failed");
-    HWND window = CreateWindowExW(0, className, modelMode ? L"Heroes PC Port - static model preview" : textureMode ?
+    HWND window = CreateWindowExW(0, className, sceneMode ? L"Heroes PC Port - scene preview (arrows orbit, WASD pan, Q/E zoom)" :
+        modelMode ? L"Heroes PC Port - static model preview" : textureMode ?
         L"Heroes PC Port - texture preview" : L"Heroes PC Port - early Windows graphics test",
         WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, bounds.right-bounds.left, bounds.bottom-bounds.top,
         nullptr, nullptr, instance, &application);
@@ -1031,6 +1206,7 @@ int Interactive(HINSTANCE instance, int show, const Options& options, Report& re
         port::math::Initialize();
         ShowWindow(window, show);
         const auto start = std::chrono::steady_clock::now();
+        auto previousFrameTime = start;
         unsigned int frames = 0;
         MSG message = {};
         bool running = true;
@@ -1043,7 +1219,15 @@ int Interactive(HINSTANCE instance, int show, const Options& options, Report& re
             if (application.minimized) { WaitMessage(); continue; }
             const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now()-start).count();
             const auto angle = static_cast<std::int32_t>(std::fmod(seconds*9000.0,65536.0));
-            if (modelMode) application.renderer.DrawModel(angle + 3500);
+            if (modelMode) {
+                const auto now = std::chrono::steady_clock::now();
+                const double elapsed = (std::min)(.1, std::chrono::duration<double>(now - previousFrameTime).count());
+                previousFrameTime = now;
+                if (application.autoRotate) application.yaw += static_cast<float>(elapsed * 9000.0);
+                application.yaw = std::fmod(application.yaw, 65536.0f);
+                application.renderer.SetPreviewCamera(application.pitch, application.panX, application.panY, application.distance);
+                application.renderer.DrawModel(static_cast<std::int32_t>(application.yaw));
+            }
             else if (textureMode) application.renderer.DrawTexture();
             else application.renderer.Draw(angle);
             ++frames;
@@ -1060,7 +1244,8 @@ int Interactive(HINSTANCE instance, int show, const Options& options, Report& re
         report.passed = frames != 0;
         if (!report.passed) throw std::runtime_error("Host closed before any frame was rendered");
         report.checks.push_back(modelMode ?
-            "Displayed decoded static model with named material textures, depth and host preview camera" : textureMode ?
+            (sceneMode ? "Displayed authored multiobject scene with source-relative placement, depth and keyboard orbit/pan/zoom" :
+            "Displayed decoded static model with named material textures, depth and host preview camera") : textureMode ?
             "Displayed decoded game texture on a point-sampled quad over a checkerboard; aspect ratio preserved" :
             "Rendered reconstructed matrix transforms through the native Windows D3D11 host");
         if (IsWindow(window)) DestroyWindow(window);
@@ -1077,12 +1262,13 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
     Report report;
     const std::wstring commandLine = GetCommandLineW();
     const bool headlessRequested = commandLine.find(L"--self-test") != std::wstring::npos ||
-        commandLine.find(L"--texture-self-test") != std::wstring::npos || commandLine.find(L"--model-self-test") != std::wstring::npos;
+        commandLine.find(L"--texture-self-test") != std::wstring::npos || commandLine.find(L"--model-self-test") != std::wstring::npos ||
+        commandLine.find(L"--scene-self-test") != std::wstring::npos;
     try {
         options = ParseOptions();
         const int code = options.selfTest ? SelfTest(options, report) :
             options.textureSelfTest ? TextureSelfTest(options, report) :
-            options.modelSelfTest ? ModelSelfTest(options, report) : Interactive(instance, show, options, report);
+            (options.modelSelfTest || options.sceneSelfTest) ? ModelSelfTest(options, report) : Interactive(instance, show, options, report);
         WriteReport(options.report, report);
         return code;
     } catch (const std::exception& error) {

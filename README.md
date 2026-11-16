@@ -46,9 +46,12 @@ checks and GPU upload/composition validation. All five CTest checks pass.
 Three actual base-level textures now match the unchanged, separately compiled
 Dolphin decoder byte for byte, including transparent RGB. Their DX11 upload and
 point-sampled display checks also pass. Two ran for 120 frames on the RTX 5080.
-The latest milestone adds 36 model checks and actual textured static-model
-rendering. All seven CTest groups pass. Two propeller parts also pass independent
+The model milestone added 36 checks and actual textured static-model rendering.
+Two propeller parts also pass independent
 geometry comparisons and bounded RTX 5080 runs. Game boot remains future work.
+
+The latest scene milestone adds 33 checks and an authored nine-object preview
+with relative placement, one camera and depth buffer. All nine CTest groups pass.
 
 ## Optional local reference data
 
@@ -123,8 +126,15 @@ See [model format](docs/MODEL_FORMAT.md) and [independent model comparison](docs
 
 ## Next milestones
 
-1. Investigate scene/archive object placement and draw multiple actual objects
-   together. Keep assets and proprietary SDKs out of commits.
+For a multiobject preview, run `scripts/create-prop-scene.ps1`, then open
+`HeroesPortHost.exe --scene build/scene-validation/propeller.scene`. The
+`scripts/validate-scene.ps1 -Hardware` check verifies the actual nine-object
+layout. Preview arrows orbit, WASD pans, Q/E zooms, R resets and Space toggles
+rotation. See [scene manifests and evidence](docs/SCENES.md). This is an authored
+layout using original models, not original stage placement.
+
+1. Open the compressed archives and investigate actual stage/object placement.
+   Keep assets and proprietary SDKs out of commits.
 2. Replace platform services at explicit OS, input, timing, file and renderer seams.
 3. Resolve remaining source/ABI/module dependencies before attempting menu boot.
 4. Load and validate one actual scene, then input/gameplay, saving and audio.
