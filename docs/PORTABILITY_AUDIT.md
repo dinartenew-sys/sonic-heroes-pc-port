@@ -64,9 +64,15 @@ three actual samples, and displays them through DX11. The original full native
 texture loader's GX/raster/allocator path is not executed. See TEXTURE_FORMAT.md
 and TEXTURE_REFERENCE.md.
 
-Next investigate model geometry/materials and archives, then map platform
-services and outstanding module dependencies before game boot. Asset
-interchangeability with the PC edition remains **UNKNOWN**.
+The static-model milestone now reads supported standard non-native DFF geometry,
+frames and materials in new host code and displays two actual textured propeller
+parts. Independent source-data comparisons agree; GPU rotation and texture-effect
+checks pass. It does not execute the full original object/plugin loader or cover
+native/skinned character geometry. See MODEL_FORMAT.md and MODEL_REFERENCE.md.
+
+Next investigate scene/archive placement, then map platform services and
+outstanding dependencies before game boot. Asset interchangeability with the
+PC edition remains **UNKNOWN**.
 
 Public references: [upstream project](https://github.com/Jovinull/sonicheroes),
 [upstream FAQ](https://jovinull.github.io/sonicheroes/about/),

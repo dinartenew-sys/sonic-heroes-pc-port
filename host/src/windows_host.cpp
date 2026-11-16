@@ -30,6 +30,8 @@
 
 // The bridge preserves the host's NULL macro around the reconstructed header.
 #include "port/math_bridge.hpp"
+#include "port/model.hpp"
+#include "port/resource_stream.hpp"
 #include "port/texture.hpp"
 
 namespace {
@@ -95,6 +97,11 @@ struct Report {
     unsigned int textureWidth = 0, textureHeight = 0, textureFormat = 0;
     std::size_t comparedPixels = 0, mismatchedPixels = 0, transparentPixels = 0;
     std::string textureName;
+    bool hasModel = false;
+    std::size_t modelVertices = 0, modelTriangles = 0, modelMeshes = 0;
+    std::size_t texturedMaterials = 0, textureEffectPixels = 0, verifiedTextureBytes = 0;
+    unsigned int modelFrames = 0, modelGeometries = 0, modelAtomics = 0;
+    std::vector<std::string> modelTextureNames;
     std::string adapter;
     std::string error;
     std::vector<std::string> checks;
@@ -107,7 +114,8 @@ void WriteReport(const std::filesystem::path& path, const Report& report) {
     MakeParent(path);
     std::ofstream out(path, std::ios::binary);
     if (!out) throw std::runtime_error("Opening JSON report failed");
-    out << "{\n  \"milestone\": " << JsonString(report.hasTexture ?
+    out << "{\n  \"milestone\": " << JsonString(report.hasModel ?
+            "Static GameCube model geometry and textured D3D11 display; no game boot" : report.hasTexture ?
             "GameCube texture decoding and native D3D11 display; no game boot" :
             "Windows matrix and D3D11 bootstrap; no game content") << ",\n"
         << "  \"passed\": " << (report.passed ? "true" : "false") << ",\n"
@@ -125,7 +133,21 @@ void WriteReport(const std::filesystem::path& path, const Report& report) {
         << "  \"compared_pixels\": " << report.comparedPixels << ",\n"
         << "  \"mismatched_pixels\": " << report.mismatchedPixels << ",\n"
         << "  \"transparent_pixels\": " << report.transparentPixels << ",\n"
-        << "  \"error\": " << JsonString(report.error) << ",\n  \"checks\": [";
+        << "  \"model_vertices\": " << report.modelVertices << ",\n"
+        << "  \"model_triangles\": " << report.modelTriangles << ",\n"
+        << "  \"model_meshes\": " << report.modelMeshes << ",\n"
+        << "  \"model_frames\": " << report.modelFrames << ",\n"
+        << "  \"model_geometries\": " << report.modelGeometries << ",\n"
+        << "  \"model_atomics\": " << report.modelAtomics << ",\n"
+        << "  \"textured_materials\": " << report.texturedMaterials << ",\n"
+        << "  \"texture_effect_pixels\": " << report.textureEffectPixels << ",\n"
+        << "  \"verified_texture_bytes\": " << report.verifiedTextureBytes << ",\n"
+        << "  \"model_texture_names\": [";
+    for (std::size_t i = 0; i < report.modelTextureNames.size(); ++i) {
+        if (i) out << ',';
+        out << JsonString(report.modelTextureNames[i]);
+    }
+    out << "],\n  \"error\": " << JsonString(report.error) << ",\n  \"checks\": [";
     for (std::size_t i = 0; i < report.checks.size(); ++i) {
         if (i) out << ',';
         out << "\n    " << JsonString(report.checks[i]);
@@ -138,6 +160,18 @@ struct Pixels {
     unsigned int width = 0, height = 0;
     std::vector<std::uint8_t> rgba;
 };
+struct LoadedModel {
+    port::model::Model geometry;
+    std::vector<port::texture::Image> materialImages;
+    std::vector<std::string> resolvedNames;
+    std::size_t texturedMaterials = 0;
+};
+struct ModelVertex {
+    float clip[4];
+    float uv[2];
+    float color[4];
+};
+static_assert(sizeof(ModelVertex) == 40, "Static model vertex layout");
 void WriteBmp(const std::filesystem::path& path, const Pixels& pixels) {
     if (path.empty()) return;
     const std::uint64_t byteCount = static_cast<std::uint64_t>(pixels.width) * pixels.height * 4;
@@ -285,6 +319,140 @@ public:
         textureWidth_ = image.width; textureHeight_ = image.height;
         CreateTexturePipeline();
     }
+    void SetModel(const LoadedModel& source) {
+        const auto& geometry = source.geometry;
+        if (geometry.vertices.empty() || geometry.indices.empty() || geometry.indices.size() % 3 != 0 ||
+            geometry.meshes.empty() || geometry.materials.empty() || geometry.materials.size() > 4096 ||
+            source.materialImages.size() != geometry.materials.size() ||
+            geometry.vertices.size() > (std::numeric_limits<UINT>::max)() / sizeof(ModelVertex) ||
+            geometry.indices.size() > (std::numeric_limits<UINT>::max)() / sizeof(std::uint32_t))
+            throw std::runtime_error("Model exceeds the static renderer's bounds");
+        for (auto index : geometry.indices)
+            if (index >= geometry.vertices.size()) throw std::runtime_error("Model index exceeds vertex count");
+        for (const auto& mesh : geometry.meshes) {
+            if (mesh.material_index >= geometry.materials.size() || mesh.index_count % 3 != 0 ||
+                mesh.first_index > geometry.indices.size() || mesh.index_count > geometry.indices.size() - mesh.first_index)
+                throw std::runtime_error("Model mesh range or material is invalid");
+        }
+        modelGeometry_ = geometry;
+        modelPositions_.resize(geometry.vertices.size());
+        double center[3] = {}, radiusSquared = 0;
+        for (std::size_t axis = 0; axis < 3; ++axis)
+            center[axis] = (static_cast<double>(geometry.bounds_min[axis]) + geometry.bounds_max[axis]) * .5;
+        for (const auto& vertex : geometry.vertices) {
+            double squared = 0;
+            for (std::size_t axis = 0; axis < 3; ++axis) {
+                const double delta = static_cast<double>(vertex.position[axis]) - center[axis];
+                squared += delta * delta;
+            }
+            radiusSquared = (std::max)(radiusSquared, squared);
+        }
+        const double radius = std::sqrt(radiusSquared);
+        if (!std::isfinite(radius) || radius <= 1e-12) throw std::runtime_error("Model has empty or invalid bounds");
+        for (std::size_t index = 0; index < geometry.vertices.size(); ++index) {
+            const auto& p = geometry.vertices[index].position;
+            modelPositions_[index] = {
+                static_cast<float>((static_cast<double>(p[0]) - center[0]) / radius),
+                static_cast<float>((static_cast<double>(p[1]) - center[1]) / radius),
+                static_cast<float>((static_cast<double>(p[2]) - center[2]) / radius)};
+        }
+        D3D11_BUFFER_DESC vertices = {};
+        vertices.ByteWidth = static_cast<UINT>(geometry.vertices.size() * sizeof(ModelVertex));
+        vertices.Usage = D3D11_USAGE_DYNAMIC; vertices.BindFlags = D3D11_BIND_VERTEX_BUFFER;
+        vertices.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
+        Check(device_->CreateBuffer(&vertices, nullptr, modelVertexBuffer_.ReleaseAndGetAddressOf()), "Create model vertices");
+        D3D11_BUFFER_DESC indices = {};
+        indices.ByteWidth = static_cast<UINT>(geometry.indices.size() * sizeof(std::uint32_t));
+        indices.Usage = D3D11_USAGE_IMMUTABLE; indices.BindFlags = D3D11_BIND_INDEX_BUFFER;
+        D3D11_SUBRESOURCE_DATA indexData = {}; indexData.pSysMem = geometry.indices.data();
+        Check(device_->CreateBuffer(&indices, &indexData, modelIndexBuffer_.ReleaseAndGetAddressOf()), "Create model indices");
+        CreateModelPipeline();
+        modelMaterials_.clear(); modelMaterials_.resize(geometry.materials.size());
+        modelVerifiedTextureBytes_ = 0;
+        for (std::size_t index = 0; index < modelMaterials_.size(); ++index) {
+            const auto& image = source.materialImages[index];
+            auto& material = modelMaterials_[index];
+            UploadModelImage(image, material.texture, material.view);
+            if (ReadTexture(material.texture.Get(), image.width, image.height).rgba != image.rgba)
+                throw std::runtime_error("Uploaded model texture differs from decoded RGBA");
+            modelVerifiedTextureBytes_ += image.rgba.size();
+            D3D11_SAMPLER_DESC sampler = {};
+            const auto flags = geometry.materials[index].filter_addressing;
+            sampler.Filter = (flags & 0xffu) == 1 ? D3D11_FILTER_MIN_MAG_MIP_POINT : D3D11_FILTER_MIN_MAG_MIP_LINEAR;
+            const auto addressing = [](unsigned int mode) {
+                switch (mode) {
+                case 0: case 1: return D3D11_TEXTURE_ADDRESS_WRAP;
+                case 2: return D3D11_TEXTURE_ADDRESS_MIRROR;
+                case 3: return D3D11_TEXTURE_ADDRESS_CLAMP;
+                case 4: return D3D11_TEXTURE_ADDRESS_BORDER;
+                default: throw std::runtime_error("Unsupported model sampler addressing");
+                }
+            };
+            sampler.AddressU = addressing((flags >> 8) & 15);
+            sampler.AddressV = addressing((flags >> 12) & 15);
+            sampler.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;
+            sampler.ComparisonFunc = D3D11_COMPARISON_NEVER; sampler.MaxLOD = 0;
+            Check(device_->CreateSamplerState(&sampler, &material.sampler), "Create model material sampler");
+        }
+        port::texture::Image white;
+        white.width = white.height = 1; white.rgba = {255,255,255,255};
+        UploadModelImage(white, modelWhiteTexture_, modelWhiteView_);
+    }
+    std::size_t VerifiedModelTextureBytes() const noexcept { return modelVerifiedTextureBytes_; }
+    void DrawModel(std::int32_t angle, bool forceWhite = false) {
+        if (modelGeometry_.vertices.empty() || !modelVertexBuffer_) throw std::runtime_error("No static model is loaded");
+        RwMatrixTag transform = {};
+        UnitMatrix(&transform); RotateY(&transform, angle); RotateX(&transform, -4500);
+        std::vector<RwV3d> transformed(modelPositions_.size());
+        CalcPoints(&transform, modelPositions_.data(), transformed.data(), static_cast<u32>(transformed.size()));
+        std::vector<ModelVertex> vertices(transformed.size());
+        const float aspect = static_cast<float>(width_) / static_cast<float>(height_);
+        constexpr float nearPlane = .1f, farPlane = 10.0f;
+        for (std::size_t index = 0; index < transformed.size(); ++index) {
+            const auto& p = transformed[index];
+            const float z = p.z + 3.2f;
+            if (!std::isfinite(p.x) || !std::isfinite(p.y) || !std::isfinite(z) || z <= nearPlane)
+                throw std::runtime_error("Model camera produced invalid clip coordinates");
+            auto& vertex = vertices[index];
+            vertex.clip[0] = p.x * 2.15f / aspect; vertex.clip[1] = p.y * 2.15f;
+            vertex.clip[2] = farPlane / (farPlane - nearPlane) * z - farPlane * nearPlane / (farPlane - nearPlane);
+            vertex.clip[3] = z;
+            std::copy(modelGeometry_.vertices[index].uv.begin(), modelGeometry_.vertices[index].uv.end(), vertex.uv);
+            std::copy(modelGeometry_.vertices[index].color.begin(), modelGeometry_.vertices[index].color.end(), vertex.color);
+        }
+        D3D11_MAPPED_SUBRESOURCE mapped = {};
+        Check(context_->Map(modelVertexBuffer_.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped), "Map model vertices");
+        std::memcpy(mapped.pData, vertices.data(), vertices.size() * sizeof(ModelVertex));
+        context_->Unmap(modelVertexBuffer_.Get(), 0);
+        const auto target = colorTarget_.Get();
+        context_->OMSetRenderTargets(1, &target, depthTarget_.Get());
+        context_->ClearRenderTargetView(target, kBackground);
+        context_->ClearDepthStencilView(depthTarget_.Get(), D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL, 1, 0);
+        D3D11_VIEWPORT viewport = {0,0,static_cast<float>(width_),static_cast<float>(height_),0,1};
+        context_->RSSetViewports(1, &viewport); context_->RSSetState(rasterState_.Get());
+        context_->OMSetDepthStencilState(depthState_.Get(), 0);
+        context_->OMSetBlendState(modelBlendState_.Get(), nullptr, 0xffffffffu);
+        context_->IASetInputLayout(modelInputLayout_.Get());
+        context_->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+        const UINT stride = sizeof(ModelVertex), offset = 0;
+        const auto buffer = modelVertexBuffer_.Get();
+        context_->IASetVertexBuffers(0,1,&buffer,&stride,&offset);
+        context_->IASetIndexBuffer(modelIndexBuffer_.Get(), DXGI_FORMAT_R32_UINT, 0);
+        context_->VSSetShader(modelVertexShader_.Get(),nullptr,0);
+        context_->PSSetShader(modelPixelShader_.Get(),nullptr,0);
+        const auto constants = modelTintBuffer_.Get(); context_->PSSetConstantBuffers(0,1,&constants);
+        for (const auto& mesh : modelGeometry_.meshes) {
+            const auto& source = modelGeometry_.materials[mesh.material_index];
+            const auto& material = modelMaterials_[mesh.material_index];
+            float tint[4];
+            for (std::size_t channel = 0; channel < 4; ++channel) tint[channel] = source.color[channel] / 255.0f;
+            context_->UpdateSubresource(modelTintBuffer_.Get(), 0, nullptr, tint, 0, 0);
+            const auto view = forceWhite ? modelWhiteView_.Get() : material.view.Get();
+            const auto sampler = material.sampler.Get();
+            context_->PSSetShaderResources(0,1,&view); context_->PSSetSamplers(0,1,&sampler);
+            context_->DrawIndexed(mesh.index_count, mesh.first_index, 0);
+        }
+    }
     void DrawTexture() {
         if (!assetView_) throw std::runtime_error("No decoded texture is loaded");
         const auto color = colorTarget_.Get();
@@ -357,6 +525,64 @@ public:
         return report;
     }
 private:
+    struct ModelMaterialResource {
+        ComPtr<ID3D11Texture2D> texture;
+        ComPtr<ID3D11ShaderResourceView> view;
+        ComPtr<ID3D11SamplerState> sampler;
+    };
+    void UploadModelImage(const port::texture::Image& image, ComPtr<ID3D11Texture2D>& texture,
+                          ComPtr<ID3D11ShaderResourceView>& view) {
+        if (!image.width || !image.height || image.width > 1024 || image.height > 1024 ||
+            static_cast<std::uint64_t>(image.width) * image.height * 4 != image.rgba.size())
+            throw std::runtime_error("Invalid decoded model texture");
+        D3D11_TEXTURE2D_DESC desc = {};
+        desc.Width = image.width; desc.Height = image.height; desc.MipLevels = desc.ArraySize = 1;
+        desc.Format = DXGI_FORMAT_R8G8B8A8_UNORM; desc.SampleDesc.Count = 1;
+        desc.Usage = D3D11_USAGE_IMMUTABLE; desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+        D3D11_SUBRESOURCE_DATA data = {}; data.pSysMem = image.rgba.data(); data.SysMemPitch = image.width * 4;
+        Check(device_->CreateTexture2D(&desc, &data, texture.ReleaseAndGetAddressOf()), "Upload model material texture");
+        Check(device_->CreateShaderResourceView(texture.Get(), nullptr, view.ReleaseAndGetAddressOf()), "Create model material view");
+    }
+    void CreateModelPipeline() {
+        const char shader[] =
+            "struct V { float4 position:POSITION; float2 uv:TEXCOORD; float4 color:COLOR; };"
+            "struct P { float4 position:SV_POSITION; float2 uv:TEXCOORD; float4 color:COLOR; };"
+            "P VSMain(V v) { P p; p.position=v.position; p.uv=v.uv; p.color=v.color; return p; }"
+            "Texture2D image:register(t0); SamplerState imageSampler:register(s0);"
+            "cbuffer Material:register(b0) { float4 tint; };"
+            "float4 PSMain(P p):SV_TARGET { float4 c=image.Sample(imageSampler,p.uv)*p.color*tint;"
+            " clip(c.a-(1.0/255.0)); return c; }";
+        const auto compile = [&](const char* entry, const char* target) {
+            ComPtr<ID3DBlob> code, errors;
+            const HRESULT result = D3DCompile(shader, sizeof(shader)-1, "port_static_model", nullptr, nullptr,
+                entry, target, D3DCOMPILE_ENABLE_STRICTNESS | D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &code, &errors);
+            if (FAILED(result)) {
+                const std::string detail = errors ? std::string(static_cast<const char*>(errors->GetBufferPointer()), errors->GetBufferSize()) : "";
+                throw std::runtime_error(std::string("Compile model shader: ") + detail + HResultText(result));
+            }
+            return code;
+        };
+        const auto vertex = compile("VSMain", "vs_4_0"), pixel = compile("PSMain", "ps_4_0");
+        Check(device_->CreateVertexShader(vertex->GetBufferPointer(), vertex->GetBufferSize(), nullptr, modelVertexShader_.ReleaseAndGetAddressOf()), "Create model vertex shader");
+        Check(device_->CreatePixelShader(pixel->GetBufferPointer(), pixel->GetBufferSize(), nullptr, modelPixelShader_.ReleaseAndGetAddressOf()), "Create model pixel shader");
+        const D3D11_INPUT_ELEMENT_DESC elements[] = {
+            {"POSITION",0,DXGI_FORMAT_R32G32B32A32_FLOAT,0,0,D3D11_INPUT_PER_VERTEX_DATA,0},
+            {"TEXCOORD",0,DXGI_FORMAT_R32G32_FLOAT,0,16,D3D11_INPUT_PER_VERTEX_DATA,0},
+            {"COLOR",0,DXGI_FORMAT_R32G32B32A32_FLOAT,0,24,D3D11_INPUT_PER_VERTEX_DATA,0}
+        };
+        Check(device_->CreateInputLayout(elements, static_cast<UINT>(std::size(elements)), vertex->GetBufferPointer(),
+            vertex->GetBufferSize(), modelInputLayout_.ReleaseAndGetAddressOf()), "Create model vertex layout");
+        D3D11_BUFFER_DESC constants = {}; constants.ByteWidth = 16; constants.Usage = D3D11_USAGE_DEFAULT;
+        constants.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+        Check(device_->CreateBuffer(&constants, nullptr, modelTintBuffer_.ReleaseAndGetAddressOf()), "Create model tint buffer");
+        D3D11_BLEND_DESC blend = {};
+        auto& target = blend.RenderTarget[0];
+        target.BlendEnable = TRUE; target.SrcBlend = D3D11_BLEND_SRC_ALPHA; target.DestBlend = D3D11_BLEND_INV_SRC_ALPHA;
+        target.BlendOp = D3D11_BLEND_OP_ADD; target.SrcBlendAlpha = D3D11_BLEND_ONE;
+        target.DestBlendAlpha = D3D11_BLEND_INV_SRC_ALPHA; target.BlendOpAlpha = D3D11_BLEND_OP_ADD;
+        target.RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_ALL;
+        Check(device_->CreateBlendState(&blend, modelBlendState_.ReleaseAndGetAddressOf()), "Create model alpha blend state");
+    }
     void CreateTexturePipeline() {
         const char shader[] =
             "struct P { float4 position:SV_POSITION; float2 uv:TEXCOORD; };"
@@ -453,6 +679,17 @@ private:
     ComPtr<ID3D11RasterizerState> rasterState_;
     ComPtr<ID3D11DepthStencilState> depthState_;
     ComPtr<ID3D11DepthStencilState> textureDepthState_;
+    ComPtr<ID3D11VertexShader> modelVertexShader_;
+    ComPtr<ID3D11PixelShader> modelPixelShader_;
+    ComPtr<ID3D11InputLayout> modelInputLayout_;
+    ComPtr<ID3D11Buffer> modelVertexBuffer_, modelIndexBuffer_, modelTintBuffer_;
+    ComPtr<ID3D11BlendState> modelBlendState_;
+    ComPtr<ID3D11Texture2D> modelWhiteTexture_;
+    ComPtr<ID3D11ShaderResourceView> modelWhiteView_;
+    port::model::Model modelGeometry_;
+    std::vector<RwV3d> modelPositions_;
+    std::vector<ModelMaterialResource> modelMaterials_;
+    std::size_t modelVerifiedTextureBytes_ = 0;
     D3D_FEATURE_LEVEL featureLevel_ = D3D_FEATURE_LEVEL_10_0;
     unsigned int width_ = 0, height_ = 0;
     unsigned int textureWidth_ = 0, textureHeight_ = 0;
@@ -461,10 +698,10 @@ private:
 };
 
 struct Options {
-    bool selfTest = false, textureSelfTest = false, warp = false;
+    bool selfTest = false, textureSelfTest = false, modelSelfTest = false, warp = false;
     unsigned int frameLimit = 0;
     std::size_t textureIndex = 0;
-    std::filesystem::path report, capture, texture;
+    std::filesystem::path report, capture, texture, model, modelTextures;
 };
 Options ParseOptions() {
     int count = 0;
@@ -479,13 +716,16 @@ Options ParseOptions() {
         const auto& arg = args[i];
         if (arg == L"--self-test") options.selfTest = true;
         else if (arg == L"--texture-self-test") options.textureSelfTest = true;
+        else if (arg == L"--model-self-test") options.modelSelfTest = true;
         else if (arg == L"--warp") options.warp = true;
         else if (arg == L"--report" || arg == L"--capture" || arg == L"--frames" ||
-                 arg == L"--texture" || arg == L"--texture-index") {
+                 arg == L"--texture" || arg == L"--texture-index" || arg == L"--model" || arg == L"--model-textures") {
             if (++i == args.size()) throw std::runtime_error("An option value is missing");
             if (arg == L"--report") options.report = args[i];
             else if (arg == L"--capture") options.capture = args[i];
             else if (arg == L"--texture") options.texture = args[i];
+            else if (arg == L"--model") options.model = args[i];
+            else if (arg == L"--model-textures") options.modelTextures = args[i];
             else {
                 std::size_t used = 0;
                 const unsigned long value = std::stoul(args[i], &used);
@@ -500,23 +740,28 @@ Options ParseOptions() {
             }
         } else throw std::runtime_error("Unknown option");
     }
-    if (options.selfTest && (options.textureSelfTest || !options.texture.empty()))
-        throw std::runtime_error("Choose the cube self-test or a texture mode");
+    if ((options.selfTest && (options.textureSelfTest || options.modelSelfTest || !options.texture.empty() || !options.model.empty())) ||
+        (options.textureSelfTest && (options.modelSelfTest || !options.model.empty())) ||
+        (!options.texture.empty() && !options.model.empty()))
+        throw std::runtime_error("Choose one cube, texture or model mode");
     if (options.textureSelfTest && options.texture.empty())
         throw std::runtime_error("Texture self-test requires --texture <TXD>");
     if (options.textureIndex != 0 && options.texture.empty())
         throw std::runtime_error("Texture index requires --texture <TXD>");
+    if (options.modelSelfTest && options.model.empty()) throw std::runtime_error("Model self-test requires --model <DFF>");
+    if (!options.modelTextures.empty() && options.model.empty()) throw std::runtime_error("Model textures require --model <DFF>");
     if (!options.report.empty() && options.report.extension() != L".json")
         throw std::runtime_error("Report must use a .json extension");
     if (!options.capture.empty() && options.capture.extension() != L".bmp")
         throw std::runtime_error("Capture must use a .bmp extension");
-    if (!options.texture.empty()) {
+    for (const auto& input : {options.texture, options.model, options.modelTextures}) {
+        if (input.empty()) continue;
         for (const auto& output : {options.report, options.capture}) {
             if (output.empty()) continue;
-            if (std::filesystem::weakly_canonical(options.texture) == std::filesystem::weakly_canonical(output) ||
-                (std::filesystem::exists(output) && std::filesystem::exists(options.texture) &&
-                 std::filesystem::equivalent(options.texture, output)))
-                throw std::runtime_error("Texture output must not overwrite its input");
+            if (std::filesystem::weakly_canonical(input) == std::filesystem::weakly_canonical(output) ||
+                (std::filesystem::exists(output) && std::filesystem::exists(input) &&
+                 std::filesystem::equivalent(input, output)))
+                throw std::runtime_error("Output must not overwrite a supplied resource");
         }
     }
     return options;
@@ -537,6 +782,108 @@ void DescribeTexture(Report& report, const LoadedTexture& texture) {
     report.hasTexture = true; report.textureName = texture.name;
     report.textureFormat = texture.format;
     report.textureWidth = texture.pixels.width; report.textureHeight = texture.pixels.height;
+}
+
+LoadedModel LoadModel(const Options& options) {
+    auto decoded = port::model::DecodeDffFile(options.model);
+    if (!decoded.ok) throw std::runtime_error("Decode static model: " + decoded.error);
+    if (decoded.model.materials.size() > 4096) throw std::runtime_error("Model exceeds preview material budget");
+    LoadedModel result;
+    result.geometry = std::move(decoded.model);
+    std::vector<port::texture::Image> images;
+    const bool needsTextures = std::any_of(result.geometry.materials.begin(), result.geometry.materials.end(),
+        [](const port::model::Material& material) { return !material.texture_name.empty(); });
+    if (needsTextures) {
+        if (options.modelTextures.empty()) throw std::runtime_error("Named model materials require an explicit --model-textures <TXD>");
+        std::error_code error;
+        const auto fileSize = std::filesystem::file_size(options.modelTextures, error);
+        if (error || fileSize < 28 || fileSize > 256u * 1024u * 1024u)
+            throw std::runtime_error("Model texture dictionary is absent or outside the byte budget");
+        std::ifstream file(options.modelTextures, std::ios::binary);
+        std::vector<std::uint8_t> bytes(static_cast<std::size_t>(fileSize));
+        if (!file.read(reinterpret_cast<char*>(bytes.data()), static_cast<std::streamsize>(bytes.size())) ||
+            file.peek() != std::char_traits<char>::eof()) throw std::runtime_error("Model texture dictionary changed or could not be read");
+        const auto top = port::resource::InspectMemory(bytes.data(), bytes.size());
+        if (!top.ok || top.chunks.size() != 1 || top.chunks[0].type != 22)
+            throw std::runtime_error("Expected one model texture dictionary");
+        const auto contents = port::resource::InspectMemory(bytes.data() + 12, bytes.size() - 12);
+        if (!contents.ok || contents.chunks.empty() || contents.chunks[0].type != 1 || contents.chunks[0].payload_size != 4)
+            throw std::runtime_error("Model texture dictionary has an unsupported count header");
+        const std::size_t count = bytes[24] | (static_cast<std::size_t>(bytes[25]) << 8);
+        if (count == 0 || count > 4096) throw std::runtime_error("Model texture dictionary exceeds count budget");
+        std::size_t cachedBytes = 0;
+        for (std::size_t index = 0; index < count; ++index) {
+            auto texture = port::texture::DecodeTxdMemory(bytes.data(), bytes.size(), index);
+            if (!texture.ok) continue;
+            const bool needed = std::any_of(result.geometry.materials.begin(), result.geometry.materials.end(),
+                [&texture](const port::model::Material& material) { return material.texture_name == texture.image.name; });
+            if (!needed) continue;
+            const bool duplicate = std::any_of(images.begin(), images.end(),
+                [&texture](const port::texture::Image& image) { return image.name == texture.image.name; });
+            if (duplicate) throw std::runtime_error("Model texture dictionary has an ambiguous referenced name");
+            if (texture.image.rgba.size() > 128u * 1024u * 1024u - cachedBytes)
+                throw std::runtime_error("Referenced model textures exceed preview memory budget");
+            cachedBytes += texture.image.rgba.size(); images.push_back(std::move(texture.image));
+        }
+    }
+    std::size_t assignedBytes = 0;
+    for (const auto& material : result.geometry.materials) {
+        port::texture::Image image;
+        if (material.texture_name.empty()) {
+            image.width = image.height = 1; image.rgba = {255,255,255,255};
+        } else {
+            const auto found = std::find_if(images.begin(), images.end(), [&material](const port::texture::Image& candidate) {
+                return candidate.name == material.texture_name;
+            });
+            if (found == images.end()) throw std::runtime_error("Required model texture is missing or unsupported: " + material.texture_name);
+            image = *found; ++result.texturedMaterials;
+            if (std::find(result.resolvedNames.begin(), result.resolvedNames.end(), material.texture_name) == result.resolvedNames.end())
+                result.resolvedNames.push_back(material.texture_name);
+        }
+        if (image.rgba.size() > 128u * 1024u * 1024u - assignedBytes)
+            throw std::runtime_error("Assigned model textures exceed preview memory budget");
+        assignedBytes += image.rgba.size(); result.materialImages.push_back(std::move(image));
+    }
+    return result;
+}
+void DescribeModel(Report& report, const LoadedModel& model, const Renderer& renderer) {
+    report.hasModel = true;
+    report.modelVertices = model.geometry.vertices.size(); report.modelTriangles = model.geometry.indices.size() / 3;
+    report.modelMeshes = model.geometry.meshes.size(); report.modelFrames = model.geometry.frame_count;
+    report.modelGeometries = model.geometry.geometry_count; report.modelAtomics = model.geometry.atomic_count;
+    report.texturedMaterials = model.texturedMaterials; report.modelTextureNames = model.resolvedNames;
+    report.verifiedTextureBytes = renderer.VerifiedModelTextureBytes();
+}
+
+int ModelSelfTest(const Options& options, Report& report) {
+    const LoadedModel model = LoadModel(options);
+    if (model.texturedMaterials == 0) throw std::runtime_error("Textured model test needs at least one named texture");
+    Renderer renderer; renderer.Initialize(nullptr, 320, 320, true);
+    renderer.SetModel(model); port::math::Initialize();
+    report = renderer.Information(); DescribeModel(report, model, renderer);
+    renderer.DrawModel(3500); const Pixels first = renderer.Readback();
+    renderer.DrawModel(13500); const Pixels second = renderer.Readback();
+    renderer.DrawModel(3500, true); const Pixels white = renderer.Readback();
+    report.frames = 3;
+    for (std::size_t offset = 0; offset < first.rgba.size(); offset += 4) {
+        bool colored = false, changed = false, textureEffect = false;
+        for (std::size_t channel = 0; channel < 3; ++channel) {
+            const int background = static_cast<int>(kBackground[channel] * 255.0f + .5f);
+            colored |= std::abs(static_cast<int>(first.rgba[offset + channel]) - background) > 3;
+            changed |= std::abs(static_cast<int>(first.rgba[offset + channel]) - static_cast<int>(second.rgba[offset + channel])) > 3;
+            textureEffect |= std::abs(static_cast<int>(first.rgba[offset + channel]) - static_cast<int>(white.rgba[offset + channel])) > 3;
+        }
+        report.coloredPixels += colored ? 1u : 0u; report.changedPixels += changed ? 1u : 0u;
+        report.textureEffectPixels += textureEffect ? 1u : 0u;
+    }
+    if (report.coloredPixels < 64 || report.changedPixels < 16 || report.textureEffectPixels < 16)
+        throw std::runtime_error("Model readback did not establish visible rotated and texture-dependent geometry");
+    report.checks.push_back("Decoded static model vertices, triangle ranges, baked frame transforms and named material bindings");
+    report.checks.push_back("Read back every uploaded model texture RGBA byte and matched decoded source");
+    report.checks.push_back("Rendered depth-tested perspective model at two orientations and observed changed pixels");
+    report.checks.push_back("Compared the same geometry with real textures versus white bindings to prove texture contribution");
+    report.checks.push_back("Host preview camera/materials only; game lighting, animation, sorting and framebuffer parity are not established");
+    WriteBmp(options.capture, first); report.passed = true; return 0;
 }
 
 int TextureSelfTest(const Options& options, Report& report) {
@@ -654,8 +1001,11 @@ LRESULT CALLBACK WindowProcedure(HWND window, UINT message, WPARAM wParam, LPARA
 
 int Interactive(HINSTANCE instance, int show, const Options& options, Report& report) {
     LoadedTexture texture;
+    LoadedModel model;
     const bool textureMode = !options.texture.empty();
+    const bool modelMode = !options.model.empty();
     if (textureMode) texture = LoadTexture(options);
+    if (modelMode) model = LoadModel(options);
     const wchar_t* className = L"HeroesPCPortBootstrap";
     WNDCLASSEXW windowClass = {};
     windowClass.cbSize = sizeof(windowClass); windowClass.hInstance = instance;
@@ -667,7 +1017,7 @@ int Interactive(HINSTANCE instance, int show, const Options& options, Report& re
     Application application;
     RECT bounds = {0,0,960,640};
     if (!AdjustWindowRectEx(&bounds, WS_OVERLAPPEDWINDOW, FALSE, 0)) throw std::runtime_error("Sizing host window failed");
-    HWND window = CreateWindowExW(0, className, textureMode ?
+    HWND window = CreateWindowExW(0, className, modelMode ? L"Heroes PC Port - static model preview" : textureMode ?
         L"Heroes PC Port - texture preview" : L"Heroes PC Port - early Windows graphics test",
         WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, bounds.right-bounds.left, bounds.bottom-bounds.top,
         nullptr, nullptr, instance, &application);
@@ -677,6 +1027,7 @@ int Interactive(HINSTANCE instance, int show, const Options& options, Report& re
         if (!GetClientRect(window, &client)) throw std::runtime_error("Reading host window size failed");
         application.renderer.Initialize(window, static_cast<unsigned int>(client.right), static_cast<unsigned int>(client.bottom), options.warp);
         if (textureMode) application.renderer.SetTexture(texture.pixels);
+        if (modelMode) application.renderer.SetModel(model);
         port::math::Initialize();
         ShowWindow(window, show);
         const auto start = std::chrono::steady_clock::now();
@@ -692,7 +1043,8 @@ int Interactive(HINSTANCE instance, int show, const Options& options, Report& re
             if (application.minimized) { WaitMessage(); continue; }
             const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now()-start).count();
             const auto angle = static_cast<std::int32_t>(std::fmod(seconds*9000.0,65536.0));
-            if (textureMode) application.renderer.DrawTexture();
+            if (modelMode) application.renderer.DrawModel(angle + 3500);
+            else if (textureMode) application.renderer.DrawTexture();
             else application.renderer.Draw(angle);
             ++frames;
             // Capture before Present because discard-swap-chain contents after
@@ -704,9 +1056,11 @@ int Interactive(HINSTANCE instance, int show, const Options& options, Report& re
         if (!application.failure.empty()) throw std::runtime_error(application.failure);
         report = application.renderer.Information(); report.frames = frames;
         if (textureMode) DescribeTexture(report, texture);
+        if (modelMode) DescribeModel(report, model, application.renderer);
         report.passed = frames != 0;
         if (!report.passed) throw std::runtime_error("Host closed before any frame was rendered");
-        report.checks.push_back(textureMode ?
+        report.checks.push_back(modelMode ?
+            "Displayed decoded static model with named material textures, depth and host preview camera" : textureMode ?
             "Displayed decoded game texture on a point-sampled quad over a checkerboard; aspect ratio preserved" :
             "Rendered reconstructed matrix transforms through the native Windows D3D11 host");
         if (IsWindow(window)) DestroyWindow(window);
@@ -723,11 +1077,12 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
     Report report;
     const std::wstring commandLine = GetCommandLineW();
     const bool headlessRequested = commandLine.find(L"--self-test") != std::wstring::npos ||
-        commandLine.find(L"--texture-self-test") != std::wstring::npos;
+        commandLine.find(L"--texture-self-test") != std::wstring::npos || commandLine.find(L"--model-self-test") != std::wstring::npos;
     try {
         options = ParseOptions();
         const int code = options.selfTest ? SelfTest(options, report) :
-            options.textureSelfTest ? TextureSelfTest(options, report) : Interactive(instance, show, options, report);
+            options.textureSelfTest ? TextureSelfTest(options, report) :
+            options.modelSelfTest ? ModelSelfTest(options, report) : Interactive(instance, show, options, report);
         WriteReport(options.report, report);
         return code;
     } catch (const std::exception& error) {

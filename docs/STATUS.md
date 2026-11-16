@@ -1,4 +1,57 @@
-# Current milestone 0.3: actual texture conversion and DX11 display
+# Current milestone 0.4: textured static game models
+
+Recorded 16 November 2026. The Windows host now renders actual standard DFF
+static models with their referenced GameCube textures. It still does not boot
+the game or load a stage.
+
+- New bounded host code reads clumps, frame hierarchies, one-morph non-native
+  geometry, UV/prelight arrays, packed triangles, material reuse and atomics.
+  Frame-world transforms are applied before rendering. The already pinned
+  reconstructed chunk-reader units execute at structural boundaries; a full
+  original RenderWare loader is not executed or represented as complete.
+- The DX11 path draws indexed geometry with perspective/depth, material and
+  vertex color, named texture bindings and base-level sampler addressing.
+  Every uploaded material texture is read back and compared with decoded RGBA.
+- Win32 Release /W4 /WX build and all seven CTest tests pass: 54 maths checks,
+  25 resource checks, 31 texture checks, 36 model checks and three GPU tests.
+  Authored DFF/TXD fixtures keep the default build independent of game assets.
+
+## Actual model results
+
+An independently authored Python parser checks the source data using conventions
+corroborated by pinned public librw source. It compares counts, bounds, every
+flattened position/UV/prelight color, material metadata and oriented triangle
+corners. This is independent code, not execution of another engine loader.
+
+| Actual model | Geometry/materials | Independent data result | DX11 WARP result | Hardware window |
+| --- | --- | --- | --- | --- |
+| `obj09_PropellerLeafBase.dff` | 54 vertices, 48 triangles, 1 material | 0 discrepancies | 10,027 visible, 11,033 rotation-changed and 10,027 texture-effect pixels | RTX 5080, 120 frames |
+| `obj09_PropellerLeafTop.dff` | 177 vertices, 210 triangles, 2 materials | 0 discrepancies | 7,023 visible, 7,993 rotation-changed and 7,023 texture-effect pixels | RTX 5080, 120 frames |
+| `rain_ita.dff` | 25 vertices, 32 triangles, 4 translated frames | 0 discrepancies | Not run | Not run |
+
+Base resolves `d_propa6`; Top resolves `d_propc1` and `d_propb6` from
+`textures/stg09.txd`. The GPU checks verified 16,384 and 81,920 uploaded texture
+bytes respectively. The draw test compares two orientations and the same model
+with real textures versus forced-white bindings, so a cleared target or untextured
+draw cannot pass. Both hardware captures were visually inspected. The additional
+rain model data check exercises a nonidentity frame hierarchy.
+
+Original assets, full model dumps, raw reports and captures remain local under
+ignored `orig/` and `build/model-validation/`. The upstream reference checkout
+and co-op workspace were not edited. Repository progress contains source and durable
+findings, not assets or raw model dumps.
+
+This is a static unlit model preview. Native GX geometry, skinning, animation,
+multiple UV sets/morph targets and clump cameras/lights are unsupported. Original
+material plugins, scene lighting, alpha sorting, collision and gameplay are not
+implemented. The original GameCube source build and console framebuffer parity
+remain unverified.
+
+Next: investigate scene/archive object placement and load several actual objects
+into one scene, then address the remaining platform/gameplay dependencies.
+See `MODEL_FORMAT.md`, `MODEL_REFERENCE.md` and `WINDOWS_HOST.md`.
+
+# Earlier milestone 0.3: actual texture conversion and DX11 display
 
 Recorded 16 November 2026. The port now displays selected textures from the
 verified GameCube reference. It still does not boot menus or run a stage.

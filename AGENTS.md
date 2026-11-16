@@ -13,6 +13,8 @@ are separate workspaces; changes here must not alter them.
   were verified. This does not establish a source rebuild or console runtime parity.
 - Keep build outputs, local reports, game assets, executables, extracted code,
   proprietary SDKs and credentials outside commits. Use ignored local paths.
+- Decoded pixels, full model dumps and render captures contain original asset
+  data. Keep these local even when their extension is JSON or PNG.
 - Pin upstream commit and source hashes. Preserve attribution and licenses.
 - Test real host execution and rendering; distinguish synthetic expectations,
   source observations and retail parity, which is currently unverified.

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(HeroesPCPortBootstrap VERSION 0.3.0 LANGUAGES CXX)
+project(HeroesPCPortBootstrap VERSION 0.4.0 LANGUAGES CXX)
 
 if(NOT WIN32 OR NOT MSVC)
   message(FATAL_ERROR "This first host target requires Windows with MSVC.")
@@ -66,9 +66,18 @@ target_link_libraries(texture_tests PRIVATE heroes_textures)
 add_executable(HeroesTextureDecode host/src/texture_decode_main.cpp)
 target_link_libraries(HeroesTextureDecode PRIVATE heroes_textures)
 
+add_library(heroes_models STATIC host/src/model.cpp)
+target_include_directories(heroes_models PUBLIC host/include)
+target_link_libraries(heroes_models PUBLIC heroes_resources)
+target_compile_features(heroes_models PUBLIC cxx_std_17)
+add_executable(model_tests tests/model_tests.cpp)
+target_link_libraries(model_tests PRIVATE heroes_models)
+add_executable(HeroesModelInspect host/src/model_inspect_main.cpp)
+target_link_libraries(HeroesModelInspect PRIVATE heroes_models)
+
 add_executable(HeroesPortHost WIN32 host/src/windows_host.cpp)
-target_link_libraries(HeroesPortHost PRIVATE heroes_math heroes_textures d3d11 dxgi d3dcompiler user32 gdi32 shell32)
-foreach(PORT_TARGET heroes_math matrix_host_tests HeroesPortHost heroes_resources resource_stream_tests HeroesResourceInspect heroes_textures texture_tests HeroesTextureDecode)
+target_link_libraries(HeroesPortHost PRIVATE heroes_math heroes_textures heroes_models d3d11 dxgi d3dcompiler user32 gdi32 shell32)
+foreach(PORT_TARGET heroes_math matrix_host_tests HeroesPortHost heroes_resources resource_stream_tests HeroesResourceInspect heroes_textures texture_tests HeroesTextureDecode heroes_models model_tests HeroesModelInspect)
   target_compile_options(${PORT_TARGET} PRIVATE /W4 /WX /permissive- /fp:precise /utf-8)
   target_compile_definitions(${PORT_TARGET} PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
 endforeach()
@@ -78,6 +87,8 @@ add_test(NAME matrix_host_execution COMMAND matrix_host_tests)
 add_test(NAME resource_stream_execution COMMAND resource_stream_tests)
 add_test(NAME texture_decode_execution COMMAND texture_tests --write-fixture "${CMAKE_BINARY_DIR}/synthetic-texture.txd")
 set_tests_properties(texture_decode_execution PROPERTIES FIXTURES_SETUP texture_fixture)
+add_test(NAME model_decode_execution COMMAND model_tests --write-fixture "${CMAKE_BINARY_DIR}/synthetic-model.dff")
+set_tests_properties(model_decode_execution PROPERTIES FIXTURES_SETUP model_fixture)
 add_test(NAME d3d11_headless_render COMMAND HeroesPortHost --self-test
   --report "${CMAKE_BINARY_DIR}/renderer-self-test.json"
   --capture "${CMAKE_BINARY_DIR}/renderer-self-test.bmp")
@@ -86,3 +97,9 @@ add_test(NAME d3d11_texture_render COMMAND HeroesPortHost --texture-self-test
   --report "${CMAKE_BINARY_DIR}/texture-self-test.json"
   --capture "${CMAKE_BINARY_DIR}/texture-self-test.bmp")
 set_tests_properties(d3d11_texture_render PROPERTIES FIXTURES_REQUIRED texture_fixture)
+add_test(NAME d3d11_model_render COMMAND HeroesPortHost --model-self-test
+  --model "${CMAKE_BINARY_DIR}/synthetic-model.dff"
+  --model-textures "${CMAKE_BINARY_DIR}/synthetic-texture.txd"
+  --report "${CMAKE_BINARY_DIR}/model-self-test.json"
+  --capture "${CMAKE_BINARY_DIR}/model-self-test.bmp")
+set_tests_properties(d3d11_model_render PROPERTIES FIXTURES_REQUIRED "model_fixture;texture_fixture")

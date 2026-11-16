@@ -9,8 +9,9 @@ on Windows, supplies explicit host math dependencies, and uses those transforms
 in a small native Direct3D 11 graphics test. The second adds three unchanged
 RenderWare chunk units and bounded Windows streams to inspect resource headers.
 The third milestone decodes selected native texture payloads and displays them
-through DX11. Diagnostic geometry is authored here; game assets and original
-binaries stay local and are not included in this repository.
+through DX11. The fourth loads supported static DFF models, their frame
+transforms and named materials, then draws them with their actual textures.
+Game assets and original binaries stay local and are not included in this repository.
 
 ## Separation from current co-op work
 
@@ -45,7 +46,9 @@ checks and GPU upload/composition validation. All five CTest checks pass.
 Three actual base-level textures now match the unchanged, separately compiled
 Dolphin decoder byte for byte, including transparent RGB. Their DX11 upload and
 point-sampled display checks also pass. Two ran for 120 frames on the RTX 5080.
-This is texture display; model rendering and game boot remain future work.
+The latest milestone adds 36 model checks and actual textured static-model
+rendering. All seven CTest groups pass. Two propeller parts also pass independent
+geometry comparisons and bounded RTX 5080 runs. Game boot remains future work.
 
 ## Optional local reference data
 
@@ -97,10 +100,31 @@ its build can retain unreconstructed regions from the original game. Host
 adapters are identified separately from compiled upstream source. They are not
 claims of exact GameCube floating-point or camera behavior.
 
+## Static model preview and validation
+
+```powershell
+build/win32/Release/HeroesPortHost.exe --model orig/G9SE8P/disc/files/obj09_PropellerLeafTop.dff --model-textures orig/G9SE8P/disc/files/textures/stg09.txd
+powershell -ExecutionPolicy Bypass -File scripts/validate-model.ps1 -Hardware
+```
+
+The host resolves each material's texture by name in the explicit dictionary,
+applies static atomic frame transforms, and uses a preview camera with depth,
+perspective, vertex/material color and base-level texture sampling. Missing
+required textures fail rather than being replaced. This is a static unlit
+preview; original scene lighting, material plugins, animation and transparency
+sorting are not reproduced.
+
+`HeroesModelInspect --input <file> --report <metadata.json>` reports supported
+model metadata. Its optional `--dump <private-model.json>` writes full geometry
+for local diagnostics; such dumps contain original asset data and must stay ignored.
+The validation script checks the data with a separately authored Python reader
+and tests the actual GPU result at two orientations and with/without textures.
+See [model format](docs/MODEL_FORMAT.md) and [independent model comparison](docs/MODEL_REFERENCE.md).
+
 ## Next milestones
 
-1. Load one model's geometry/materials and draw it with its decoded texture.
-   Investigate archives as required. Keep assets and proprietary SDKs out of commits.
+1. Investigate scene/archive object placement and draw multiple actual objects
+   together. Keep assets and proprietary SDKs out of commits.
 2. Replace platform services at explicit OS, input, timing, file and renderer seams.
 3. Resolve remaining source/ABI/module dependencies before attempting menu boot.
 4. Load and validate one actual scene, then input/gameplay, saving and audio.

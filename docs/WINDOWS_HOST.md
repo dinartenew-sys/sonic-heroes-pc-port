@@ -1,7 +1,7 @@
 # Windows host bring-up
 
-This native Windows host displays diagnostic geometry or an explicitly selected
-decoded GameCube texture through Direct3D 11. It does not boot Sonic Heroes
+This native Windows host displays diagnostic geometry, a decoded GameCube
+texture, or supported static DFF models through Direct3D 11. It does not boot Sonic Heroes
 gameplay or menus, and does not replace the separate PC co-op installation.
 
 The host compiles and calls reconstructed `upstream/src/game/matrix.cpp` through
@@ -19,11 +19,33 @@ preserves image aspect ratio with letterboxing; no original texture file is
 changed. This shows actual decoded image data, not a complete GX/RenderWare
 material or the original game's filtering, mipmapping, gamma and camera pipeline.
 
+Model mode calls the bounded `port::model` reader for an explicit DFF. The
+reader supplies world-space positions with atomic frame transforms already
+applied, triangle ranges, UVs, prelit colors and material records. Named textures
+must resolve exactly in the explicitly supplied `--model-textures` dictionary;
+missing or unsupported referenced textures cause failure. An untextured material
+uses an authored white sample multiplied by its color, not a replacement for a
+missing named texture.
+
+The renderer normalizes the model around its bounds, applies reconstructed
+matrix rotations, and projects with a new host perspective camera. Homogeneous
+clip positions retain perspective-correct UV interpolation. Indexed triangles
+use a depth target and disable backface culling so unknown winding conventions
+do not silently remove the first supported object. Material and prelit colors
+multiply sampled RGBA. The basic host alpha test/blend and depth-write behavior
+do not reproduce the original game's transparency sorting, lighting or plugins.
+No normals, skinning, morph animation or native GX geometry are rendered here.
+
+Model samplers honor the material's wrap/mirror/clamp/border U/V modes, with
+nearest filtering for mode 1 and linear base-level filtering otherwise. Mip
+filter modes still display only the decoded base image. This limited preview
+does not claim the complete original sampler/material pipeline.
+
 ## Build contract
 
 - Native Windows executable with `wWinMain`, C++17, initially Win32/x86.
 - Include `host/include` and `upstream/include`.
-- Link the host with `heroes_math` and `heroes_textures`; the latter uses the
+- Link the host with `heroes_math`, `heroes_models` and `heroes_textures`; the latter uses the
   unchanged reconstructed chunk units through `heroes_resources`.
 - Link `d3d11`, `dxgi`, `d3dcompiler` and `shell32`, plus ordinary Win32 libraries.
 - The current shaders target shader model 4.0; device creation accepts feature
@@ -44,6 +66,8 @@ HeroesPortHost.exe --self-test --report gpu-test.json --capture gpu-test.bmp
 HeroesPortHost.exe --texture private-copy.txd --texture-index 0
 HeroesPortHost.exe --texture private-copy.txd --frames 120 --report texture.json --capture texture.bmp
 HeroesPortHost.exe --texture-self-test --texture private-copy.txd --report texture-test.json --capture texture-test.bmp
+HeroesPortHost.exe --model private-copy.dff --model-textures private-copy.txd
+HeroesPortHost.exe --model-self-test --model private-copy.dff --model-textures private-copy.txd --report model-test.json --capture model-test.bmp
 ```
 
 `--self-test` creates a headless WARP device and a 128x128 RGBA render target.
@@ -64,10 +88,25 @@ an entirely invisible asset cannot establish a successful display test. Failure
 returns nonzero. This test verifies the Windows upload, sampling and display
 path; decoder correctness needs its own independent evidence.
 
-Cube and texture self-tests are separate modes. `--texture-index` defaults to
+`--model-self-test` renders into a 320x320 WARP target. It reads back every
+uploaded material texture and compares all RGBA bytes with the decoder output.
+It then draws the model at two orientations and draws the first orientation
+again with forced-white texture bindings. Readback must show visible geometry,
+changed pixels at the second angle, and pixels affected by the actual textures.
+The white-binding check is an explicit test comparison, never a runtime fallback
+for a missing material. A textured-model test requires at least one named texture.
+The capture is the first textured view; counters report the three-frame check.
+
+Cube, texture and model self-tests are separate modes. `--texture-index` defaults to
 zero and selects another texture in the dictionary when supplied. Only the
 base mip is displayed. Unsupported or malformed inputs fail through the
 decoder rather than substituting a dummy image.
+
+`--model` also works interactively with `--frames`, `--warp`, report and capture
+options. The model rotates around its fitted center. It is a static mesh viewer,
+not an original stage camera or running game object. Renderer budgets cap
+material count at 4,096 and decoded material image storage at 128 MiB; model and
+texture readers enforce their own input/geometry limits before rendering.
 
 `--report <path>` writes a JSON result containing the selected adapter, feature
 level, software-rendering flag, dimensions, frame count, checked pixel counts,
@@ -77,13 +116,19 @@ The comparison counters apply to the native-size texture self-test; they remain
 zero for an ordinary interactive run. Cube colored/changed counters apply to
 the cube self-test.
 
+Model reports add vertex/triangle/mesh and original frame/geometry/atomic counts,
+textured-material count, resolved texture names and verified GPU upload bytes.
+In model self-test, colored/changed counters describe geometry coverage and
+rotation; `texture_effect_pixels` describes the real-versus-white comparison.
+Those rendering counters remain zero in an ordinary bounded window run.
+
 `--capture <path>` writes a 32-bit top-down BMP from actual GPU readback. In cube
 self-test mode this is the second rotation; texture self-test captures the
 native-size checkerboard composite. Interactive mode captures the first frame,
 before `Present` because discard-swap-chain
 contents after presentation are not guaranteed. Parent output directories are
 created as needed. Reports require `.json`, captures `.bmp`, and output aliases
-of the supplied TXD are rejected. Captures and reports belong in ignored
+of supplied TXD/DFF resources are rejected. Captures and reports belong in ignored
 build/output paths; captures contain original image data and must stay local.
 
 ## Scope of evidence
@@ -92,6 +137,8 @@ The cube test establishes that this host can execute one reconstructed math
 component and render its output through a modern Windows API. Texture mode
 adds actual resource image display and a byte/pixel check of the Windows GPU
 path. Separate decoder and reference checks establish their own contracts.
+Model mode adds static textured geometry display and contribution checks using
+its declared host camera and material behavior.
 These checks do not establish a matching GameCube source build, console runtime
 or full appearance parity, RenderWare/GX materials, animation, input, audio,
 stage modules or playable gameplay. The user's reference input hashes have been
