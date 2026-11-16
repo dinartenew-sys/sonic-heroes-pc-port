@@ -1,0 +1,55 @@
+cmake_minimum_required(VERSION 3.21)
+project(HeroesPCPortBootstrap VERSION 0.1.0 LANGUAGES CXX)
+
+if(NOT WIN32 OR NOT MSVC)
+  message(FATAL_ERROR "This first host target requires Windows with MSVC.")
+endif()
+if(NOT CMAKE_SIZEOF_VOID_P EQUAL 4)
+  message(FATAL_ERROR "Use -A Win32 for this first host target; x64 gameplay ABI is not ported.")
+endif()
+
+find_package(Git REQUIRED)
+set(PORT_UPSTREAM_DIR "${CMAKE_CURRENT_SOURCE_DIR}/upstream" CACHE PATH "Pinned read-only upstream checkout")
+file(READ "${CMAKE_CURRENT_SOURCE_DIR}/upstream.lock.json" UPSTREAM_LOCK)
+string(JSON EXPECTED_COMMIT GET "${UPSTREAM_LOCK}" commit)
+execute_process(COMMAND "${GIT_EXECUTABLE}" -C "${PORT_UPSTREAM_DIR}" rev-parse HEAD
+  OUTPUT_VARIABLE ACTUAL_COMMIT OUTPUT_STRIP_TRAILING_WHITESPACE RESULT_VARIABLE GIT_RESULT)
+if(NOT GIT_RESULT EQUAL 0 OR NOT ACTUAL_COMMIT STREQUAL EXPECTED_COMMIT)
+  message(FATAL_ERROR "Reference checkout differs from upstream.lock.json; run scripts/fetch-upstream.ps1.")
+endif()
+execute_process(COMMAND "${GIT_EXECUTABLE}" -C "${PORT_UPSTREAM_DIR}" status --porcelain
+  OUTPUT_VARIABLE UPSTREAM_DIRTY RESULT_VARIABLE GIT_RESULT)
+if(NOT GIT_RESULT EQUAL 0 OR NOT UPSTREAM_DIRTY STREQUAL "")
+  message(FATAL_ERROR "The reference checkout must be clean; preserve any changes before continuing.")
+endif()
+foreach(REFERENCE_FILE "src/game/matrix.cpp" "include/game/matrix.h" "include/types.h")
+  string(JSON EXPECTED_HASH GET "${UPSTREAM_LOCK}" files "${REFERENCE_FILE}")
+  file(READ "${PORT_UPSTREAM_DIR}/${REFERENCE_FILE}" REFERENCE_TEXT)
+  string(REPLACE "\r\n" "\n" REFERENCE_TEXT "${REFERENCE_TEXT}")
+  string(SHA256 ACTUAL_HASH "${REFERENCE_TEXT}")
+  if(NOT ACTUAL_HASH STREQUAL EXPECTED_HASH)
+    message(FATAL_ERROR "Reference source hash differs: ${REFERENCE_FILE}")
+  endif()
+endforeach()
+
+add_library(heroes_math STATIC
+  "${PORT_UPSTREAM_DIR}/src/game/matrix.cpp"
+  host/src/math_bridge.cpp)
+target_include_directories(heroes_math PUBLIC host/include "${PORT_UPSTREAM_DIR}/include")
+target_compile_features(heroes_math PUBLIC cxx_std_17)
+
+add_executable(matrix_host_tests tests/matrix_host_tests.cpp)
+target_link_libraries(matrix_host_tests PRIVATE heroes_math)
+
+add_executable(HeroesPortHost WIN32 host/src/windows_host.cpp)
+target_link_libraries(HeroesPortHost PRIVATE heroes_math d3d11 dxgi d3dcompiler user32 gdi32 shell32)
+foreach(PORT_TARGET heroes_math matrix_host_tests HeroesPortHost)
+  target_compile_options(${PORT_TARGET} PRIVATE /W4 /WX /permissive- /fp:precise /utf-8)
+  target_compile_definitions(${PORT_TARGET} PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
+endforeach()
+
+enable_testing()
+add_test(NAME matrix_host_execution COMMAND matrix_host_tests)
+add_test(NAME d3d11_headless_render COMMAND HeroesPortHost --self-test
+  --report "${CMAKE_BINARY_DIR}/renderer-self-test.json"
+  --capture "${CMAKE_BINARY_DIR}/renderer-self-test.bmp")

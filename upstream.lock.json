@@ -1,0 +1,11 @@
+{
+  "repository": "https://github.com/Jovinull/sonicheroes.git",
+  "commit": "2bef91384a8b4bf9ad3cec57b8e8bd0f06c0c208",
+  "target": "G9SE8P North America revision 0",
+  "hash_normalization": "UTF-8 source with CRLF normalized to LF",
+  "files": {
+    "src/game/matrix.cpp": "db1ef7de821e719ac86830ef23cd681f4476b691acee7b2443bbc0c30a163d8c",
+    "include/game/matrix.h": "52d2fdd6ad484213b563867b7edf0873e11dc033d999374f28b78f58079af8a5",
+    "include/types.h": "f4550b373f541bbffb88db060b64e5a0a40ecca79e5090dddff4e3a665febbb9"
+  }
+}

@@ -1,0 +1,19 @@
+param([ValidateSet('Debug','Release')][string]$Configuration = 'Release')
+$ErrorActionPreference = 'Stop'
+$portRoot = Split-Path -Parent $PSScriptRoot
+$cmakeCommand = Get-Command cmake -ErrorAction SilentlyContinue
+if ($cmakeCommand) { $cmakeExe = $cmakeCommand.Source } else {
+    $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+    if (-not (Test-Path -LiteralPath $vswhere)) { throw 'Install Visual Studio C++ Build Tools with CMake support.' }
+    $cmakeExe = & $vswhere -latest -products '*' -find 'Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe' | Select-Object -First 1
+    if (-not $cmakeExe) { throw 'Visual Studio CMake support was not found.' }
+}
+$buildRoot = Join-Path $portRoot 'build\win32'
+& $cmakeExe -S $portRoot -B $buildRoot -G 'Visual Studio 17 2022' -A Win32
+if ($LASTEXITCODE -ne 0) { throw 'Host configuration failed.' }
+& $cmakeExe --build $buildRoot --config $Configuration --parallel
+if ($LASTEXITCODE -ne 0) { throw 'Host build failed.' }
+$ctestExe = Join-Path (Split-Path -Parent $cmakeExe) 'ctest.exe'
+& $ctestExe --test-dir $buildRoot -C $Configuration --output-on-failure
+if ($LASTEXITCODE -ne 0) { throw 'Host execution or rendering checks failed.' }
+Write-Output ('Host build and checks passed: ' + (Join-Path $buildRoot "$Configuration\HeroesPortHost.exe"))

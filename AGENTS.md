@@ -1,0 +1,19 @@
+# Windows port groundwork
+
+This is a separate, early Windows port project. The co-op mod and installed game
+are separate workspaces; changes here must not alter them.
+
+- Keep `upstream/` read-only. It is a pinned public reference checkout, ignored
+  by this repository. Its matching-decompilation rules remain authoritative for
+  that checkout; Windows-specific work belongs in this repository.
+- Do not describe this bootstrap as a playable game, complete decompilation or
+  verified retail-compatible PC port. State the exact component executed.
+- Original GameCube inputs are currently unavailable. The user owns the Windows
+  PC version; that does not establish interchangeable GameCube assets.
+- Keep build outputs, local reports, game assets, executables, extracted code,
+  proprietary SDKs and credentials outside commits. Use ignored local paths.
+- Pin upstream commit and source hashes. Preserve attribution and licenses.
+- Test real host execution and rendering; distinguish synthetic expectations,
+  source observations and retail parity, which is currently unverified.
+- Use 32-bit Windows for the first host target. Handle serialized endian and
+  pointer-width contracts explicitly before widening gameplay structures.

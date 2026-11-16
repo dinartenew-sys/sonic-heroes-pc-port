@@ -1,0 +1,9 @@
+/upstream/
+/build/
+/out/
+/.vs/
+/local/
+/orig/
+*.user
+*.suo
+__pycache__/
