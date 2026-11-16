@@ -1,4 +1,53 @@
-# Current milestone 0.2: verified references and resource headers
+# Current milestone 0.3: actual texture conversion and DX11 display
+
+Recorded 16 November 2026. The port now displays selected textures from the
+verified GameCube reference. It still does not boot menus or run a stage.
+
+- New bounded host code reads native texture payloads using the three unchanged
+  reconstructed chunk-reader units at container boundaries. The original full
+  GameCube texture loader is reference evidence, not an executed engine path.
+- Supported base-level codecs: I4, I8, IA4, IA8, RGB565, RGB5A3, RGBA8, C4,
+  C8 and CMPR. C4/C8 palettes support IA8, RGB565 and RGB5A3. Full serialized
+  mip-chain bounds are validated; only the base level is decoded/displayed.
+- A texture-preview mode uploads RGBA to D3D11 and draws a point-sampled quad
+  with aspect preservation and a checkerboard alpha background. Cube mode remains.
+- Win32 Release /W4 /WX build and all five CTest tests pass: 54 maths checks,
+  25 resource checks, 31 texture checks, the original DX11 cube test and a new
+  asset-free GPU texture test with authored opaque/partial/transparent pixels.
+
+## Actual reference results
+
+The independent oracle compiles Dolphin's unchanged generic decoder and original
+helper headers at commit `d5a4f48d9b852d26db045831009759e79e508034` in ignored
+local storage. Its implementation is not linked into the port.
+
+| Selected actual texture | Format | Independent RGBA differences | WARP composite mismatches | Hardware window |
+| --- | --- | --- | --- | --- |
+| `startLoad.txd`, index 0, `loadone`, 64x64 | C8 / RGB565 palette | 0 of 16,384 bytes | 0 of 4,096 pixels | RTX 5080, 120 frames |
+| `event0002.txd`, index 0, `walky_talky_t2`, 128x128 | CMPR | 0 of 65,536 bytes | 0 of 16,384 pixels | Not run |
+| `playmodel/be.txd`, index 0, `bee_t64_2`, 64x64 | RGB5A3 | 0 of 16,384 bytes | 0 of 4,096 pixels | RTX 5080, 120 frames |
+
+Uploaded source RGBA is read back and compared exactly. Composite RGB tolerates
+one UNORM rounding step; output alpha must equal 255. The actual bee texture
+contains 2,940 zero-alpha and 134 partial-alpha pixels. RGB under zero alpha is
+included in the independent comparison. Both hardware captures were visually
+inspected, showing the loading rings and the bee texture over the background.
+
+Raw input/output hashes, reports, RGBA buffers and captures remain ignored under
+`build/texture-validation/`. Public GPL oracle source/binary stays in ignored
+`local/texture-oracle/`. The upstream reference checkout and co-op workspace
+were not edited.
+
+This validates selected base-level pixels against an independent CPU decoder and
+their DX11 upload/display. It does not establish original-game filtering,
+materials, gamma, animation, camera or final console framebuffer equivalence.
+Menu/gameplay dependencies, model geometry, input, audio and saving remain.
+
+Next: load one model's geometry and material references, attach its decoded
+texture and render the first static game object. See `TEXTURE_FORMAT.md`,
+`TEXTURE_REFERENCE.md` and `WINDOWS_HOST.md` for exact implementation boundaries.
+
+# Earlier milestone 0.2: verified references and resource headers
 
 Recorded 16 November 2026, after the user supplied the North American GameCube
 revision 0 RVZ. The host still does not boot menus or run a stage.

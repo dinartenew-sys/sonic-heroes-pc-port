@@ -8,8 +8,9 @@ The first milestone compiles the upstream reconstructed matrix unit unchanged
 on Windows, supplies explicit host math dependencies, and uses those transforms
 in a small native Direct3D 11 graphics test. The second adds three unchanged
 RenderWare chunk units and bounded Windows streams to inspect resource headers.
-Test geometry is authored here; game assets and original binaries stay local
-and are not included in this repository.
+The third milestone decodes selected native texture payloads and displays them
+through DX11. Diagnostic geometry is authored here; game assets and original
+binaries stay local and are not included in this repository.
 
 ## Separation from current co-op work
 
@@ -37,9 +38,14 @@ The first milestone passed 54 math checks and the render/readback check. A
 separate 120-frame run also rendered through the local RTX 5080. See
 [the milestone record](docs/STATUS.md) for evidence and remaining limits.
 
-The resource milestone adds 25 checks and successfully inspected the headers
-of 236 real standalone texture/model files. It does not decode or display their
-payloads. All three CTest checks passed.
+The resource milestone added 25 checks and inspected the headers of 236 real
+standalone texture/model files. The texture milestone adds 31 authored decoder
+checks and GPU upload/composition validation. All five CTest checks pass.
+
+Three actual base-level textures now match the unchanged, separately compiled
+Dolphin decoder byte for byte, including transparent RGB. Their DX11 upload and
+point-sampled display checks also pass. Two ran for 120 frames on the RTX 5080.
+This is texture display; model rendering and game boot remain future work.
 
 ## Optional local reference data
 
@@ -60,6 +66,24 @@ preserved and cause an error. See [reference validation](docs/REFERENCE_VALIDATI
 bounded resource inspector on an explicit file. It reports top-level chunk
 metadata only. Batch reports remain in ignored `build/`.
 
+## Texture preview and validation
+
+```powershell
+build/win32/Release/HeroesPortHost.exe --texture orig/G9SE8P/disc/files/startLoad.txd
+powershell -ExecutionPolicy Bypass -File scripts/validate-texture.ps1 -Hardware
+```
+
+`--texture-index N` selects a texture in a dictionary. Preview uses point
+sampling and a checkerboard to expose alpha. `HeroesTextureDecode` can export
+top-down RGBA with `--input`, `--index`, `--rgba` and `--report`.
+
+The validation script compares against checksum-pinned public Dolphin sources
+compiled separately in ignored `local/texture-oracle/`, then checks every GPU
+upload byte and native-size composite pixel. Python 3 is needed for this
+optional comparison; the ordinary build tests use authored fixtures and require
+no game data or Dolphin download. See [texture format](docs/TEXTURE_FORMAT.md)
+and [independent comparison](docs/TEXTURE_REFERENCE.md) for scope and attribution.
+
 ## Reference inputs and limits
 
 The upstream target is North American GameCube `G9SE8P`, revision 0. The
@@ -75,8 +99,8 @@ claims of exact GameCube floating-point or camera behavior.
 
 ## Next milestones
 
-1. Map archive contents and decode the first verified texture/model payload.
-   Keep original files private and read-only; no assets or proprietary SDKs in commits.
+1. Load one model's geometry/materials and draw it with its decoded texture.
+   Investigate archives as required. Keep assets and proprietary SDKs out of commits.
 2. Replace platform services at explicit OS, input, timing, file and renderer seams.
 3. Resolve remaining source/ABI/module dependencies before attempting menu boot.
 4. Load and validate one actual scene, then input/gameplay, saving and audio.

@@ -58,9 +58,15 @@ payloads or reproduce RenderWare rendering. See RESOURCE_STREAM.md.
 
 ## Next decision
 
-Use the verified local GameCube data to investigate archive/resource payloads,
-then map the renderer, platform services and outstanding module dependencies
-before attempting game boot. Interchangeability with PC assets is **UNKNOWN**.
+The next texture milestone now decodes selected native payloads in new host
+code, agrees byte for byte with an independent unchanged Dolphin decoder for
+three actual samples, and displays them through DX11. The original full native
+texture loader's GX/raster/allocator path is not executed. See TEXTURE_FORMAT.md
+and TEXTURE_REFERENCE.md.
+
+Next investigate model geometry/materials and archives, then map platform
+services and outstanding module dependencies before game boot. Asset
+interchangeability with the PC edition remains **UNKNOWN**.
 
 Public references: [upstream project](https://github.com/Jovinull/sonicheroes),
 [upstream FAQ](https://jovinull.github.io/sonicheroes/about/),

@@ -30,6 +30,7 @@
 
 // The bridge preserves the host's NULL macro around the reconstructed header.
 #include "port/math_bridge.hpp"
+#include "port/texture.hpp"
 
 namespace {
 using Microsoft::WRL::ComPtr;
@@ -90,6 +91,10 @@ struct Report {
     unsigned int width = 0, height = 0;
     unsigned int frames = 0;
     std::size_t coloredPixels = 0, changedPixels = 0;
+    bool hasTexture = false;
+    unsigned int textureWidth = 0, textureHeight = 0, textureFormat = 0;
+    std::size_t comparedPixels = 0, mismatchedPixels = 0, transparentPixels = 0;
+    std::string textureName;
     std::string adapter;
     std::string error;
     std::vector<std::string> checks;
@@ -102,7 +107,9 @@ void WriteReport(const std::filesystem::path& path, const Report& report) {
     MakeParent(path);
     std::ofstream out(path, std::ios::binary);
     if (!out) throw std::runtime_error("Opening JSON report failed");
-    out << "{\n  \"milestone\": \"Windows matrix and D3D11 bootstrap; no game content\",\n"
+    out << "{\n  \"milestone\": " << JsonString(report.hasTexture ?
+            "GameCube texture decoding and native D3D11 display; no game boot" :
+            "Windows matrix and D3D11 bootstrap; no game content") << ",\n"
         << "  \"passed\": " << (report.passed ? "true" : "false") << ",\n"
         << "  \"software_renderer\": " << (report.software ? "true" : "false") << ",\n"
         << "  \"adapter\": " << JsonString(report.adapter) << ",\n"
@@ -111,6 +118,13 @@ void WriteReport(const std::filesystem::path& path, const Report& report) {
         << "  \"frames\": " << report.frames << ",\n"
         << "  \"colored_pixels\": " << report.coloredPixels << ",\n"
         << "  \"changed_pixels\": " << report.changedPixels << ",\n"
+        << "  \"texture_name\": " << JsonString(report.textureName) << ",\n"
+        << "  \"texture_format\": " << report.textureFormat << ",\n"
+        << "  \"texture_width\": " << report.textureWidth << ",\n"
+        << "  \"texture_height\": " << report.textureHeight << ",\n"
+        << "  \"compared_pixels\": " << report.comparedPixels << ",\n"
+        << "  \"mismatched_pixels\": " << report.mismatchedPixels << ",\n"
+        << "  \"transparent_pixels\": " << report.transparentPixels << ",\n"
         << "  \"error\": " << JsonString(report.error) << ",\n  \"checks\": [";
     for (std::size_t i = 0; i < report.checks.size(); ++i) {
         if (i) out << ',';
@@ -253,23 +267,79 @@ public:
         context_->PSSetShader(pixelShader_.Get(), nullptr, 0);
         context_->DrawIndexed(static_cast<UINT>(kIndices.size()), 0, 0);
     }
+    void SetTexture(const Pixels& image) {
+        const auto bytes = static_cast<std::uint64_t>(image.width) * image.height * 4;
+        if (!image.width || !image.height || image.width > 16384 || image.height > 16384 ||
+            bytes != image.rgba.size())
+            throw std::runtime_error("Invalid decoded texture dimensions");
+        D3D11_TEXTURE2D_DESC texture = {};
+        texture.Width = image.width; texture.Height = image.height;
+        texture.MipLevels = texture.ArraySize = 1;
+        texture.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+        texture.SampleDesc.Count = 1; texture.Usage = D3D11_USAGE_IMMUTABLE;
+        texture.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+        D3D11_SUBRESOURCE_DATA data = {};
+        data.pSysMem = image.rgba.data(); data.SysMemPitch = image.width * 4;
+        Check(device_->CreateTexture2D(&texture, &data, &assetTexture_), "Upload decoded game texture");
+        Check(device_->CreateShaderResourceView(assetTexture_.Get(), nullptr, &assetView_), "Create game texture view");
+        textureWidth_ = image.width; textureHeight_ = image.height;
+        CreateTexturePipeline();
+    }
+    void DrawTexture() {
+        if (!assetView_) throw std::runtime_error("No decoded texture is loaded");
+        const auto color = colorTarget_.Get();
+        context_->OMSetRenderTargets(1, &color, nullptr);
+        context_->ClearRenderTargetView(color, kBackground);
+        // Integer viewport boundaries preserve aspect and give exact texel centers
+        // when the output is the asset's native dimensions.
+        unsigned int drawWidth = width_;
+        unsigned int drawHeight = static_cast<unsigned int>(static_cast<std::uint64_t>(width_) * textureHeight_ / textureWidth_);
+        if (drawHeight > height_) {
+            drawHeight = height_;
+            drawWidth = static_cast<unsigned int>(static_cast<std::uint64_t>(height_) * textureWidth_ / textureHeight_);
+        }
+        drawWidth = (std::max)(1u, drawWidth); drawHeight = (std::max)(1u, drawHeight);
+        D3D11_VIEWPORT viewport = {
+            static_cast<float>((width_ - drawWidth) / 2), static_cast<float>((height_ - drawHeight) / 2),
+            static_cast<float>(drawWidth), static_cast<float>(drawHeight), 0, 1};
+        context_->RSSetViewports(1, &viewport);
+        context_->RSSetState(rasterState_.Get());
+        context_->OMSetDepthStencilState(textureDepthState_.Get(), 0);
+        context_->OMSetBlendState(nullptr, nullptr, 0xffffffffu);
+        context_->IASetInputLayout(nullptr);
+        context_->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+        context_->VSSetShader(textureVertexShader_.Get(), nullptr, 0);
+        context_->PSSetShader(texturePixelShader_.Get(), nullptr, 0);
+        const auto view = assetView_.Get();
+        const auto sampler = textureSampler_.Get();
+        context_->PSSetShaderResources(0, 1, &view);
+        context_->PSSetSamplers(0, 1, &sampler);
+        context_->Draw(6, 0);
+    }
+    Pixels ReadUploadedTexture() {
+        if (!assetTexture_) throw std::runtime_error("No uploaded game texture");
+        return ReadTexture(assetTexture_.Get(), textureWidth_, textureHeight_);
+    }
     Pixels Readback() {
+        return ReadTexture(colorTexture_.Get(), width_, height_);
+    }
+    Pixels ReadTexture(ID3D11Texture2D* texture, unsigned int width, unsigned int height) {
         D3D11_TEXTURE2D_DESC desc = {};
-        colorTexture_->GetDesc(&desc);
+        texture->GetDesc(&desc);
         desc.Usage = D3D11_USAGE_STAGING; desc.BindFlags = 0;
         desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ; desc.MiscFlags = 0;
         ComPtr<ID3D11Texture2D> staging;
         Check(device_->CreateTexture2D(&desc, nullptr, &staging), "Create readback image");
         Pixels result;
-        result.width = width_; result.height = height_;
-        result.rgba.resize(static_cast<std::size_t>(width_) * height_ * 4);
-        context_->CopyResource(staging.Get(), colorTexture_.Get());
+        result.width = width; result.height = height;
+        result.rgba.resize(static_cast<std::size_t>(width) * height * 4);
+        context_->CopyResource(staging.Get(), texture);
         D3D11_MAPPED_SUBRESOURCE mapped = {};
         Check(context_->Map(staging.Get(), 0, D3D11_MAP_READ, 0, &mapped), "Read GPU image");
-        for (unsigned int y = 0; y < height_; ++y)
-            std::memcpy(result.rgba.data() + static_cast<std::size_t>(y)*width_*4,
+        for (unsigned int y = 0; y < height; ++y)
+            std::memcpy(result.rgba.data() + static_cast<std::size_t>(y)*width*4,
                 static_cast<const std::uint8_t*>(mapped.pData) + static_cast<std::size_t>(y)*mapped.RowPitch,
-                static_cast<std::size_t>(width_)*4);
+                static_cast<std::size_t>(width)*4);
         context_->Unmap(staging.Get(), 0);
         return result;
     }
@@ -287,6 +357,43 @@ public:
         return report;
     }
 private:
+    void CreateTexturePipeline() {
+        const char shader[] =
+            "struct P { float4 position:SV_POSITION; float2 uv:TEXCOORD; };"
+            "P VSMain(uint id:SV_VertexID) {"
+            " float2 pos[6] = {float2(-1,1),float2(1,1),float2(-1,-1),float2(-1,-1),float2(1,1),float2(1,-1)};"
+            " float2 uv[6] = {float2(0,0),float2(1,0),float2(0,1),float2(0,1),float2(1,0),float2(1,1)};"
+            " P p; p.position=float4(pos[id],0,1); p.uv=uv[id]; return p; }"
+            "Texture2D image:register(t0); SamplerState pointSampler:register(s0);"
+            "float4 PSMain(P p):SV_TARGET {"
+            " uint2 cell=(uint2)p.position.xy/8;"
+            " float bg=((cell.x+cell.y)&1) ? (192.0/255.0) : (64.0/255.0);"
+            " float4 s=image.Sample(pointSampler,p.uv);"
+            " return float4(s.rgb*s.a+bg*(1-s.a),1); }";
+        const auto compile = [&](const char* entry, const char* target) {
+            ComPtr<ID3DBlob> code, errors;
+            const HRESULT result = D3DCompile(shader, sizeof(shader)-1, "port_texture", nullptr, nullptr,
+                entry, target, D3DCOMPILE_ENABLE_STRICTNESS | D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &code, &errors);
+            if (FAILED(result)) {
+                const std::string detail = errors ? std::string(static_cast<const char*>(errors->GetBufferPointer()), errors->GetBufferSize()) : "";
+                throw std::runtime_error(std::string("Compile texture shader: ") + detail + HResultText(result));
+            }
+            return code;
+        };
+        const auto vertex = compile("VSMain", "vs_4_0");
+        const auto pixel = compile("PSMain", "ps_4_0");
+        Check(device_->CreateVertexShader(vertex->GetBufferPointer(), vertex->GetBufferSize(), nullptr, &textureVertexShader_), "Create texture vertex shader");
+        Check(device_->CreatePixelShader(pixel->GetBufferPointer(), pixel->GetBufferSize(), nullptr, &texturePixelShader_), "Create texture pixel shader");
+        D3D11_SAMPLER_DESC sampler = {};
+        sampler.Filter = D3D11_FILTER_MIN_MAG_MIP_POINT;
+        sampler.AddressU = sampler.AddressV = sampler.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;
+        sampler.ComparisonFunc = D3D11_COMPARISON_NEVER; sampler.MaxLOD = 0;
+        Check(device_->CreateSamplerState(&sampler, &textureSampler_), "Create point sampler");
+        D3D11_DEPTH_STENCIL_DESC depth = {};
+        depth.DepthEnable = FALSE; depth.DepthWriteMask = D3D11_DEPTH_WRITE_MASK_ZERO;
+        depth.DepthFunc = D3D11_COMPARISON_ALWAYS;
+        Check(device_->CreateDepthStencilState(&depth, &textureDepthState_), "Create texture depth state");
+    }
     void CreatePipeline() {
         const char shader[] =
             "struct V { float3 position:POSITION; float3 color:COLOR; };"
@@ -332,24 +439,32 @@ private:
     ComPtr<ID3D11DeviceContext> context_;
     ComPtr<IDXGISwapChain> swapChain_;
     ComPtr<ID3D11Texture2D> colorTexture_, depthTexture_;
+    ComPtr<ID3D11Texture2D> assetTexture_;
+    ComPtr<ID3D11ShaderResourceView> assetView_;
     ComPtr<ID3D11RenderTargetView> colorTarget_;
     ComPtr<ID3D11DepthStencilView> depthTarget_;
     ComPtr<ID3D11VertexShader> vertexShader_;
     ComPtr<ID3D11PixelShader> pixelShader_;
+    ComPtr<ID3D11VertexShader> textureVertexShader_;
+    ComPtr<ID3D11PixelShader> texturePixelShader_;
+    ComPtr<ID3D11SamplerState> textureSampler_;
     ComPtr<ID3D11InputLayout> inputLayout_;
     ComPtr<ID3D11Buffer> vertexBuffer_, indexBuffer_;
     ComPtr<ID3D11RasterizerState> rasterState_;
     ComPtr<ID3D11DepthStencilState> depthState_;
+    ComPtr<ID3D11DepthStencilState> textureDepthState_;
     D3D_FEATURE_LEVEL featureLevel_ = D3D_FEATURE_LEVEL_10_0;
     unsigned int width_ = 0, height_ = 0;
+    unsigned int textureWidth_ = 0, textureHeight_ = 0;
     bool software_ = false;
     std::string adapter_;
 };
 
 struct Options {
-    bool selfTest = false, warp = false;
+    bool selfTest = false, textureSelfTest = false, warp = false;
     unsigned int frameLimit = 0;
-    std::filesystem::path report, capture;
+    std::size_t textureIndex = 0;
+    std::filesystem::path report, capture, texture;
 };
 Options ParseOptions() {
     int count = 0;
@@ -363,20 +478,108 @@ Options ParseOptions() {
     for (std::size_t i = 0; i < args.size(); ++i) {
         const auto& arg = args[i];
         if (arg == L"--self-test") options.selfTest = true;
+        else if (arg == L"--texture-self-test") options.textureSelfTest = true;
         else if (arg == L"--warp") options.warp = true;
-        else if (arg == L"--report" || arg == L"--capture" || arg == L"--frames") {
+        else if (arg == L"--report" || arg == L"--capture" || arg == L"--frames" ||
+                 arg == L"--texture" || arg == L"--texture-index") {
             if (++i == args.size()) throw std::runtime_error("An option value is missing");
             if (arg == L"--report") options.report = args[i];
             else if (arg == L"--capture") options.capture = args[i];
+            else if (arg == L"--texture") options.texture = args[i];
             else {
                 std::size_t used = 0;
                 const unsigned long value = std::stoul(args[i], &used);
-                if (used != args[i].size() || value < 1 || value > 1000000) throw std::runtime_error("Invalid frame count");
-                options.frameLimit = static_cast<unsigned int>(value);
+                if (used != args[i].size()) throw std::runtime_error("Invalid numeric option");
+                if (arg == L"--texture-index") {
+                    if (value > 4095) throw std::runtime_error("Invalid texture index");
+                    options.textureIndex = static_cast<std::size_t>(value);
+                } else {
+                    if (value < 1 || value > 1000000) throw std::runtime_error("Invalid frame count");
+                    options.frameLimit = static_cast<unsigned int>(value);
+                }
             }
         } else throw std::runtime_error("Unknown option");
     }
+    if (options.selfTest && (options.textureSelfTest || !options.texture.empty()))
+        throw std::runtime_error("Choose the cube self-test or a texture mode");
+    if (options.textureSelfTest && options.texture.empty())
+        throw std::runtime_error("Texture self-test requires --texture <TXD>");
+    if (options.textureIndex != 0 && options.texture.empty())
+        throw std::runtime_error("Texture index requires --texture <TXD>");
+    if (!options.report.empty() && options.report.extension() != L".json")
+        throw std::runtime_error("Report must use a .json extension");
+    if (!options.capture.empty() && options.capture.extension() != L".bmp")
+        throw std::runtime_error("Capture must use a .bmp extension");
+    if (!options.texture.empty()) {
+        for (const auto& output : {options.report, options.capture}) {
+            if (output.empty()) continue;
+            if (std::filesystem::weakly_canonical(options.texture) == std::filesystem::weakly_canonical(output) ||
+                (std::filesystem::exists(output) && std::filesystem::exists(options.texture) &&
+                 std::filesystem::equivalent(options.texture, output)))
+                throw std::runtime_error("Texture output must not overwrite its input");
+        }
+    }
     return options;
+}
+
+struct LoadedTexture {
+    Pixels pixels;
+    std::string name;
+    unsigned int format = 0;
+};
+LoadedTexture LoadTexture(const Options& options) {
+    auto result = port::texture::DecodeTxdFile(options.texture, options.textureIndex);
+    if (!result.ok) throw std::runtime_error("Decode game texture: " + result.error);
+    return {{result.image.width, result.image.height, std::move(result.image.rgba)},
+            std::move(result.image.name), result.image.gx_format};
+}
+void DescribeTexture(Report& report, const LoadedTexture& texture) {
+    report.hasTexture = true; report.textureName = texture.name;
+    report.textureFormat = texture.format;
+    report.textureWidth = texture.pixels.width; report.textureHeight = texture.pixels.height;
+}
+
+int TextureSelfTest(const Options& options, Report& report) {
+    const LoadedTexture texture = LoadTexture(options);
+    Renderer renderer;
+    renderer.Initialize(nullptr, texture.pixels.width, texture.pixels.height, true);
+    report = renderer.Information(); DescribeTexture(report, texture);
+    renderer.SetTexture(texture.pixels);
+    const Pixels uploaded = renderer.ReadUploadedTexture();
+    if (uploaded.rgba != texture.pixels.rgba)
+        throw std::runtime_error("Uploaded texture RGBA differs from decoded source");
+    report.checks.push_back("Read back uploaded texture and verified every decoded RGBA byte, including source alpha");
+    renderer.DrawTexture();
+    const Pixels composite = renderer.Readback();
+    report.frames = 1;
+    std::size_t nontransparent = 0;
+    for (unsigned int y = 0; y < texture.pixels.height; ++y) {
+        for (unsigned int x = 0; x < texture.pixels.width; ++x) {
+            const std::size_t offset = (static_cast<std::size_t>(y) * texture.pixels.width + x) * 4;
+            const unsigned int alpha = texture.pixels.rgba[offset + 3];
+            const unsigned int background = ((x / 8 + y / 8) & 1u) ? 192u : 64u;
+            bool mismatch = composite.rgba[offset + 3] != 255;
+            for (unsigned int channel = 0; channel < 3; ++channel) {
+                const unsigned int expected = (texture.pixels.rgba[offset + channel] * alpha +
+                    background * (255u - alpha) + 127u) / 255u;
+                if (std::abs(static_cast<int>(composite.rgba[offset + channel]) - static_cast<int>(expected)) > 1)
+                    mismatch = true;
+            }
+            ++report.comparedPixels;
+            if (mismatch) ++report.mismatchedPixels;
+            if (alpha < 255) ++report.transparentPixels;
+            if (alpha != 0) ++nontransparent;
+        }
+    }
+    if (report.mismatchedPixels != 0)
+        throw std::runtime_error("GPU texture composition differs from expected point-sampled RGBA output");
+    if (nontransparent == 0) throw std::runtime_error("Texture self-test requires at least one nontransparent texel");
+    report.checks.push_back("Drew a point-sampled texture quad at native dimensions through D3D11 WARP");
+    report.checks.push_back("Compared every composite pixel against CPU color/alpha arithmetic within one UNORM step");
+    report.checks.push_back("This checks decoded pixels and the Windows display path; console appearance parity is not established");
+    WriteBmp(options.capture, composite);
+    report.passed = true;
+    return 0;
 }
 
 int SelfTest(const Options& options, Report& report) {
@@ -450,6 +653,9 @@ LRESULT CALLBACK WindowProcedure(HWND window, UINT message, WPARAM wParam, LPARA
 }
 
 int Interactive(HINSTANCE instance, int show, const Options& options, Report& report) {
+    LoadedTexture texture;
+    const bool textureMode = !options.texture.empty();
+    if (textureMode) texture = LoadTexture(options);
     const wchar_t* className = L"HeroesPCPortBootstrap";
     WNDCLASSEXW windowClass = {};
     windowClass.cbSize = sizeof(windowClass); windowClass.hInstance = instance;
@@ -461,7 +667,8 @@ int Interactive(HINSTANCE instance, int show, const Options& options, Report& re
     Application application;
     RECT bounds = {0,0,960,640};
     if (!AdjustWindowRectEx(&bounds, WS_OVERLAPPEDWINDOW, FALSE, 0)) throw std::runtime_error("Sizing host window failed");
-    HWND window = CreateWindowExW(0, className, L"Heroes PC Port - early Windows graphics test",
+    HWND window = CreateWindowExW(0, className, textureMode ?
+        L"Heroes PC Port - texture preview" : L"Heroes PC Port - early Windows graphics test",
         WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, bounds.right-bounds.left, bounds.bottom-bounds.top,
         nullptr, nullptr, instance, &application);
     if (!window) throw std::runtime_error("Creating host window failed");
@@ -469,6 +676,7 @@ int Interactive(HINSTANCE instance, int show, const Options& options, Report& re
         RECT client = {};
         if (!GetClientRect(window, &client)) throw std::runtime_error("Reading host window size failed");
         application.renderer.Initialize(window, static_cast<unsigned int>(client.right), static_cast<unsigned int>(client.bottom), options.warp);
+        if (textureMode) application.renderer.SetTexture(texture.pixels);
         port::math::Initialize();
         ShowWindow(window, show);
         const auto start = std::chrono::steady_clock::now();
@@ -484,7 +692,8 @@ int Interactive(HINSTANCE instance, int show, const Options& options, Report& re
             if (application.minimized) { WaitMessage(); continue; }
             const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now()-start).count();
             const auto angle = static_cast<std::int32_t>(std::fmod(seconds*9000.0,65536.0));
-            application.renderer.Draw(angle);
+            if (textureMode) application.renderer.DrawTexture();
+            else application.renderer.Draw(angle);
             ++frames;
             // Capture before Present because discard-swap-chain contents after
             // presentation are not guaranteed. Interactive capture is frame1.
@@ -494,9 +703,12 @@ int Interactive(HINSTANCE instance, int show, const Options& options, Report& re
         }
         if (!application.failure.empty()) throw std::runtime_error(application.failure);
         report = application.renderer.Information(); report.frames = frames;
+        if (textureMode) DescribeTexture(report, texture);
         report.passed = frames != 0;
         if (!report.passed) throw std::runtime_error("Host closed before any frame was rendered");
-        report.checks.push_back("Rendered reconstructed matrix transforms through the native Windows D3D11 host");
+        report.checks.push_back(textureMode ?
+            "Displayed decoded game texture on a point-sampled quad over a checkerboard; aspect ratio preserved" :
+            "Rendered reconstructed matrix transforms through the native Windows D3D11 host");
         if (IsWindow(window)) DestroyWindow(window);
         return 0;
     } catch (...) {
@@ -509,10 +721,13 @@ int Interactive(HINSTANCE instance, int show, const Options& options, Report& re
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
     Options options;
     Report report;
-    const bool headlessRequested = std::wstring(GetCommandLineW()).find(L"--self-test") != std::wstring::npos;
+    const std::wstring commandLine = GetCommandLineW();
+    const bool headlessRequested = commandLine.find(L"--self-test") != std::wstring::npos ||
+        commandLine.find(L"--texture-self-test") != std::wstring::npos;
     try {
         options = ParseOptions();
-        const int code = options.selfTest ? SelfTest(options, report) : Interactive(instance, show, options, report);
+        const int code = options.selfTest ? SelfTest(options, report) :
+            options.textureSelfTest ? TextureSelfTest(options, report) : Interactive(instance, show, options, report);
         WriteReport(options.report, report);
         return code;
     } catch (const std::exception& error) {

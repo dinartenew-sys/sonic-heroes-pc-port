@@ -15,6 +15,10 @@
     "include/game/rw_engine.h": "fd45aed9409f8964a09460990812763051e1602d1e2f538cff1ef438c5a37792",
     "include/game/object.h": "2d0c2a637be376406f7461ba68174a5973e7a210069af5cfc61a7d342c80ef72",
     "include/game/pathctrl.h": "7a3bc6f540b1ee2d72bff5f90345a462dd03f5c8e63055a9b5327d19ed4633ff",
-    "include/game/plugin/materialcolorchange.h": "566572002a1fc2f728d2889207c69fde11d31c3a28859de272230f1307dc9710"
+    "include/game/plugin/materialcolorchange.h": "566572002a1fc2f728d2889207c69fde11d31c3a28859de272230f1307dc9710",
+    "src/game/fn_801B1960.cpp": "a93be647e6e1a77d424479f7e9e0f26cc3a1b8eea3a3f35b33b46b1f16d486b1",
+    "src/game/fn_801AEC10.cpp": "594acd5e7eb2ac7422c527a150117c9859b647b0c7de3663efadc51a4f4858a1",
+    "src/game/fn_801AE528.cpp": "527e173d46c6c6412eb6f7f8796405ac35e08c06f7bd7ae476b24d052c03a807",
+    "include/dolphin/gx/GXEnum.h": "f574ed06c94c36accddc4844d8d70bcf7cbcacb3ddc86d3088dd72189c013641"
   }
 }
