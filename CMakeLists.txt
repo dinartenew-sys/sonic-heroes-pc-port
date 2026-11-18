@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(HeroesPCPortBootstrap VERSION 0.6.0 LANGUAGES CXX)
+project(HeroesPCPortBootstrap VERSION 0.7.0 LANGUAGES CXX)
 
 if(NOT WIN32 OR NOT MSVC)
   message(FATAL_ERROR "This first host target requires Windows with MSVC.")
@@ -84,6 +84,15 @@ target_link_libraries(model_tests PRIVATE heroes_models)
 add_executable(HeroesModelInspect host/src/model_inspect_main.cpp)
 target_link_libraries(HeroesModelInspect PRIVATE heroes_models)
 
+add_library(heroes_worlds STATIC host/src/world.cpp)
+target_include_directories(heroes_worlds PUBLIC host/include)
+target_link_libraries(heroes_worlds PUBLIC heroes_models)
+target_compile_features(heroes_worlds PUBLIC cxx_std_17)
+add_executable(world_tests tests/world_tests.cpp)
+target_link_libraries(world_tests PRIVATE heroes_worlds)
+add_executable(HeroesWorldInspect host/src/world_inspect_main.cpp)
+target_link_libraries(HeroesWorldInspect PRIVATE heroes_worlds)
+
 add_library(heroes_scenes STATIC host/src/scene.cpp)
 target_include_directories(heroes_scenes PUBLIC host/include)
 target_compile_features(heroes_scenes PUBLIC cxx_std_17)
@@ -91,8 +100,8 @@ add_executable(scene_tests tests/scene_tests.cpp)
 target_link_libraries(scene_tests PRIVATE heroes_scenes)
 
 add_executable(HeroesPortHost WIN32 host/src/windows_host.cpp)
-target_link_libraries(HeroesPortHost PRIVATE heroes_math heroes_textures heroes_models heroes_scenes d3d11 dxgi d3dcompiler user32 gdi32 shell32)
-foreach(PORT_TARGET heroes_math matrix_host_tests HeroesPortHost heroes_resources resource_stream_tests HeroesResourceInspect heroes_textures texture_tests HeroesTextureDecode heroes_models model_tests HeroesModelInspect heroes_scenes scene_tests heroes_archives archive_tests HeroesArchive)
+target_link_libraries(HeroesPortHost PRIVATE heroes_math heroes_textures heroes_models heroes_scenes heroes_worlds d3d11 dxgi d3dcompiler user32 gdi32 shell32)
+foreach(PORT_TARGET heroes_math matrix_host_tests HeroesPortHost heroes_resources resource_stream_tests HeroesResourceInspect heroes_textures texture_tests HeroesTextureDecode heroes_models model_tests HeroesModelInspect heroes_scenes scene_tests heroes_archives archive_tests HeroesArchive heroes_worlds world_tests HeroesWorldInspect)
   target_compile_options(${PORT_TARGET} PRIVATE /W4 /WX /permissive- /fp:precise /utf-8)
   target_compile_definitions(${PORT_TARGET} PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
 endforeach()
@@ -107,6 +116,8 @@ add_test(NAME model_decode_execution COMMAND model_tests --write-fixture "${CMAK
 set_tests_properties(model_decode_execution PROPERTIES FIXTURES_SETUP model_fixture)
 add_test(NAME scene_manifest_execution COMMAND scene_tests --write-fixture "${CMAKE_BINARY_DIR}/synthetic-scene.scene")
 set_tests_properties(scene_manifest_execution PROPERTIES FIXTURES_SETUP scene_fixture FIXTURES_REQUIRED "model_fixture;texture_fixture")
+add_test(NAME world_decode_execution COMMAND world_tests --write-fixture "${CMAKE_BINARY_DIR}/synthetic-world.bsp")
+set_tests_properties(world_decode_execution PROPERTIES FIXTURES_SETUP world_fixture)
 add_test(NAME d3d11_headless_render COMMAND HeroesPortHost --self-test
   --report "${CMAKE_BINARY_DIR}/renderer-self-test.json"
   --capture "${CMAKE_BINARY_DIR}/renderer-self-test.bmp")
@@ -126,3 +137,9 @@ add_test(NAME d3d11_scene_render COMMAND HeroesPortHost --scene-self-test
   --report "${CMAKE_BINARY_DIR}/scene-self-test.json"
   --capture "${CMAKE_BINARY_DIR}/scene-self-test.bmp")
 set_tests_properties(d3d11_scene_render PROPERTIES FIXTURES_REQUIRED scene_fixture)
+add_test(NAME d3d11_world_render COMMAND HeroesPortHost --world-self-test
+  --world "${CMAKE_BINARY_DIR}/synthetic-world.bsp"
+  --world-textures "${CMAKE_BINARY_DIR}/synthetic-texture.txd"
+  --report "${CMAKE_BINARY_DIR}/world-self-test.json"
+  --capture "${CMAKE_BINARY_DIR}/world-self-test.bmp")
+set_tests_properties(d3d11_world_render PROPERTIES FIXTURES_REQUIRED "world_fixture;texture_fixture")

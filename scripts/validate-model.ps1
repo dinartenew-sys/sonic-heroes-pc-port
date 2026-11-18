@@ -24,7 +24,7 @@ $metadata = Get-Content -LiteralPath $decodeReport -Raw | ConvertFrom-Json
 if (-not $metadata.passed) { throw 'Model converter did not report success.' }
 
 $oracleReport = Join-Path $outputDirectory 'model-oracle.json'
-& py -3 (Join-Path $portRoot 'tests\reference_model_oracle.py') --input $inputFile --port-dump $dumpPath --report $oracleReport
+& (Join-Path $PSScriptRoot 'invoke-python.ps1') -ScriptPath (Join-Path $portRoot 'tests\reference_model_oracle.py') -ScriptArguments @('--input',$inputFile,'--port-dump',$dumpPath,'--report',$oracleReport)
 if ($LASTEXITCODE -ne 0) { throw 'Independent model-data comparison failed.' }
 $oracle = Get-Content -LiteralPath $oracleReport -Raw | ConvertFrom-Json
 if (-not $oracle.passed) { throw 'Independent model-data report contains differences.' }

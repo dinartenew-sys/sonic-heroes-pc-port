@@ -1,4 +1,37 @@
-# Current milestone 0.6: compressed archive resources
+# Current milestone 0.7: portable Seaside Hill world resource
+
+Revalidated 18 November 2026 in the current managed environment. The new standard
+RWWorld reader preserves portable leaf positions, prelight colors, UVs, triangle
+order and material references. It validates typed plane/leaf traversal, empty
+leaves, material windows and counts before returning static preview geometry.
+All native-family flags are rejected, including pre-instanced and reserved native
+layouts; the three additional regressions bring the world suite to 42 checks.
+
+The fresh Win32 Release build under `build/managed-win32/` passes all twelve
+CTest groups. A one-worker, no-node-reuse build avoids the stalled parallel
+build path observed in this environment. No existing build artifacts or original
+files were removed. Reference scripts now use an official checksum-pinned Python
+3.15.2 embedded runtime in ignored `local/tools/`, leaving system Python alone.
+
+Actual `s01.one` entry55 (`S01_ONS_10.BSP`) passes a separate authored Python
+reader with float32-preserving vertex checks and oriented triangle/material
+comparison: 1,292 vertices, 1,292 triangles, eleven leaves (nine empty), ten
+planes and eleven material entries. There are zero discrepancies. Ten unique
+texture names resolve in `textures/s01.txd`; 3,014,656 uploaded RGBA bytes match
+their decoded source. WARP drawing shows 2,480 visible, 4,229 changed-view and
+2,472 texture-effect pixels. The RTX 5080 completed a bounded 120-frame window
+run; its capture shows textured island/track resource geometry.
+
+This is a static subset, not the complete visible level or stage boot. The
+native RG1 resources, original visibility selection, original lighting, material
+plugins, collision, player/enemy behavior and gameplay remain unimplemented.
+Inverse-origin and nonzero material-window semantics remain limited as described
+in WORLD_FORMAT.md. Original buffers, dumps and captures remain local and ignored.
+
+Next: native GX world data and original sparse SET placements. See
+WORLD_FORMAT.md, WORLD_REFERENCE.md and STAGE_ASSET_AUDIT.md.
+
+# Earlier milestone 0.6: compressed archive resources
 
 Recorded 16 November 2026. A bounded ONE index and Expand2/PRS reader now exposes
 real stage and character resource bytes without invoking the retail loader.

@@ -34,6 +34,7 @@
 #include "port/resource_stream.hpp"
 #include "port/scene.hpp"
 #include "port/texture.hpp"
+#include "port/world.hpp"
 
 namespace {
 using Microsoft::WRL::ComPtr;
@@ -107,6 +108,10 @@ struct Report {
     std::size_t sceneObjects = 0;
     std::vector<std::string> sceneObjectNames;
     std::vector<std::size_t> objectContributionPixels;
+    bool hasWorld = false;
+    std::size_t worldSectors = 0, worldPlanes = 0, worldMaterials = 0;
+    unsigned int worldFlags = 0;
+    std::array<float, 3> worldInverseOrigin{};
     float cameraPitch = -4500, cameraPanX = 0, cameraPanY = 0, cameraDistance = 3.2f;
     std::string adapter;
     std::string error;
@@ -120,7 +125,8 @@ void WriteReport(const std::filesystem::path& path, const Report& report) {
     MakeParent(path);
     std::ofstream out(path, std::ios::binary);
     if (!out) throw std::runtime_error("Opening JSON report failed");
-    out << "{\n  \"milestone\": " << JsonString(report.hasScene ?
+    out << "{\n  \"milestone\": " << JsonString(report.hasWorld ?
+            "Static GameCube BSP world-chunk geometry and textured D3D11 display; no level boot" : report.hasScene ?
             "Authored multiobject scene with GameCube static assets; no game stage boot" : report.hasModel ?
             "Static GameCube model geometry and textured D3D11 display; no game boot" : report.hasTexture ?
             "GameCube texture decoding and native D3D11 display; no game boot" :
@@ -169,6 +175,11 @@ void WriteReport(const std::filesystem::path& path, const Report& report) {
         << "  \"camera_pan_x\": " << report.cameraPanX << ",\n"
         << "  \"camera_pan_y\": " << report.cameraPanY << ",\n"
         << "  \"camera_distance\": " << report.cameraDistance << ",\n"
+        << "  \"world_sectors\": " << report.worldSectors << ",\n"
+        << "  \"world_planes\": " << report.worldPlanes << ",\n"
+        << "  \"world_materials\": " << report.worldMaterials << ",\n"
+        << "  \"world_flags\": " << report.worldFlags << ",\n"
+        << "  \"world_inverse_origin\": [" << report.worldInverseOrigin[0] << ',' << report.worldInverseOrigin[1] << ',' << report.worldInverseOrigin[2] << "],\n"
         << "  \"error\": " << JsonString(report.error) << ",\n  \"checks\": [";
     for (std::size_t i = 0; i < report.checks.size(); ++i) {
         if (i) out << ',';
@@ -190,6 +201,10 @@ struct LoadedModel {
     struct ObjectRange { std::size_t first_mesh = 0, mesh_count = 0; };
     std::vector<ObjectRange> objectRanges;
     std::vector<std::string> objectNames;
+    bool isWorld = false;
+    std::size_t worldSectors = 0, worldPlanes = 0;
+    unsigned int worldFlags = 0;
+    std::array<float, 3> worldInverseOrigin{};
 };
 struct ModelVertex {
     float clip[4];
@@ -741,10 +756,10 @@ private:
 };
 
 struct Options {
-    bool selfTest = false, textureSelfTest = false, modelSelfTest = false, sceneSelfTest = false, warp = false;
+    bool selfTest = false, textureSelfTest = false, modelSelfTest = false, sceneSelfTest = false, worldSelfTest = false, warp = false;
     unsigned int frameLimit = 0;
     std::size_t textureIndex = 0;
-    std::filesystem::path report, capture, texture, model, modelTextures, scene;
+    std::filesystem::path report, capture, texture, model, modelTextures, scene, world, worldTextures;
 };
 Options ParseOptions() {
     int count = 0;
@@ -761,9 +776,11 @@ Options ParseOptions() {
         else if (arg == L"--texture-self-test") options.textureSelfTest = true;
         else if (arg == L"--model-self-test") options.modelSelfTest = true;
         else if (arg == L"--scene-self-test") options.sceneSelfTest = true;
+        else if (arg == L"--world-self-test") options.worldSelfTest = true;
         else if (arg == L"--warp") options.warp = true;
         else if (arg == L"--report" || arg == L"--capture" || arg == L"--frames" ||
-                 arg == L"--texture" || arg == L"--texture-index" || arg == L"--model" || arg == L"--model-textures" || arg == L"--scene") {
+                 arg == L"--texture" || arg == L"--texture-index" || arg == L"--model" || arg == L"--model-textures" ||
+                 arg == L"--scene" || arg == L"--world" || arg == L"--world-textures") {
             if (++i == args.size()) throw std::runtime_error("An option value is missing");
             if (arg == L"--report") options.report = args[i];
             else if (arg == L"--capture") options.capture = args[i];
@@ -771,6 +788,8 @@ Options ParseOptions() {
             else if (arg == L"--model") options.model = args[i];
             else if (arg == L"--model-textures") options.modelTextures = args[i];
             else if (arg == L"--scene") options.scene = args[i];
+            else if (arg == L"--world") options.world = args[i];
+            else if (arg == L"--world-textures") options.worldTextures = args[i];
             else {
                 std::size_t used = 0;
                 const unsigned long value = std::stoul(args[i], &used);
@@ -786,14 +805,17 @@ Options ParseOptions() {
         } else throw std::runtime_error("Unknown option");
     }
     const unsigned int explicitModes = static_cast<unsigned int>(!options.texture.empty()) +
-        static_cast<unsigned int>(!options.model.empty()) + static_cast<unsigned int>(!options.scene.empty());
+        static_cast<unsigned int>(!options.model.empty()) + static_cast<unsigned int>(!options.scene.empty()) +
+        static_cast<unsigned int>(!options.world.empty());
     const unsigned int selfTestModes = static_cast<unsigned int>(options.selfTest) + static_cast<unsigned int>(options.textureSelfTest) +
-        static_cast<unsigned int>(options.modelSelfTest) + static_cast<unsigned int>(options.sceneSelfTest);
+        static_cast<unsigned int>(options.modelSelfTest) + static_cast<unsigned int>(options.sceneSelfTest) +
+        static_cast<unsigned int>(options.worldSelfTest);
     if (explicitModes > 1 || selfTestModes > 1 || (options.selfTest && explicitModes != 0) ||
-        (options.textureSelfTest && (!options.model.empty() || !options.scene.empty())) ||
-        (options.modelSelfTest && (!options.texture.empty() || !options.scene.empty())) ||
-        (options.sceneSelfTest && (!options.texture.empty() || !options.model.empty())))
-        throw std::runtime_error("Choose one cube, texture, model or scene mode");
+        (options.textureSelfTest && (!options.model.empty() || !options.scene.empty() || !options.world.empty())) ||
+        (options.modelSelfTest && (!options.texture.empty() || !options.scene.empty() || !options.world.empty())) ||
+        (options.sceneSelfTest && (!options.texture.empty() || !options.model.empty() || !options.world.empty())) ||
+        (options.worldSelfTest && (!options.texture.empty() || !options.model.empty() || !options.scene.empty())))
+        throw std::runtime_error("Choose one cube, texture, model, scene or world mode");
     if (options.textureSelfTest && options.texture.empty())
         throw std::runtime_error("Texture self-test requires --texture <TXD>");
     if (options.textureIndex != 0 && options.texture.empty())
@@ -801,11 +823,13 @@ Options ParseOptions() {
     if (options.modelSelfTest && options.model.empty()) throw std::runtime_error("Model self-test requires --model <DFF>");
     if (!options.modelTextures.empty() && options.model.empty()) throw std::runtime_error("Model textures require --model <DFF>");
     if (options.sceneSelfTest && options.scene.empty()) throw std::runtime_error("Scene self-test requires --scene <manifest>");
+    if (options.worldSelfTest && options.world.empty()) throw std::runtime_error("World self-test requires --world <BSP>");
+    if (!options.worldTextures.empty() && options.world.empty()) throw std::runtime_error("World textures require --world <BSP>");
     if (!options.report.empty() && options.report.extension() != L".json")
         throw std::runtime_error("Report must use a .json extension");
     if (!options.capture.empty() && options.capture.extension() != L".bmp")
         throw std::runtime_error("Capture must use a .bmp extension");
-    for (const auto& input : {options.texture, options.model, options.modelTextures, options.scene}) {
+    for (const auto& input : {options.texture, options.model, options.modelTextures, options.scene, options.world, options.worldTextures}) {
         if (input.empty()) continue;
         for (const auto& output : {options.report, options.capture}) {
             if (output.empty()) continue;
@@ -835,22 +859,20 @@ void DescribeTexture(Report& report, const LoadedTexture& texture) {
     report.textureWidth = texture.pixels.width; report.textureHeight = texture.pixels.height;
 }
 
-LoadedModel LoadModel(const Options& options) {
-    auto decoded = port::model::DecodeDffFile(options.model);
-    if (!decoded.ok) throw std::runtime_error("Decode static model: " + decoded.error);
-    if (decoded.model.materials.size() > 4096) throw std::runtime_error("Model exceeds preview material budget");
+LoadedModel BindModelTextures(port::model::Model geometry, const std::filesystem::path& texturePath) {
+    if (geometry.materials.size() > 4096) throw std::runtime_error("Geometry exceeds preview material budget");
     LoadedModel result;
-    result.geometry = std::move(decoded.model);
+    result.geometry = std::move(geometry);
     std::vector<port::texture::Image> images;
     const bool needsTextures = std::any_of(result.geometry.materials.begin(), result.geometry.materials.end(),
         [](const port::model::Material& material) { return !material.texture_name.empty(); });
     if (needsTextures) {
-        if (options.modelTextures.empty()) throw std::runtime_error("Named model materials require an explicit --model-textures <TXD>");
+        if (texturePath.empty()) throw std::runtime_error("Named geometry materials require an explicit texture dictionary");
         std::error_code error;
-        const auto fileSize = std::filesystem::file_size(options.modelTextures, error);
+        const auto fileSize = std::filesystem::file_size(texturePath, error);
         if (error || fileSize < 28 || fileSize > 256u * 1024u * 1024u)
             throw std::runtime_error("Model texture dictionary is absent or outside the byte budget");
-        std::ifstream file(options.modelTextures, std::ios::binary);
+        std::ifstream file(texturePath, std::ios::binary);
         std::vector<std::uint8_t> bytes(static_cast<std::size_t>(fileSize));
         if (!file.read(reinterpret_cast<char*>(bytes.data()), static_cast<std::streamsize>(bytes.size())) ||
             file.peek() != std::char_traits<char>::eof()) throw std::runtime_error("Model texture dictionary changed or could not be read");
@@ -895,6 +917,19 @@ LoadedModel LoadModel(const Options& options) {
             throw std::runtime_error("Assigned model textures exceed preview memory budget");
         assignedBytes += image.rgba.size(); result.materialImages.push_back(std::move(image));
     }
+    return result;
+}
+LoadedModel LoadModel(const Options& options) {
+    auto decoded = port::model::DecodeDffFile(options.model);
+    if (!decoded.ok) throw std::runtime_error("Decode static model: " + decoded.error);
+    return BindModelTextures(std::move(decoded.model), options.modelTextures);
+}
+LoadedModel LoadWorld(const Options& options) {
+    auto decoded = port::world::DecodeWorldFile(options.world);
+    if (!decoded.ok) throw std::runtime_error("Decode static BSP world chunk: " + decoded.error);
+    auto result = BindModelTextures(std::move(decoded.model), options.worldTextures);
+    result.isWorld = true; result.worldSectors = decoded.sectors.size(); result.worldPlanes = decoded.plane_count;
+    result.worldFlags = decoded.flags; result.worldInverseOrigin = decoded.inverse_world_origin;
     return result;
 }
 LoadedModel LoadScene(const Options& options) {
@@ -974,10 +1009,16 @@ void DescribeModel(Report& report, const LoadedModel& model, const Renderer& ren
     if (!model.objectRanges.empty()) {
         report.hasScene = true; report.sceneObjects = model.objectRanges.size(); report.sceneObjectNames = model.objectNames;
     }
+    if (model.isWorld) {
+        report.hasWorld = true; report.worldSectors = model.worldSectors; report.worldPlanes = model.worldPlanes;
+        report.worldMaterials = model.geometry.materials.size(); report.worldFlags = model.worldFlags;
+        report.worldInverseOrigin = model.worldInverseOrigin;
+    }
 }
 
 int ModelSelfTest(const Options& options, Report& report) {
-    const LoadedModel model = options.scene.empty() ? LoadModel(options) : LoadScene(options);
+    const LoadedModel model = !options.world.empty() ? LoadWorld(options) :
+        options.scene.empty() ? LoadModel(options) : LoadScene(options);
     if (options.sceneSelfTest && model.objectRanges.size() < 2)
         throw std::runtime_error("Multiobject scene test requires at least two declared objects");
     if (model.texturedMaterials == 0) throw std::runtime_error("Textured model test needs at least one named texture");
@@ -1030,6 +1071,8 @@ int ModelSelfTest(const Options& options, Report& report) {
     report.checks.push_back("Rendered depth-tested perspective model at two orientations and observed changed pixels");
     report.checks.push_back("Compared the same geometry with real textures versus white bindings to prove texture contribution");
     report.checks.push_back("Host preview camera/materials only; game lighting, animation, sorting and framebuffer parity are not established");
+    if (options.worldSelfTest)
+        report.checks.push_back("Flattened standard BSP leaf geometry with raw positions preserved; this does not boot a level or simulate sector visibility/collision");
     WriteBmp(options.capture, first); report.passed = true; return 0;
 }
 
@@ -1176,9 +1219,10 @@ int Interactive(HINSTANCE instance, int show, const Options& options, Report& re
     LoadedModel model;
     const bool textureMode = !options.texture.empty();
     const bool sceneMode = !options.scene.empty();
-    const bool modelMode = !options.model.empty() || sceneMode;
+    const bool worldMode = !options.world.empty();
+    const bool modelMode = !options.model.empty() || sceneMode || worldMode;
     if (textureMode) texture = LoadTexture(options);
-    if (modelMode) model = sceneMode ? LoadScene(options) : LoadModel(options);
+    if (modelMode) model = worldMode ? LoadWorld(options) : sceneMode ? LoadScene(options) : LoadModel(options);
     const wchar_t* className = L"HeroesPCPortBootstrap";
     WNDCLASSEXW windowClass = {};
     windowClass.cbSize = sizeof(windowClass); windowClass.hInstance = instance;
@@ -1188,10 +1232,11 @@ int Interactive(HINSTANCE instance, int show, const Options& options, Report& re
     if (!RegisterClassExW(&windowClass) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS)
         throw std::runtime_error("Registering host window failed");
     Application application;
-    application.navigable = modelMode; application.autoRotate = !sceneMode;
+    application.navigable = modelMode; application.autoRotate = !sceneMode && !worldMode;
     RECT bounds = {0,0,960,640};
     if (!AdjustWindowRectEx(&bounds, WS_OVERLAPPEDWINDOW, FALSE, 0)) throw std::runtime_error("Sizing host window failed");
-    HWND window = CreateWindowExW(0, className, sceneMode ? L"Heroes PC Port - scene preview (arrows orbit, WASD pan, Q/E zoom)" :
+    HWND window = CreateWindowExW(0, className, worldMode ? L"Heroes PC Port - world chunk preview (arrows orbit, WASD pan, Q/E zoom)" :
+        sceneMode ? L"Heroes PC Port - scene preview (arrows orbit, WASD pan, Q/E zoom)" :
         modelMode ? L"Heroes PC Port - static model preview" : textureMode ?
         L"Heroes PC Port - texture preview" : L"Heroes PC Port - early Windows graphics test",
         WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, bounds.right-bounds.left, bounds.bottom-bounds.top,
@@ -1244,7 +1289,8 @@ int Interactive(HINSTANCE instance, int show, const Options& options, Report& re
         report.passed = frames != 0;
         if (!report.passed) throw std::runtime_error("Host closed before any frame was rendered");
         report.checks.push_back(modelMode ?
-            (sceneMode ? "Displayed authored multiobject scene with source-relative placement, depth and keyboard orbit/pan/zoom" :
+            (worldMode ? "Displayed decoded standard BSP world chunk with named textures, shared depth and host preview camera" :
+            sceneMode ? "Displayed authored multiobject scene with source-relative placement, depth and keyboard orbit/pan/zoom" :
             "Displayed decoded static model with named material textures, depth and host preview camera") : textureMode ?
             "Displayed decoded game texture on a point-sampled quad over a checkerboard; aspect ratio preserved" :
             "Rendered reconstructed matrix transforms through the native Windows D3D11 host");
@@ -1263,12 +1309,12 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
     const std::wstring commandLine = GetCommandLineW();
     const bool headlessRequested = commandLine.find(L"--self-test") != std::wstring::npos ||
         commandLine.find(L"--texture-self-test") != std::wstring::npos || commandLine.find(L"--model-self-test") != std::wstring::npos ||
-        commandLine.find(L"--scene-self-test") != std::wstring::npos;
+        commandLine.find(L"--scene-self-test") != std::wstring::npos || commandLine.find(L"--world-self-test") != std::wstring::npos;
     try {
         options = ParseOptions();
         const int code = options.selfTest ? SelfTest(options, report) :
             options.textureSelfTest ? TextureSelfTest(options, report) :
-            (options.modelSelfTest || options.sceneSelfTest) ? ModelSelfTest(options, report) : Interactive(instance, show, options, report);
+            (options.modelSelfTest || options.sceneSelfTest || options.worldSelfTest) ? ModelSelfTest(options, report) : Interactive(instance, show, options, report);
         WriteReport(options.report, report);
         return code;
     } catch (const std::exception& error) {

@@ -25,7 +25,7 @@ foreach ($relativeArchive in @('s01.one', 's01obj.one', 'playmodel\so_dff.one'))
         if ($LASTEXITCODE -ne 0) { throw ('Actual archive entry expansion failed: ID ' + $entry.id) }
     }
     $oracleReport = Join-Path $outputDirectory 'independent-oracle.json'
-    & py -3 (Join-Path $portRoot 'tests\reference_archive_oracle.py') --input $inputFile --port-directory $entryDirectory --report $oracleReport
+    & (Join-Path $PSScriptRoot 'invoke-python.ps1') -ScriptPath (Join-Path $portRoot 'tests\reference_archive_oracle.py') -ScriptArguments @('--input',$inputFile,'--port-directory',$entryDirectory,'--report',$oracleReport)
     if ($LASTEXITCODE -ne 0) { throw 'Independent archive comparison failed.' }
     $oracle = Get-Content -LiteralPath $oracleReport -Raw | ConvertFrom-Json
     if (-not $oracle.passed -or $oracle.entry_count -ne $index.entry_count) { throw 'Independent archive report is incomplete or contains differences.' }

@@ -1,7 +1,8 @@
 # Windows host bring-up
 
 This native Windows host displays diagnostic geometry, a decoded GameCube
-texture, supported static DFF models, or an authored multiobject scene through
+texture, supported static DFF models, an authored multiobject scene, or a
+standard BSP world chunk through
 Direct3D 11. It does not boot Sonic Heroes
 gameplay or menus, and does not replace the separate PC co-op installation.
 
@@ -50,11 +51,24 @@ fits the combined bounds once; it never centers or scales the objects
 individually. Original relative placement is therefore retained when authored
 transforms are identities. This manifest is not the game's stage/SET format.
 
+World mode calls `port::world::DecodeWorldFile` for an explicit standard BSP
+resource, binds named materials from `--world-textures`, and renders flattened
+leaf geometry through the shared indexed/depth-tested path. Serialized world
+positions remain unchanged in the decoded model; only the final preview fit
+and camera normalize them for display. Plane/leaf/material counts, world flags
+and inverse-origin metadata are reported. The origin metadata is exposed rather
+than silently treated as an extra transform.
+
+This is one supported static world resource, not a level boot. The renderer
+draws decoded geometry without original BSP visibility traversal, stage
+streaming, collision, triggers, gameplay, lighting or object placement. Native
+GX world sectors remain outside the supported reader boundary.
+
 ## Build contract
 
 - Native Windows executable with `wWinMain`, C++17, initially Win32/x86.
 - Include `host/include` and `upstream/include`.
-- Link the host with `heroes_math`, `heroes_models`, `heroes_scenes` and
+- Link the host with `heroes_math`, `heroes_models`, `heroes_scenes`, the world reader and
   `heroes_textures`; the latter uses the
   unchanged reconstructed chunk units through `heroes_resources`.
 - Link `d3d11`, `dxgi`, `d3dcompiler` and `shell32`, plus ordinary Win32 libraries.
@@ -80,6 +94,8 @@ HeroesPortHost.exe --model private-copy.dff --model-textures private-copy.txd
 HeroesPortHost.exe --model-self-test --model private-copy.dff --model-textures private-copy.txd --report model-test.json --capture model-test.bmp
 HeroesPortHost.exe --scene authored-preview.scene
 HeroesPortHost.exe --scene-self-test --scene authored-preview.scene --report scene-test.json --capture scene-test.bmp
+HeroesPortHost.exe --world private-world.bsp --world-textures private-copy.txd
+HeroesPortHost.exe --world-self-test --world private-world.bsp --world-textures private-copy.txd --report world-test.json --capture world-test.bmp
 ```
 
 `--self-test` creates a headless WARP device and a 128x128 RGBA render target.
@@ -118,7 +134,14 @@ can mean it is occluded or outside those views; the host does not fabricate
 visibility by moving it. Scene depth testing uses the same depth target as the
 single-model path.
 
-Cube, texture, model and scene self-tests are separate modes. `--texture-index` defaults to
+`--world-self-test` uses the same three-frame geometry/texture contribution
+check as the static model test: two orientations plus a forced-white texture
+comparison at the first orientation. Every uploaded material texture is read
+back and checked exactly. World-sector decoding, plane-tree structure and
+material indexing require their own parser/reference validation; a successful
+draw is not independent proof of those structures.
+
+Cube, texture, model, scene and world self-tests are separate modes. `--texture-index` defaults to
 zero and selects another texture in the dictionary when supplied. Only the
 base mip is displayed. Unsupported or malformed inputs fail through the
 decoder rather than substituting a dummy image.
@@ -129,11 +152,11 @@ not an original stage camera or running game object. Renderer budgets cap
 material count at 4,096 and decoded material image storage at 128 MiB; model and
 texture readers enforce their own input/geometry limits before rendering.
 
-Scene preview starts stationary. With the viewer focused, arrow keys orbit,
+Scene and world previews start stationary. With the viewer focused, arrow keys orbit,
 W/A/S/D pan, Q/E move nearer/farther, R resets the camera, and Space toggles
 automatic rotation. Manual navigation pauses automatic rotation. These are
 bounded host preview controls; they do not control the separate game/co-op
-windows. Scene and model input is handled by their own window messages.
+windows. Scene, world and model input is handled by their own window messages.
 The previous single-model preview still starts with automatic rotation.
 
 Combined scenes have aggregate limits of one million vertices, one million
@@ -161,13 +184,18 @@ summed across instances, not deduplicated source files. Camera pitch, pan and
 distance are recorded for ordinary preview runs. Original asset and manifest
 aliases are protected from output overwrites.
 
+World reports add leaf/plane/material counts, world flags and inverse-origin
+metadata. DFF frame/atomic counts remain zero for a world resource. The ordinary
+geometry and texture counters retain their shared meanings; preview fitting
+does not mutate decoded source coordinates.
+
 `--capture <path>` writes a 32-bit top-down BMP from actual GPU readback. In cube
 self-test mode this is the second rotation; texture self-test captures the
 native-size checkerboard composite. Interactive mode captures the first frame,
 before `Present` because discard-swap-chain
 contents after presentation are not guaranteed. Parent output directories are
 created as needed. Reports require `.json`, captures `.bmp`, and output aliases
-of supplied TXD/DFF resources are rejected. Captures and reports belong in ignored
+of supplied TXD/DFF/BSP resources are rejected. Captures and reports belong in ignored
 build/output paths; captures contain original image data and must stay local.
 
 ## Scope of evidence
@@ -180,6 +208,8 @@ Model mode adds static textured geometry display and contribution checks using
 its declared host camera and material behavior.
 Scene mode adds authored instance placement and shared-depth rendering of
 multiple supported objects; it does not load an original game world or SET file.
+World mode adds supported static standard-sector BSP display, without the
+original world engine, full stage streaming or gameplay simulation.
 These checks do not establish a matching GameCube source build, console runtime
 or full appearance parity, RenderWare/GX materials, animation, input, audio,
 stage modules or playable gameplay. The user's reference input hashes have been

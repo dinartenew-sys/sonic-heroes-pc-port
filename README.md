@@ -26,6 +26,10 @@ Windows, Visual Studio 2022 C++ Build Tools, Windows SDK and CMake are required.
 The first target is Win32, preserving 32-bit contracts while gameplay portability
 is assessed. A 64-bit game target has not been implemented.
 
+The build script defaults to one worker with MSBuild node reuse disabled, which
+also works in the current managed environment. `-Jobs 0` enables automatic
+parallelism; `-BuildDirectory <path>` selects a separate output directory.
+
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/fetch-upstream.ps1
 powershell -ExecutionPolicy Bypass -File scripts/build-windows.ps1
@@ -55,6 +59,12 @@ relative placement, one camera and depth buffer. The archive milestone adds
 40 checks and bounded ONE/PRS extraction. All ten CTest groups pass in a fresh
 source snapshot. All 198 entries in three actual archives match an independent
 unchanged PRS decoder byte for byte.
+
+The latest portable-world milestone adds 42 checks. All twelve CTest groups pass,
+and an actual textured Seaside Hill world resource agrees with a separate reader
+on all 1,292 vertices/triangles and its material references, then renders through
+DX11. This is one static resource subset; native GX worlds and stage gameplay
+remain separate work.
 
 ## Optional local reference data
 
@@ -88,9 +98,11 @@ top-down RGBA with `--input`, `--index`, `--rgba` and `--report`.
 
 The validation script compares against checksum-pinned public Dolphin sources
 compiled separately in ignored `local/texture-oracle/`, then checks every GPU
-upload byte and native-size composite pixel. Python 3 is needed for this
-optional comparison; the ordinary build tests use authored fixtures and require
-no game data or Dolphin download. See [texture format](docs/TEXTURE_FORMAT.md)
+upload byte and native-size composite pixel. The scripts use an official,
+checksum-pinned embedded Python runtime under ignored `local/tools/` for optional
+reference comparisons. It does not install or modify system Python. The ordinary
+build tests use authored fixtures and require no game data or Dolphin download.
+See [texture format](docs/TEXTURE_FORMAT.md)
 and [independent comparison](docs/TEXTURE_REFERENCE.md) for scope and attribution.
 
 ## Reference inputs and limits
@@ -152,6 +164,13 @@ output bytes. See [archive format](docs/ARCHIVE_FORMAT.md) and
 [Seaside Hill resource audit](docs/STAGE_ASSET_AUDIT.md).
 
 ## Next milestones
+
+For the first portable world subset, run
+`scripts/validate-world.ps1 -Hardware`. It extracts Seaside Hill archive entry55,
+checks its static geometry independently, and tests DX11 drawing. The preview
+command is `HeroesPortHost.exe --world build/world-validation/s01-ons-10.bsp --world-textures orig/G9SE8P/disc/files/textures/s01.txd`.
+See [portable world format](docs/WORLD_FORMAT.md) and
+[independent world comparison](docs/WORLD_REFERENCE.md).
 
 1. Open the compressed archives and investigate actual stage/object placement.
    Keep assets and proprietary SDKs out of commits.

@@ -184,7 +184,7 @@ target_compile_options(DolphinTextureOracle PRIVATE /W4 /utf-8)
     log = work / "build.log"
     with log.open("w", encoding="utf-8") as output:
         subprocess.run([executable, "-S", str(work), "-B", str(work / "build"), "-G", "Visual Studio 17 2022", "-A", "Win32"], check=True, stdout=output, stderr=subprocess.STDOUT)
-        subprocess.run([executable, "--build", str(work / "build"), "--config", "Release", "--parallel"], check=True, stdout=output, stderr=subprocess.STDOUT)
+        subprocess.run([executable, "--build", str(work / "build"), "--config", "Release", "--parallel", "1", "--", "/nodeReuse:false"], check=True, stdout=output, stderr=subprocess.STDOUT)
     return work / "build/Release/DolphinTextureOracle.exe"
 
 

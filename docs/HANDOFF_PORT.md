@@ -22,15 +22,32 @@ archive components execute on Windows. A fresh staged-source export at
 reports under `build/archive-validation/` cover 198 entries with no differences.
 See STATUS.md for earlier actual GPU evidence and scope limits.
 
-Current parallel next work: portable non-native RWWorld/BSP reader
-(`host/include/port/world.hpp`, `host/src/world.cpp`, `tests/world_tests.cpp`)
-and Windows host `--world`, `--world-textures`, `--world-self-test` support.
-These in-progress files are separate from the 0.6 source export. Integrate and
-test before claiming world rendering. The actual candidate is
+Current milestone 0.7 completes the portable non-native world reader and
+`--world`, `--world-textures`, `--world-self-test` modes. The current managed
+build passes twelve groups and 42 world checks. Actual source-data/GPU validation
+was rerun on 18 November 2026. The selected candidate is
 `build/world-validation/s01-ons-10.bsp` (s01.one entry55), with
 `orig/G9SE8P/disc/files/textures/s01.txd`. It has 1,292 vertices/triangles,
 eleven leaves and ten planes. Nine leaves are empty. Triangle records differ
 from DFF: material/a/b/c as four u16s. Native RG1 resources need another path.
+
+Use `scripts/build-windows.ps1 -BuildDirectory <root>/build/managed-win32` for
+the current environment. It defaults to one worker and disables node reuse.
+The original parallel build was stopped after an independent one-worker build
+passed. No restart was inferred merely from an observation timeout.
+
+Python in C:\Python315 is incomplete here. `scripts/get-python.ps1` provisions
+and verifies official embedded Python3.15.2 locally; `invoke-python.ps1` supplies
+the trusted script import directory. Reference validation wrappers use it.
+Session write/network access for the port folder was granted through the client;
+child agents may still need to stage source files beneath Documents\Codex for
+root to copy. Do not request the same permission again unnecessarily.
+
+Next parallel source staging: `Documents\Codex\set-layout-staging` contains
+SET reader source/tests/docs (not yet integrated). `native-world-staging` is
+being prepared for a generic indexed native-GX subset. Copy only authored
+source/test/doc files; original bytes and captures must stay ignored in the
+port project. Root owns CMake, inspect tools, verification and checkpoints.
 
 The stage audit and independent reference agent also identified source SET
 records and resource variants. Preserve hypotheses about runtime selection;

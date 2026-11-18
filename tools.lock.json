@@ -4,5 +4,11 @@
     "source_commit": "f5a2aae1b9425fff8f8174f58fd047153220b14f",
     "url": "https://github.com/Jovinull/decomp-toolkit/releases/download/v1.8.3-sh1/dtk-windows-x86_64.exe",
     "sha256": "48beb01b1c2c47581a90f826022d0614968f452442620e4fcc214797ed037298"
+  },
+  "python": {
+    "version": "3.15.2",
+    "url": "https://www.python.org/ftp/python/3.15.2/python-3.15.2-embed-amd64.zip",
+    "sha256": "d012f3aa29cf07436dae8aea1fec0fd195c2612a0b059b1f915ae0afb9ad1f62",
+    "hash_source": "https://www.python.org/ftp/python/3.15.2/python-3.15.2-embed-amd64.zip.sigstore"
   }
 }
