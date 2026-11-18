@@ -35,6 +35,7 @@
 #include "port/scene.hpp"
 #include "port/texture.hpp"
 #include "port/world.hpp"
+#include "port/native_world.hpp"
 
 namespace {
 using Microsoft::WRL::ComPtr;
@@ -109,6 +110,7 @@ struct Report {
     std::vector<std::string> sceneObjectNames;
     std::vector<std::size_t> objectContributionPixels;
     bool hasWorld = false;
+    bool nativeWorld = false;
     std::size_t worldSectors = 0, worldPlanes = 0, worldMaterials = 0;
     unsigned int worldFlags = 0;
     std::array<float, 3> worldInverseOrigin{};
@@ -179,6 +181,7 @@ void WriteReport(const std::filesystem::path& path, const Report& report) {
         << "  \"world_planes\": " << report.worldPlanes << ",\n"
         << "  \"world_materials\": " << report.worldMaterials << ",\n"
         << "  \"world_flags\": " << report.worldFlags << ",\n"
+        << "  \"native_world\": " << (report.nativeWorld ? "true" : "false") << ",\n"
         << "  \"world_inverse_origin\": [" << report.worldInverseOrigin[0] << ',' << report.worldInverseOrigin[1] << ',' << report.worldInverseOrigin[2] << "],\n"
         << "  \"error\": " << JsonString(report.error) << ",\n  \"checks\": [";
     for (std::size_t i = 0; i < report.checks.size(); ++i) {
@@ -202,6 +205,7 @@ struct LoadedModel {
     std::vector<ObjectRange> objectRanges;
     std::vector<std::string> objectNames;
     bool isWorld = false;
+    bool nativeWorld = false;
     std::size_t worldSectors = 0, worldPlanes = 0;
     unsigned int worldFlags = 0;
     std::array<float, 3> worldInverseOrigin{};
@@ -757,6 +761,7 @@ private:
 
 struct Options {
     bool selfTest = false, textureSelfTest = false, modelSelfTest = false, sceneSelfTest = false, worldSelfTest = false, warp = false;
+    bool nativeWorld = false;
     unsigned int frameLimit = 0;
     std::size_t textureIndex = 0;
     std::filesystem::path report, capture, texture, model, modelTextures, scene, world, worldTextures;
@@ -777,6 +782,7 @@ Options ParseOptions() {
         else if (arg == L"--model-self-test") options.modelSelfTest = true;
         else if (arg == L"--scene-self-test") options.sceneSelfTest = true;
         else if (arg == L"--world-self-test") options.worldSelfTest = true;
+        else if (arg == L"--native") options.nativeWorld = true;
         else if (arg == L"--warp") options.warp = true;
         else if (arg == L"--report" || arg == L"--capture" || arg == L"--frames" ||
                  arg == L"--texture" || arg == L"--texture-index" || arg == L"--model" || arg == L"--model-textures" ||
@@ -825,6 +831,7 @@ Options ParseOptions() {
     if (options.sceneSelfTest && options.scene.empty()) throw std::runtime_error("Scene self-test requires --scene <manifest>");
     if (options.worldSelfTest && options.world.empty()) throw std::runtime_error("World self-test requires --world <BSP>");
     if (!options.worldTextures.empty() && options.world.empty()) throw std::runtime_error("World textures require --world <BSP>");
+    if (options.nativeWorld && options.world.empty()) throw std::runtime_error("Native world decoding requires --world <RG1/BSP>");
     if (!options.report.empty() && options.report.extension() != L".json")
         throw std::runtime_error("Report must use a .json extension");
     if (!options.capture.empty() && options.capture.extension() != L".bmp")
@@ -925,6 +932,15 @@ LoadedModel LoadModel(const Options& options) {
     return BindModelTextures(std::move(decoded.model), options.modelTextures);
 }
 LoadedModel LoadWorld(const Options& options) {
+    if (options.nativeWorld) {
+        auto decoded = port::native_world::DecodeFile(options.world);
+        if (!decoded.ok) throw std::runtime_error("Decode native GameCube world chunk: " + decoded.error);
+        auto result = BindModelTextures(std::move(decoded.model), options.worldTextures);
+        result.isWorld = true; result.nativeWorld = true;
+        result.worldSectors = decoded.sector_count; result.worldPlanes = decoded.plane_count;
+        result.worldFlags = decoded.flags; result.worldInverseOrigin = decoded.inverse_world_origin;
+        return result;
+    }
     auto decoded = port::world::DecodeWorldFile(options.world);
     if (!decoded.ok) throw std::runtime_error("Decode static BSP world chunk: " + decoded.error);
     auto result = BindModelTextures(std::move(decoded.model), options.worldTextures);
@@ -1013,6 +1029,7 @@ void DescribeModel(Report& report, const LoadedModel& model, const Renderer& ren
         report.hasWorld = true; report.worldSectors = model.worldSectors; report.worldPlanes = model.worldPlanes;
         report.worldMaterials = model.geometry.materials.size(); report.worldFlags = model.worldFlags;
         report.worldInverseOrigin = model.worldInverseOrigin;
+        report.nativeWorld = model.nativeWorld;
     }
 }
 
@@ -1072,7 +1089,9 @@ int ModelSelfTest(const Options& options, Report& report) {
     report.checks.push_back("Compared the same geometry with real textures versus white bindings to prove texture contribution");
     report.checks.push_back("Host preview camera/materials only; game lighting, animation, sorting and framebuffer parity are not established");
     if (options.worldSelfTest)
-        report.checks.push_back("Flattened standard BSP leaf geometry with raw positions preserved; this does not boot a level or simulate sector visibility/collision");
+        report.checks.push_back(model.nativeWorld ?
+            "Expanded indexed GameCube GX world primitives with raw positions preserved; no original visibility, effects, collision or level boot" :
+            "Flattened standard BSP leaf geometry with raw positions preserved; this does not boot a level or simulate sector visibility/collision");
     WriteBmp(options.capture, first); report.passed = true; return 0;
 }
 
@@ -1289,7 +1308,7 @@ int Interactive(HINSTANCE instance, int show, const Options& options, Report& re
         report.passed = frames != 0;
         if (!report.passed) throw std::runtime_error("Host closed before any frame was rendered");
         report.checks.push_back(modelMode ?
-            (worldMode ? "Displayed decoded standard BSP world chunk with named textures, shared depth and host preview camera" :
+            (worldMode ? "Displayed decoded world chunk with named textures, shared depth and host preview camera" :
             sceneMode ? "Displayed authored multiobject scene with source-relative placement, depth and keyboard orbit/pan/zoom" :
             "Displayed decoded static model with named material textures, depth and host preview camera") : textureMode ?
             "Displayed decoded game texture on a point-sampled quad over a checkerboard; aspect ratio preserved" :

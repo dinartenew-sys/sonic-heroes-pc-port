@@ -77,6 +77,22 @@ build/managed-win32/Release/HeroesSetInspect.exe --input orig/G9SE8P/disc/files/
 scripts/validate-set.ps1 -BuildDirectory build/managed-win32
 ```
 
+The native-world milestone adds 202 authored checks and a native GPU fixture;
+all fifteen CTest groups pass. All 63 Seaside RG1 resources match a constrained,
+unchanged external native-data converter on 84,076 oriented attribute/material
+triangles. Selected resources draw with their named textures through DX11.
+This is static conversion, with original effects, visibility and gameplay still
+outside the preview. Native decoding is explicit:
+
+```powershell
+build/managed-win32/Release/HeroesWorldInspect.exe --native --input build/archive-validation/s01/entries/S01_AFNS_07.RG1 --report build/native-world-validation/S01_AFNS_07/decode.json
+build/managed-win32/Release/HeroesPortHost.exe --native --world build/archive-validation/s01/entries/S01_AFNS_07.RG1 --world-textures orig/G9SE8P/disc/files/textures/s01.txd
+scripts/validate-native-world.ps1 -BuildDirectory build/managed-win32 -Hardware
+```
+
+See [native format](docs/NATIVE_WORLD_FORMAT.md) and
+[external comparison](docs/NATIVE_WORLD_REFERENCE.md) for the supported subset.
+
 ## Optional local reference data
 
 To import your own North American GameCube revision 0 RVZ:

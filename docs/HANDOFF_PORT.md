@@ -49,17 +49,25 @@ variants match every active field and round-trip all 135,168 bytes each.
 `scripts/validate-set.ps1 -BuildDirectory build/managed-win32` reproduces the
 comparisons. No original object behavior or runtime selection is implemented.
 
-Native decoder source/tests/docs are finalized under
-`Documents\Codex\native-world-staging`, with 202 authored checks passing in
-its staging build. Root integration/renderer proof is next. A constrained
-external NativeDataGC oracle is being prepared under `native-oracle-staging`.
-Copy only authored source/test/doc files; original bytes and captures must stay
-ignored in the port project. Root owns CMake, inspect tools and checkpoints.
+Milestone 0.9 integrates native worlds with explicit inspector/host `--native`
+selection. All fifteen CTest groups pass, including 202 native checks and a
+native GPU fixture. Actual inspector dumps for all63 Seaside RG1s match the
+unchanged constrained external NativeDataGC constructor on 84,076 oriented
+triangles and exact attribute bits/material IDs. Local reports belong under
+`build/native-world-validation/`. Minimal and larger resources pass WARP;
+the minimal resource also completed120 RTX5080frames. The host draws both sides
+and does not implement original effects/visibility/collision/gameplay.
+
+The next scene-parser extension is staged by an agent under
+`Documents\Codex\world-scene-staging`. It adds explicit native/portable resource
+kinds in authored version2 manifests; root owns renderer integration and GPU
+evidence. Copy only authored source/test/doc files, never originals/captures.
 
 Local commit `3d9b0f5` saves milestone 0.7. Push failed: `gh auth status` reports
 invalid credentials and the connected GitHub app returned 404 for this private
 repository. Preserve local commits and pending upload; do not claim remote sync.
 Root now has specific Git metadata write access as well as project writes.
+Milestone0.8 is saved locally as `9eaafcb`; neither checkpoint is remotely synced.
 
 The stage audit and independent reference agent also identified source SET
 records and resource variants. Preserve hypotheses about runtime selection;

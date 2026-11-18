@@ -189,6 +189,13 @@ metadata. DFF frame/atomic counts remain zero for a world resource. The ordinary
 geometry and texture counters retain their shared meanings; preview fitting
 does not mutate decoded source coordinates.
 
+Add `--native` to `--world` or `--world-self-test` for the supported GameCube
+native GX subset. It is an explicit selection, with no fallback that guesses
+another layout. Reports set `native_world` accordingly. Indexed native POS,
+RGBA and UV arrays expand into the same static host geometry path; the preview
+uses no original sector visibility or GX effects. Both sides are drawn, so
+these images do not establish original culling/front-face behavior.
+
 `--capture <path>` writes a 32-bit top-down BMP from actual GPU readback. In cube
 self-test mode this is the second rotation; texture self-test captures the
 native-size checkerboard composite. Interactive mode captures the first frame,
@@ -208,7 +215,7 @@ Model mode adds static textured geometry display and contribution checks using
 its declared host camera and material behavior.
 Scene mode adds authored instance placement and shared-depth rendering of
 multiple supported objects; it does not load an original game world or SET file.
-World mode adds supported static standard-sector BSP display, without the
+World mode adds supported static standard-sector and native GX world display, without the
 original world engine, full stage streaming or gameplay simulation.
 These checks do not establish a matching GameCube source build, console runtime
 or full appearance parity, RenderWare/GX materials, animation, input, audio,

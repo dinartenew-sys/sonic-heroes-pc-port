@@ -1,4 +1,41 @@
-# Current milestone 0.8: original sparse SET placements
+# Current milestone 0.9: native GameCube world geometry
+
+Recorded 18 November 2026. The separate bounded native reader expands indexed
+GameCube POS/CLR0/TEX0 attributes and supported VAT-0 triangles, strips and fans
+into static host geometry. It validates native wrapper lengths, typed world
+trees, descriptor strides, separate U8/U16 indices, display-list windows and
+aggregate budgets. The standard world reader still rejects native families;
+the inspector and host require explicit `--native` selection.
+
+All fifteen Win32 Release CTest groups pass, including 202 authored native
+checks and a synthetic native-world GPU test. All 63 original Seaside RG1s
+decode: 84,124 expanded vertices, 84,076 emitted triangles, 133 populated
+leaves and 24,914 draw commands. An unchanged, hash-pinned RenderWareFile
+`NativeDataGC` constructor, behind a strict compatibility preflight and authored
+strip adapter, agrees on every oriented position/UV/RGBA/material triangle in
+the actual inspector dumps. This is constrained external native-data conversion
+evidence, not an independent world-container/material-plugin or renderer oracle.
+
+Declared world triangles sum to 84,095, nineteen more than the optimized lists
+emit after dropping 5,197 repeated-position candidates. Seven resources differ;
+the external conversion agrees with the emitted geometry. The cause of the
+metadata difference remains unasserted and the reader does not invent faces.
+
+The smallest selected resource (`S01_AFNS_07.RG1`, 12 expanded vertices/eight
+triangles) passes WARP geometry/view/texture checks and a 120-frame RTX 5080
+run. Its two referenced textures verify 786,432 uploaded bytes. A larger resource
+(`S01_ON_09.RG1`, 9,845 expanded vertices/7,201 triangles) also passes WARP;
+7,536,640 uploaded texture bytes agree. Captures show static resource geometry,
+not an original gameplay camera. The preview deliberately draws both sides.
+
+Original buffers, full dumps, external source caches/tools and captures remain
+local and ignored. Native normals, packed attributes, additional UVs/VATs,
+matrix indices, GX material effects, original visibility/culling, collision,
+animation and gameplay remain outside this milestone. See NATIVE_WORLD_FORMAT.md
+and NATIVE_WORLD_REFERENCE.md. Next: combine the resource geometry in a shared
+static preview while preserving its original relative coordinates.
+
+# Earlier milestone 0.8: original sparse SET placements
 
 Recorded 18 November 2026. A bounded GameCube SET reader now preserves all 2,048
 48-byte slots, active object fields, integer rotations, four opaque groups and

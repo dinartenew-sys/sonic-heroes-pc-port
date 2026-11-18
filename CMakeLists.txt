@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(HeroesPCPortBootstrap VERSION 0.8.0 LANGUAGES CXX)
+project(HeroesPCPortBootstrap VERSION 0.9.0 LANGUAGES CXX)
 
 if(NOT WIN32 OR NOT MSVC)
   message(FATAL_ERROR "This first host target requires Windows with MSVC.")
@@ -84,12 +84,14 @@ target_link_libraries(model_tests PRIVATE heroes_models)
 add_executable(HeroesModelInspect host/src/model_inspect_main.cpp)
 target_link_libraries(HeroesModelInspect PRIVATE heroes_models)
 
-add_library(heroes_worlds STATIC host/src/world.cpp)
+add_library(heroes_worlds STATIC host/src/world.cpp host/src/native_world.cpp)
 target_include_directories(heroes_worlds PUBLIC host/include)
 target_link_libraries(heroes_worlds PUBLIC heroes_models)
 target_compile_features(heroes_worlds PUBLIC cxx_std_17)
 add_executable(world_tests tests/world_tests.cpp)
 target_link_libraries(world_tests PRIVATE heroes_worlds)
+add_executable(native_world_tests tests/native_world_tests.cpp)
+target_link_libraries(native_world_tests PRIVATE heroes_worlds)
 add_executable(HeroesWorldInspect host/src/world_inspect_main.cpp)
 target_link_libraries(HeroesWorldInspect PRIVATE heroes_worlds)
 
@@ -109,7 +111,7 @@ target_link_libraries(scene_tests PRIVATE heroes_scenes)
 
 add_executable(HeroesPortHost WIN32 host/src/windows_host.cpp)
 target_link_libraries(HeroesPortHost PRIVATE heroes_math heroes_textures heroes_models heroes_scenes heroes_worlds d3d11 dxgi d3dcompiler user32 gdi32 shell32)
-foreach(PORT_TARGET heroes_math matrix_host_tests HeroesPortHost heroes_resources resource_stream_tests HeroesResourceInspect heroes_textures texture_tests HeroesTextureDecode heroes_models model_tests HeroesModelInspect heroes_scenes scene_tests heroes_archives archive_tests HeroesArchive heroes_worlds world_tests HeroesWorldInspect heroes_set_layouts set_layout_tests HeroesSetInspect)
+foreach(PORT_TARGET heroes_math matrix_host_tests HeroesPortHost heroes_resources resource_stream_tests HeroesResourceInspect heroes_textures texture_tests HeroesTextureDecode heroes_models model_tests HeroesModelInspect heroes_scenes scene_tests heroes_archives archive_tests HeroesArchive heroes_worlds world_tests native_world_tests HeroesWorldInspect heroes_set_layouts set_layout_tests HeroesSetInspect)
   target_compile_options(${PORT_TARGET} PRIVATE /W4 /WX /permissive- /fp:precise /utf-8)
   target_compile_definitions(${PORT_TARGET} PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
 endforeach()
@@ -127,6 +129,8 @@ add_test(NAME scene_manifest_execution COMMAND scene_tests --write-fixture "${CM
 set_tests_properties(scene_manifest_execution PROPERTIES FIXTURES_SETUP scene_fixture FIXTURES_REQUIRED "model_fixture;texture_fixture")
 add_test(NAME world_decode_execution COMMAND world_tests --write-fixture "${CMAKE_BINARY_DIR}/synthetic-world.bsp")
 set_tests_properties(world_decode_execution PROPERTIES FIXTURES_SETUP world_fixture)
+add_test(NAME native_world_decode_execution COMMAND native_world_tests --write-fixture "${CMAKE_BINARY_DIR}/synthetic-native-world.bsp")
+set_tests_properties(native_world_decode_execution PROPERTIES FIXTURES_SETUP native_world_fixture)
 add_test(NAME d3d11_headless_render COMMAND HeroesPortHost --self-test
   --report "${CMAKE_BINARY_DIR}/renderer-self-test.json"
   --capture "${CMAKE_BINARY_DIR}/renderer-self-test.bmp")
@@ -152,3 +156,9 @@ add_test(NAME d3d11_world_render COMMAND HeroesPortHost --world-self-test
   --report "${CMAKE_BINARY_DIR}/world-self-test.json"
   --capture "${CMAKE_BINARY_DIR}/world-self-test.bmp")
 set_tests_properties(d3d11_world_render PROPERTIES FIXTURES_REQUIRED "world_fixture;texture_fixture")
+add_test(NAME d3d11_native_world_render COMMAND HeroesPortHost --world-self-test --native
+  --world "${CMAKE_BINARY_DIR}/synthetic-native-world.bsp"
+  --world-textures "${CMAKE_BINARY_DIR}/synthetic-texture.txd"
+  --report "${CMAKE_BINARY_DIR}/native-world-self-test.json"
+  --capture "${CMAKE_BINARY_DIR}/native-world-self-test.bmp")
+set_tests_properties(d3d11_native_world_render PROPERTIES FIXTURES_REQUIRED "native_world_fixture;texture_fixture")
