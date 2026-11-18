@@ -1,4 +1,44 @@
-# Current milestone 0.10: combined static Seaside resource preview
+# Current milestone 0.11: collision serialization and static diagnostics
+
+Recorded 18 November 2026. A bounded big-endian collision reader now preserves
+the header, positions, polygons, adjacency, raw surface/group values, nodes,
+packed/external polygon references and every original byte. It checks table
+extents/alignment, index budgets, tree reachability and child parent/depth
+consistency without casting serialized offsets to native pointers.
+
+The integrated Win32 Release build passes all 21 CTest groups. The independently
+authored collision suite initially passed 363 checks in that full run; sixteen
+additional isolated alignment/ordering checks then brought it to 379 passing
+checks in a targeted rebuild/run. Eleven host option checks include real
+hard-link input/output aliases and a case-only output regression found during
+review. The authored collision GPU fixture passes alongside existing textured
+model/world/scene checks.
+
+All three actual Seaside resources compare independently with zero differing
+fields, semantic reconstructed bytes or retained raw bytes. The main file has
+8,313 positions, 15,048 polygons, 22,369 nodes and 83,457 reference occurrences;
+15,046 distinct polygons are tree-referenced. The reader retains all polygons,
+and header depth 13 remains separate from actual deepest node 10. JSON zero signs
+can differ semantically; every original sign bit remains exact in raw storage.
+
+All three resources pass WARP diagnostic drawing and 120-frame RTX 5080 runs.
+Visible/changed-view pixels are 6,245/6,087 for s01_wt, 6,369/6,229 for s01_xx,
+and 880/1,410 for s01. The main capture was inspected. One white material's four
+uploaded bytes are read back exactly. Authored colors identify raw attribute/
+group combinations and implement no surface response.
+
+This is serialization plus static collision geometry display. Original query
+traversal, response predicates, moving geometry, player physics and gameplay
+remain unfinished. The next boundary is actual collision math/query execution,
+with source limitations audited before binding it to the host. See
+COLLISION_FORMAT.md, COLLISION_REFERENCE.md and COLLISION_PREVIEW.md.
+
+GitHub's connected app now has verified private repository read/write access.
+Native PowerShell token retrieval remains unavailable in the restricted shell;
+the connected API supplies an independent publishing route. Original buffers,
+full dumps and captures stay local and ignored; co-op and upstream remain clean.
+
+# Earlier milestone 0.10: combined static Seaside resource preview
 
 Recorded 18 November 2026. Authored version2 manifests can combine explicitly
 selected standard DFF, portable world and native GX world resources. Version1

@@ -214,6 +214,14 @@ created as needed. Reports require `.json`, captures `.bmp`, and output aliases
 of supplied TXD/DFF/BSP resources are rejected. Captures and reports belong in ignored
 build/output paths; captures contain original image data and must stay local.
 
+`--collision <CL>` selects a separate collision triangle diagnostic with no
+texture dictionary. `--collision-self-test` verifies visible/rotated geometry
+and the four-byte white material upload; it does not require a texture-effect
+pixel change because its material is already white. Existing textured tests
+retain that requirement. Collision reports distinguish serialized position and
+polygon/node/reference counts from the expanded rendering corners. See
+COLLISION_PREVIEW.md for flags, evidence and the original-physics boundary.
+
 ## Scope of evidence
 
 The cube test establishes that this host can execute one reconstructed math

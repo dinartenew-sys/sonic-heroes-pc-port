@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(HeroesPCPortBootstrap VERSION 0.10.0 LANGUAGES CXX)
+project(HeroesPCPortBootstrap VERSION 0.11.0 LANGUAGES CXX)
 
 if(NOT WIN32 OR NOT MSVC)
   message(FATAL_ERROR "This first host target requires Windows with MSVC.")
@@ -103,6 +103,15 @@ target_link_libraries(set_layout_tests PRIVATE heroes_set_layouts)
 add_executable(HeroesSetInspect host/src/set_inspect_main.cpp)
 target_link_libraries(HeroesSetInspect PRIVATE heroes_set_layouts)
 
+add_library(heroes_collisions STATIC host/src/collision.cpp)
+target_include_directories(heroes_collisions PUBLIC host/include)
+target_compile_features(heroes_collisions PUBLIC cxx_std_17)
+target_link_libraries(heroes_collisions PUBLIC heroes_models)
+add_executable(HeroesCollisionInspect host/src/collision_inspect_main.cpp)
+target_link_libraries(HeroesCollisionInspect PRIVATE heroes_collisions)
+add_executable(collision_tests tests/collision_tests.cpp)
+target_link_libraries(collision_tests PRIVATE heroes_collisions)
+
 add_library(heroes_scenes STATIC host/src/scene.cpp host/src/image_pool.cpp)
 target_include_directories(heroes_scenes PUBLIC host/include)
 target_compile_features(heroes_scenes PUBLIC cxx_std_17)
@@ -112,8 +121,8 @@ add_executable(image_pool_tests tests/image_pool_tests.cpp)
 target_link_libraries(image_pool_tests PRIVATE heroes_scenes)
 
 add_executable(HeroesPortHost WIN32 host/src/windows_host.cpp)
-target_link_libraries(HeroesPortHost PRIVATE heroes_math heroes_textures heroes_models heroes_scenes heroes_worlds d3d11 dxgi d3dcompiler user32 gdi32 shell32)
-foreach(PORT_TARGET heroes_math matrix_host_tests HeroesPortHost heroes_resources resource_stream_tests HeroesResourceInspect heroes_textures texture_tests HeroesTextureDecode heroes_models model_tests HeroesModelInspect heroes_scenes scene_tests image_pool_tests heroes_archives archive_tests HeroesArchive heroes_worlds world_tests native_world_tests HeroesWorldInspect heroes_set_layouts set_layout_tests HeroesSetInspect)
+target_link_libraries(HeroesPortHost PRIVATE heroes_math heroes_textures heroes_models heroes_scenes heroes_worlds heroes_collisions d3d11 dxgi d3dcompiler user32 gdi32 shell32)
+foreach(PORT_TARGET heroes_math matrix_host_tests HeroesPortHost heroes_resources resource_stream_tests HeroesResourceInspect heroes_textures texture_tests HeroesTextureDecode heroes_models model_tests HeroesModelInspect heroes_scenes scene_tests image_pool_tests heroes_archives archive_tests HeroesArchive heroes_worlds world_tests native_world_tests HeroesWorldInspect heroes_set_layouts set_layout_tests HeroesSetInspect heroes_collisions HeroesCollisionInspect collision_tests)
   target_compile_options(${PORT_TARGET} PRIVATE /W4 /WX /permissive- /fp:precise /utf-8)
   target_compile_definitions(${PORT_TARGET} PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
 endforeach()
@@ -124,6 +133,14 @@ add_test(NAME resource_stream_execution COMMAND resource_stream_tests)
 add_test(NAME archive_execution COMMAND archive_tests)
 add_test(NAME set_layout_execution COMMAND set_layout_tests)
 add_test(NAME preview_image_pool_execution COMMAND image_pool_tests)
+add_test(NAME collision_decode_execution COMMAND collision_tests --write-fixture "${CMAKE_BINARY_DIR}/synthetic-collision.cl")
+set_tests_properties(collision_decode_execution PROPERTIES FIXTURES_SETUP collision_fixture)
+find_program(PORT_POWERSHELL NAMES pwsh powershell REQUIRED)
+add_test(NAME collision_host_options COMMAND "${PORT_POWERSHELL}" -NoProfile -ExecutionPolicy Bypass
+  -File "${CMAKE_CURRENT_SOURCE_DIR}/tests/collision_host_options.ps1"
+  -HostPath "$<TARGET_FILE:HeroesPortHost>" -InspectorPath "$<TARGET_FILE:HeroesCollisionInspect>"
+  -Fixture "${CMAKE_BINARY_DIR}/synthetic-collision.cl")
+set_tests_properties(collision_host_options PROPERTIES FIXTURES_REQUIRED collision_fixture)
 add_test(NAME texture_decode_execution COMMAND texture_tests --write-fixture "${CMAKE_BINARY_DIR}/synthetic-texture.txd")
 set_tests_properties(texture_decode_execution PROPERTIES FIXTURES_SETUP texture_fixture)
 add_test(NAME model_decode_execution COMMAND model_tests --write-fixture "${CMAKE_BINARY_DIR}/synthetic-model.dff")
@@ -172,3 +189,8 @@ add_test(NAME d3d11_world_scene_render COMMAND HeroesPortHost --scene-self-test
   --report "${CMAKE_BINARY_DIR}/world-scene-self-test.json"
   --capture "${CMAKE_BINARY_DIR}/world-scene-self-test.bmp")
 set_tests_properties(d3d11_world_scene_render PROPERTIES FIXTURES_REQUIRED world_scene_fixture)
+add_test(NAME d3d11_collision_render COMMAND HeroesPortHost --collision-self-test
+  --collision "${CMAKE_BINARY_DIR}/synthetic-collision.cl"
+  --report "${CMAKE_BINARY_DIR}/collision-self-test.json"
+  --capture "${CMAKE_BINARY_DIR}/collision-self-test.bmp")
+set_tests_properties(d3d11_collision_render PROPERTIES FIXTURES_REQUIRED collision_fixture)

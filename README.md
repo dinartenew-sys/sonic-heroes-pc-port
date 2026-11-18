@@ -105,6 +105,19 @@ scripts/validate-world-scene.ps1 -BuildDirectory build/managed-win32 -Hardware
 build/managed-win32/Release/HeroesPortHost.exe --scene build/world-scene-validation/seaside-resources.scene
 ```
 
+The collision milestone adds a checked reader and static diagnostic view of the
+separate big-endian `.cl` resources. All 21 integrated test groups pass; a final
+targeted collision run passes 379 authored checks. Three original Seaside files
+match an independent reader on every field and preserved byte, then pass static
+DX11 drawing and bounded hardware runs. This does not implement original queries,
+surface responses or player physics. See [collision format](docs/COLLISION_FORMAT.md),
+[comparison](docs/COLLISION_REFERENCE.md) and [preview](docs/COLLISION_PREVIEW.md).
+
+```powershell
+scripts/validate-collision.ps1 -BuildDirectory build/managed-win32 -Hardware
+build/managed-win32/Release/HeroesPortHost.exe --collision orig/G9SE8P/disc/files/collisions/s01.cl
+```
+
 ## Optional local reference data
 
 To import your own North American GameCube revision 0 RVZ:

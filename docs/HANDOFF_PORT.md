@@ -22,14 +22,15 @@ archive components execute on Windows. A fresh staged-source export at
 reports under `build/archive-validation/` cover 198 entries with no differences.
 See STATUS.md for earlier actual GPU evidence and scope limits.
 
-Current milestone 0.7 completes the portable non-native world reader and
+Earlier milestone 0.7 completed the portable non-native world reader and
 `--world`, `--world-textures`, `--world-self-test` modes. The current managed
 build passes twelve groups and 42 world checks. Actual source-data/GPU validation
 was rerun on 18 November 2026. The selected candidate is
 `build/world-validation/s01-ons-10.bsp` (s01.one entry55), with
 `orig/G9SE8P/disc/files/textures/s01.txd`. It has 1,292 vertices/triangles,
 eleven leaves and ten planes. Nine leaves are empty. Triangle records differ
-from DFF: material/a/b/c as four u16s. Native RG1 resources need another path.
+from DFF: material/a/b/c as four u16s. Native RG1 resources use the separate
+path added in milestone 0.9 below.
 
 Use `scripts/build-windows.ps1 -BuildDirectory <root>/build/managed-win32` for
 the current environment. It defaults to one worker and disables node reuse.
@@ -70,21 +71,38 @@ All65resources load within9,797,888unique bytes, but the complete collection's
 contribution test fails as expected from the shells. Failed local reports kept.
 
 `scripts/validate-world-scene.ps1 -BuildDirectory build/managed-win32 -Hardware`
-reproduces the selected view. Native0.9 is saved as `b225aec`. No upload succeeded
-after the invalid-credentials/connector404 errors. The pool changes the meaning
+reproduces the selected view. Native0.9 is saved as `b225aec`. The pool changes the meaning
 of verified upload bytes to unique payloads, described in IMAGE_POOL.md.
 
-Next: bounded static collision reader, starting s01_wt.cl, following the complete
-source-only audit in COLLISION_READINESS.md. No collision implementation yet.
-The SET-object mapping audit was interrupted before producing a deliverable.
-Worker agents hit an account usage error during this turn; root finished the
-current checkpoint directly. Do not repeatedly retry workers until access changes.
+Current milestone 0.11 adds the bounded collision reader, inspector and diagnostic
+preview. Full integrated build passed 21 groups with 363 collision checks, then
+16 isolated alignment/order cases brought the targeted suite to 379 passing.
+Eleven host option checks passed, including hard-link input aliases and absent
+case-only outputs. All three original collision files match an independent
+Python reader on every field and byte. Main counts: 8,313 positions, 15,048
+polygons, 22,369 nodes, 83,457 references; tree union15,046. All stored polygons
+are previewed. All three pass WARP and RTX5080 120-frame runs. Main capture
+inspected. `scripts/validate-collision.ps1 -BuildDirectory build/managed-win32
+-Hardware` reproduces the actual-data checks. Raw bytes/dumps stay ignored.
 
-Local commit `3d9b0f5` saves milestone 0.7. Push failed: `gh auth status` reports
-invalid credentials and the connected GitHub app returned 404 for this private
-repository. Preserve local commits and pending upload; do not claim remote sync.
-Root now has specific Git metadata write access as well as project writes.
-Milestone0.8 is saved locally as `9eaafcb`; neither checkpoint is remotely synced.
+Next: original collision math/query execution. The source audit is staged under
+Documents\Codex\collision-query-readiness-staging; do not assume the complete
+reconstructed traversal is portable or defined. It contains an explicit
+uninitialized-Y store in GetNextNeighborNode, and compiler-specific section
+attributes need a host boundary. Static diagnostics implement no physics.
+The earlier SET-object mapping audit remains unfinished. Worker quota errors
+were temporary: fresh collision agents made verified progress on this resume.
+
+The user fixed terminal GitHub login and pushed the four saved checkpoints;
+remote main was directly verified at `aaa4127426b3844a363703f321347af08992f225`
+(milestone0.10). They then granted the connected GitHub app private repository
+access. Read/write was verified by posting the existing README blob and obtaining
+the identical SHA; no branch/file changed in that test. Native `gh` still cannot
+retrieve its stored Windows token, so use connected GitHub APIs for publishing.
+Root has project/Git metadata write access; children stage source under Documents.
+The checkpoint helper preserves exact staged blob/tree bytes, checks remote
+commit metadata against its SHA, and adopts the published commit locally without
+resetting source files. See GITHUB_CHECKPOINTS.md once integrated.
 
 The stage audit and independent reference agent also identified source SET
 records and resource variants. Preserve hypotheses about runtime selection;

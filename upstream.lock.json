@@ -23,6 +23,11 @@
     "src/game/one.cpp": "ab0318f01b86a06dc64fb896868f5f623a60b1f5f3bb38eb6f45c6fb42c84865",
     "include/game/one.h": "5985ab7e9934059fdbb770442448ef4ebe007a9c528f001060446e85cb3acaf7",
     "src/game/expasm.cpp": "34c23fba09bb939860fe12ac7b01ba9b8f894d190a76b73b306f2d94fb44130c",
-    "include/game/expasm.h": "47623aa1d64048a66b2b6a13dc4ab11e4e1a62884caf8c18f4befde4cd61f346"
+    "include/game/expasm.h": "47623aa1d64048a66b2b6a13dc4ab11e4e1a62884caf8c18f4befde4cd61f346",
+    "include/game/octree.h": "f5778f9ff66eade151d1e0616df5c08fa19a35d3ea14d29415a70167a4548663",
+    "src/game/octree.cpp": "37b6dc5c298b0270f63a05e1efcb815d610f87fd7784035574af91585f6578fe",
+    "src/game/octreeColli.cpp": "2173a266493c0ea699450e6254e1e010e1d5bc198e3850d9c162a9c953b7c1ba",
+    "src/game/fn_8004B920.cpp": "b85991a759bba6fbf81756f547f4dfea7afabbac0e24eb6a598f9e48ba1a9243",
+    "src/game/fn_8007D6D0.cpp": "30b6081448d9e5d8ed95479da8fbb136bff875cf0684519b54f9abac9fa65c27"
   }
 }

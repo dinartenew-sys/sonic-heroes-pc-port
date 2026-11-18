@@ -34,6 +34,7 @@
 #include "port/math_bridge.hpp"
 #include "port/image_pool.hpp"
 #include "port/model.hpp"
+#include "port/collision.hpp"
 #include "port/resource_stream.hpp"
 #include "port/scene.hpp"
 #include "port/texture.hpp"
@@ -119,6 +120,11 @@ struct Report {
     std::size_t worldSectors = 0, worldPlanes = 0, worldMaterials = 0;
     unsigned int worldFlags = 0;
     std::array<float, 3> worldInverseOrigin{};
+    bool hasCollision = false;
+    std::size_t collisionPositions = 0, collisionPolygons = 0, collisionNodes = 0;
+    std::size_t collisionReferenceOccurrences = 0, collisionReferencedPolygons = 0;
+    unsigned int collisionHeaderMaxDepth = 0, collisionDeepestNode = 0;
+    std::array<float, 3> collisionBoundsMin{}, collisionBoundsMax{};
     float cameraPitch = -4500, cameraPanX = 0, cameraPanY = 0, cameraDistance = 3.2f;
     std::string adapter;
     std::string error;
@@ -132,7 +138,8 @@ void WriteReport(const std::filesystem::path& path, const Report& report) {
     MakeParent(path);
     std::ofstream out(path, std::ios::binary);
     if (!out) throw std::runtime_error("Opening JSON report failed");
-    out << "{\n  \"milestone\": " << JsonString(report.hasWorld ?
+    out << "{\n  \"milestone\": " << JsonString(report.hasCollision ?
+            "Static collision triangle diagnostic in D3D11; no original collision behavior or gameplay" : report.hasWorld ?
             "Static GameCube BSP world-chunk geometry and textured D3D11 display; no level boot" : report.hasScene ?
             "Authored multiobject scene with GameCube static assets; no game stage boot" : report.hasModel ?
             "Static GameCube model geometry and textured D3D11 display; no game boot" : report.hasTexture ?
@@ -193,6 +200,16 @@ void WriteReport(const std::filesystem::path& path, const Report& report) {
         << "  \"world_flags\": " << report.worldFlags << ",\n"
         << "  \"native_world\": " << (report.nativeWorld ? "true" : "false") << ",\n"
         << "  \"world_inverse_origin\": [" << report.worldInverseOrigin[0] << ',' << report.worldInverseOrigin[1] << ',' << report.worldInverseOrigin[2] << "],\n"
+        << "  \"collision_preview\": " << (report.hasCollision ? "true" : "false") << ",\n"
+        << "  \"collision_positions\": " << report.collisionPositions << ",\n"
+        << "  \"collision_polygons\": " << report.collisionPolygons << ",\n"
+        << "  \"collision_nodes\": " << report.collisionNodes << ",\n"
+        << "  \"collision_reference_occurrences\": " << report.collisionReferenceOccurrences << ",\n"
+        << "  \"collision_referenced_polygons\": " << report.collisionReferencedPolygons << ",\n"
+        << "  \"collision_header_max_depth\": " << report.collisionHeaderMaxDepth << ",\n"
+        << "  \"collision_deepest_node\": " << report.collisionDeepestNode << ",\n"
+        << "  \"collision_bounds_min\": [" << report.collisionBoundsMin[0] << ',' << report.collisionBoundsMin[1] << ',' << report.collisionBoundsMin[2] << "],\n"
+        << "  \"collision_bounds_max\": [" << report.collisionBoundsMax[0] << ',' << report.collisionBoundsMax[1] << ',' << report.collisionBoundsMax[2] << "],\n"
         << "  \"error\": " << JsonString(report.error) << ",\n  \"checks\": [";
     for (std::size_t i = 0; i < report.checks.size(); ++i) {
         if (i) out << ',';
@@ -220,6 +237,11 @@ struct LoadedModel {
     std::size_t worldSectors = 0, worldPlanes = 0;
     unsigned int worldFlags = 0;
     std::array<float, 3> worldInverseOrigin{};
+    bool isCollision = false;
+    std::size_t collisionPositions = 0, collisionPolygons = 0, collisionNodes = 0;
+    std::size_t collisionReferenceOccurrences = 0, collisionReferencedPolygons = 0;
+    unsigned int collisionHeaderMaxDepth = 0, collisionDeepestNode = 0;
+    std::array<float, 3> collisionBoundsMin{}, collisionBoundsMax{};
 };
 struct ModelVertex {
     float clip[4];
@@ -783,11 +805,12 @@ private:
 };
 
 struct Options {
-    bool selfTest = false, textureSelfTest = false, modelSelfTest = false, sceneSelfTest = false, worldSelfTest = false, warp = false;
+    bool selfTest = false, textureSelfTest = false, modelSelfTest = false, sceneSelfTest = false, worldSelfTest = false;
+    bool collisionSelfTest = false, warp = false;
     bool nativeWorld = false;
     unsigned int frameLimit = 0;
     std::size_t textureIndex = 0;
-    std::filesystem::path report, capture, texture, model, modelTextures, scene, world, worldTextures;
+    std::filesystem::path report, capture, texture, model, modelTextures, scene, world, worldTextures, collision;
 };
 Options ParseOptions() {
     int count = 0;
@@ -798,6 +821,7 @@ Options ParseOptions() {
     catch (...) { LocalFree(raw); throw; }
     LocalFree(raw);
     Options options;
+    bool textureIndexSpecified = false;
     for (std::size_t i = 0; i < args.size(); ++i) {
         const auto& arg = args[i];
         if (arg == L"--self-test") options.selfTest = true;
@@ -805,11 +829,12 @@ Options ParseOptions() {
         else if (arg == L"--model-self-test") options.modelSelfTest = true;
         else if (arg == L"--scene-self-test") options.sceneSelfTest = true;
         else if (arg == L"--world-self-test") options.worldSelfTest = true;
+        else if (arg == L"--collision-self-test") options.collisionSelfTest = true;
         else if (arg == L"--native") options.nativeWorld = true;
         else if (arg == L"--warp") options.warp = true;
         else if (arg == L"--report" || arg == L"--capture" || arg == L"--frames" ||
                  arg == L"--texture" || arg == L"--texture-index" || arg == L"--model" || arg == L"--model-textures" ||
-                 arg == L"--scene" || arg == L"--world" || arg == L"--world-textures") {
+                 arg == L"--scene" || arg == L"--world" || arg == L"--world-textures" || arg == L"--collision") {
             if (++i == args.size()) throw std::runtime_error("An option value is missing");
             if (arg == L"--report") options.report = args[i];
             else if (arg == L"--capture") options.capture = args[i];
@@ -819,11 +844,16 @@ Options ParseOptions() {
             else if (arg == L"--scene") options.scene = args[i];
             else if (arg == L"--world") options.world = args[i];
             else if (arg == L"--world-textures") options.worldTextures = args[i];
+            else if (arg == L"--collision") {
+                if (args[i].empty()) throw std::runtime_error("Collision mode requires a nonempty --collision <CL> path");
+                options.collision = args[i];
+            }
             else {
                 std::size_t used = 0;
                 const unsigned long value = std::stoul(args[i], &used);
                 if (used != args[i].size()) throw std::runtime_error("Invalid numeric option");
                 if (arg == L"--texture-index") {
+                    textureIndexSpecified = true;
                     if (value > 4095) throw std::runtime_error("Invalid texture index");
                     options.textureIndex = static_cast<std::size_t>(value);
                 } else {
@@ -835,31 +865,33 @@ Options ParseOptions() {
     }
     const unsigned int explicitModes = static_cast<unsigned int>(!options.texture.empty()) +
         static_cast<unsigned int>(!options.model.empty()) + static_cast<unsigned int>(!options.scene.empty()) +
-        static_cast<unsigned int>(!options.world.empty());
+        static_cast<unsigned int>(!options.world.empty()) + static_cast<unsigned int>(!options.collision.empty());
     const unsigned int selfTestModes = static_cast<unsigned int>(options.selfTest) + static_cast<unsigned int>(options.textureSelfTest) +
         static_cast<unsigned int>(options.modelSelfTest) + static_cast<unsigned int>(options.sceneSelfTest) +
-        static_cast<unsigned int>(options.worldSelfTest);
+        static_cast<unsigned int>(options.worldSelfTest) + static_cast<unsigned int>(options.collisionSelfTest);
     if (explicitModes > 1 || selfTestModes > 1 || (options.selfTest && explicitModes != 0) ||
-        (options.textureSelfTest && (!options.model.empty() || !options.scene.empty() || !options.world.empty())) ||
-        (options.modelSelfTest && (!options.texture.empty() || !options.scene.empty() || !options.world.empty())) ||
-        (options.sceneSelfTest && (!options.texture.empty() || !options.model.empty() || !options.world.empty())) ||
-        (options.worldSelfTest && (!options.texture.empty() || !options.model.empty() || !options.scene.empty())))
-        throw std::runtime_error("Choose one cube, texture, model, scene or world mode");
+        (options.textureSelfTest && (!options.model.empty() || !options.scene.empty() || !options.world.empty() || !options.collision.empty())) ||
+        (options.modelSelfTest && (!options.texture.empty() || !options.scene.empty() || !options.world.empty() || !options.collision.empty())) ||
+        (options.sceneSelfTest && (!options.texture.empty() || !options.model.empty() || !options.world.empty() || !options.collision.empty())) ||
+        (options.worldSelfTest && (!options.texture.empty() || !options.model.empty() || !options.scene.empty() || !options.collision.empty())) ||
+        (options.collisionSelfTest && (!options.texture.empty() || !options.model.empty() || !options.scene.empty() || !options.world.empty())))
+        throw std::runtime_error("Choose one cube, texture, model, scene, world or collision mode");
     if (options.textureSelfTest && options.texture.empty())
         throw std::runtime_error("Texture self-test requires --texture <TXD>");
-    if (options.textureIndex != 0 && options.texture.empty())
+    if (textureIndexSpecified && options.texture.empty())
         throw std::runtime_error("Texture index requires --texture <TXD>");
     if (options.modelSelfTest && options.model.empty()) throw std::runtime_error("Model self-test requires --model <DFF>");
     if (!options.modelTextures.empty() && options.model.empty()) throw std::runtime_error("Model textures require --model <DFF>");
     if (options.sceneSelfTest && options.scene.empty()) throw std::runtime_error("Scene self-test requires --scene <manifest>");
     if (options.worldSelfTest && options.world.empty()) throw std::runtime_error("World self-test requires --world <BSP>");
+    if (options.collisionSelfTest && options.collision.empty()) throw std::runtime_error("Collision self-test requires --collision <CL>");
     if (!options.worldTextures.empty() && options.world.empty()) throw std::runtime_error("World textures require --world <BSP>");
     if (options.nativeWorld && options.world.empty()) throw std::runtime_error("Native world decoding requires --world <RG1/BSP>");
     if (!options.report.empty() && options.report.extension() != L".json")
         throw std::runtime_error("Report must use a .json extension");
     if (!options.capture.empty() && options.capture.extension() != L".bmp")
         throw std::runtime_error("Capture must use a .bmp extension");
-    for (const auto& input : {options.texture, options.model, options.modelTextures, options.scene, options.world, options.worldTextures}) {
+    for (const auto& input : {options.texture, options.model, options.modelTextures, options.scene, options.world, options.worldTextures, options.collision}) {
         if (input.empty()) continue;
         for (const auto& output : {options.report, options.capture}) {
             if (output.empty()) continue;
@@ -971,6 +1003,22 @@ LoadedModel LoadWorld(const Options& options, port::preview::ImagePool* sharedPo
     result.worldFlags = decoded.flags; result.worldInverseOrigin = decoded.inverse_world_origin;
     return result;
 }
+LoadedModel LoadCollision(const Options& options) {
+    const auto decoded = port::collision::ReadFile(options.collision);
+    if (!decoded.ok) throw std::runtime_error("Read static collision resource: " + decoded.error);
+    auto result = BindModelTextures(port::collision::MakePreviewModel(decoded.resource), {});
+    result.isCollision = true;
+    result.collisionPositions = decoded.resource.positions.size();
+    result.collisionPolygons = decoded.resource.polygons.size();
+    result.collisionNodes = decoded.resource.nodes.size();
+    result.collisionReferenceOccurrences = decoded.resource.reference_occurrences;
+    result.collisionReferencedPolygons = decoded.resource.referenced_polygon_count;
+    result.collisionHeaderMaxDepth = decoded.resource.header.max_depth;
+    result.collisionDeepestNode = decoded.resource.deepest_node;
+    result.collisionBoundsMin = decoded.resource.bounds_min;
+    result.collisionBoundsMax = decoded.resource.bounds_max;
+    return result;
+}
 LoadedModel LoadScene(const Options& options) {
     const auto loaded = port::scene::LoadFile(options.scene);
     if (!loaded.ok) throw std::runtime_error("Load authored scene: " + loaded.error);
@@ -1062,17 +1110,33 @@ void DescribeModel(Report& report, const LoadedModel& model, const Renderer& ren
         report.worldInverseOrigin = model.worldInverseOrigin;
         report.nativeWorld = model.nativeWorld;
     }
+    if (model.isCollision) {
+        report.hasCollision = true;
+        report.collisionPositions = model.collisionPositions;
+        report.collisionPolygons = model.collisionPolygons;
+        report.collisionNodes = model.collisionNodes;
+        report.collisionReferenceOccurrences = model.collisionReferenceOccurrences;
+        report.collisionReferencedPolygons = model.collisionReferencedPolygons;
+        report.collisionHeaderMaxDepth = model.collisionHeaderMaxDepth;
+        report.collisionDeepestNode = model.collisionDeepestNode;
+        report.collisionBoundsMin = model.collisionBoundsMin;
+        report.collisionBoundsMax = model.collisionBoundsMax;
+    }
 }
 
 int ModelSelfTest(const Options& options, Report& report) {
-    const LoadedModel model = !options.world.empty() ? LoadWorld(options) :
+    const bool collisionMode = !options.collision.empty();
+    const LoadedModel model = collisionMode ? LoadCollision(options) : !options.world.empty() ? LoadWorld(options) :
         options.scene.empty() ? LoadModel(options) : LoadScene(options);
     if (options.sceneSelfTest && model.objectRanges.size() < 2)
         throw std::runtime_error("Multiobject scene test requires at least two declared objects");
-    if (model.texturedMaterials == 0) throw std::runtime_error("Textured model test needs at least one named texture");
+    if (!collisionMode && model.texturedMaterials == 0)
+        throw std::runtime_error("Textured model test needs at least one named texture");
     Renderer renderer; renderer.Initialize(nullptr, 320, 320, true);
     renderer.SetModel(model); port::math::Initialize();
     report = renderer.Information(); DescribeModel(report, model, renderer);
+    if (collisionMode && (report.verifiedTextureBytes != 4 || report.uniqueTextureUploads != 1 || report.textureBindings != 1))
+        throw std::runtime_error("Collision diagnostic requires one byte-verified 1x1 white fallback image");
     renderer.DrawModel(3500); const Pixels first = renderer.Readback();
     renderer.DrawModel(13500); const Pixels second = renderer.Readback();
     renderer.DrawModel(3500, true); const Pixels white = renderer.Readback();
@@ -1088,8 +1152,10 @@ int ModelSelfTest(const Options& options, Report& report) {
         report.coloredPixels += colored ? 1u : 0u; report.changedPixels += changed ? 1u : 0u;
         report.textureEffectPixels += textureEffect ? 1u : 0u;
     }
-    if (report.coloredPixels < 64 || report.changedPixels < 16 || report.textureEffectPixels < 16)
-        throw std::runtime_error("Model readback did not establish visible rotated and texture-dependent geometry");
+    if (report.coloredPixels < 64 || report.changedPixels < 16 || (!collisionMode && report.textureEffectPixels < 16))
+        throw std::runtime_error(collisionMode ?
+            "Collision readback did not establish visible geometry and a changed rotated view" :
+            "Model readback did not establish visible rotated and texture-dependent geometry");
     if (options.sceneSelfTest) {
         const auto differenceCount = [](const Pixels& a, const Pixels& b) {
             std::size_t differences = 0;
@@ -1114,11 +1180,19 @@ int ModelSelfTest(const Options& options, Report& report) {
         report.checks.push_back("Compared object-omission renders at two views; recorded each object's largest visible contribution");
         report.checks.push_back("Combined original coordinates and authored transforms before one scene-wide fit; depth handles occlusion");
     }
-    report.checks.push_back("Converted static geometry, triangle ranges and named material bindings; DFF sources also apply baked frame transforms");
-    report.checks.push_back("Read back every uploaded model texture RGBA byte and matched decoded source");
-    report.checks.push_back("Rendered depth-tested perspective model at two orientations and observed changed pixels");
-    report.checks.push_back("Compared the same geometry with real textures versus white bindings to prove texture contribution");
-    report.checks.push_back("Host preview camera/materials only; game lighting, animation, sorting and framebuffer parity are not established");
+    if (collisionMode) {
+        report.checks.push_back("Expanded every stored collision polygon into diagnostic triangle vertices with original positions; model_vertices is the expanded count");
+        report.checks.push_back("Read back all four uploaded white fallback RGBA bytes and matched 255,255,255,255; no named textures required");
+        report.checks.push_back("Rendered depth-tested static collision triangles at two orientations and observed visible geometry and changed pixels");
+        report.checks.push_back("Vertex colors are a host diagnostic; raw attributes/groups and tree metadata do not select original surface responses");
+        report.checks.push_back("Static collision resource preview only; no original collision traversal, physics, surface behavior or gameplay is executed");
+    } else {
+        report.checks.push_back("Converted static geometry, triangle ranges and named material bindings; DFF sources also apply baked frame transforms");
+        report.checks.push_back("Read back every uploaded model texture RGBA byte and matched decoded source");
+        report.checks.push_back("Rendered depth-tested perspective model at two orientations and observed changed pixels");
+        report.checks.push_back("Compared the same geometry with real textures versus white bindings to prove texture contribution");
+        report.checks.push_back("Host preview camera/materials only; game lighting, animation, sorting and framebuffer parity are not established");
+    }
     if (options.worldSelfTest)
         report.checks.push_back(model.nativeWorld ?
             "Expanded indexed GameCube GX world primitives with raw positions preserved; no original visibility, effects, collision or level boot" :
@@ -1270,9 +1344,10 @@ int Interactive(HINSTANCE instance, int show, const Options& options, Report& re
     const bool textureMode = !options.texture.empty();
     const bool sceneMode = !options.scene.empty();
     const bool worldMode = !options.world.empty();
-    const bool modelMode = !options.model.empty() || sceneMode || worldMode;
+    const bool collisionMode = !options.collision.empty();
+    const bool modelMode = !options.model.empty() || sceneMode || worldMode || collisionMode;
     if (textureMode) texture = LoadTexture(options);
-    if (modelMode) model = worldMode ? LoadWorld(options) : sceneMode ? LoadScene(options) : LoadModel(options);
+    if (modelMode) model = collisionMode ? LoadCollision(options) : worldMode ? LoadWorld(options) : sceneMode ? LoadScene(options) : LoadModel(options);
     const wchar_t* className = L"HeroesPCPortBootstrap";
     WNDCLASSEXW windowClass = {};
     windowClass.cbSize = sizeof(windowClass); windowClass.hInstance = instance;
@@ -1282,10 +1357,11 @@ int Interactive(HINSTANCE instance, int show, const Options& options, Report& re
     if (!RegisterClassExW(&windowClass) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS)
         throw std::runtime_error("Registering host window failed");
     Application application;
-    application.navigable = modelMode; application.autoRotate = !sceneMode && !worldMode;
+    application.navigable = modelMode; application.autoRotate = !sceneMode && !worldMode && !collisionMode;
     RECT bounds = {0,0,960,640};
     if (!AdjustWindowRectEx(&bounds, WS_OVERLAPPEDWINDOW, FALSE, 0)) throw std::runtime_error("Sizing host window failed");
-    HWND window = CreateWindowExW(0, className, worldMode ? L"Heroes PC Port - world chunk preview (arrows orbit, WASD pan, Q/E zoom)" :
+    HWND window = CreateWindowExW(0, className, collisionMode ? L"Heroes PC Port - collision diagnostic (arrows orbit, WASD pan, Q/E zoom)" :
+        worldMode ? L"Heroes PC Port - world chunk preview (arrows orbit, WASD pan, Q/E zoom)" :
         sceneMode ? L"Heroes PC Port - scene preview (arrows orbit, WASD pan, Q/E zoom)" :
         modelMode ? L"Heroes PC Port - static model preview" : textureMode ?
         L"Heroes PC Port - texture preview" : L"Heroes PC Port - early Windows graphics test",
@@ -1339,11 +1415,16 @@ int Interactive(HINSTANCE instance, int show, const Options& options, Report& re
         report.passed = frames != 0;
         if (!report.passed) throw std::runtime_error("Host closed before any frame was rendered");
         report.checks.push_back(modelMode ?
-            (worldMode ? "Displayed decoded world chunk with named textures, shared depth and host preview camera" :
+            (collisionMode ? "Displayed all stored collision polygons with diagnostic colors, white fallback, depth and keyboard orbit/pan/zoom; no original collision behavior or gameplay" :
+            worldMode ? "Displayed decoded world chunk with named textures, shared depth and host preview camera" :
             sceneMode ? "Displayed authored multiobject scene with source-relative placement, depth and keyboard orbit/pan/zoom" :
             "Displayed decoded static model with named material textures, depth and host preview camera") : textureMode ?
             "Displayed decoded game texture on a point-sampled quad over a checkerboard; aspect ratio preserved" :
             "Rendered reconstructed matrix transforms through the native Windows D3D11 host");
+        if (collisionMode) {
+            report.checks.push_back("model_vertices counts expanded triangle corners; collision_positions counts the serialized position table");
+            report.checks.push_back("Raw attribute/group colors are host diagnostics; this preview performs no collision queries or physics");
+        }
         if (IsWindow(window)) DestroyWindow(window);
         return 0;
     } catch (...) {
@@ -1359,12 +1440,14 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
     const std::wstring commandLine = GetCommandLineW();
     const bool headlessRequested = commandLine.find(L"--self-test") != std::wstring::npos ||
         commandLine.find(L"--texture-self-test") != std::wstring::npos || commandLine.find(L"--model-self-test") != std::wstring::npos ||
-        commandLine.find(L"--scene-self-test") != std::wstring::npos || commandLine.find(L"--world-self-test") != std::wstring::npos;
+        commandLine.find(L"--scene-self-test") != std::wstring::npos || commandLine.find(L"--world-self-test") != std::wstring::npos ||
+        commandLine.find(L"--collision-self-test") != std::wstring::npos;
     try {
         options = ParseOptions();
+        report.hasCollision = !options.collision.empty();
         const int code = options.selfTest ? SelfTest(options, report) :
             options.textureSelfTest ? TextureSelfTest(options, report) :
-            (options.modelSelfTest || options.sceneSelfTest || options.worldSelfTest) ? ModelSelfTest(options, report) : Interactive(instance, show, options, report);
+            (options.modelSelfTest || options.sceneSelfTest || options.worldSelfTest || options.collisionSelfTest) ? ModelSelfTest(options, report) : Interactive(instance, show, options, report);
         WriteReport(options.report, report);
         return code;
     } catch (const std::exception& error) {
