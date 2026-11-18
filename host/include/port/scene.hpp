@@ -7,6 +7,7 @@
 #include <vector>
 
 namespace port::scene {
+enum class SourceKind { Model, World, NativeWorld };
 struct Object {
     std::string name;
     std::filesystem::path model_path;
@@ -14,11 +15,12 @@ struct Object {
     std::array<float, 3> translation{};
     std::array<float, 3> rotation_degrees{};
     float scale = 1;
+    SourceKind source_kind = SourceKind::Model;
 };
 struct Scene { std::vector<Object> objects; };
 struct Limits {
     std::size_t max_file_bytes = 1024u * 1024u;
-    std::size_t max_objects = 64;
+    std::size_t max_objects = 128;
 };
 struct LoadResult { bool ok = false; Scene scene; std::string error; };
 

@@ -174,6 +174,11 @@ the cube self-test.
 
 Model reports add vertex/triangle/mesh and original frame/geometry/atomic counts,
 textured-material count, resolved texture names and verified GPU upload bytes.
+Shared immutable image payloads are uploaded and verified once per renderer.
+`unique_texture_uploads` counts those payloads and `texture_bindings` counts
+material bindings; their sampler settings remain independent. The 128 MiB image
+budget now applies to unique RGBA bytes. See IMAGE_POOL.md for historical-counter
+semantics and exact-payload deduplication checks.
 In model self-test, colored/changed counters describe geometry coverage and
 rotation; `texture_effect_pixels` describes the real-versus-white comparison.
 Those rendering counters remain zero in an ordinary bounded window run.
@@ -183,6 +188,10 @@ contribution counts for the self-test. Source frame/geometry/atomic counts are
 summed across instances, not deduplicated source files. Camera pitch, pan and
 distance are recorded for ordinary preview runs. Original asset and manifest
 aliases are protected from output overwrites.
+Version2 manifests accept explicit portable/native world resources as well as
+models. `scene_models`, `scene_worlds` and `scene_native_worlds` identify the
+selected source kinds. These counts describe the authored collection; they do
+not imply original stage resource selection or SET object instantiation.
 
 World reports add leaf/plane/material counts, world flags and inverse-origin
 metadata. DFF frame/atomic counts remain zero for a world resource. The ordinary

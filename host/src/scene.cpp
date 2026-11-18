@@ -3,6 +3,7 @@
 #include <cmath>
 #include <fstream>
 #include <iomanip>
+#include <initializer_list>
 #include <locale>
 #include <set>
 #include <sstream>
@@ -26,10 +27,16 @@ bool Within(const std::filesystem::path& root, const std::filesystem::path& cand
     return true;
 }
 std::filesystem::path AssetPath(const std::filesystem::path& root, const std::string& value,
-                                const wchar_t* extension)
+                                std::initializer_list<const char*> extensions)
 {
     const auto relative = std::filesystem::u8path(value);
-    if (relative.empty() || relative.is_absolute() || relative.has_root_name() || relative.extension() != extension) {
+    auto extension = relative.extension().string();
+    for (auto& character : extension) {
+        if (character >= 'A' && character <= 'Z') { character = static_cast<char>(character - 'A' + 'a'); }
+    }
+    bool expectedType = false;
+    for (const auto* expected : extensions) { if (extension == expected) { expectedType = true; } }
+    if (relative.empty() || relative.is_absolute() || relative.has_root_name() || relative.has_root_directory() || !expectedType) {
         throw std::runtime_error("Scene asset must be a relative path of the expected type.");
     }
     const auto resolved = std::filesystem::weakly_canonical(root / relative);
@@ -89,6 +96,7 @@ LoadResult LoadFile(const std::filesystem::path& path, Limits limits)
         lines.imbue(std::locale::classic());
         std::string record;
         bool header = false;
+        unsigned int version = 0;
         std::filesystem::path assetRoot;
         Scene result;
         std::set<std::string> names;
@@ -98,8 +106,7 @@ LoadResult LoadFile(const std::filesystem::path& path, Limits limits)
             if (line.eof() || line.peek() == '#') { continue; }
             std::string kind; line >> kind;
             if (!header) {
-                unsigned int version = 0;
-                if (kind != "heroes_scene" || !(line >> version) || version != 1) { throw std::runtime_error("Expected heroes_scene version 1."); }
+                if (kind != "heroes_scene" || !(line >> version) || (version != 1 && version != 2)) { throw std::runtime_error("Expected heroes_scene version 1 or 2."); }
                 EndOfLine(line); header = true;
             } else if (kind == "assets") {
                 std::string value;
@@ -111,9 +118,12 @@ LoadResult LoadFile(const std::filesystem::path& path, Limits limits)
                 if (!selected.is_absolute()) { selected = path.parent_path() / selected; }
                 assetRoot = std::filesystem::weakly_canonical(selected);
                 if (!std::filesystem::is_directory(assetRoot)) { throw std::runtime_error("Scene asset root is not a directory."); }
-            } else if (kind == "object") {
+            } else if (kind == "object" || kind == "world" || kind == "native_world") {
+                if (version == 1 && kind != "object") { throw std::runtime_error("World directives require heroes_scene version 2."); }
                 if (assetRoot.empty() || result.objects.size() == limits.max_objects) { throw std::runtime_error("Scene object has no root or exceeds the object budget."); }
                 Object object;
+                if (kind == "world") { object.source_kind = SourceKind::World; }
+                else if (kind == "native_world") { object.source_kind = SourceKind::NativeWorld; }
                 std::string model, texture;
                 if (!(line >> std::quoted(object.name) >> std::quoted(model) >> std::quoted(texture)
                     >> object.translation[0] >> object.translation[1] >> object.translation[2]
@@ -124,8 +134,10 @@ LoadResult LoadFile(const std::filesystem::path& path, Limits limits)
                 if (object.name.empty() || object.name.size() > 128 || !names.insert(object.name).second || !ValidTransform(object)) {
                     throw std::runtime_error("Scene object name or transform is invalid.");
                 }
-                object.model_path = AssetPath(assetRoot, model, L".dff");
-                object.texture_path = AssetPath(assetRoot, texture, L".txd");
+                if (object.source_kind == SourceKind::Model) { object.model_path = AssetPath(assetRoot, model, {".dff"}); }
+                else if (object.source_kind == SourceKind::World) { object.model_path = AssetPath(assetRoot, model, {".bsp"}); }
+                else { object.model_path = AssetPath(assetRoot, model, {".rg1", ".bsp"}); }
+                object.texture_path = AssetPath(assetRoot, texture, {".txd"});
                 result.objects.push_back(std::move(object));
             } else { throw std::runtime_error("Scene manifest has an unknown directive."); }
         }

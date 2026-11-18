@@ -1,4 +1,35 @@
-# Current milestone 0.9: native GameCube world geometry
+# Current milestone 0.10: combined static Seaside resource preview
+
+Recorded 18 November 2026. Authored version2 manifests can combine explicitly
+selected standard DFF, portable world and native GX world resources. Version1
+model scenes remain supported. One host camera/depth buffer preserves relative
+source positions before authored transforms. Original SET object behavior and
+stage visibility are not implemented.
+
+All eighteen Win32 Release CTest groups pass, including extended 73-check scene
+fixtures, 22 image-pool checks, and mixed native/portable GPU contribution checks.
+The selected Seaside collection combines 54 resources: 52 native and two portable,
+85,112 vertices and 84,086 triangles. WARP establishes texture/view contribution
+and 23 visible resource contributions. It verifies 9,011,456 unique uploaded bytes:
+42 immutable payloads shared by 433 material bindings. The RTX 5080 completes 120
+frames, with the actual overview capture inspected.
+
+The unshared collection exceeded the old 128 MiB assigned-image limit. CPU and
+GPU payload sharing fixes that without raising the unique-byte budget; per-
+material names/samplers remain separate. All 65 textured resources can load using
+45 payloads/9,797,888 bytes, but their overlapping sky shells obscure the outside
+preview camera and fail resource-contribution checks. The default 54-resource
+view explicitly omits the eleven DN resources carrying those shells, including
+their other geometry. This is an authored overview selection, not verified
+original resource/culling selection. Failed evidence is retained locally.
+
+See SCENES.md and IMAGE_POOL.md. Collision readiness is documented separately;
+no collision reader or runtime response is implemented yet. Background worker
+usage limits interrupted further delegated work; the current checkpoint was
+finished directly. Original assets, captures and tools stay local and ignored.
+GitHub upload remains pending the earlier authentication failure.
+
+# Earlier milestone 0.9: native GameCube world geometry
 
 Recorded 18 November 2026. The separate bounded native reader expands indexed
 GameCube POS/CLR0/TEX0 attributes and supported VAT-0 triangles, strips and fans

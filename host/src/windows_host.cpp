@@ -22,14 +22,17 @@
 #include <fstream>
 #include <iterator>
 #include <limits>
+#include <memory>
 #include <sstream>
 #include <stdexcept>
 #include <string>
 #include <utility>
+#include <unordered_map>
 #include <vector>
 
 // The bridge preserves the host's NULL macro around the reconstructed header.
 #include "port/math_bridge.hpp"
+#include "port/image_pool.hpp"
 #include "port/model.hpp"
 #include "port/resource_stream.hpp"
 #include "port/scene.hpp"
@@ -103,10 +106,12 @@ struct Report {
     bool hasModel = false;
     std::size_t modelVertices = 0, modelTriangles = 0, modelMeshes = 0;
     std::size_t texturedMaterials = 0, textureEffectPixels = 0, verifiedTextureBytes = 0;
+    std::size_t uniqueTextureUploads = 0, textureBindings = 0;
     unsigned int modelFrames = 0, modelGeometries = 0, modelAtomics = 0;
     std::vector<std::string> modelTextureNames;
     bool hasScene = false;
     std::size_t sceneObjects = 0;
+    std::size_t sceneModels = 0, sceneWorlds = 0, sceneNativeWorlds = 0;
     std::vector<std::string> sceneObjectNames;
     std::vector<std::size_t> objectContributionPixels;
     bool hasWorld = false;
@@ -157,12 +162,17 @@ void WriteReport(const std::filesystem::path& path, const Report& report) {
         << "  \"textured_materials\": " << report.texturedMaterials << ",\n"
         << "  \"texture_effect_pixels\": " << report.textureEffectPixels << ",\n"
         << "  \"verified_texture_bytes\": " << report.verifiedTextureBytes << ",\n"
+        << "  \"unique_texture_uploads\": " << report.uniqueTextureUploads << ",\n"
+        << "  \"texture_bindings\": " << report.textureBindings << ",\n"
         << "  \"model_texture_names\": [";
     for (std::size_t i = 0; i < report.modelTextureNames.size(); ++i) {
         if (i) out << ',';
         out << JsonString(report.modelTextureNames[i]);
     }
     out << "],\n  \"scene_objects\": " << report.sceneObjects << ",\n"
+        << "  \"scene_models\": " << report.sceneModels << ",\n"
+        << "  \"scene_worlds\": " << report.sceneWorlds << ",\n"
+        << "  \"scene_native_worlds\": " << report.sceneNativeWorlds << ",\n"
         << "  \"scene_object_names\": [";
     for (std::size_t i = 0; i < report.sceneObjectNames.size(); ++i) {
         if (i) out << ',';
@@ -198,12 +208,13 @@ struct Pixels {
 };
 struct LoadedModel {
     port::model::Model geometry;
-    std::vector<port::texture::Image> materialImages;
+    std::vector<std::shared_ptr<const port::texture::Image>> materialImages;
     std::vector<std::string> resolvedNames;
     std::size_t texturedMaterials = 0;
     struct ObjectRange { std::size_t first_mesh = 0, mesh_count = 0; };
     std::vector<ObjectRange> objectRanges;
     std::vector<std::string> objectNames;
+    std::size_t sceneModels = 0, sceneWorlds = 0, sceneNativeWorlds = 0;
     bool isWorld = false;
     bool nativeWorld = false;
     std::size_t worldSectors = 0, worldPlanes = 0;
@@ -414,13 +425,23 @@ public:
         CreateModelPipeline();
         modelMaterials_.clear(); modelMaterials_.resize(geometry.materials.size());
         modelVerifiedTextureBytes_ = 0;
+        modelUniqueTextureUploads_ = 0;
+        std::unordered_map<const port::texture::Image*, std::size_t> uploaded;
         for (std::size_t index = 0; index < modelMaterials_.size(); ++index) {
-            const auto& image = source.materialImages[index];
+            if (!source.materialImages[index]) throw std::runtime_error("Missing immutable material image");
+            const auto& image = *source.materialImages[index];
             auto& material = modelMaterials_[index];
-            UploadModelImage(image, material.texture, material.view);
-            if (ReadTexture(material.texture.Get(), image.width, image.height).rgba != image.rgba)
-                throw std::runtime_error("Uploaded model texture differs from decoded RGBA");
-            modelVerifiedTextureBytes_ += image.rgba.size();
+            const auto shared = uploaded.find(&image);
+            if (shared != uploaded.end()) {
+                material.texture = modelMaterials_[shared->second].texture;
+                material.view = modelMaterials_[shared->second].view;
+            } else {
+                UploadModelImage(image, material.texture, material.view);
+                if (ReadTexture(material.texture.Get(), image.width, image.height).rgba != image.rgba)
+                    throw std::runtime_error("Uploaded model texture differs from decoded RGBA");
+                modelVerifiedTextureBytes_ += image.rgba.size(); ++modelUniqueTextureUploads_;
+                uploaded.emplace(&image, index);
+            }
             D3D11_SAMPLER_DESC sampler = {};
             const auto flags = geometry.materials[index].filter_addressing;
             sampler.Filter = (flags & 0xffu) == 1 ? D3D11_FILTER_MIN_MAG_MIP_POINT : D3D11_FILTER_MIN_MAG_MIP_LINEAR;
@@ -444,6 +465,7 @@ public:
         UploadModelImage(white, modelWhiteTexture_, modelWhiteView_);
     }
     std::size_t VerifiedModelTextureBytes() const noexcept { return modelVerifiedTextureBytes_; }
+    std::size_t UniqueModelTextureUploads() const noexcept { return modelUniqueTextureUploads_; }
     void SetPreviewCamera(float pitch, float panX, float panY, float distance) {
         if (!std::isfinite(pitch) || !std::isfinite(panX) || !std::isfinite(panY) || !std::isfinite(distance))
             throw std::runtime_error("Invalid preview camera");
@@ -751,6 +773,7 @@ private:
     std::vector<ModelMaterialResource> modelMaterials_;
     std::vector<LoadedModel::ObjectRange> modelObjectRanges_;
     std::size_t modelVerifiedTextureBytes_ = 0;
+    std::size_t modelUniqueTextureUploads_ = 0;
     float cameraPitch_ = -4500, cameraPanX_ = 0, cameraPanY_ = 0, cameraDistance_ = 3.2f;
     D3D_FEATURE_LEVEL featureLevel_ = D3D_FEATURE_LEVEL_10_0;
     unsigned int width_ = 0, height_ = 0;
@@ -866,9 +889,12 @@ void DescribeTexture(Report& report, const LoadedTexture& texture) {
     report.textureWidth = texture.pixels.width; report.textureHeight = texture.pixels.height;
 }
 
-LoadedModel BindModelTextures(port::model::Model geometry, const std::filesystem::path& texturePath) {
+LoadedModel BindModelTextures(port::model::Model geometry, const std::filesystem::path& texturePath,
+                              port::preview::ImagePool* sharedPool = nullptr) {
     if (geometry.materials.size() > 4096) throw std::runtime_error("Geometry exceeds preview material budget");
     LoadedModel result;
+    port::preview::ImagePool localPool;
+    auto& pool = sharedPool ? *sharedPool : localPool;
     result.geometry = std::move(geometry);
     std::vector<port::texture::Image> images;
     const bool needsTextures = std::any_of(result.geometry.materials.begin(), result.geometry.materials.end(),
@@ -906,7 +932,6 @@ LoadedModel BindModelTextures(port::model::Model geometry, const std::filesystem
             cachedBytes += texture.image.rgba.size(); images.push_back(std::move(texture.image));
         }
     }
-    std::size_t assignedBytes = 0;
     for (const auto& material : result.geometry.materials) {
         port::texture::Image image;
         if (material.texture_name.empty()) {
@@ -920,22 +945,20 @@ LoadedModel BindModelTextures(port::model::Model geometry, const std::filesystem
             if (std::find(result.resolvedNames.begin(), result.resolvedNames.end(), material.texture_name) == result.resolvedNames.end())
                 result.resolvedNames.push_back(material.texture_name);
         }
-        if (image.rgba.size() > 128u * 1024u * 1024u - assignedBytes)
-            throw std::runtime_error("Assigned model textures exceed preview memory budget");
-        assignedBytes += image.rgba.size(); result.materialImages.push_back(std::move(image));
+        result.materialImages.push_back(pool.Intern(std::move(image)));
     }
     return result;
 }
-LoadedModel LoadModel(const Options& options) {
+LoadedModel LoadModel(const Options& options, port::preview::ImagePool* sharedPool = nullptr) {
     auto decoded = port::model::DecodeDffFile(options.model);
     if (!decoded.ok) throw std::runtime_error("Decode static model: " + decoded.error);
-    return BindModelTextures(std::move(decoded.model), options.modelTextures);
+    return BindModelTextures(std::move(decoded.model), options.modelTextures, sharedPool);
 }
-LoadedModel LoadWorld(const Options& options) {
+LoadedModel LoadWorld(const Options& options, port::preview::ImagePool* sharedPool = nullptr) {
     if (options.nativeWorld) {
         auto decoded = port::native_world::DecodeFile(options.world);
         if (!decoded.ok) throw std::runtime_error("Decode native GameCube world chunk: " + decoded.error);
-        auto result = BindModelTextures(std::move(decoded.model), options.worldTextures);
+        auto result = BindModelTextures(std::move(decoded.model), options.worldTextures, sharedPool);
         result.isWorld = true; result.nativeWorld = true;
         result.worldSectors = decoded.sector_count; result.worldPlanes = decoded.plane_count;
         result.worldFlags = decoded.flags; result.worldInverseOrigin = decoded.inverse_world_origin;
@@ -943,7 +966,7 @@ LoadedModel LoadWorld(const Options& options) {
     }
     auto decoded = port::world::DecodeWorldFile(options.world);
     if (!decoded.ok) throw std::runtime_error("Decode static BSP world chunk: " + decoded.error);
-    auto result = BindModelTextures(std::move(decoded.model), options.worldTextures);
+    auto result = BindModelTextures(std::move(decoded.model), options.worldTextures, sharedPool);
     result.isWorld = true; result.worldSectors = decoded.sectors.size(); result.worldPlanes = decoded.plane_count;
     result.worldFlags = decoded.flags; result.worldInverseOrigin = decoded.inverse_world_origin;
     return result;
@@ -954,7 +977,7 @@ LoadedModel LoadScene(const Options& options) {
     LoadedModel merged;
     merged.geometry.bounds_min.fill((std::numeric_limits<float>::max)());
     merged.geometry.bounds_max.fill(-(std::numeric_limits<float>::max)());
-    std::size_t imageBytes = 0;
+    port::preview::ImagePool images;
     for (const auto& object : loaded.scene.objects) {
         for (const auto& input : {object.model_path, object.texture_path}) {
             if (input.empty()) continue;
@@ -965,8 +988,16 @@ LoadedModel LoadScene(const Options& options) {
             }
         }
         Options sourceOptions = options;
-        sourceOptions.model = object.model_path; sourceOptions.modelTextures = object.texture_path;
-        auto source = LoadModel(sourceOptions);
+        LoadedModel source;
+        if (object.source_kind == port::scene::SourceKind::Model) {
+            sourceOptions.model = object.model_path; sourceOptions.modelTextures = object.texture_path;
+            source = LoadModel(sourceOptions, &images); ++merged.sceneModels;
+        } else {
+            sourceOptions.world = object.model_path; sourceOptions.worldTextures = object.texture_path;
+            sourceOptions.nativeWorld = object.source_kind == port::scene::SourceKind::NativeWorld;
+            source = LoadWorld(sourceOptions, &images);
+            if (sourceOptions.nativeWorld) { ++merged.sceneNativeWorlds; } else { ++merged.sceneWorlds; }
+        }
         constexpr std::size_t maxVertices = 1024u * 1024u, maxIndices = 3u * 1024u * 1024u;
         if (source.geometry.vertices.size() > maxVertices - merged.geometry.vertices.size() ||
             source.geometry.indices.size() > maxIndices - merged.geometry.indices.size() ||
@@ -996,9 +1027,7 @@ LoadedModel LoadScene(const Options& options) {
         }
         for (auto& material : source.geometry.materials) merged.geometry.materials.push_back(std::move(material));
         for (auto& image : source.materialImages) {
-            if (image.rgba.size() > 128u * 1024u * 1024u - imageBytes)
-                throw std::runtime_error("Combined scene textures exceed preview memory budget");
-            imageBytes += image.rgba.size(); merged.materialImages.push_back(std::move(image));
+            merged.materialImages.push_back(std::move(image));
         }
         for (auto& name : source.resolvedNames)
             if (std::find(merged.resolvedNames.begin(), merged.resolvedNames.end(), name) == merged.resolvedNames.end())
@@ -1022,8 +1051,10 @@ void DescribeModel(Report& report, const LoadedModel& model, const Renderer& ren
     report.modelGeometries = model.geometry.geometry_count; report.modelAtomics = model.geometry.atomic_count;
     report.texturedMaterials = model.texturedMaterials; report.modelTextureNames = model.resolvedNames;
     report.verifiedTextureBytes = renderer.VerifiedModelTextureBytes();
+    report.uniqueTextureUploads = renderer.UniqueModelTextureUploads(); report.textureBindings = model.materialImages.size();
     if (!model.objectRanges.empty()) {
         report.hasScene = true; report.sceneObjects = model.objectRanges.size(); report.sceneObjectNames = model.objectNames;
+        report.sceneModels = model.sceneModels; report.sceneWorlds = model.sceneWorlds; report.sceneNativeWorlds = model.sceneNativeWorlds;
     }
     if (model.isWorld) {
         report.hasWorld = true; report.worldSectors = model.worldSectors; report.worldPlanes = model.worldPlanes;
@@ -1083,7 +1114,7 @@ int ModelSelfTest(const Options& options, Report& report) {
         report.checks.push_back("Compared object-omission renders at two views; recorded each object's largest visible contribution");
         report.checks.push_back("Combined original coordinates and authored transforms before one scene-wide fit; depth handles occlusion");
     }
-    report.checks.push_back("Decoded static model vertices, triangle ranges, baked frame transforms and named material bindings");
+    report.checks.push_back("Converted static geometry, triangle ranges and named material bindings; DFF sources also apply baked frame transforms");
     report.checks.push_back("Read back every uploaded model texture RGBA byte and matched decoded source");
     report.checks.push_back("Rendered depth-tested perspective model at two orientations and observed changed pixels");
     report.checks.push_back("Compared the same geometry with real textures versus white bindings to prove texture contribution");

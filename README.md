@@ -93,6 +93,18 @@ scripts/validate-native-world.ps1 -BuildDirectory build/managed-win32 -Hardware
 See [native format](docs/NATIVE_WORLD_FORMAT.md) and
 [external comparison](docs/NATIVE_WORLD_REFERENCE.md) for the supported subset.
 
+Version2 preview scenes now combine native and portable worlds. All eighteen
+CTest groups pass. A selected 54-resource Seaside overview renders 85,112 vertices
+and 84,086 triangles with shared textures, and completes 120 frames on the RTX 5080.
+This authored selection omits the overlapping DN background resources; original
+visibility and gameplay are still future work. See [scene scope](docs/SCENES.md)
+and [texture sharing](docs/IMAGE_POOL.md).
+
+```powershell
+scripts/validate-world-scene.ps1 -BuildDirectory build/managed-win32 -Hardware
+build/managed-win32/Release/HeroesPortHost.exe --scene build/world-scene-validation/seaside-resources.scene
+```
+
 ## Optional local reference data
 
 To import your own North American GameCube revision 0 RVZ:

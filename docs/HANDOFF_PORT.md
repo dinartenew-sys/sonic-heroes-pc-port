@@ -58,10 +58,27 @@ triangles and exact attribute bits/material IDs. Local reports belong under
 the minimal resource also completed120 RTX5080frames. The host draws both sides
 and does not implement original effects/visibility/collision/gameplay.
 
-The next scene-parser extension is staged by an agent under
-`Documents\Codex\world-scene-staging`. It adds explicit native/portable resource
-kinds in authored version2 manifests; root owns renderer integration and GPU
-evidence. Copy only authored source/test/doc files, never originals/captures.
+Milestone0.10 integrates version2 resource scenes plus shared immutable CPU/GPU
+RGBA payloads. All18CTest groups pass,73checks per generated scene fixture,
+22imagepool checks. The default54-resource Seaside overview (52native/2portable)
+has85,112vertices/84,086triangles; WARP confirms23resource contributions and
+42unique textureuploads/9,011,456bytes for433bindings. RTX5080 ran120frames and
+capture was inspected. Eleven DN resources are omitted by explicit preview
+selection because their overlapping sky shells hide the level from the host
+orbit camera. They contain other geometry too; do not claim original visibility.
+All65resources load within9,797,888unique bytes, but the complete collection's
+contribution test fails as expected from the shells. Failed local reports kept.
+
+`scripts/validate-world-scene.ps1 -BuildDirectory build/managed-win32 -Hardware`
+reproduces the selected view. Native0.9 is saved as `b225aec`. No upload succeeded
+after the invalid-credentials/connector404 errors. The pool changes the meaning
+of verified upload bytes to unique payloads, described in IMAGE_POOL.md.
+
+Next: bounded static collision reader, starting s01_wt.cl, following the complete
+source-only audit in COLLISION_READINESS.md. No collision implementation yet.
+The SET-object mapping audit was interrupted before producing a deliverable.
+Worker agents hit an account usage error during this turn; root finished the
+current checkpoint directly. Do not repeatedly retry workers until access changes.
 
 Local commit `3d9b0f5` saves milestone 0.7. Push failed: `gh auth status` reports
 invalid credentials and the connected GitHub app returned 404 for this private
