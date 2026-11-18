@@ -66,6 +66,17 @@ on all 1,292 vertices/triangles and its material references, then renders throug
 DX11. This is one static resource subset; native GX worlds and stage gameplay
 remain separate work.
 
+The SET milestone adds 36 authored checks and reads all sparse fixed-capacity
+object slots without assigning behavior. All thirteen CTest groups pass.
+Seven original Seaside placement variants match a separate reader on every
+active field and preserve every input byte. See [SET layout](docs/SET_LAYOUT.md)
+and [its independent comparison](docs/SET_REFERENCE.md). To export a local dump:
+
+```powershell
+build/managed-win32/Release/HeroesSetInspect.exe --input orig/G9SE8P/disc/files/s01_P1.bin --report build/set-validation/s01_P1/decode.json --dump build/set-validation/s01_P1/dump.json
+scripts/validate-set.ps1 -BuildDirectory build/managed-win32
+```
+
 ## Optional local reference data
 
 To import your own North American GameCube revision 0 RVZ:

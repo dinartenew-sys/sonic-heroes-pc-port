@@ -1,4 +1,29 @@
-# Current milestone 0.7: portable Seaside Hill world resource
+# Current milestone 0.8: original sparse SET placements
+
+Recorded 18 November 2026. A bounded GameCube SET reader now preserves all 2,048
+48-byte slots, active object fields, integer rotations, four opaque groups and
+complete misc records. Sparse inactive slots do not terminate scanning. The
+reader checks finite active positions, referenced-record bounds and allocation
+budgets, and returns no partial layout on failure.
+
+The integrated Win32 Release build passes all thirteen CTest groups, including
+36 authored SET checks. `HeroesSetInspect` exports a summary and an explicitly
+requested local full dump. A separately authored Python reader compared all
+seven original Seaside layouts: P1=564, P2=574, P3=479, P4=492, P5=494, PB=13,
+DB=486 active records. Every layout retains 1,024 misc records. All active fields
+agree and every original byte round-trips exactly; both discrepancy counts are
+zero. Inputs, full dumps and reports stay ignored under `orig/` and `build/`.
+
+This establishes serialization and preservation, not original variant selection,
+angle transforms, model assignment, object factories, collision or gameplay.
+See SET_LAYOUT.md and SET_REFERENCE.md. Native world conversion remains next.
+
+The 0.7 checkpoint is saved locally as `3d9b0f5`. Remote upload is pending:
+GitHub CLI reports invalid credentials and the connected app returned 404 for
+this private repository. Local tested checkpoints continue without changing
+authentication or the co-op workspace.
+
+# Earlier milestone 0.7: portable Seaside Hill world resource
 
 Revalidated 18 November 2026 in the current managed environment. The new standard
 RWWorld reader preserves portable leaf positions, prelight colors, UVs, triangle

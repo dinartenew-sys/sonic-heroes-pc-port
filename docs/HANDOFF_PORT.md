@@ -43,11 +43,23 @@ Session write/network access for the port folder was granted through the client;
 child agents may still need to stage source files beneath Documents\Codex for
 root to copy. Do not request the same permission again unnecessarily.
 
-Next parallel source staging: `Documents\Codex\set-layout-staging` contains
-SET reader source/tests/docs (not yet integrated). `native-world-staging` is
-being prepared for a generic indexed native-GX subset. Copy only authored
-source/test/doc files; original bytes and captures must stay ignored in the
-port project. Root owns CMake, inspect tools, verification and checkpoints.
+Milestone 0.8 integrated the sparse SET reader, inspector, 36 authored checks
+and independent Python oracle. All thirteen groups pass. All seven Seaside
+variants match every active field and round-trip all 135,168 bytes each.
+`scripts/validate-set.ps1 -BuildDirectory build/managed-win32` reproduces the
+comparisons. No original object behavior or runtime selection is implemented.
+
+Native decoder source/tests/docs are finalized under
+`Documents\Codex\native-world-staging`, with 202 authored checks passing in
+its staging build. Root integration/renderer proof is next. A constrained
+external NativeDataGC oracle is being prepared under `native-oracle-staging`.
+Copy only authored source/test/doc files; original bytes and captures must stay
+ignored in the port project. Root owns CMake, inspect tools and checkpoints.
+
+Local commit `3d9b0f5` saves milestone 0.7. Push failed: `gh auth status` reports
+invalid credentials and the connected GitHub app returned 404 for this private
+repository. Preserve local commits and pending upload; do not claim remote sync.
+Root now has specific Git metadata write access as well as project writes.
 
 The stage audit and independent reference agent also identified source SET
 records and resource variants. Preserve hypotheses about runtime selection;
