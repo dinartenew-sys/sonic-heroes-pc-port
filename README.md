@@ -60,7 +60,7 @@ relative placement, one camera and depth buffer. The archive milestone adds
 source snapshot. All 198 entries in three actual archives match an independent
 unchanged PRS decoder byte for byte.
 
-The latest portable-world milestone adds 42 checks. All twelve CTest groups pass,
+The portable-world milestone adds 42 checks. All twelve CTest groups pass,
 and an actual textured Seaside Hill world resource agrees with a separate reader
 on all 1,292 vertices/triangles and its material references, then renders through
 DX11. This is one static resource subset; native GX worlds and stage gameplay
@@ -105,7 +105,7 @@ scripts/validate-world-scene.ps1 -BuildDirectory build/managed-win32 -Hardware
 build/managed-win32/Release/HeroesPortHost.exe --scene build/world-scene-validation/seaside-resources.scene
 ```
 
-The collision milestone adds a checked reader and static diagnostic view of the
+Milestone 0.11 adds a checked reader and static diagnostic view of the
 separate big-endian `.cl` resources. All 21 integrated test groups pass; a final
 targeted collision run passes 379 authored checks. Three original Seaside files
 match an independent reader on every field and preserved byte, then pass static
@@ -117,6 +117,16 @@ surface responses or player physics. See [collision format](docs/COLLISION_FORMA
 scripts/validate-collision.ps1 -BuildDirectory build/managed-win32 -Hardware
 build/managed-win32/Release/HeroesPortHost.exe --collision orig/G9SE8P/disc/files/collisions/s01.cl
 ```
+
+Milestone 0.12 executes the unchanged reconstructed segment/triangle helpers on
+Win32, adds an exhaustive host query over every stored polygon, and provides a
+bounded batch CLI. The Release build passes all 24 CTest groups, including 1,504
+primitive checks, 511 host-policy checks and 24 CLI checks. Independent actual-data
+comparisons pass 70 queries in both Release and Debug: 48 normal-crossing hits,
+18 misses and four main-resource rays with competing hits. This does not execute
+original tree traversal, surface response or player physics. See
+[original arithmetic](docs/COLLISION_MATH.md), [host policy](docs/COLLISION_QUERY.md)
+and [batch comparison](docs/COLLISION_QUERY_REFERENCE.md).
 
 ## Optional local reference data
 
@@ -224,8 +234,9 @@ command is `HeroesPortHost.exe --world build/world-validation/s01-ons-10.bsp --w
 See [portable world format](docs/WORLD_FORMAT.md) and
 [independent world comparison](docs/WORLD_REFERENCE.md).
 
-1. Open the compressed archives and investigate actual stage/object placement.
-   Keep assets and proprietary SDKs out of commits.
+1. Establish a checked boundary for original collision-tree lookup before
+   integrating traversal, caller surface predicates and collision response.
+   Continue investigating actual SET object/resource selection separately.
 2. Replace platform services at explicit OS, input, timing, file and renderer seams.
 3. Resolve remaining source/ABI/module dependencies before attempting menu boot.
 4. Load and validate one actual scene, then input/gameplay, saving and audio.

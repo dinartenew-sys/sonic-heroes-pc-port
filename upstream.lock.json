@@ -28,6 +28,9 @@
     "src/game/octree.cpp": "37b6dc5c298b0270f63a05e1efcb815d610f87fd7784035574af91585f6578fe",
     "src/game/octreeColli.cpp": "2173a266493c0ea699450e6254e1e010e1d5bc198e3850d9c162a9c953b7c1ba",
     "src/game/fn_8004B920.cpp": "b85991a759bba6fbf81756f547f4dfea7afabbac0e24eb6a598f9e48ba1a9243",
-    "src/game/fn_8007D6D0.cpp": "30b6081448d9e5d8ed95479da8fbb136bff875cf0684519b54f9abac9fa65c27"
+    "src/game/fn_8007D6D0.cpp": "30b6081448d9e5d8ed95479da8fbb136bff875cf0684519b54f9abac9fa65c27",
+    "src/game/calc_colli.cpp": "5a589e2d90900d50dcd4935dea251528016f93812a0200306e90ff1f5595028e",
+    "src/game/fn_801991B4.cpp": "364b2924b80a2253b99f6137a92d86a5f95c7ea31f74dc683ce4fc33e91b9a71",
+    "docs/calc-colli-constant-order.md": "b606bc51e9c6f979efc9c9854970eef0a6ef61e24a3282f39e303756fb5dbf43"
   }
 }

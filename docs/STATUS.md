@@ -1,4 +1,54 @@
-# Current milestone 0.11: collision serialization and static diagnostics
+# Current milestone 0.12: original collision primitives and host segment queries
+
+Recorded 21 November 2026. The Win32 bridge compiles the complete unchanged,
+hash-pinned `calc_colli.cpp` translation unit and exposes its reconstructed
+`clDetectLS2T` and `clDetectLSY2T` segment/triangle helpers through checked native
+scratch storage. Typed host math adapters resolve the full unit's two external
+dependencies; the exposed helpers do not call them. Debug `/OPT:NOREF` linkage
+also retains the complete object. The GameCube table square root and unexposed
+sphere paths have not been validated as Windows collision features.
+
+The new `collision_query::Segment` policy validates all consumed geometry,
+tests every stored polygon once and selects the smallest fraction recovered
+from the original rounded contact. Exact fraction ties retain the lowest table
+index. Node membership, raw surface attributes and stored normals do not select
+or filter surfaces. This is an authored exhaustive host policy, not original
+tree traversal or a recovered caller policy.
+
+`HeroesCollisionQuery` runs versioned UTF-8 manifests with at most 256 queries,
+bounded input components and local JSON reports. Input/output aliases, existing
+linked files and reparse paths are rejected; reports use a flushed temporary
+file and replacement. The Win32 Release build passes all 24 CTest groups,
+including 1,504 primitive checks, 511 host-policy checks and 24 CLI checks.
+A cached PowerShell path invalidated by an app update was corrected before the
+successful full rerun; configuration now searches again when that cached path
+no longer exists.
+
+The independent binary64 plane/barycentric oracle agrees with actual Release
+and Debug CLI execution on 70 queries per configuration: 22 each for `s01_wt.cl`
+and `s01_xx.cl`, and 26 for `s01.cl`. These comprise 48 normal-crossing hits on
+distinct nearest polygons, 18 misses and four additional main-resource rays
+with two analytic hits each. All discrete results, nearest polygon metadata,
+complete polygon-test counts and declared contact/fraction tolerances agree.
+The minimum accepted competing-surface fraction gap is about `0.00441118`.
+Reports, manifests and original contact data remain local under ignored `build/`.
+
+Review found that a binary64 determinant just below the source cutoff could
+round above it in source float32 arithmetic. The oracle now quarantines both
+sides of its declared cutoff uncertainty band, with an authored counterexample.
+That example is an ambiguity check, not a verified hit or clear miss. The gate
+change leaves the 70 selected actual-data cases unchanged; current comparisons
+pass without widening their numerical tolerances.
+
+Original tree traversal, caller surface predicates, moving collision, player
+response and gameplay remain unfinished. Native tree lookup is the next
+separate boundary; staged 0.13 work is not part of this checkpoint. GameCube
+source rebuild, hardware numerics and retail query parity remain unverified.
+See COLLISION_MATH.md, COLLISION_QUERY.md and COLLISION_QUERY_REFERENCE.md.
+Upstream remains read-only, original assets stay ignored and the co-op workspace
+is separate.
+
+# Earlier milestone 0.11: collision serialization and static diagnostics
 
 Recorded 18 November 2026. A bounded big-endian collision reader now preserves
 the header, positions, polygons, adjacency, raw surface/group values, nodes,

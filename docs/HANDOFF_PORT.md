@@ -16,6 +16,40 @@ whole-disc hash and all eighteen configured input hashes. Upstream stays clean,
 read-only and pinned in `upstream.lock.json`. Never commit assets, expanded
 resources, model dumps, captured images or tool binaries.
 
+Current checkpoint 0.12 executes the unchanged reconstructed `clDetectLS2T`
+and `clDetectLSY2T` primitives from the complete pinned `calc_colli.cpp` unit.
+The checked bridge supplies local native scratch and real typed adapters for
+the unit's two external math dependencies. Those adapters are unexercised by
+the exposed segment helpers. Debug `/OPT:NOREF` linkage resolves the complete
+object; unexposed sphere paths and the original table square root are not
+supported collision features.
+
+The integrated exhaustive host policy tests every stored polygon once,
+including polygons absent from the tree's reference union. It selects the
+smallest dominant-axis fraction recovered from the rounded original contact;
+exact ties choose the lowest polygon index. It validates complete consumed
+geometry before the first primitive call and retains raw polygon metadata.
+This policy does not execute original traversal, caller surface predicates,
+moving collision or player response. `HeroesCollisionQuery` adds bounded,
+versioned UTF-8 batches and protected local JSON report replacement.
+
+Confirmed on 21 November 2026: all 24 Win32 Release CTest groups pass, including
+1,504 primitive checks, 511 host-policy checks and 24 CLI checks. An app update
+left a cached PowerShell executable path invalid; CMake now discards a missing
+cached path and searches again. The successful full rerun followed that fix.
+Actual Release and Debug batch comparisons each pass 70 cases with zero
+discrepancies: 22 for `s01_wt.cl`, 22 for `s01_xx.cl` and 26 for `s01.cl`.
+The totals are 48 normal-crossing hits, 18 clear misses and four additional
+main-resource rays with two analytic hits apiece. Their nearest polygons are
+distinct within each generated hit set. Both local summaries remain under
+ignored `build/collision-query-validation[-debug]/`.
+
+The independent oracle quarantines both sides of its determinant-cutoff
+uncertainty band. Its authored float32-rounding counterexample is ambiguous,
+not a verified hit or clear miss. The correction leaves actual case generation
+and contact/fraction tolerances unchanged. See COLLISION_MATH.md,
+COLLISION_QUERY.md and COLLISION_QUERY_REFERENCE.md for contracts and evidence.
+
 At milestone 0.6, math, resource, texture, static-model, authored-scene and
 archive components execute on Windows. A fresh staged-source export at
 `local/checkpoint-0.6/` passed ten CTest groups. Actual archive comparison
@@ -23,8 +57,8 @@ reports under `build/archive-validation/` cover 198 entries with no differences.
 See STATUS.md for earlier actual GPU evidence and scope limits.
 
 Earlier milestone 0.7 completed the portable non-native world reader and
-`--world`, `--world-textures`, `--world-self-test` modes. The current managed
-build passes twelve groups and 42 world checks. Actual source-data/GPU validation
+`--world`, `--world-textures`, `--world-self-test` modes. The managed build at
+that milestone passed twelve groups and 42 world checks. Actual source-data/GPU validation
 was rerun on 18 November 2026. The selected candidate is
 `build/world-validation/s01-ons-10.bsp` (s01.one entry55), with
 `orig/G9SE8P/disc/files/textures/s01.txd`. It has 1,292 vertices/triangles,
@@ -74,7 +108,7 @@ contribution test fails as expected from the shells. Failed local reports kept.
 reproduces the selected view. Native0.9 is saved as `b225aec`. The pool changes the meaning
 of verified upload bytes to unique payloads, described in IMAGE_POOL.md.
 
-Current milestone 0.11 adds the bounded collision reader, inspector and diagnostic
+Milestone 0.11 adds the bounded collision reader, inspector and diagnostic
 preview. Full integrated build passed 21 groups with 363 collision checks, then
 16 isolated alignment/order cases brought the targeted suite to 379 passing.
 Eleven host option checks passed, including hard-link input aliases and absent
@@ -85,24 +119,26 @@ are previewed. All three pass WARP and RTX5080 120-frame runs. Main capture
 inspected. `scripts/validate-collision.ps1 -BuildDirectory build/managed-win32
 -Hardware` reproduces the actual-data checks. Raw bytes/dumps stay ignored.
 
-Next: original collision math/query execution. The source audit is staged under
-Documents\Codex\collision-query-readiness-staging; do not assume the complete
-reconstructed traversal is portable or defined. It contains an explicit
-uninitialized-Y store in GetNextNeighborNode, and compiler-specific section
-attributes need a host boundary. Static diagnostics implement no physics.
+Next: review and validate a checked boundary for original native tree lookup.
+Milestone 0.13 work is staged separately and is not integrated into 0.12.
+Do not infer traversal support from the primitive or exhaustive host query.
+The source readiness audit identifies an uninitialized-Y store in
+`GetNextNeighborNode` and compiler-specific section attributes; preserve those
+findings when defining the next boundary. Static diagnostics implement no physics.
 The earlier SET-object mapping audit remains unfinished. Worker quota errors
 were temporary: fresh collision agents made verified progress on this resume.
 
-The user fixed terminal GitHub login and pushed the four saved checkpoints;
-remote main was directly verified at `aaa4127426b3844a363703f321347af08992f225`
-(milestone0.10). They then granted the connected GitHub app private repository
+The user fixed terminal GitHub login and pushed the earlier saved checkpoints.
+The publication base for 0.12 was verified at `5ab5ee4` (milestone 0.11).
+Confirm the latest remote head before publishing another checkpoint. The user also
+granted the connected GitHub app private repository
 access. Read/write was verified by posting the existing README blob and obtaining
 the identical SHA; no branch/file changed in that test. Native `gh` still cannot
 retrieve its stored Windows token, so use connected GitHub APIs for publishing.
 Root has project/Git metadata write access; children stage source under Documents.
 The checkpoint helper preserves exact staged blob/tree bytes, checks remote
 commit metadata against its SHA, and adopts the published commit locally without
-resetting source files. See GITHUB_CHECKPOINTS.md once integrated.
+resetting source files. See GITHUB_CHECKPOINTS.md for the publishing procedure.
 
 The stage audit and independent reference agent also identified source SET
 records and resource variants. Preserve hypotheses about runtime selection;
