@@ -16,7 +16,36 @@ whole-disc hash and all eighteen configured input hashes. Upstream stays clean,
 read-only and pinned in `upstream.lock.json`. Never commit assets, expanded
 resources, model dumps, captured images or tool binaries.
 
-Current checkpoint 0.12 executes the unchanged reconstructed `clDetectLS2T`
+Current checkpoint 0.13 integrates the unchanged reconstructed `octree.cpp`
+constructor/destructor and X/Z point-to-leaf/center methods. Read serialized
+bytes through `collision_tree::ReadMemory`/`ReadFile`; callers cannot bypass
+graph and numeric validation with a mutated Resource. Native arrays and external
+references have owned stable storage; the original destructor runs before those
+arrays are freed. Throwing real allocators plus a three-entry construction
+ledger prevent partially initialized original ownership on allocation failure.
+
+Confirmed 21 November 2026: all 26 Win32 Release CTest groups pass, including 87
+tree and 37 tree CLI checks. Those new checks also pass in Debug. The production
+Debug `/OPT:NOREF` map retains the complete original object and zero test-hook
+symbols; fault injection is confined to a separate test variant. Actual Release
+and Debug independent comparisons each pass 16,986 point queries, covering all
+16,785 serialized leaves across the three Seaside collision files. Main s01.cl
+has 16,777 leaves and uses 67 bounded batches. Boundary/outside/Y cases supplement
+one interior point per leaf. Node metadata, reference IDs and center float32
+values agree exactly under the documented zero-sign convention.
+Ten separate authored end-to-end output-safety checks also pass; aggregate,
+per-input aggregate and case-only aliases fail before any batch output, with
+input hashes unchanged. Every planned oracle output is preflighted before the
+first write. Actual comparisons were rerun after the guard correction.
+
+Run `tests/reference_collision_tree_oracle.py` through `scripts/invoke-python.ps1`
+with `--cli build/managed-win32/Release/HeroesCollisionTreeQuery.exe`,
+`--output-dir build/collision-tree-validation` and `--all-leaves`. Use the Debug
+executable and a separate output directory for Debug. Reports contain original
+centers/reference IDs and remain ignored. See COLLISION_TREE_READINESS.md and
+COLLISION_TREE_REFERENCE.md for exact policies and remaining limits.
+
+Milestone 0.12 executes the unchanged reconstructed `clDetectLS2T`
 and `clDetectLSY2T` primitives from the complete pinned `calc_colli.cpp` unit.
 The checked bridge supplies local native scratch and real typed adapters for
 the unit's two external math dependencies. Those adapters are unexercised by
@@ -119,9 +148,9 @@ are previewed. All three pass WARP and RTX5080 120-frame runs. Main capture
 inspected. `scripts/validate-collision.ps1 -BuildDirectory build/managed-win32
 -Hardware` reproduces the actual-data checks. Raw bytes/dumps stay ignored.
 
-Next: review and validate a checked boundary for original native tree lookup.
-Milestone 0.13 work is staged separately and is not integrated into 0.12.
-Do not infer traversal support from the primitive or exhaustive host query.
+Next: audit a useful runtime/object component boundary before player integration.
+Native tree point lookup does not imply original line/sphere traversal support.
+Do not infer that support from the primitive or exhaustive host query either.
 The source readiness audit identifies an uninitialized-Y store in
 `GetNextNeighborNode` and compiler-specific section attributes; preserve those
 findings when defining the next boundary. Static diagnostics implement no physics.
@@ -129,7 +158,7 @@ The earlier SET-object mapping audit remains unfinished. Worker quota errors
 were temporary: fresh collision agents made verified progress on this resume.
 
 The user fixed terminal GitHub login and pushed the earlier saved checkpoints.
-The publication base for 0.12 was verified at `5ab5ee4` (milestone 0.11).
+The publication base for 0.13 was verified at `ee378be` (milestone 0.12).
 Confirm the latest remote head before publishing another checkpoint. The user also
 granted the connected GitHub app private repository
 access. Read/write was verified by posting the existing README blob and obtaining

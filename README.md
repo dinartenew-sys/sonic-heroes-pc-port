@@ -128,6 +128,15 @@ original tree traversal, surface response or player physics. See
 [original arithmetic](docs/COLLISION_MATH.md), [host policy](docs/COLLISION_QUERY.md)
 and [batch comparison](docs/COLLISION_QUERY_REFERENCE.md).
 
+Milestone 0.13 constructs the unchanged reconstructed `OCTREE` with owned native
+tables and executes its X/Z point-to-leaf lookup and center calculation. The
+Release build passes all 26 CTest groups, including 87 ownership/lookup checks
+and 37 batch CLI checks. Independent Release and Debug comparisons each pass
+16,986 point queries covering all 16,785 serialized leaves across three original
+collision files, plus split and outside points. Original line/sphere traversal
+and player response remain separate work. See [the native boundary](docs/COLLISION_TREE_READINESS.md)
+and [the independent comparison](docs/COLLISION_TREE_REFERENCE.md).
+
 ## Optional local reference data
 
 To import your own North American GameCube revision 0 RVZ:

@@ -1,4 +1,49 @@
-# Current milestone 0.12: original collision primitives and host segment queries
+# Current milestone 0.13: original native collision tree point lookup
+
+Recorded 21 November 2026. The bridge compiles the complete unchanged pinned
+`octree.cpp` translation unit with real typed allocation services. Serialized
+offsets become owned native tables only after the bounded parser and native
+float-arithmetic preflight pass. A move-only implementation preserves table and
+external-reference addresses until the original destructor releases its header
+and flag buffers. A construction ledger handles allocation failures before
+original ownership has been established.
+
+The checked API executes the original constructor/destructor,
+`GetNodeFromPosition` and `GetCenterPosition`. It preserves positive-side split
+ties and outside-root routing. The source writes center X/Z only; the host
+explicitly retains the query's Y. Original root-length masking is applied to the
+native copy while serialized metadata remains available unchanged. Inline
+reference words and external unsigned lists retain their distinct encodings.
+
+The integrated Win32 Release build passes all 26 CTest groups, including 87
+authored native-tree checks and 37 CLI checks. The new tests also pass in Debug.
+The production Debug CLI links the complete original object with `/OPT:NOREF`
+and no test-hook symbols. Fault injection and counters live in a separate
+private test-library variant. Invalid geometry/depths, float overflow, three
+allocation-failure positions, moves and backing-storage lifetimes are covered.
+
+Independent half-open leaf regions and stepwise float32 arithmetic agree with
+actual Release and Debug execution on 16,986 queries per configuration:
+35 each for `s01_wt.cl` and `s01_xx.cl`, and 16,916 for `s01.cl`. All 16,785
+serialized leaves are covered, including 16,777 in the main file. The main
+comparison uses 67 batches of at most 256 points; split boundaries, adjacent
+representable floats, outside points and Y preservation supplement interiors.
+Node metadata/reference IDs and center float32 values have zero discrepancies.
+Complete reports, point manifests and captures remain local and ignored.
+Review corrected the oracle's aggregate/error output identity checks. All
+planned outputs are now checked before writing; ten additional authored
+end-to-end checks prove early alias rejection and unchanged input bytes. The
+full actual-file comparisons were rerun successfully after that correction.
+
+This executes the original X/Z cell lookup, not original line/sphere collision
+traversal, neighbor selection, surface response or gameplay. The separate
+`octreeColli.cpp` readiness issue remains unresolved. See
+COLLISION_TREE_READINESS.md and COLLISION_TREE_REFERENCE.md. Next: establish a
+useful runtime/object boundary from the reconstructed source before attempting
+player integration; retain the existing exhaustive segment policy as a clearly
+labelled diagnostic. Upstream and the co-op workspace remain unchanged.
+
+# Earlier milestone 0.12: original collision primitives and host segment queries
 
 Recorded 21 November 2026. The Win32 bridge compiles the complete unchanged,
 hash-pinned `calc_colli.cpp` translation unit and exposes its reconstructed
