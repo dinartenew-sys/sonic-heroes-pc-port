@@ -1,0 +1,598 @@
+{
+  "design_date": "2026-11-22",
+  "proposed_milestone": "0.18",
+  "upstream_repository": "https://github.com/Jovinull/sonicheroes",
+  "upstream_target": "G9SE8P",
+  "upstream_commit": "2bef91384a8b4bf9ad3cec57b8e8bd0f06c0c208",
+  "commit_verification": "Read .git/HEAD -> refs/heads/main and the ref content. This documentation task did not independently establish a clean Git working tree.",
+  "claim_boundary": "Read source, configured metadata and frozen staged API; semantic native port design only. No GameCube build, matching comparison, native execution, retail run or asset read in this documentation task. Upstream Matching labels are not newly reproduced evidence. misc.cpp is NonMatching.",
+  "normalization": "Strict UTF-8 decode, CRLF and lone CR replaced with LF, encode UTF-8 without adding/removing terminal newlines. Preserve raw-byte SHA-256 separately.",
+  "roots": {
+    "upstream": "C:/Users/dinar/SonicHeroesPCPort/upstream",
+    "port": "C:/Users/dinar/SonicHeroesPCPort",
+    "staging": "C:/Users/dinar/Documents/Codex/set-runtime-staging"
+  },
+  "set_base_emitted_functions": [
+    {
+      "symbol": "EditOnChange__10TObjSetObjFP13SETDATA_PARAM",
+      "source_name": "TObjSetObj::EditOnChange",
+      "path": "src/game/setObj.cpp",
+      "source_line": 38,
+      "configured_address": "0x8005B8B8",
+      "configured_bytes": 4,
+      "availability": "Complete source body",
+      "upstream_classification": "Matching",
+      "native_disposition": "Literal empty method"
+    },
+    {
+      "symbol": "CheckMustKill__10TObjSetObjFv",
+      "source_name": "TObjSetObj::CheckMustKill",
+      "path": "src/game/setObj.cpp",
+      "source_line": 39,
+      "configured_address": "0x8005B8BC",
+      "configured_bytes": 28,
+      "availability": "Complete source body",
+      "upstream_classification": "Matching",
+      "native_disposition": "Condition mask 4"
+    },
+    {
+      "symbol": "OnEdit__10TObjSetObjFv",
+      "source_name": "TObjSetObj::OnEdit",
+      "path": "src/game/setObj.cpp",
+      "source_line": 43,
+      "configured_address": "0x8005B8D8",
+      "configured_bytes": 8,
+      "availability": "Complete source body",
+      "upstream_classification": "Matching",
+      "native_disposition": "Literal zero"
+    },
+    {
+      "symbol": "CheckRangeOutWithoutIgnorRangeFlag__10TObjSetObjFv",
+      "source_name": "TObjSetObj::CheckRangeOutWithoutIgnorRangeFlag",
+      "path": "src/game/setObj.cpp",
+      "source_line": 48,
+      "configured_address": "0x8005B8E0",
+      "configured_bytes": 272,
+      "availability": "Complete source body",
+      "upstream_classification": "Matching",
+      "native_disposition": "Radius 100 * range; no 0x400 bypass"
+    },
+    {
+      "symbol": "CheckRangeOut__10TObjSetObjFv",
+      "source_name": "TObjSetObj::CheckRangeOut",
+      "path": "src/game/setObj.cpp",
+      "source_line": 70,
+      "configured_address": "0x8005B9F0",
+      "configured_bytes": 304,
+      "availability": "Complete source body",
+      "upstream_classification": "Matching",
+      "native_disposition": "Mask 0x400 bypass; radius 100 * (range + 1)"
+    },
+    {
+      "symbol": "setobjCheckRangeOut2__FPC5RwV3df",
+      "source_name": "setobjCheckRangeOut2",
+      "path": "src/game/setObj.cpp",
+      "source_line": 94,
+      "configured_address": "0x8005BB20",
+      "configured_bytes": 228,
+      "availability": "Complete source body",
+      "upstream_classification": "Matching",
+      "native_disposition": "Caller-supplied squared threshold"
+    },
+    {
+      "symbol": "SetEnd__10TObjSetObjFv",
+      "source_name": "TObjSetObj::SetEnd",
+      "path": "src/game/setObj.cpp",
+      "source_line": 131,
+      "configured_address": "0x8005BC04",
+      "configured_bytes": 312,
+      "availability": "Complete source body",
+      "upstream_classification": "Matching",
+      "native_disposition": "Source state changes/work free then communication; no task kill"
+    },
+    {
+      "symbol": "__dt__10TObjSetObjFv",
+      "source_name": "TObjSetObj::~TObjSetObj",
+      "path": "src/game/setObj.cpp",
+      "source_line": 150,
+      "configured_address": "0x8005BD3C",
+      "configured_bytes": 304,
+      "availability": "Complete source body",
+      "upstream_classification": "Matching",
+      "native_disposition": "Guarded inline SetDestroy"
+    },
+    {
+      "symbol": "__ct__10TObjSetObjFv",
+      "source_name": "TObjSetObj::TObjSetObj",
+      "path": "src/game/setObj.cpp",
+      "source_line": 154,
+      "configured_address": "0x8005BE6C",
+      "configured_bytes": 88,
+      "availability": "Complete source body",
+      "upstream_classification": "Matching",
+      "native_disposition": "Inline SetInit; native effects deferred after successful Spawn"
+    }
+  ],
+  "set_base_inline_lifecycle_helpers": [
+    {
+      "source_name": "TObjSetObj::SetDestroy",
+      "path": "src/game/setObj.cpp",
+      "source_line": 108,
+      "availability": "Complete inline lifecycle body",
+      "separate_emitted_symbol": false
+    },
+    {
+      "source_name": "TObjSetObj::SetInit",
+      "path": "src/game/setObj.cpp",
+      "source_line": 141,
+      "availability": "Complete inline lifecycle body",
+      "separate_emitted_symbol": false
+    }
+  ],
+  "sample2_emitted_functions": [
+    {
+      "symbol": "sample2Disp",
+      "path": "src/rel/sample2_object.cpp",
+      "source_line": 126,
+      "address_module": "stage01D",
+      "configured_address": "0x00000564",
+      "configured_bytes": 4,
+      "availability": "Complete source body",
+      "upstream_classification": "Matching",
+      "native_disposition": "Literal empty callback"
+    },
+    {
+      "symbol": "sample2Exec",
+      "path": "src/rel/sample2_object.cpp",
+      "source_line": 128,
+      "address_module": "stage01D",
+      "configured_address": "0x00000568",
+      "configured_bytes": 176,
+      "availability": "Complete source body",
+      "upstream_classification": "Matching",
+      "native_disposition": "Range-before-kill; source-adapted callback"
+    },
+    {
+      "symbol": "sample2Dtor",
+      "path": "src/rel/sample2_object.cpp",
+      "source_line": 148,
+      "address_module": "stage01D",
+      "configured_address": "0x00000618",
+      "configured_bytes": 140,
+      "availability": "Complete source body",
+      "upstream_classification": "Matching",
+      "native_disposition": "Native SET-base then Task-base cleanup; paired native free"
+    },
+    {
+      "symbol": "sample2Ctor",
+      "path": "src/rel/sample2_object.cpp",
+      "source_line": 162,
+      "address_module": "stage01D",
+      "configured_address": "0x000006A4",
+      "configured_bytes": 156,
+      "availability": "Complete source body",
+      "upstream_classification": "Matching",
+      "native_disposition": "Initial placement copy"
+    },
+    {
+      "symbol": "sample2Create",
+      "path": "src/rel/sample2_create.cpp",
+      "source_line": 49,
+      "address_module": "stage01D",
+      "configured_address": "0x00000740",
+      "configured_bytes": 196,
+      "availability": "Complete source body",
+      "upstream_classification": "Matching",
+      "native_disposition": "Explicit host factory using real native Spawn"
+    },
+    {
+      "symbol": "sample2Register",
+      "path": "src/rel/sample2_register.cpp",
+      "source_line": 40,
+      "address_module": "stage01D",
+      "configured_address": "0x00000804",
+      "configured_bytes": 136,
+      "availability": "Complete source body",
+      "upstream_classification": "Matching",
+      "native_disposition": "Reference-only registry metadata; no automatic type mapping"
+    }
+  ],
+  "sample2_additional_source": [
+    {
+      "source_name": "TObjSample2::TObjSample2(TObject*)",
+      "path": "src/rel/sample2_create.cpp",
+      "source_line": 35,
+      "availability": "Complete inline constructor spelling corresponding to sample2Ctor"
+    },
+    {
+      "source_name": "sample2CtorEntry",
+      "path": "src/rel/sample2_register.cpp",
+      "source_line": 68,
+      "availability": "Static constructor-section pointer to sample2Register; no missing hand-written function"
+    }
+  ],
+  "dependencies": [
+    {
+      "symbol": "GetPlayerPositionHistory__12PlayerMasterFiUc",
+      "path": "src/game/GetPlayerPositionHistory__12PlayerMasterFiUc.cpp",
+      "source_line": 6,
+      "configured_address": "0x8003E394",
+      "configured_bytes": 40,
+      "upstream_classification": "Matching",
+      "native_disposition": "Source-adapted byte-wrapped indexing over owned 8 x 256 positions"
+    },
+    {
+      "symbol": "Distance2P2P__FPC5RwV3dPC5RwV3d",
+      "path": "src/game/misc.cpp",
+      "source_line": 719,
+      "configured_address": "0x800D71DC",
+      "configured_bytes": 60,
+      "upstream_classification": "NonMatching",
+      "native_disposition": "Adapt available scalar body; preserve zSquared + (xSquared + ySquared); no whole-unit matching claim"
+    },
+    {
+      "symbol": "SubVectorReturnToVector__FPC5RwV3dPC5RwV3dP5RwV3d",
+      "path": "src/game/misc.cpp",
+      "source_line": 760,
+      "configured_address": "0x800D72C0",
+      "configured_bytes": 52,
+      "upstream_classification": "NonMatching",
+      "native_disposition": "Adapt available componentwise body; result originally discarded by Sample2"
+    },
+    {
+      "symbol": "RebuildCommunicateIdList__10TObjSetGenFUc",
+      "path": "src/game/RebuildCommunicateIdList__10TObjSetGenFUc.cpp",
+      "source_line": 29,
+      "configured_address": "0x80059434",
+      "configured_bytes": 248,
+      "upstream_classification": "Matching",
+      "native_disposition": "Reuse existing unchanged-source bridge and private native arena; return checked value links"
+    },
+    {
+      "symbol": "TObjTeam::GetLeaderPlayerNo",
+      "path": "src/game/setObj.cpp",
+      "source_line": 11,
+      "availability": "Complete inline member lookup",
+      "native_disposition": "Validated active-team selected-member lookup; no GameCube prefix overlay"
+    },
+    {
+      "symbol": "ClrConditionBit/SetConditionBit/TstConditionBit",
+      "path": "include/game/setObj.h",
+      "source_line": 36,
+      "availability": "Three complete inline bit operations",
+      "native_disposition": "Native authoritative record-word operations; independent of lease ownership"
+    },
+    {
+      "symbol": "TObject lifecycle and callback dispatch",
+      "path": "src/game/Task.cpp",
+      "availability": "Complete source unit, already adapted by milestone 0.17",
+      "native_disposition": "Reuse existing TaskRuntime and genuine host services; no target vtable injection"
+    }
+  ],
+  "unavailable_central_source": [
+    "fn_80058FDC",
+    "fn_800595BC",
+    "fn_80059D90",
+    "fn_8005A298",
+    "fn_8005A5EC",
+    "fn_8005A960",
+    "fn_8005ACF0",
+    "fn_8005AFBC",
+    "fn_8005B5B8"
+  ],
+  "files": [
+    {
+      "path": "AGENTS.md",
+      "source_root": "upstream",
+      "role": "Reference repository instructions",
+      "bytes": 7463,
+      "sha256_bytes": "8b0396ec9c2e0065c6b920c60d98535ed4d41d894351b08b7474633f7d108e02",
+      "sha256_utf8_lf": "6234404b1f29b4ee8c669ec26c22cb4ab22a0ba81c34033c5cc05aabf10fe5fe"
+    },
+    {
+      "path": "LICENSE",
+      "source_root": "upstream",
+      "role": "Contributor MIT license",
+      "bytes": 1086,
+      "sha256_bytes": "0332a11096c58171a45a7cdd77239bbc394f50bde538e765efe62f9ab773c5f2",
+      "sha256_utf8_lf": "d2cf59e88f12c582a404b8306cfcf13b9f4342eb9af09a681606a0dbf385c77c"
+    },
+    {
+      "path": "NOTICE",
+      "source_root": "upstream",
+      "role": "License scope and project attribution boundary",
+      "bytes": 525,
+      "sha256_bytes": "91ce12c4593d056a23cbfb8f55809a1ae7cefd70b558a574e0d034f3609a9ccd",
+      "sha256_utf8_lf": "d4411c9f2133d8643990731cb74fa037990db5468375073e4d2c4742c598e902"
+    },
+    {
+      "path": "include/types.h",
+      "source_root": "upstream",
+      "role": "Original scalar widths",
+      "bytes": 734,
+      "sha256_bytes": "c31fbe2ed025fa8a51b7ea84b264d3722fd96bd92d186fdeb8985b52b8529555",
+      "sha256_utf8_lf": "f4550b373f541bbffb88db060b64e5a0a40ecca79e5090dddff4e3a665febbb9"
+    },
+    {
+      "path": "include/game/setObj.h",
+      "source_root": "upstream",
+      "role": "SET record and base class declarations",
+      "bytes": 1078,
+      "sha256_bytes": "352f4f6eccd097d6921bedbe98f7fd1d73b8335c47036a07f28261d8eb6dfdf3",
+      "sha256_utf8_lf": "2975495e7cbcf698b7b2ad19edc552a9996ffb156e4caaecc3aa0eaceff0e3ce"
+    },
+    {
+      "path": "include/game/pathctrl.h",
+      "source_root": "upstream",
+      "role": "SET vector and integer-angle type declarations",
+      "bytes": 877,
+      "sha256_bytes": "1a515fa5b8659fe4c03a3bc3097ae3e98f6864bb98ddd97102583f8d9c021b28",
+      "sha256_utf8_lf": "7a3bc6f540b1ee2d72bff5f90345a462dd03f5c8e63055a9b5327d19ed4633ff"
+    },
+    {
+      "path": "include/game/misc.h",
+      "source_root": "upstream",
+      "role": "Selected scalar dependency declarations",
+      "bytes": 2096,
+      "sha256_bytes": "c30071821d615af9bd9b21fa4f57baaabe55cc1704800e8b69146cf5c8f50a3d",
+      "sha256_utf8_lf": "890870e7adf99ae6de7d557234bb464a2cdfe271b049003c7a0e5ee5a25de1e4"
+    },
+    {
+      "path": "include/game/rw_types.h",
+      "source_root": "upstream",
+      "role": "Selected scalar dependency type declarations",
+      "bytes": 253,
+      "sha256_bytes": "990e7c42639e93897685b741f8892bc058702435cdfa8e2beae79dd83ca04860",
+      "sha256_utf8_lf": "fba4d585498392387c1c8c271430d13aa4fe88d7e0b19bedcbe4c255dfd7742c"
+    },
+    {
+      "path": "include/game/effect/eff_bomb.h",
+      "source_root": "upstream",
+      "role": "Sample2 factory target TObject declaration and allocator ABI evidence",
+      "bytes": 2972,
+      "sha256_bytes": "63f71605b7035f0f4815ff284064c72da58a091d49389c6e69752be07585b847",
+      "sha256_utf8_lf": "deee0a90985320ec995e9b9705260efd436978b2c810d994b76f5c8793faefb8"
+    },
+    {
+      "path": "src/game/setObj.cpp",
+      "source_root": "upstream",
+      "role": "Nine emitted SET base bodies plus two inline lifecycle bodies",
+      "bytes": 4088,
+      "sha256_bytes": "dca4948704918c704b84695c04a497b48c8722bf6fc92e8bd42839934d15d3ea",
+      "sha256_utf8_lf": "570dd4ed7e009ff7ab001a628e745309cf1dc8ca19bd046077be5598d1e12935"
+    },
+    {
+      "path": "src/game/Task.cpp",
+      "source_root": "upstream",
+      "role": "Original task lifetime and native semantic-port dependency",
+      "bytes": 14609,
+      "sha256_bytes": "2e62afa1e5f65ae0ba64de70936dd7a1086f97a9f281893b86e2a30279779e5c",
+      "sha256_utf8_lf": "3cef6b7f7a5e4e67877b14037258679473d41f5563d1f345f929764fb648e505"
+    },
+    {
+      "path": "src/game/GetPlayerPositionHistory__12PlayerMasterFiUc.cpp",
+      "source_root": "upstream",
+      "role": "History ring addressing body",
+      "bytes": 379,
+      "sha256_bytes": "8a5da2d27e455297601a501620626a7231a6538a59eb3d8be61c06cf9e131381",
+      "sha256_utf8_lf": "0c8f849f20fcb5d0f175c1a08781e7ed2e9cc61551501492e2a43e9f394a29ce"
+    },
+    {
+      "path": "src/game/RebuildCommunicateIdList__10TObjSetGenFUc.cpp",
+      "source_root": "upstream",
+      "role": "Complete unchanged communication kernel used by existing bridge",
+      "bytes": 1559,
+      "sha256_bytes": "67d0d4807afeb4afb4256dd9ace68cce9bb7a07b704c6d52b2f67c3ea68bffd7",
+      "sha256_utf8_lf": "b2745c19d341835e127abc727a911cf9530194caa8af545d0786481911b3cf9d"
+    },
+    {
+      "path": "src/game/misc.cpp",
+      "source_root": "upstream",
+      "role": "Available Distance2P2P and SubVectorReturnToVector bodies; unit NonMatching",
+      "bytes": 31625,
+      "sha256_bytes": "58ec26ac893440dcdcf28a8375be76b870b9ba55ac79c3e6d923fec0c947d49f",
+      "sha256_utf8_lf": "e2217c9a3c1068b33774005ce0a5e4e640084fedeac3e5b1d72a3d871ebb6bcc"
+    },
+    {
+      "path": "src/rel/sample2_object.cpp",
+      "source_root": "upstream",
+      "role": "Sample2 Disp, Exec, destructor and constructor bodies",
+      "bytes": 6934,
+      "sha256_bytes": "b52d06746677b6225fa305f687ac1fe5a00568e2c31881da9b8a25498bfdb3c4",
+      "sha256_utf8_lf": "9e0da173440f5de5c9eb0dbbf6c51ceb94a463a09ac129ecf0b9184e5462e84b"
+    },
+    {
+      "path": "src/rel/sample2_create.cpp",
+      "source_root": "upstream",
+      "role": "Sample2 inline constructor and real C++ factory body",
+      "bytes": 1792,
+      "sha256_bytes": "3856b02de681a515e25facb638e767fe78ead676ed557060437dac586517e3bd",
+      "sha256_utf8_lf": "55c531f2ea02106c41278d6504638699eafb9b62e31ac39ba3abd6aa11ab8421"
+    },
+    {
+      "path": "src/rel/sample2_register.cpp",
+      "source_root": "upstream",
+      "role": "Sample2 factory registration and static constructor-pointer evidence",
+      "bytes": 2277,
+      "sha256_bytes": "95fe26d2b71b90148be25f846a5dcdd03358da0b21e7a2cdceddc48f1ba60ab3",
+      "sha256_utf8_lf": "b66020ff1a3f45764c523f1451f2cdabf6aa4190329a9ce67165a939469ed6ab"
+    },
+    {
+      "path": "configure.py",
+      "source_root": "upstream",
+      "role": "Unit classification and configured compiler-flag evidence",
+      "bytes": 681923,
+      "sha256_bytes": "03490ef2d1057bc69e7747d1a7d3b017b4c4f9c5b294602157163feaa12a6258",
+      "sha256_utf8_lf": "084861f788eabe1e34bf887f648cc8cbb3146331f46e3d7de72096a65127b2a5"
+    },
+    {
+      "path": "config/G9SE8P/symbols.txt",
+      "source_root": "upstream",
+      "role": "Main DOL symbol addresses/sizes; hashes only, no dump",
+      "bytes": 1321072,
+      "sha256_bytes": "e7fa612b0a47e2c2c6259e1f7054cc4f5be1a2fb8036657b3e82eb4a5d01c37b",
+      "sha256_utf8_lf": "e7fa612b0a47e2c2c6259e1f7054cc4f5be1a2fb8036657b3e82eb4a5d01c37b"
+    },
+    {
+      "path": "config/G9SE8P/splits.txt",
+      "source_root": "upstream",
+      "role": "Main DOL source-unit ranges; hashes only",
+      "bytes": 271455,
+      "sha256_bytes": "4d7c3d09901a5a930788e24b24fe9301ed9605041e7b1407fe429bfbc882e6dd",
+      "sha256_utf8_lf": "4d7c3d09901a5a930788e24b24fe9301ed9605041e7b1407fe429bfbc882e6dd"
+    },
+    {
+      "path": "config/G9SE8P/stage01D/symbols.txt",
+      "source_root": "upstream",
+      "role": "Concrete Sample2 symbol addresses/sizes; hashes only",
+      "bytes": 735679,
+      "sha256_bytes": "b0f3c0db818cf6551ba68d36fd9a4ade5961db91ba12a73abeeadc6e41c967d1",
+      "sha256_utf8_lf": "b0f3c0db818cf6551ba68d36fd9a4ade5961db91ba12a73abeeadc6e41c967d1"
+    },
+    {
+      "path": "config/G9SE8P/stage01D/splits.txt",
+      "source_root": "upstream",
+      "role": "Concrete Sample2 split ranges; hashes only",
+      "bytes": 79128,
+      "sha256_bytes": "93fb99948ccfe2b4fe0542ac890158beec7e4d9b759c55588adfaa5e52a43424",
+      "sha256_utf8_lf": "93fb99948ccfe2b4fe0542ac890158beec7e4d9b759c55588adfaa5e52a43424"
+    },
+    {
+      "path": "config/G9SE8P/stage13D/symbols.txt",
+      "source_root": "upstream",
+      "role": "Sample2 relocated data/vtable evidence; hashes only",
+      "bytes": 755905,
+      "sha256_bytes": "bf14ff4e22b7869f177fa6d47aa6ae95e93b7827523309d560d056115b14e076",
+      "sha256_utf8_lf": "bf14ff4e22b7869f177fa6d47aa6ae95e93b7827523309d560d056115b14e076"
+    },
+    {
+      "path": "config/G9SE8P/stage13D/splits.txt",
+      "source_root": "upstream",
+      "role": "Shared Sample2 split evidence in the relocated-data module",
+      "bytes": 87022,
+      "sha256_bytes": "f3f6a50dd686c2f303da32558c3efe90d9e4a86d8b9c7ad684957962e21342e2",
+      "sha256_utf8_lf": "f3f6a50dd686c2f303da32558c3efe90d9e4a86d8b9c7ad684957962e21342e2"
+    },
+    {
+      "path": "docs/setobj-unit-evidence.md",
+      "source_root": "upstream",
+      "role": "Prior upstream layout and matching claims, not reproduced here",
+      "bytes": 3515,
+      "sha256_bytes": "6efffc8f4bf73bd662d5f5d0050c3333abce35a25f11d0325302076030987c77",
+      "sha256_utf8_lf": "c3ea28e39d7a39c1278440d65b55c9fe4cc5249617e27cb432642b74e7b4a830"
+    },
+    {
+      "path": "docs/language-audit.md",
+      "source_root": "upstream",
+      "role": "Prior upstream sample-family language evidence",
+      "bytes": 172185,
+      "sha256_bytes": "13b64251a7061649e1de57e910fa6a2e1751183c4fc4c15b2b06cf067c73fa50",
+      "sha256_utf8_lf": "86ed97a57fd40c929239142dfd7cec34d3cc45aac134b24c6e1c0ab6ae2ec400"
+    },
+    {
+      "path": "AGENTS.md",
+      "source_root": "port",
+      "role": "Separate-port scope and evidence requirements",
+      "bytes": 2083,
+      "sha256_bytes": "8967876712a6261b79d36bbc885aebf7f46b8d3c9212023d0314901c852633a7",
+      "sha256_utf8_lf": "8967876712a6261b79d36bbc885aebf7f46b8d3c9212023d0314901c852633a7"
+    },
+    {
+      "path": "host/include/port/set_layout.hpp",
+      "source_root": "port",
+      "role": "Existing bounded serialized-input boundary",
+      "bytes": 1975,
+      "sha256_bytes": "709cb8cf51aadaac010fffbc7226f16f2eb49b5c91f10839642a041e948b1c8f",
+      "sha256_utf8_lf": "709cb8cf51aadaac010fffbc7226f16f2eb49b5c91f10839642a041e948b1c8f"
+    },
+    {
+      "path": "host/src/set_layout.cpp",
+      "source_root": "port",
+      "role": "Existing parser implementation boundary",
+      "bytes": 5656,
+      "sha256_bytes": "18b973075e8994129875f81f8a5b6b69edf9f92b98f539b89c1a9ec02ab572ec",
+      "sha256_utf8_lf": "18b973075e8994129875f81f8a5b6b69edf9f92b98f539b89c1a9ec02ab572ec"
+    },
+    {
+      "path": "host/include/port/set_communication.hpp",
+      "source_root": "port",
+      "role": "Existing value-only communication API",
+      "bytes": 1129,
+      "sha256_bytes": "4ba9e449db9de160a0991983eb6aef4e41d85b20ea93ab4325d5a620e9c7a80a",
+      "sha256_utf8_lf": "4ba9e449db9de160a0991983eb6aef4e41d85b20ea93ab4325d5a620e9c7a80a"
+    },
+    {
+      "path": "host/src/set_communication.cpp",
+      "source_root": "port",
+      "role": "Actual unchanged-source bridge and private arena",
+      "bytes": 6171,
+      "sha256_bytes": "e007d95d6c0c9f5079fb8520f882daa74622a8acd7e4d17e68cb3ea6ee0d0fec",
+      "sha256_utf8_lf": "e007d95d6c0c9f5079fb8520f882daa74622a8acd7e4d17e68cb3ea6ee0d0fec"
+    },
+    {
+      "path": "host/include/port/task_runtime.hpp",
+      "source_root": "port",
+      "role": "Native postconstruction publication and task ownership API",
+      "bytes": 9719,
+      "sha256_bytes": "e4820382ae9fa917c99e5a09ab7ed62875a40d7aca61a3dcf158d1462db54494",
+      "sha256_utf8_lf": "e4820382ae9fa917c99e5a09ab7ed62875a40d7aca61a3dcf158d1462db54494"
+    },
+    {
+      "path": "host/src/task_runtime.cpp",
+      "source_root": "port",
+      "role": "Native task callback/destruction dependency snapshot",
+      "bytes": 24758,
+      "sha256_bytes": "d8949bc2d3ec253e4e92ea3059c1c1606bc9d868183746052017caa08c614a73",
+      "sha256_utf8_lf": "d8949bc2d3ec253e4e92ea3059c1c1606bc9d868183746052017caa08c614a73"
+    },
+    {
+      "path": "docs/SET_LAYOUT.md",
+      "source_root": "port",
+      "role": "Serialized slot versus runtime eligibility evidence",
+      "bytes": 5150,
+      "sha256_bytes": "8e86dfa6cb3f4bb2ef8fd7730bdd8974f01d69c6e4782f24c508d49bdc2f275a",
+      "sha256_utf8_lf": "8e86dfa6cb3f4bb2ef8fd7730bdd8974f01d69c6e4782f24c508d49bdc2f275a"
+    },
+    {
+      "path": "docs/SET_COMMUNICATION.md",
+      "source_root": "port",
+      "role": "Existing executed communication boundary and claim limits",
+      "bytes": 11104,
+      "sha256_bytes": "b080c18c6c31619dca6bd7af4d37e4c3e2f23fc393a4ffcb3088d6cc588984a3",
+      "sha256_utf8_lf": "b080c18c6c31619dca6bd7af4d37e4c3e2f23fc393a4ffcb3088d6cc588984a3"
+    },
+    {
+      "path": "docs/TASK_RUNTIME_ADAPTATION.md",
+      "source_root": "port",
+      "role": "Existing native task policy and lifetime ledger",
+      "bytes": 11437,
+      "sha256_bytes": "82d4368914f5994d7f86942ae0b6ac6b86a244dbc335758cd9fec06c1bc39771",
+      "sha256_utf8_lf": "82d4368914f5994d7f86942ae0b6ac6b86a244dbc335758cd9fec06c1bc39771"
+    },
+    {
+      "path": "docs/NEXT_RUNTIME_READINESS.md",
+      "source_root": "port",
+      "role": "Previously identified unavailable central generator/factory source boundary",
+      "bytes": 20083,
+      "sha256_bytes": "3de3ef1aeb39c9ca74bc43478bb9b3383595eba88af6775fec94d2d0662888e4",
+      "sha256_utf8_lf": "3de3ef1aeb39c9ca74bc43478bb9b3383595eba88af6775fec94d2d0662888e4"
+    },
+    {
+      "path": "host/include/port/set_runtime.hpp",
+      "source_root": "staging",
+      "role": "Frozen proposed native SET API at this design checkpoint",
+      "bytes": 8154,
+      "sha256_bytes": "999f418d66e4a2bf62c1ecaa5f479658d7e740f3408734c2dd9d02a773b81c6f",
+      "sha256_utf8_lf": "999f418d66e4a2bf62c1ecaa5f479658d7e740f3408734c2dd9d02a773b81c6f"
+    },
+    {
+      "path": "host/src/set_runtime.cpp",
+      "source_root": "staging",
+      "role": "Authored native implementation reviewed against this source contract; no execution claim from this documentation task",
+      "bytes": 29807,
+      "sha256_bytes": "7fc56d65d0ab9ed25785153881b8ddce9fe7d5ac4434517fa0d058d09c5c03b3",
+      "sha256_utf8_lf": "7fc56d65d0ab9ed25785153881b8ddce9fe7d5ac4434517fa0d058d09c5c03b3"
+    }
+  ],
+  "implementation_review": "Read-only source-contract/lifetime review of staged host/src/set_runtime.cpp. Pending rollback, committed SET cleanup, lease lifetime and arithmetic checked against the ledger. Build, native execution and injected-failure results belong to the independent integration/test work."
+}

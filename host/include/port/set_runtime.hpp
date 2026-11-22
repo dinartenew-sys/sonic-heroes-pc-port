@@ -1,0 +1,193 @@
+#pragma once
+
+#include "port/set_communication.hpp"
+#include "port/set_layout.hpp"
+#include "port/task_runtime.hpp"
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <filesystem>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace port::set_runtime {
+
+using SlotId = std::uint16_t;
+inline constexpr std::size_t kSlotCount = set_layout::kSlotCount;
+inline constexpr std::size_t kPlayerCount = 8;
+inline constexpr std::size_t kHistoryCount = 256;
+
+struct Vec3 { float x = 0, y = 0, z = 0; };
+struct Angles { std::int32_t x = 0, y = 0, z = 0; };
+struct Placement { Vec3 position; Angles angles; };
+struct TeamInput {
+    std::uint8_t leader_index = 0;
+    std::array<std::uint8_t, 3> members{};
+};
+// Authored input snapshots, not running players or fabricated game globals.
+// The selected history index is uint8_t(head[player] - offset), modulo 256.
+struct RangeInputs {
+    bool multiplayer = false;
+    std::array<TeamInput, 2> teams{};
+    std::array<std::uint8_t, kPlayerCount> history_heads{};
+    std::array<std::array<Vec3, kHistoryCount>, kPlayerCount> history{};
+    Vec3 reference_position; // Source lbl_8042C208, used by Sample2 subtraction.
+};
+struct SourceGuards {
+    bool generator_available = true;
+    bool set_buffer_available = true;
+};
+struct Config {
+    set_layout::Limits layout_limits;
+    std::size_t max_work_bytes_per_slot = 1024u * 1024u;
+    std::size_t max_total_work_bytes = 16u * 1024u * 1024u;
+    std::int32_t destruction_mode = 0; // Source compares exactly with 1.
+    SourceGuards source_guards;
+};
+enum class Error {
+    None, ParseFailure, InvalidConfig, InvalidSlot, InvalidRangeInputs,
+    NonFinitePlacement, NotEligible, Occupied, Busy, WrongThread,
+    SourceUnavailable, NoBoundObject, AllocationFailure, WorkLimit,
+    TaskFailure, CommunicationFailure, RevisionExhausted, InvalidBinding, Faulted
+};
+struct Status {
+    Error error = Error::None;
+    tasks::Error task_error = tasks::Error::None;
+    explicit operator bool() const noexcept { return error == Error::None; }
+};
+template <class T> struct Query {
+    Status status;
+    T value{};
+    explicit operator bool() const noexcept { return static_cast<bool>(status); }
+};
+struct FactoryResult {
+    Status status;
+    tasks::TaskHandle handle;
+    explicit operator bool() const noexcept { return static_cast<bool>(status); }
+};
+struct Sample2Snapshot {
+    Vec3 position;
+    Angles angles;
+    // Host diagnostic instrumentation; the source discards its local delta.
+    std::uint64_t exec_calls = 0;
+    std::optional<Vec3> observed_discarded_delta;
+};
+struct RecordSnapshot {
+    SlotId slot = 0;
+    std::array<std::uint8_t, set_layout::kSlotBytes> serialized_bytes{};
+    bool serialized_present = false; // Parser's list/type test, not eligibility.
+    std::optional<Placement> consumed_placement;
+    std::array<std::uint32_t, 4> condition_words{};
+    std::uint16_t unique_id = 0;
+    std::uint8_t communication_id = 0, range = 0;
+    std::uint32_t misc_index = 0;
+    std::size_t original_work_bytes = 0;
+    bool reserved = false;
+    bool task_live = false; // Ownership lease is independent of source flags.
+    bool source_associated = false;
+    bool source_association_stale = false;
+    std::uint64_t binding_generation = 0;
+    tasks::TaskHandle task;
+    std::optional<Sample2Snapshot> sample2;
+};
+struct RuntimeSnapshot {
+    std::uint64_t revision = 0;
+    std::size_t live_tasks = 0, reserved_slots = 0;
+    std::size_t work_allocations = 0, work_bytes = 0;
+    std::int32_t destruction_mode = 0;
+    SourceGuards source_guards;
+    std::array<bool, 256> communication_dirty{};
+    Error fault = Error::None;
+};
+struct CommunicationResult {
+    Status status;
+    std::uint64_t revision = 0;
+    set_communication::Result list;
+    explicit operator bool() const noexcept { return static_cast<bool>(status); }
+};
+struct EndResult {
+    Status status;
+    // Source changes/free precede the allocating host list snapshot. A failed
+    // rebuild can therefore return state_committed=true and a dirty ID.
+    bool state_committed = false;
+    CommunicationResult communication;
+    explicit operator bool() const noexcept { return static_cast<bool>(status); }
+};
+
+namespace detail { struct State; struct Binding; class SetObject; class Sample2Task; }
+struct LoadResult;
+
+// Single-thread context. Each native task retains shared owned State, not this
+// facade or a borrowed TaskRuntime pointer. Destroying the facade first is safe.
+// Its operation/native-callback guards reject same-context reentry. They do not
+// claim to observe unrelated TaskRuntime dispatch, which has no public busy API.
+class StageSetRuntime final {
+public:
+    static LoadResult ReadMemory(const std::uint8_t* bytes, std::size_t size,
+                                 const RangeInputs& inputs, Config config = {}) noexcept;
+    static LoadResult ReadFile(const std::filesystem::path& path,
+                               const RangeInputs& inputs, Config config = {}) noexcept;
+    ~StageSetRuntime() noexcept;
+    StageSetRuntime(const StageSetRuntime&) = delete;
+    StageSetRuntime& operator=(const StageSetRuntime&) = delete;
+    StageSetRuntime(StageSetRuntime&&) = delete;
+    StageSetRuntime& operator=(StageSetRuntime&&) = delete;
+
+    Status SetRangeInputs(const RangeInputs& inputs) noexcept;
+    Status SetSourceGuards(SourceGuards guards) noexcept;
+    Status SetDestructionMode(std::int32_t mode) noexcept;
+    Status SetConditionBits(SlotId slot, std::uint32_t set_mask,
+                            std::uint32_t clear_mask = 0) noexcept;
+
+    // Explicit host factory choice. Requires condition bit 1, valid source
+    // guards and a finite selected placement, including zero list/type slots.
+    // Does not set eligibility or infer a mapping from serialized type/0xfffe.
+    // Source SetInit commits only after TaskRuntime::Spawn succeeds. Pending
+    // constructor/Publish cleanup releases the reservation without source
+    // SetDestroy effects, preserving prior flags, work and association.
+    FactoryResult CreateSample2(tasks::TaskRuntime& tasks,
+                                tasks::TaskHandle parent, SlotId slot) noexcept;
+
+    Query<bool> CheckMustKill(SlotId slot) const noexcept;
+    Query<bool> CheckRangeOut(SlotId slot) const noexcept;
+    Query<bool> CheckRangeOutWithoutIgnoreRangeFlag(SlotId slot) const noexcept;
+    Query<bool> CheckRangeOut2(Vec3 position, float range_squared) const noexcept;
+    Query<std::int32_t> OnEdit(SlotId slot) const noexcept; // Literal zero.
+    Status EditOnChange(SlotId slot) noexcept; // Literal empty operation.
+    Query<Vec3> PlayerPositionHistory(std::uint8_t player,
+                                     std::uint8_t offset) const noexcept;
+
+    // Literal SetEnd: does not request task kill. The ownership lease survives
+    // until destruction even though source association/binding flags can clear.
+    // Requires a live lease and generator availability; repeated calls are valid.
+    EndResult SetEnd(SlotId slot) noexcept;
+    CommunicationResult RebuildCommunication(std::uint8_t id) noexcept;
+
+    // Only owned raw scalar ::operator new/delete bytes; no borrowed pointers,
+    // custom deleters, arrays or nontrivial typed storage. Mutation requires no
+    // live/reserved task lease; reads return independent value copies.
+    Status WriteOriginalWork(SlotId slot, const std::uint8_t* bytes,
+                             std::size_t size) noexcept;
+    Status ClearOriginalWork(SlotId slot) noexcept;
+    Query<std::vector<std::uint8_t>> ReadOriginalWork(SlotId slot) const noexcept;
+
+    Query<RecordSnapshot> Inspect(SlotId slot) const noexcept;
+    Query<RuntimeSnapshot> Snapshot() const noexcept;
+
+private:
+    explicit StageSetRuntime(std::shared_ptr<detail::State> state) noexcept;
+    std::shared_ptr<detail::State> state_;
+};
+struct LoadResult {
+    Status status;
+    std::unique_ptr<StageSetRuntime> runtime;
+    std::string detail;
+    explicit operator bool() const noexcept { return static_cast<bool>(status); }
+};
+
+const char* ErrorName(Error error) noexcept;
+
+} // namespace port::set_runtime

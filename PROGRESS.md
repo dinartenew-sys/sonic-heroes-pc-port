@@ -1,6 +1,6 @@
 # Sonic Heroes Windows port progress
 
-Updated 22 November 2026. Current tested checkpoint: **0.17**.
+Updated 22 November 2026. Current tested checkpoint: **0.18**.
 
 **Overall stage: working foundations and static previews. The port does not
 boot into playable Sonic Heroes yet. Most gameplay integration is still ahead.**
@@ -13,7 +13,7 @@ The bar counts completed gates in the checklist below. Each gate counts once,
 although their size and difficulty vary greatly. It is a checklist percentage;
 the port is still at the foundations stage and does not boot into gameplay.
 
-The current build passes **37 automated test groups**. Test counts are evidence
+The current build passes **39 automated test groups**. Test counts are evidence
 for individual gates. A whole-game effort estimate or finish date is not
 reliable yet.
 
@@ -26,8 +26,9 @@ reliable yet.
 | Static level previews | Selected original Seaside Hill resources render together with textures and a movable preview camera. |
 | Collision groundwork | Collision files decode and display; original segment/triangle arithmetic and point-to-cell lookup run on Windows. |
 | Controllers | Real Windows controller reads and original stick/trigger normalization; optional preview controls pass automated camera/render tests. A hands-on navigation trial is still pending. |
-| Object communication | The original communication-list rebuild runs and matches an independent comparison across seven Seaside layouts. It does not create or run game objects. |
-| Task lifecycle | Native task creation, five callback passes, flags, deferred deletion and cleanup run with real Windows memory and timing services. Authored task tests pass in Release, Debug and AddressSanitizer builds; original gameplay classes are the next integration step. |
+| Object communication | The original communication-list rebuild runs and matches an independent comparison across seven Seaside layouts. It now also joins the explicit Sample2 lifecycle diagnostic. |
+| Task lifecycle | Native task creation, five callback passes, flags, deferred deletion and cleanup run with real Windows memory and timing services. Authored task tests pass in Release, Debug and AddressSanitizer builds; player/enemy classes and the action loop remain separate work. |
+| First object behavior | The reconstructed SET base and Sample2 class now create, execute and clean up through the native task system. Factory selection and player-history inputs are explicit host diagnostics; automatic stage loading remains unfinished. |
 
 These are tested building blocks. Static models are not animated playable
 characters, and a level preview is not a running stage.
@@ -36,8 +37,8 @@ characters, and a level preview is not a running stage.
 
 | Remaining area | Current state and next requirement |
 | --- | --- |
-| Game runtime integration | The task foundation is verified; original game object classes and the action loop still need to be connected to it. |
-| Object loading and behavior | Communication lists are working; activation, central object creation, interactions and enemy behavior still need implementation and integration. |
+| Game runtime integration | The task foundation and first Sample2 object work; player/enemy classes and the action loop still need integration. |
+| Object loading and behavior | The first explicit factory and SET binding work; automatic activation and central factory routing, stage interactions and enemies remain. |
 | Playable teams | Player movement, formations, character animation and the gameplay camera are not integrated. |
 | Gameplay collision | Data and selected queries work; full traversal, surface behavior and player/object collision response remain. |
 | Game startup and stage flow | Menus, integrated stage loading, checkpoints, deaths, goals, results and progression are not running in this port. |
@@ -79,8 +80,8 @@ must be explained rather than silently changing the denominator.
 
 ## Next milestones
 
-1. Connect parsed object layouts to explicit factories and original object
-   behavior using the verified native task lifecycle.
+1. Recover and verify the missing central object-generation path, then connect
+   automatic stage loading and additional original object classes.
 2. Integrate animated characters and gameplay physics into a running scene.
 3. Reach a first controllable stage, then verify checkpoints, completion and
    progression.
@@ -103,3 +104,8 @@ and testing are described in [controller previews](docs/CONTROLLER_PREVIEW.md).
 The new foundation and its limits are documented in
 [the task adaptation](docs/TASK_RUNTIME_ADAPTATION.md) and
 [the executable diagnostic](docs/TASK_DIAGNOSTIC.md).
+
+The first SET-associated object path and its execution limits are documented in
+[object integration](docs/SET_RUNTIME_ADAPTATION.md) and
+[its executable diagnostic](docs/SET_RUNTIME_DIAGNOSTIC.md). Gate 8 stays unchecked
+because a controlled explicit factory is not automatic activation in a running stage.

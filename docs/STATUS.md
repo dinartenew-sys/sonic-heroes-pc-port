@@ -1,4 +1,59 @@
-# Current milestone 0.17: native task lifecycle with real Windows services
+# Current milestone 0.18: first SET-associated original object behavior
+
+Recorded 22 November 2026. Native semantic adaptations of the complete available
+TObjSetObj lifecycle/range component and TObjSample2 constructor/Exec/destructor
+now connect the bounded SET reader, native task runtime and unchanged original
+communication-list kernel. An explicit host factory selects one eligible slot;
+no automatic serialized-class mapping or original stage activation is invented.
+Sample2's source Disp is genuinely empty. Its Exec preserves range-before-kill,
+literal OnEdit zero and Y-angle progression, then defers kill consumption to the
+next task sweep. This console diagnostic is not a rendered/running game stage.
+
+The owned 2,048-slot context preserves all serialized data, distinguishes a live
+native slot lease from source association/membership flags, and retains state
+until the facade and every task release it. Failure-atomic publication delays
+source SetInit until native Spawn succeeds. Source ordinary destruction and
+SetEnd preserve their distinct work/membership/communication effects; SetEnd can
+commit cleanup before an allocating list snapshot fails, and reports that state
+plus the dirty ID for recovery. Original work uses real scalar new/delete;
+task storage and elapsed time use the existing genuine aligned CRT/QPC services.
+
+All **39 integrated Win32 Release CTest groups pass**. The two new groups also
+pass integrated Debug and instrumented Win32 Release AddressSanitizer. The
+independent native suite passes **3,357 checks in Release/ASAN** and **3,264 in
+Debug**; the CLI passes **1,135 checks** in each configuration. Reachable real
+native allocation/node/depth/parent failures, actual post-constructor publication
+allocation refusal and committed End/rebuild failure/recovery execute with exact
+rollback/ownership checks. Global-new refusal sweeps run only in Release/ASAN:
+MSVC Debug checked-iterator string moves have a noexcept proxy-allocation boundary
+that terminates under that artificial refusal. Normal Debug lifecycle/native
+allocation tests pass. The fixed Sample2 constructor exception path and revision/
+generation exhaustion are not claimed executed. No sanitizer diagnostic occurred,
+with allocation/deallocation mismatch checks enabled.
+
+The CLI reads an authored sparse fixture with a zero-list/type eligible member,
+centers an explicitly authored owned player history, runs default/one/1,024 Exec
+ticks plus display passes, calls SetEnd, raises the source must-kill condition
+and checks the next two sweeps. Actual observations show 13 task allocations,
+13 frees, no remaining task/work ownership and correct communication membership.
+Windows PowerShell 5.1 also passes the CLI harness in Release and Debug.
+
+A separate actual-data diagnostic explicitly selected slot 499 from original
+s01_P1.bin and ran 32 ticks in both main configurations. Each observed 13 task
+allocations/frees and communication membership changing 513 to 512 after End.
+That deliberate Sample2 selection is not the original class mapping for the slot
+and does not establish stage gameplay. Its reports remain local under ignored
+build/set-runtime-validation/. All 39 audit manifest entries, including 26
+upstream raw/normalized files, were checked against the clean pinned reference.
+
+See SET_RUNTIME_ADAPTATION.md, SET_RUNTIME_VERIFICATION_NOTES.md and
+SET_RUNTIME_DIAGNOSTIC.md for exact scope. Gate 8 remains incomplete, so the fixed
+checklist stays **7/20 (35%)**. Next: recover and verify the central object
+creation/activation contract from available callers and the local verified
+reference, then integrate running-stage generation. Upstream, original assets
+and the separate co-op workspace remain unchanged.
+
+# Earlier milestone 0.17: native task lifecycle with real Windows services
 
 Recorded 22 November 2026. The complete reconstructed Task.cpp contract now has
 an explicit native C++ semantic adaptation: eleven roots, intrusive sibling

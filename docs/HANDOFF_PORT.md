@@ -28,7 +28,39 @@ whole-disc hash and all eighteen configured input hashes. Upstream stays clean,
 read-only and pinned in `upstream.lock.json`. Never commit assets, expanded
 resources, model dumps, captured images or tool binaries.
 
-Current checkpoint 0.17 integrates native task lifecycle, real aligned CRT
+Current checkpoint 0.18 integrates native SET binding and reconstructed Sample2
+behavior with parser -> explicit factory -> native Exec -> deferred kill ->
+unbind/work cleanup -> original communication. Shared State outlives facade/task
+order safely; pending construction/publication changes no source flags/work.
+SetEnd clears membership/association and frees work without killing the task or
+releasing its exclusive lease. Its allocating communication result may fail after
+commit and reports dirty recovery. Source guard/mode/range/history details are
+recorded in SET_RUNTIME_ADAPTATION.md; no automatic mapping is inferred.
+
+Full Release regression: 39/39 groups. Both new groups pass Debug and integrated
+Win32 Release ASAN (allocation mismatch enabled). Runtime suite: Release/ASAN
+3,357; Debug 3,264. CLI: 1,135 per configuration, also WinPS5.1 Release/Debug.
+Debug excludes artificial global-new sweeps due the MSVC noexcept iterator-proxy
+boundary; native allocation/capacity/depth/parent failures still execute. Actual
+post-ctor Publish refusal and committed End/rebuild failure/recovery execute in
+Release/ASAN. Fixed constructor exception/revision-generation exhaustion remain
+source-reviewed rather than executed. See SET_RUNTIME_VERIFICATION_NOTES.md.
+
+A controlled original s01_P1.bin slot 499 explicit Sample2 run passes 32 ticks in
+Release/Debug, 13 native task allocations/frees and communication counts 513 -> 512.
+Do not call that recovered original serialized behavior: factory and player
+history were deliberately chosen host inputs. Reports stay ignored under
+build/set-runtime-validation/. All 39 manifest entries (26upstream) rehashed;
+upstream stays clean. Progress is still 7/20=35%, gate 8 unchecked.
+
+Next concrete boundary: recover fn_80058FDC's central factory/record semantics
+from complete available callers and the local verified USA DOL. Its missing
+source must not become an invented stage policy. Keep proprietary disassembly
+local ignored; publish only authored reconstruction/evidence. A bounded audit
+is underway in a helper. Continue toward automatic running-stage generation,
+then player/animation/camera/physics integration.
+
+Previous checkpoint 0.17 integrates native task lifecycle, real aligned CRT
 storage and real Windows QPC. Full Release CTest 37/37 pass; the three task
 service/runtime/CLI groups also pass Debug and isolated Win32 AddressSanitizer.
 Native task tests: 2,211 checks per configuration; CLI: 456. The direct bounded
@@ -47,7 +79,7 @@ parity. The adaptation ledger distinguishes every native/safety change.
 
 Upstream HEAD/clean state plus all 38 audited raw+normalized source hashes were
 reverified. The root progress page now has gate7 checked, 7/20 and a seven-filled
-20-segment bar (35%). Keep gate8 unchecked until actual running-stage activation
+20-segment bar (35%). Keep gate 8 unchecked until actual running-stage activation
 is integrated; a host explicit sample factory alone is partial work. Next source
 slice: native TObjSetObj binding and the available TObjSample2 behavior/factory,
 with explicit host activation, failure-atomic binding, checked range inputs and

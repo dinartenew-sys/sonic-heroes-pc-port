@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(HeroesPCPortBootstrap VERSION 0.17.0 LANGUAGES CXX)
+project(HeroesPCPortBootstrap VERSION 0.18.0 LANGUAGES CXX)
 
 if(NOT WIN32 OR NOT MSVC)
   message(FATAL_ERROR "This first host target requires Windows with MSVC.")
@@ -220,9 +220,22 @@ target_compile_features(heroes_preview_input PUBLIC cxx_std_17)
 add_executable(preview_input_tests tests/preview_input_tests.cpp)
 target_link_libraries(preview_input_tests PRIVATE heroes_preview_input)
 
+add_library(heroes_set_runtime STATIC host/src/set_runtime.cpp)
+target_include_directories(heroes_set_runtime PUBLIC host/include)
+target_compile_features(heroes_set_runtime PUBLIC cxx_std_17)
+target_link_libraries(heroes_set_runtime PUBLIC heroes_set_layouts heroes_set_communication heroes_tasks)
+add_executable(set_runtime_tests tests/set_runtime_tests.cpp)
+target_link_libraries(set_runtime_tests PRIVATE heroes_set_runtime)
+target_link_options(set_runtime_tests PRIVATE /OPT:NOREF /INCREMENTAL:NO
+  "/MAP:${CMAKE_BINARY_DIR}/set-runtime-$<CONFIG>.map")
+add_executable(HeroesSetRuntime host/src/set_runtime_main.cpp)
+target_link_libraries(HeroesSetRuntime PRIVATE heroes_set_runtime)
+target_link_options(HeroesSetRuntime PRIVATE /OPT:NOREF /INCREMENTAL:NO
+  "/MAP:${CMAKE_BINARY_DIR}/production-set-runtime-$<CONFIG>.map")
+
 add_executable(HeroesPortHost WIN32 host/src/windows_host.cpp)
 target_link_libraries(HeroesPortHost PRIVATE heroes_math heroes_textures heroes_models heroes_scenes heroes_worlds heroes_collisions heroes_preview_input heroes_xinput d3d11 dxgi d3dcompiler user32 gdi32 shell32)
-foreach(PORT_TARGET heroes_math matrix_host_tests HeroesPortHost heroes_resources resource_stream_tests HeroesResourceInspect heroes_textures texture_tests HeroesTextureDecode heroes_models model_tests HeroesModelInspect heroes_scenes scene_tests image_pool_tests heroes_archives archive_tests HeroesArchive heroes_worlds world_tests native_world_tests HeroesWorldInspect heroes_set_layouts set_layout_tests HeroesSetInspect heroes_collisions HeroesCollisionInspect collision_tests heroes_collision_math collision_math_tests heroes_collision_queries collision_query_tests HeroesCollisionQuery heroes_collision_trees heroes_collision_trees_test collision_tree_tests HeroesCollisionTreeQuery heroes_input input_tests heroes_xinput xinput_mapping_tests HeroesInputInspect heroes_set_communication set_communication_tests HeroesSetCommunication heroes_preview_input preview_input_tests heroes_task_services task_services_tests heroes_tasks task_runtime_tests HeroesTaskInspect)
+foreach(PORT_TARGET heroes_math matrix_host_tests HeroesPortHost heroes_resources resource_stream_tests HeroesResourceInspect heroes_textures texture_tests HeroesTextureDecode heroes_models model_tests HeroesModelInspect heroes_scenes scene_tests image_pool_tests heroes_archives archive_tests HeroesArchive heroes_worlds world_tests native_world_tests HeroesWorldInspect heroes_set_layouts set_layout_tests HeroesSetInspect heroes_collisions HeroesCollisionInspect collision_tests heroes_collision_math collision_math_tests heroes_collision_queries collision_query_tests HeroesCollisionQuery heroes_collision_trees heroes_collision_trees_test collision_tree_tests HeroesCollisionTreeQuery heroes_input input_tests heroes_xinput xinput_mapping_tests HeroesInputInspect heroes_set_communication set_communication_tests HeroesSetCommunication heroes_preview_input preview_input_tests heroes_task_services task_services_tests heroes_tasks task_runtime_tests HeroesTaskInspect heroes_set_runtime set_runtime_tests HeroesSetRuntime)
   target_compile_options(${PORT_TARGET} PRIVATE /W4 /WX /permissive- /fp:precise /utf-8)
   target_compile_definitions(${PORT_TARGET} PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
 endforeach()
@@ -240,6 +253,7 @@ add_test(NAME windows_input_mapping_execution COMMAND xinput_mapping_tests)
 add_test(NAME preview_controller_execution COMMAND preview_input_tests)
 add_test(NAME windows_task_services_execution COMMAND task_services_tests)
 add_test(NAME native_task_runtime_execution COMMAND task_runtime_tests)
+add_test(NAME native_set_runtime_execution COMMAND set_runtime_tests)
 add_test(NAME original_set_communication_execution COMMAND set_communication_tests)
 add_test(NAME original_collision_tree_execution COMMAND collision_tree_tests "${CMAKE_BINARY_DIR}/synthetic-collision-tree.cl")
 set_tests_properties(original_collision_tree_execution PROPERTIES FIXTURES_SETUP collision_tree_fixture)
@@ -250,6 +264,9 @@ if(PORT_POWERSHELL AND NOT EXISTS "${PORT_POWERSHELL}")
   unset(PORT_POWERSHELL)
 endif()
 find_program(PORT_POWERSHELL NAMES pwsh powershell REQUIRED)
+add_test(NAME native_set_runtime_cli_execution COMMAND "${PORT_POWERSHELL}" -NoProfile -ExecutionPolicy Bypass
+  -File "${CMAKE_CURRENT_SOURCE_DIR}/tests/set_runtime_cli.ps1"
+  -InspectorPath "$<TARGET_FILE:HeroesSetRuntime>")
 add_test(NAME native_task_cli_execution COMMAND "${PORT_POWERSHELL}" -NoProfile -ExecutionPolicy Bypass
   -File "${CMAKE_CURRENT_SOURCE_DIR}/tests/task_inspect_cli.ps1"
   -InspectorPath "$<TARGET_FILE:HeroesTaskInspect>")

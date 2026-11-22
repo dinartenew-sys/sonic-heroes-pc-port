@@ -179,6 +179,20 @@ stage boot remain future work. See [adaptation](docs/TASK_RUNTIME_ADAPTATION.md)
 build/managed-win32/Release/HeroesTaskInspect.exe --report build/task-report.json --cycles 3
 ```
 
+Milestone 0.18 connects parsed SET records, native task creation and the first
+reconstructed object behavior through an explicit Sample2 factory. All 39
+Release test groups pass; the new runtime/CLI groups also pass Debug and Win32
+AddressSanitizer. Source range, deferred kill, SET work cleanup and communication
+behavior execute with owned inputs. Automatic object generation and running-stage
+activation remain unfinished, so checklist progress stays 7/20 (35%). See
+[object integration](docs/SET_RUNTIME_ADAPTATION.md),
+[validation](docs/SET_RUNTIME_VERIFICATION_NOTES.md) and
+[the diagnostic](docs/SET_RUNTIME_DIAGNOSTIC.md).
+
+```powershell
+build/managed-win32/Release/HeroesSetRuntime.exe --input local-layout.bin --slot 499 --factory sample2 --report build/set-runtime-report.json --ticks 32
+```
+
 ## Optional local reference data
 
 To import your own North American GameCube revision 0 RVZ:
@@ -285,9 +299,9 @@ command is `HeroesPortHost.exe --world build/world-validation/s01-ons-10.bsp --w
 See [portable world format](docs/WORLD_FORMAT.md) and
 [independent world comparison](docs/WORLD_REFERENCE.md).
 
-1. Establish a checked boundary for original collision-tree lookup before
-   integrating traversal, caller surface predicates and collision response.
-   Continue investigating actual SET object/resource selection separately.
+1. Recover and verify central object generation/activation, then integrate
+   additional object behavior into a running stage. Original collision traversal,
+   surface response and player physics also remain separate work.
 2. Replace platform services at explicit OS, input, timing, file and renderer seams.
 3. Resolve remaining source/ABI/module dependencies before attempting menu boot.
 4. Load and validate one actual scene, then input/gameplay, saving and audio.

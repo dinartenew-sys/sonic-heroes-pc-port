@@ -1,0 +1,659 @@
+#include "port/set_runtime.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+#include <limits>
+#include <new>
+#include <stdexcept>
+#include <thread>
+#include <utility>
+
+// Native semantic adaptation of contributor-written setObj.cpp and Sample2,
+// Jovinull/sonicheroes, MIT, copyright (c) 2026 Jovinull, reference commit
+// 2bef91384a8b4bf9ad3cec57b8e8bd0f06c0c208. See SET_RUNTIME_ADAPTATION.md.
+// No GameCube object layout, vtable, allocator or absolute global is emulated.
+
+namespace port::set_runtime {
+namespace {
+static_assert(sizeof(float) == 4 && std::numeric_limits<float>::is_iec559);
+static_assert(sizeof(std::int32_t) == 4 && sizeof(std::uint32_t) == 4);
+
+bool Finite(Vec3 value) noexcept {
+    return std::isfinite(value.x) && std::isfinite(value.y) && std::isfinite(value.z);
+}
+bool ValidInputs(const RangeInputs& inputs) noexcept {
+    if (!Finite(inputs.reference_position)) return false;
+    for (const auto& player : inputs.history)
+        for (const auto position : player)
+            if (!Finite(position)) return false;
+    const std::size_t active_teams = inputs.multiplayer ? 2u : 1u;
+    for (std::size_t index = 0; index < active_teams; ++index) {
+        const auto& team = inputs.teams[index];
+        if (team.leader_index >= team.members.size() ||
+            team.members[team.leader_index] >= kPlayerCount) return false;
+    }
+    return true;
+}
+bool ValidConfig(const Config& config) noexcept {
+    return config.max_work_bytes_per_slot != 0 && config.max_total_work_bytes != 0 &&
+           config.max_work_bytes_per_slot <= config.max_total_work_bytes &&
+           config.layout_limits.max_objects != 0 &&
+           config.layout_limits.max_objects <= kSlotCount &&
+           config.layout_limits.max_misc_records <= 65536;
+}
+std::uint32_t BigWord(const std::uint8_t* bytes) noexcept {
+    return (static_cast<std::uint32_t>(bytes[0]) << 24) |
+           (static_cast<std::uint32_t>(bytes[1]) << 16) |
+           (static_cast<std::uint32_t>(bytes[2]) << 8) | bytes[3];
+}
+std::int32_t BigSigned(const std::uint8_t* bytes) noexcept {
+    const auto bits = BigWord(bytes);
+    std::int32_t value;
+    std::memcpy(&value, &bits, sizeof(value));
+    return value;
+}
+float BigFloat(const std::uint8_t* bytes) noexcept {
+    const auto bits = BigWord(bytes);
+    float value;
+    std::memcpy(&value, &bits, sizeof(value));
+    return value;
+}
+Query<Placement> DecodePlacement(
+    const std::array<std::uint8_t, set_layout::kSlotBytes>& raw) noexcept {
+    Placement value;
+    value.position = {BigFloat(raw.data()), BigFloat(raw.data() + 4),
+                      BigFloat(raw.data() + 8)};
+    if (!Finite(value.position)) return {{Error::NonFinitePlacement}, {}};
+    value.angles = {BigSigned(raw.data() + 0x0c), BigSigned(raw.data() + 0x10),
+                    BigSigned(raw.data() + 0x14)};
+    return {{}, value};
+}
+// Source misc.cpp association: z*z + (x*x + y*y). Finite coordinates can
+// produce IEEE float infinity on subtraction/squaring; source comparisons
+// then classify that distance out. No sqrt or double promotion is added.
+float DistanceSquared(Vec3 a, Vec3 b) noexcept {
+    const float x = a.x - b.x;
+    const float y = a.y - b.y;
+    const float z = a.z - b.z;
+    return (z * z) + ((x * x) + (y * y));
+}
+Vec3 Subtract(Vec3 a, Vec3 b) noexcept {
+    return {a.x - b.x, a.y - b.y, a.z - b.z};
+}
+std::int32_t AddAngle(std::int32_t angle) noexcept {
+    std::uint32_t bits;
+    std::memcpy(&bits, &angle, sizeof(bits));
+    bits += 0x38eu;
+    std::memcpy(&angle, &bits, sizeof(angle));
+    return angle;
+}
+} // namespace
+
+namespace detail {
+class Sample2Task;
+struct Binding;
+struct Record {
+    std::array<std::uint8_t, set_layout::kSlotBytes> raw{};
+    std::array<std::uint32_t, 4> conditions{};
+    std::optional<Placement> placement;
+    void* work = nullptr;
+    std::size_t work_bytes = 0;
+    Binding* lease = nullptr; // Cleared before Binding/task destruction ends.
+    bool reserved = false;
+    std::uint64_t last_generation = 0;
+    // Safe value identity for source objPointer semantics; never a stale C++
+    // address. The actual typed SET-base pointer lives only in a live Binding.
+    std::uint64_t source_association = 0;
+};
+struct State {
+    Config config;
+    RangeInputs inputs;
+    set_layout::Layout layout; // Owns raw slots and all misc bytes/references.
+    std::array<Record, kSlotCount> records{};
+    const std::thread::id thread = std::this_thread::get_id();
+    bool busy = false;
+    std::uint64_t revision = 1, next_generation = 0;
+    std::size_t work_bytes = 0, work_allocations = 0;
+    std::array<bool, 256> dirty{};
+    Error fault = Error::None;
+
+    State(set_layout::Layout decoded, const RangeInputs& range_inputs, Config options)
+        : config(std::move(options)), inputs(range_inputs), layout(std::move(decoded)) {
+        if (layout.raw_slots.size() != kSlotCount)
+            throw std::invalid_argument("SET reader did not provide all slots");
+        dirty.fill(true);
+        for (std::size_t index = 0; index < kSlotCount; ++index) {
+            auto& record = records[index];
+            record.raw = layout.raw_slots[index];
+            for (std::size_t word = 0; word < record.conditions.size(); ++word)
+                record.conditions[word] = BigWord(record.raw.data() + 0x18 + word * 4);
+        }
+        for (const auto& object : layout.objects) {
+            if (object.slot_index >= kSlotCount)
+                throw std::invalid_argument("SET reader returned an invalid slot");
+            records[object.slot_index].placement = Placement{
+                {object.position[0], object.position[1], object.position[2]},
+                {object.rotation[0], object.rotation[1], object.rotation[2]}};
+        }
+    }
+    ~State() noexcept {
+        // Authored final context policy: retained raw work must not leak after
+        // the facade and every task lease have released their shared state.
+        for (auto& record : records) FreeWork(record);
+    }
+    void FreeWork(Record& record) noexcept {
+        if (!record.work) return;
+        ::operator delete(record.work);
+        record.work = nullptr;
+        work_bytes -= record.work_bytes;
+        record.work_bytes = 0;
+        --work_allocations;
+    }
+    bool CanRevise() const noexcept {
+        return revision != (std::numeric_limits<std::uint64_t>::max)();
+    }
+    void Revise() noexcept {
+        if (CanRevise()) ++revision;
+        else if (fault == Error::None) fault = Error::RevisionExhausted;
+    }
+    Vec3 History(std::uint8_t player, std::uint8_t offset) const noexcept {
+        const auto index = static_cast<std::uint8_t>(inputs.history_heads[player] - offset);
+        return inputs.history[player][index];
+    }
+    Vec3 Leader(std::size_t team_index) const noexcept {
+        const auto& team = inputs.teams[team_index];
+        return History(team.members[team.leader_index], 0);
+    }
+    bool RangeOut2(Vec3 position, float squared_range) const noexcept {
+        if (DistanceSquared(Leader(0), position) <= squared_range) return false;
+        if (!inputs.multiplayer) return true;
+        return !(DistanceSquared(Leader(1), position) <= squared_range);
+    }
+    Query<Placement> PlacementFor(const Record& record) const noexcept {
+        return record.placement ? Query<Placement>{{}, *record.placement}
+                                : DecodePlacement(record.raw);
+    }
+    Query<bool> RangeOut(const Record& record, bool without_ignore) const noexcept {
+        if (!without_ignore && (record.conditions[0] & 0x400u) != 0)
+            return {{}, false};
+        const auto placement = PlacementFor(record);
+        if (!placement) return {placement.status, false};
+        const unsigned range_byte = record.raw[0x2b];
+        const float range = 100.0f * static_cast<float>(
+            without_ignore ? range_byte : range_byte + 1u);
+        const float squared_range = range * range;
+        return {{}, RangeOut2(placement.value.position, squared_range)};
+    }
+    set_communication::RuntimeTable CommunicationTable() const noexcept {
+        set_communication::RuntimeTable table{};
+        for (std::size_t index = 0; index < kSlotCount; ++index) {
+            table[index].condition_flags = records[index].conditions[0];
+            table[index].communication_id = records[index].raw[0x2a];
+        }
+        return table;
+    }
+    CommunicationResult Rebuild(std::uint8_t id) noexcept {
+        CommunicationResult result;
+        result.revision = revision;
+        try { result.list = set_communication::Rebuild(CommunicationTable(), id); }
+        catch (...) { result.status = {Error::CommunicationFailure}; dirty[id] = true; return result; }
+        if (!result.list.ok) {
+            result.status = {Error::CommunicationFailure};
+            dirty[id] = true;
+        } else dirty[id] = false;
+        return result;
+    }
+};
+
+class Operation {
+public:
+    explicit Operation(State& state, bool permit_fault = false) noexcept : state_(&state) {
+        if (std::this_thread::get_id() != state.thread) status_ = {Error::WrongThread};
+        else if (state.busy) status_ = {Error::Busy};
+        else if (!permit_fault && state.fault != Error::None) status_ = {Error::Faulted};
+        else { state.busy = true; entered_ = true; }
+    }
+    ~Operation() noexcept { if (entered_) state_->busy = false; }
+    Status GetStatus() const noexcept { return status_; }
+    explicit operator bool() const noexcept { return entered_; }
+private:
+    State* state_;
+    Status status_;
+    bool entered_ = false;
+};
+
+class SetObject {
+public:
+    explicit SetObject(std::shared_ptr<Binding> binding);
+    ~SetObject() noexcept; // Like source TObjSetObj, not a virtual destructor.
+    SetObject(const SetObject&) = delete;
+    SetObject& operator=(const SetObject&) = delete;
+    virtual void EditOnChange(Placement*) noexcept { }
+    std::int32_t OnEdit() const noexcept { return 0; }
+protected:
+    std::shared_ptr<Binding> binding_;
+};
+
+struct Binding {
+    enum class Phase { Pending, Committed, Released };
+    std::shared_ptr<State> state;
+    SlotId slot;
+    std::uint64_t generation;
+    Placement placement;
+    Phase phase = Phase::Pending;
+    SetObject* owner = nullptr;
+    Sample2Task* sample = nullptr;
+    tasks::TaskHandle task;
+
+    Binding(std::shared_ptr<State> context, SlotId id, std::uint64_t identity,
+            Placement initial) noexcept
+        : state(std::move(context)), slot(id), generation(identity), placement(initial) {}
+    ~Binding() noexcept { ReleasePending(); }
+    bool Matches() const noexcept { return state->records[slot].lease == this; }
+    void ReleasePending() noexcept {
+        if (phase != Phase::Pending) return;
+        if (Matches()) {
+            state->records[slot].lease = nullptr;
+            state->records[slot].reserved = false;
+        }
+        owner = nullptr;
+        sample = nullptr;
+        phase = Phase::Released;
+    }
+    void Commit(tasks::TaskHandle handle) noexcept {
+        auto& record = state->records[slot];
+        // No allocation, callback or throwable operation follows Spawn success.
+        task = handle;
+        phase = Phase::Committed;
+        record.reserved = false;
+        record.placement = placement;
+        record.last_generation = generation;
+        record.conditions[0] |= 2u;
+        record.conditions[0] &= ~4u;
+        record.source_association = generation;
+        state->Revise();
+    }
+    // Source SetDestroy effects only. It deliberately does not release the
+    // task lease or rebuild lists; SetEnd can call it while the task survives.
+    void SourceDestroy() noexcept {
+        if (!Matches() || phase != Phase::Committed) {
+            if (state->fault == Error::None) state->fault = Error::InvalidBinding;
+            return;
+        }
+        if (!state->config.source_guards.generator_available ||
+            !state->config.source_guards.set_buffer_available) return;
+        auto& record = state->records[slot];
+        const auto before = record.conditions[0];
+        record.conditions[0] &= ~2u;
+        record.conditions[0] &= ~4u;
+        record.source_association = 0;
+        if ((record.conditions[0] & 0x10u) != 0) {
+            record.conditions[0] &= ~0x10u;
+            state->FreeWork(record);
+        }
+        if (state->config.destruction_mode == 1) {
+            record.conditions[0] &= ~1u;
+            record.conditions[0] &= ~0x10u;
+            state->FreeWork(record);
+        }
+        if (((before ^ record.conditions[0]) & 1u) != 0)
+            state->dirty[record.raw[0x2a]] = true;
+    }
+    void Destroy() noexcept {
+        if (phase == Phase::Pending) { ReleasePending(); return; }
+        if (phase != Phase::Committed) return;
+        if (std::this_thread::get_id() != state->thread && state->fault == Error::None)
+            state->fault = Error::WrongThread;
+        SourceDestroy();
+        if (Matches()) {
+            // Even disabled source guards cannot leave an unsafe native owner
+            // pointer. A nonzero logical source identity is reported stale.
+            state->records[slot].lease = nullptr;
+            state->records[slot].reserved = false;
+        }
+        owner = nullptr;
+        sample = nullptr;
+        phase = Phase::Released;
+        state->Revise();
+    }
+};
+
+SetObject::SetObject(std::shared_ptr<Binding> binding) : binding_(std::move(binding)) {
+    if (!binding_ || binding_->phase != Binding::Phase::Pending || !binding_->Matches())
+        throw std::invalid_argument("SET constructor requires its reserved binding");
+    binding_->owner = this; // Actual native SET-base identity; never serialized.
+}
+SetObject::~SetObject() noexcept { binding_->Destroy(); }
+
+class Sample2Task final : public tasks::TaskObject, public SetObject {
+public:
+    explicit Sample2Task(std::shared_ptr<Binding> binding)
+        : TaskObject("TObjSample2"), SetObject(std::move(binding)),
+          position_(binding_->placement.position), angles_(binding_->placement.angles) {
+        binding_->sample = this;
+    }
+    ~Sample2Task() noexcept override = default;
+    Sample2Snapshot Snapshot() const noexcept {
+        return {position_, angles_, exec_calls_, observed_delta_};
+    }
+protected:
+    void Exec() override {
+        auto& context = *binding_->state;
+        Operation operation(context);
+        if (!operation) throw std::logic_error(ErrorName(operation.GetStatus().error));
+        if (!binding_->Matches() || binding_->phase != Binding::Phase::Committed)
+            throw std::logic_error("SET callback has no committed ownership lease");
+        auto& record = context.records[binding_->slot];
+        if (exec_calls_ != (std::numeric_limits<std::uint64_t>::max)()) ++exec_calls_;
+        const auto range = context.RangeOut(record, false);
+        if (!range) throw std::logic_error(ErrorName(range.status.error));
+        // Original ordering: range is evaluated before the must-kill flag.
+        if (range.value || (record.conditions[0] & 4u) != 0) {
+            const auto status = Runtime().RequestKill(Handle());
+            if (!status) throw std::logic_error(tasks::ErrorName(status.error));
+        } else if (OnEdit() != 0) {
+            position_ = binding_->placement.position;
+        } else {
+            angles_.y = AddAngle(angles_.y);
+            observed_delta_ = Subtract(context.inputs.reference_position,
+                                       binding_->placement.position);
+        }
+    }
+    void Disp() override { } // Complete original callback is intentionally empty.
+private:
+    Vec3 position_;
+    Angles angles_;
+    std::uint64_t exec_calls_ = 0;
+    std::optional<Vec3> observed_delta_;
+};
+} // namespace detail
+
+StageSetRuntime::StageSetRuntime(std::shared_ptr<detail::State> state) noexcept
+    : state_(std::move(state)) {}
+StageSetRuntime::~StageSetRuntime() noexcept = default;
+
+LoadResult StageSetRuntime::ReadMemory(const std::uint8_t* bytes, std::size_t size,
+                                     const RangeInputs& inputs, Config config) noexcept {
+    if (!ValidConfig(config)) return {{Error::InvalidConfig}, {}, {}};
+    if (!ValidInputs(inputs)) return {{Error::InvalidRangeInputs}, {}, {}};
+    try {
+        auto read = set_layout::ReadMemory(bytes, size, config.layout_limits);
+        if (!read.ok) return {{Error::ParseFailure}, {}, std::move(read.error)};
+        auto state = std::make_shared<detail::State>(std::move(read.layout), inputs, config);
+        auto runtime = std::unique_ptr<StageSetRuntime>(new StageSetRuntime(std::move(state)));
+        return {{}, std::move(runtime), {}};
+    } catch (...) { return {{Error::AllocationFailure}, {}, {}}; }
+}
+LoadResult StageSetRuntime::ReadFile(const std::filesystem::path& path,
+                                   const RangeInputs& inputs, Config config) noexcept {
+    if (!ValidConfig(config)) return {{Error::InvalidConfig}, {}, {}};
+    if (!ValidInputs(inputs)) return {{Error::InvalidRangeInputs}, {}, {}};
+    try {
+        auto read = set_layout::ReadFile(path, config.layout_limits);
+        if (!read.ok) return {{Error::ParseFailure}, {}, std::move(read.error)};
+        auto state = std::make_shared<detail::State>(std::move(read.layout), inputs, config);
+        auto runtime = std::unique_ptr<StageSetRuntime>(new StageSetRuntime(std::move(state)));
+        return {{}, std::move(runtime), {}};
+    } catch (...) { return {{Error::AllocationFailure}, {}, {}}; }
+}
+
+Status StageSetRuntime::SetRangeInputs(const RangeInputs& inputs) noexcept {
+    detail::Operation operation(*state_);
+    if (!operation) return operation.GetStatus();
+    if (!ValidInputs(inputs)) return {Error::InvalidRangeInputs};
+    if (!state_->CanRevise()) return {Error::RevisionExhausted};
+    state_->inputs = inputs;
+    state_->Revise();
+    return {};
+}
+Status StageSetRuntime::SetSourceGuards(SourceGuards guards) noexcept {
+    detail::Operation operation(*state_);
+    if (!operation) return operation.GetStatus();
+    if (!state_->CanRevise()) return {Error::RevisionExhausted};
+    state_->config.source_guards = guards;
+    state_->Revise();
+    return {};
+}
+Status StageSetRuntime::SetDestructionMode(std::int32_t mode) noexcept {
+    detail::Operation operation(*state_);
+    if (!operation) return operation.GetStatus();
+    if (!state_->CanRevise()) return {Error::RevisionExhausted};
+    state_->config.destruction_mode = mode;
+    state_->Revise();
+    return {};
+}
+Status StageSetRuntime::SetConditionBits(SlotId slot, std::uint32_t set_mask,
+                                       std::uint32_t clear_mask) noexcept {
+    detail::Operation operation(*state_);
+    if (!operation) return operation.GetStatus();
+    if (slot >= kSlotCount) return {Error::InvalidSlot};
+    if (!state_->CanRevise()) return {Error::RevisionExhausted};
+    auto& record = state_->records[slot];
+    const auto before = record.conditions[0];
+    record.conditions[0] = (before | set_mask) & ~clear_mask;
+    if (((before ^ record.conditions[0]) & 1u) != 0)
+        state_->dirty[record.raw[0x2a]] = true;
+    state_->Revise();
+    return {};
+}
+
+FactoryResult StageSetRuntime::CreateSample2(tasks::TaskRuntime& runtime,
+                                            tasks::TaskHandle parent, SlotId slot) noexcept {
+    detail::Operation operation(*state_);
+    if (!operation) return {operation.GetStatus(), {}};
+    if (slot >= kSlotCount) return {{Error::InvalidSlot}, {}};
+    auto& record = state_->records[slot];
+    // Ownership wins over source flags, especially after a live task's SetEnd.
+    if (record.lease || record.reserved) return {{Error::Occupied}, {}};
+    if (!state_->config.source_guards.generator_available ||
+        !state_->config.source_guards.set_buffer_available)
+        return {{Error::SourceUnavailable}, {}};
+    if ((record.conditions[0] & 1u) == 0) return {{Error::NotEligible}, {}};
+    const auto placement = state_->PlacementFor(record);
+    if (!placement) return {placement.status, {}};
+    if (!state_->CanRevise() ||
+        state_->next_generation == (std::numeric_limits<std::uint64_t>::max)())
+        return {{Error::RevisionExhausted}, {}};
+    try {
+        auto binding = std::make_shared<detail::Binding>(state_, slot,
+            state_->next_generation + 1u, placement.value);
+        ++state_->next_generation;
+        record.lease = binding.get();
+        record.reserved = true;
+        const auto created = runtime.Spawn<detail::Sample2Task>(parent, binding);
+        if (!created) {
+            binding->ReleasePending();
+            return {{Error::TaskFailure, created.status.error}, {}};
+        }
+        binding->Commit(created.handle);
+        return {{}, created.handle};
+    } catch (...) { return {{Error::AllocationFailure}, {}}; }
+}
+
+Query<bool> StageSetRuntime::CheckMustKill(SlotId slot) const noexcept {
+    detail::Operation operation(*state_);
+    if (!operation) return {operation.GetStatus(), false};
+    if (slot >= kSlotCount) return {{Error::InvalidSlot}, false};
+    return {{}, (state_->records[slot].conditions[0] & 4u) != 0};
+}
+Query<bool> StageSetRuntime::CheckRangeOut(SlotId slot) const noexcept {
+    detail::Operation operation(*state_);
+    if (!operation) return {operation.GetStatus(), false};
+    if (slot >= kSlotCount) return {{Error::InvalidSlot}, false};
+    return state_->RangeOut(state_->records[slot], false);
+}
+Query<bool> StageSetRuntime::CheckRangeOutWithoutIgnoreRangeFlag(SlotId slot) const noexcept {
+    detail::Operation operation(*state_);
+    if (!operation) return {operation.GetStatus(), false};
+    if (slot >= kSlotCount) return {{Error::InvalidSlot}, false};
+    return state_->RangeOut(state_->records[slot], true);
+}
+Query<bool> StageSetRuntime::CheckRangeOut2(Vec3 position, float range_squared) const noexcept {
+    detail::Operation operation(*state_);
+    if (!operation) return {operation.GetStatus(), false};
+    if (!Finite(position) || !std::isfinite(range_squared))
+        return {{Error::InvalidRangeInputs}, false};
+    return {{}, state_->RangeOut2(position, range_squared)};
+}
+Query<std::int32_t> StageSetRuntime::OnEdit(SlotId slot) const noexcept {
+    detail::Operation operation(*state_);
+    if (!operation) return {operation.GetStatus(), 0};
+    if (slot >= kSlotCount) return {{Error::InvalidSlot}, 0};
+    return {{}, 0};
+}
+Status StageSetRuntime::EditOnChange(SlotId slot) noexcept {
+    detail::Operation operation(*state_);
+    if (!operation) return operation.GetStatus();
+    return slot < kSlotCount ? Status{} : Status{Error::InvalidSlot};
+}
+Query<Vec3> StageSetRuntime::PlayerPositionHistory(std::uint8_t player,
+                                                 std::uint8_t offset) const noexcept {
+    detail::Operation operation(*state_);
+    if (!operation) return {operation.GetStatus(), {}};
+    if (player >= kPlayerCount) return {{Error::InvalidRangeInputs}, {}};
+    return {{}, state_->History(player, offset)};
+}
+
+EndResult StageSetRuntime::SetEnd(SlotId slot) noexcept {
+    detail::Operation operation(*state_);
+    if (!operation) return {operation.GetStatus(), false, {}};
+    if (slot >= kSlotCount) return {{Error::InvalidSlot}, false, {}};
+    auto& record = state_->records[slot];
+    if (!record.lease || record.reserved ||
+        record.lease->phase != detail::Binding::Phase::Committed)
+        return {{Error::NoBoundObject}, false, {}};
+    // Source unconditionally calls its generator at the end. Null generator
+    // is outside that method's safe precondition, so reject before mutation.
+    if (!state_->config.source_guards.generator_available)
+        return {{Error::SourceUnavailable}, false, {}};
+    if (!state_->CanRevise()) return {{Error::RevisionExhausted}, false, {}};
+    record.conditions[0] &= ~1u;
+    state_->dirty[record.raw[0x2a]] = true;
+    record.lease->SourceDestroy();
+    state_->FreeWork(record);
+    state_->Revise();
+    auto communication = state_->Rebuild(record.raw[0x2a]);
+    const auto status = communication.status;
+    return {status, true, std::move(communication)};
+}
+CommunicationResult StageSetRuntime::RebuildCommunication(std::uint8_t id) noexcept {
+    detail::Operation operation(*state_);
+    if (!operation) return {operation.GetStatus(), state_->revision, {}};
+    return state_->Rebuild(id);
+}
+
+Status StageSetRuntime::WriteOriginalWork(SlotId slot, const std::uint8_t* bytes,
+                                        std::size_t size) noexcept {
+    detail::Operation operation(*state_);
+    if (!operation) return operation.GetStatus();
+    if (slot >= kSlotCount) return {Error::InvalidSlot};
+    auto& record = state_->records[slot];
+    if (record.lease || record.reserved) return {Error::Occupied};
+    if (size != 0 && !bytes) return {Error::InvalidConfig};
+    if (size > state_->config.max_work_bytes_per_slot ||
+        size > state_->config.max_total_work_bytes - (state_->work_bytes - record.work_bytes))
+        return {Error::WorkLimit};
+    if (!state_->CanRevise()) return {Error::RevisionExhausted};
+    void* storage = nullptr;
+    if (size != 0) {
+        try { storage = ::operator new(size); }
+        catch (...) { return {Error::AllocationFailure}; }
+        std::memcpy(storage, bytes, size);
+    }
+    state_->FreeWork(record);
+    record.work = storage;
+    record.work_bytes = size;
+    if (storage) { state_->work_bytes += size; ++state_->work_allocations; }
+    state_->Revise();
+    return {};
+}
+Status StageSetRuntime::ClearOriginalWork(SlotId slot) noexcept {
+    return WriteOriginalWork(slot, nullptr, 0);
+}
+Query<std::vector<std::uint8_t>> StageSetRuntime::ReadOriginalWork(SlotId slot) const noexcept {
+    detail::Operation operation(*state_);
+    if (!operation) return {operation.GetStatus(), {}};
+    if (slot >= kSlotCount) return {{Error::InvalidSlot}, {}};
+    const auto& record = state_->records[slot];
+    try {
+        std::vector<std::uint8_t> bytes(record.work_bytes);
+        if (record.work_bytes != 0) std::memcpy(bytes.data(), record.work, record.work_bytes);
+        return {{}, std::move(bytes)};
+    } catch (...) { return {{Error::AllocationFailure}, {}}; }
+}
+
+Query<RecordSnapshot> StageSetRuntime::Inspect(SlotId slot) const noexcept {
+    detail::Operation operation(*state_, true);
+    if (!operation) return {operation.GetStatus(), {}};
+    if (slot >= kSlotCount) return {{Error::InvalidSlot}, {}};
+    const auto& record = state_->records[slot];
+    RecordSnapshot result;
+    result.slot = slot;
+    result.serialized_bytes = record.raw;
+    result.serialized_present = record.raw[0x28] != 0 || record.raw[0x29] != 0;
+    const auto placement = state_->PlacementFor(record);
+    if (placement) result.consumed_placement = placement.value;
+    result.condition_words = record.conditions;
+    result.unique_id = static_cast<std::uint16_t>(
+        (static_cast<std::uint16_t>(record.raw[0x28]) << 8) | record.raw[0x29]);
+    result.communication_id = record.raw[0x2a];
+    result.range = record.raw[0x2b];
+    result.misc_index = BigWord(record.raw.data() + 0x2c);
+    result.original_work_bytes = record.work_bytes;
+    result.reserved = record.reserved;
+    result.task_live = record.lease && !record.reserved &&
+        record.lease->phase == detail::Binding::Phase::Committed;
+    result.source_associated = record.source_association != 0;
+    result.source_association_stale = result.source_associated && !result.task_live;
+    result.binding_generation = record.last_generation;
+    if (result.task_live) {
+        result.task = record.lease->task;
+        if (record.lease->sample) result.sample2 = record.lease->sample->Snapshot();
+    }
+    return {{}, result};
+}
+Query<RuntimeSnapshot> StageSetRuntime::Snapshot() const noexcept {
+    detail::Operation operation(*state_, true);
+    if (!operation) return {operation.GetStatus(), {}};
+    RuntimeSnapshot result;
+    result.revision = state_->revision;
+    result.work_allocations = state_->work_allocations;
+    result.work_bytes = state_->work_bytes;
+    result.destruction_mode = state_->config.destruction_mode;
+    result.source_guards = state_->config.source_guards;
+    result.communication_dirty = state_->dirty;
+    result.fault = state_->fault;
+    for (const auto& record : state_->records) {
+        if (record.reserved) ++result.reserved_slots;
+        else if (record.lease) ++result.live_tasks;
+    }
+    return {{}, result};
+}
+
+const char* ErrorName(Error error) noexcept {
+    switch (error) {
+    case Error::None: return "none";
+    case Error::ParseFailure: return "SET parse failure";
+    case Error::InvalidConfig: return "invalid SET runtime configuration";
+    case Error::InvalidSlot: return "invalid SET slot";
+    case Error::InvalidRangeInputs: return "invalid range inputs";
+    case Error::NonFinitePlacement: return "non-finite selected placement";
+    case Error::NotEligible: return "condition bit 1 is clear";
+    case Error::Occupied: return "SET slot has a live or reserved task lease";
+    case Error::Busy: return "SET operation or callback active";
+    case Error::WrongThread: return "SET context accessed from another thread";
+    case Error::SourceUnavailable: return "source generator or SET buffer unavailable";
+    case Error::NoBoundObject: return "SET slot has no committed task lease";
+    case Error::AllocationFailure: return "native allocation failure";
+    case Error::WorkLimit: return "original-work byte budget exceeded";
+    case Error::TaskFailure: return "native task creation failed";
+    case Error::CommunicationFailure: return "communication snapshot rebuild failed";
+    case Error::RevisionExhausted: return "SET revision or binding identity exhausted";
+    case Error::InvalidBinding: return "SET ownership lease invariant failed";
+    case Error::Faulted: return "SET context faulted";
+    }
+    return "unknown SET runtime error";
+}
+
+} // namespace port::set_runtime

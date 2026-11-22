@@ -41,6 +41,15 @@
     "src/game/time.cpp": "804b3d261b83fd828ba6c47aefab4434e122fba2e9087aa7efff8ad67179c98b",
     "src/game/fn_8005751C.cpp": "00e834edd00423610dd79adbfaef74ddd3e2b3388f1f6dd60460990b87b5ab2f",
     "src/game/fn_80057574.cpp": "8ff795ab41c65f6380c6d7e4f733292484d9d795591bf6be5c95b563cd070eb3",
-    "src/game/fn_80057520.cpp": "55a53438181e67b1fab217a1b588c0e3a8013d0be1f8fda98bf37275d70a021f"
+    "src/game/fn_80057520.cpp": "55a53438181e67b1fab217a1b588c0e3a8013d0be1f8fda98bf37275d70a021f",
+    "include/game/setObj.h": "2975495e7cbcf698b7b2ad19edc552a9996ffb156e4caaecc3aa0eaceff0e3ce",
+    "include/game/misc.h": "890870e7adf99ae6de7d557234bb464a2cdfe271b049003c7a0e5ee5a25de1e4",
+    "include/game/effect/eff_bomb.h": "deee0a90985320ec995e9b9705260efd436978b2c810d994b76f5c8793faefb8",
+    "src/game/setObj.cpp": "570dd4ed7e009ff7ab001a628e745309cf1dc8ca19bd046077be5598d1e12935",
+    "src/game/GetPlayerPositionHistory__12PlayerMasterFiUc.cpp": "0c8f849f20fcb5d0f175c1a08781e7ed2e9cc61551501492e2a43e9f394a29ce",
+    "src/game/misc.cpp": "e2217c9a3c1068b33774005ce0a5e4e640084fedeac3e5b1d72a3d871ebb6bcc",
+    "src/rel/sample2_object.cpp": "9e0da173440f5de5c9eb0dbbf6c51ceb94a463a09ac129ecf0b9184e5462e84b",
+    "src/rel/sample2_create.cpp": "55c531f2ea02106c41278d6504638699eafb9b62e31ac39ba3abd6aa11ab8421",
+    "src/rel/sample2_register.cpp": "b66020ff1a3f45764c523f1451f2cdabf6aa4190329a9ce67165a939469ed6ab"
   }
 }
