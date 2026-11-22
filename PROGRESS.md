@@ -20,12 +20,11 @@ The bar counts completed gates in the checklist below. Each gate counts once,
 although their size and difficulty vary greatly. It is a checklist percentage;
 the port is still at the foundations stage and does not boot into gameplay.
 
-Win32 Release and Debug each pass **43 automated test groups**. These include
-134 generator checks, 2,211 task lifecycle checks, 456 end-to-end task
-diagnostic checks and the stage-host integration checks. The existing Release
-AddressSanitizer task-system run also passes its lifecycle checks. Test counts
-are evidence for individual gates. A whole-game effort estimate or finish date
-is not reliable yet.
+Win32 Release, Debug and Release AddressSanitizer each pass **43 automated test
+groups**. These include 134 generator checks, 2,211 task lifecycle checks, 456
+end-to-end task diagnostic checks and the stage-host integration checks. Test
+counts are evidence for individual gates. A whole-game effort estimate or
+finish date is not reliable yet.
 
 ## What works now
 

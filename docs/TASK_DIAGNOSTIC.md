@@ -90,11 +90,10 @@ duration.
 
 ## Integrated evidence
 
-Checkpoint 0.17 passes this executable's 456-check harness in main Win32 Release,
-Debug and an isolated instrumented Release AddressSanitizer build. Direct main
-Release and Debug default scenarios each observed 29 allocations, 29 frees,
-zero outstanding/invalid native task frees and real 10 MHz QPC samples. Both
-reports are local under build/managed-win32/task-integration-<config>.json; the
-final harness reexecutes the corrected runtime at all three cycle settings.
-The complete Release suite passes 37 groups. Original game assets and gameplay
-are not inputs to this diagnostic.
+The 456-check harness passes in main Win32 Release and Debug plus the isolated
+instrumented Release AddressSanitizer build. Direct Release and Debug scenarios
+each observe 29 allocations, 29 frees, zero outstanding/invalid native task
+frees and real 10 MHz QPC samples. The final harness reexecutes the runtime at
+all three cycle settings. The complete 43-group suite passes in Win32 Release,
+Debug and Release AddressSanitizer. Original game assets and gameplay are not
+inputs to this diagnostic.

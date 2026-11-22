@@ -1,16 +1,21 @@
-# Current milestone 0.20: shared stage object generation
+# Current milestone 0.20: stage-owned task frame loop
 
-Recorded 22 November 2026. The Win32 SET generator automatically dispatches
-System1 and Sample2 inside the native task diagnostic. Five-frame s13 trials
-matched the original PowerPC scan for 8 requests with one leader and 89 with
-two leaders. Both created System1 on frame three. All 824 imported slots
-matched on final conditions. The reference harness executed three original
-registrars in each of the 13 shared stage modules.
+Recorded 22 November 2026. The Win32 stage session selects an action-stage
+prefix and team, imports the base and team SET records, records stage-owned
+leader history, advances the native task tree and renders through D3D11 WARP.
+Its shared SET generator creates System1 and Sample2 tasks in the stage frame
+loop, then checks object retirement and bounded shutdown. Five-frame s13
+reference trials matched 8 requests with one leader and 89 with two leaders.
+Both created System1 on frame three. All 824 imported slots matched on final
+conditions. The reference harness executed three original registrars in each
+of the 13 shared stage modules.
 
-All 41 CTest groups passed in Win32 Release, Debug and Release AddressSanitizer.
+All 43 CTest groups passed in Win32 Release, Debug and Release AddressSanitizer.
 The stage import and generator CLI also passed 82 checks in Windows PowerShell
-5.1. Gate 8 remains open for execution with stage-owned leader inputs in the
-Windows stage frame loop. See [stage object generation](STAGE_GENERATOR.md).
+5.1. The stage-host integration covers two- and five-frame runs, bounded object
+retirement, rendered output and clean task teardown. Gate 8 is verified. Gate 9
+remains in progress for animated and skinned character integration. See
+[stage object generation](STAGE_GENERATOR.md).
 
 ## Milestone 0.19: stage SET selection and import
 
@@ -73,11 +78,11 @@ build/set-runtime-validation/. All 39 audit manifest entries, including 26
 upstream raw/normalized files, were checked against the clean pinned reference.
 
 See SET_RUNTIME_ADAPTATION.md, SET_RUNTIME_VERIFICATION_NOTES.md and
-SET_RUNTIME_DIAGNOSTIC.md for exact scope. Gate 8 remains incomplete, so the fixed
-checklist stays **7/20 (35%)**. Next: recover and verify the central object
-creation/activation contract from available callers and the local verified
-reference, then integrate running-stage generation. Upstream, original assets
-and the separate co-op workspace remain unchanged.
+SET_RUNTIME_DIAGNOSTIC.md for exact scope. Gate 8 remains incomplete at this
+checkpoint, so the fixed checklist is **7/20 (35%)**. Next: recover and verify
+the central object creation/activation contract from available callers and the
+local verified reference, then integrate running-stage generation. Upstream,
+original assets and the separate co-op workspace remain unchanged.
 
 # Earlier milestone 0.17: native task lifecycle with real Windows services
 

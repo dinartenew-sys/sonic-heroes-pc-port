@@ -82,4 +82,5 @@ at compacted slot 716 ran on frames three through five in each trial. A separate
 authored layout matched five requests with both supported factories in one scan.
 The 134 native generator checks also exercise moving leaders, exact distance
 equality, reactivation, deferred deletion, allocation failure and retry. All
-41 CTest groups passed in each build.
+43 CTest groups passed in each build. The stage-host integration adds the final
+stage-owned leader-history, D3D11 WARP, retirement and teardown checks.
