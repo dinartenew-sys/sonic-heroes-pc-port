@@ -235,9 +235,51 @@ target_link_options(HeroesSetRuntime PRIVATE /OPT:NOREF /INCREMENTAL:NO
 
 add_executable(HeroesPortHost WIN32 host/src/windows_host.cpp)
 target_link_libraries(HeroesPortHost PRIVATE heroes_math heroes_textures heroes_models heroes_scenes heroes_worlds heroes_collisions heroes_preview_input heroes_xinput d3d11 dxgi d3dcompiler user32 gdi32 shell32)
+
+# ASan can be enabled globally or for just one configuration in a VS build.
+set(PORT_ASAN_FLAG "(^|[ \t])[-/]fsanitize=address([ \t]|$)")
+if(CMAKE_CXX_FLAGS MATCHES "${PORT_ASAN_FLAG}")
+  set(PORT_ASAN_ENABLED 1)
+else()
+  set(PORT_ASAN_CONFIGS)
+  foreach(PORT_CONFIG IN LISTS CMAKE_CONFIGURATION_TYPES CMAKE_BUILD_TYPE)
+    string(TOUPPER "${PORT_CONFIG}" PORT_CONFIG_UPPER)
+    if(CMAKE_CXX_FLAGS_${PORT_CONFIG_UPPER} MATCHES "${PORT_ASAN_FLAG}")
+      list(APPEND PORT_ASAN_CONFIGS "${PORT_CONFIG}")
+    endif()
+  endforeach()
+  if(PORT_ASAN_CONFIGS)
+    list(JOIN PORT_ASAN_CONFIGS "," PORT_ASAN_CONFIGS)
+    set(PORT_ASAN_ENABLED "$<CONFIG:${PORT_ASAN_CONFIGS}>")
+  endif()
+endif()
+
+if(PORT_ASAN_ENABLED)
+  get_filename_component(PORT_COMPILER_DIR "${CMAKE_CXX_COMPILER}" DIRECTORY)
+  if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+    execute_process(COMMAND "${CMAKE_CXX_COMPILER}" --target=i686-pc-windows-msvc --print-runtime-dir
+      OUTPUT_VARIABLE PORT_CLANG_RUNTIME_DIR OUTPUT_STRIP_TRAILING_WHITESPACE
+      COMMAND_ERROR_IS_FATAL ANY)
+  endif()
+  find_file(PORT_ASAN_DLL NAMES clang_rt.asan_dynamic-i386.dll
+    PATHS "${PORT_CLANG_RUNTIME_DIR}" "${PORT_COMPILER_DIR}" NO_DEFAULT_PATH NO_CACHE REQUIRED)
+
+  # All executables share a runtime directory. Stage once, including for single-target builds.
+  set(PORT_RUNTIME_DIR "$<TARGET_FILE_DIR:task_services_tests>")
+  add_custom_target(port_asan_runtime
+    COMMAND "$<${PORT_ASAN_ENABLED}:${CMAKE_COMMAND};-E;make_directory;${PORT_RUNTIME_DIR}>"
+    COMMAND "$<${PORT_ASAN_ENABLED}:${CMAKE_COMMAND};-E;copy_if_different;${PORT_ASAN_DLL};${PORT_RUNTIME_DIR}>"
+    COMMAND_EXPAND_LISTS VERBATIM)
+endif()
 foreach(PORT_TARGET heroes_math matrix_host_tests HeroesPortHost heroes_resources resource_stream_tests HeroesResourceInspect heroes_textures texture_tests HeroesTextureDecode heroes_models model_tests HeroesModelInspect heroes_scenes scene_tests image_pool_tests heroes_archives archive_tests HeroesArchive heroes_worlds world_tests native_world_tests HeroesWorldInspect heroes_set_layouts set_layout_tests HeroesSetInspect heroes_collisions HeroesCollisionInspect collision_tests heroes_collision_math collision_math_tests heroes_collision_queries collision_query_tests HeroesCollisionQuery heroes_collision_trees heroes_collision_trees_test collision_tree_tests HeroesCollisionTreeQuery heroes_input input_tests heroes_xinput xinput_mapping_tests HeroesInputInspect heroes_set_communication set_communication_tests HeroesSetCommunication heroes_preview_input preview_input_tests heroes_task_services task_services_tests heroes_tasks task_runtime_tests HeroesTaskInspect heroes_set_runtime set_runtime_tests HeroesSetRuntime)
   target_compile_options(${PORT_TARGET} PRIVATE /W4 /WX /permissive- /fp:precise /utf-8)
   target_compile_definitions(${PORT_TARGET} PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
+  if(TARGET port_asan_runtime)
+    get_target_property(PORT_TARGET_TYPE ${PORT_TARGET} TYPE)
+    if(PORT_TARGET_TYPE STREQUAL "EXECUTABLE")
+      add_dependencies(${PORT_TARGET} port_asan_runtime)
+    endif()
+  endif()
 endforeach()
 
 enable_testing()

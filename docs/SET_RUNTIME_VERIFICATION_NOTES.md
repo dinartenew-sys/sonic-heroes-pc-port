@@ -141,6 +141,6 @@ SET range/cleanup/factory methods and the original communication rebuild.
 Original heap/vtable/GameCube service definitions are not linked into this
 component. The real Kernel32 counter and CRT allocation pair remain in imports.
 
-The integrated sanitizer output directory is build/task-runtime-asan/. Run its
-executables with the installed x86 clang_rt.asan_dynamic-i386.dll directory on
-the current process PATH. No sanitizer suppression or production source workaround was introduced.
+The integrated sanitizer build directory is build/task-runtime-asan/. CMake
+copies the active toolchain's x86 ASan DLL beside the instrumented executables
+so they can run directly from an ordinary PowerShell session.

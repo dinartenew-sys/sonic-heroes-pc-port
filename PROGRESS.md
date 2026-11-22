@@ -13,7 +13,10 @@ The bar counts completed gates in the checklist below. Each gate counts once,
 although their size and difficulty vary greatly. It is a checklist percentage;
 the port is still at the foundations stage and does not boot into gameplay.
 
-The current build passes **39 automated test groups**. Test counts are evidence
+The Win32 Release AddressSanitizer build passes **39 automated test groups**
+from ordinary PowerShell. The build copies the x86 sanitizer DLL beside the
+executables. Both task tests and the task inspector also passed when launched
+directly with only Windows system directories on `PATH`. Test counts are evidence
 for individual gates. A whole-game effort estimate or finish date is not
 reliable yet.
 
