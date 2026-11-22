@@ -1,0 +1,285 @@
+{
+  "audit_date": "2026-11-22",
+  "upstream_commit": "2bef91384a8b4bf9ad3cec57b8e8bd0f06c0c208",
+  "commit_verification": "Read .git/HEAD and refs/heads/main; Git process could not change to upstream directory, so working-tree status was not verified.",
+  "normalization": "UTF-8 decode, CRLF and lone CR to LF, UTF-8 without adding or removing terminal newlines; raw-byte hash also retained.",
+  "roots": {
+    "upstream": "C:\\Users\\dinar\\SonicHeroesPCPort\\upstream",
+    "port": "C:\\Users\\dinar\\SonicHeroesPCPort"
+  },
+  "files": [
+    {
+      "path": "AGENTS.md",
+      "source_root": "upstream",
+      "bytes": 7463,
+      "sha256_bytes": "8b0396ec9c2e0065c6b920c60d98535ed4d41d894351b08b7474633f7d108e02",
+      "sha256_utf8_lf": "6234404b1f29b4ee8c669ec26c22cb4ab22a0ba81c34033c5cc05aabf10fe5fe"
+    },
+    {
+      "path": "LICENSE",
+      "source_root": "upstream",
+      "bytes": 1086,
+      "sha256_bytes": "0332a11096c58171a45a7cdd77239bbc394f50bde538e765efe62f9ab773c5f2",
+      "sha256_utf8_lf": "d2cf59e88f12c582a404b8306cfcf13b9f4342eb9af09a681606a0dbf385c77c"
+    },
+    {
+      "path": "NOTICE",
+      "source_root": "upstream",
+      "bytes": 525,
+      "sha256_bytes": "91ce12c4593d056a23cbfb8f55809a1ae7cefd70b558a574e0d034f3609a9ccd",
+      "sha256_utf8_lf": "d4411c9f2133d8643990731cb74fa037990db5468375073e4d2c4742c598e902"
+    },
+    {
+      "path": "src/game/Task.cpp",
+      "source_root": "upstream",
+      "bytes": 14609,
+      "sha256_bytes": "2e62afa1e5f65ae0ba64de70936dd7a1086f97a9f281893b86e2a30279779e5c",
+      "sha256_utf8_lf": "3cef6b7f7a5e4e67877b14037258679473d41f5563d1f345f929764fb648e505"
+    },
+    {
+      "path": "src/game/Memory.cpp",
+      "source_root": "upstream",
+      "bytes": 2642,
+      "sha256_bytes": "19e915c68f1bb7998276cbf34595033d3e98ed9e503fa0219350ad78ea2afad8",
+      "sha256_utf8_lf": "464a8d77e241cc3cbf9a5059fc9085aa973c2be7b3fc45804a567d3ec20bc4fd"
+    },
+    {
+      "path": "src/game/time.cpp",
+      "source_root": "upstream",
+      "bytes": 570,
+      "sha256_bytes": "88fa41f667eba32edfb283c70a2a32a57dba5587e6353faec3d60de83b36b8b8",
+      "sha256_utf8_lf": "804b3d261b83fd828ba6c47aefab4434e122fba2e9087aa7efff8ad67179c98b"
+    },
+    {
+      "path": "include/types.h",
+      "source_root": "upstream",
+      "bytes": 734,
+      "sha256_bytes": "c31fbe2ed025fa8a51b7ea84b264d3722fd96bd92d186fdeb8985b52b8529555",
+      "sha256_utf8_lf": "f4550b373f541bbffb88db060b64e5a0a40ecca79e5090dddff4e3a665febbb9"
+    },
+    {
+      "path": "include/dolphin/os.h",
+      "source_root": "upstream",
+      "bytes": 2865,
+      "sha256_bytes": "2a41e037822f42398f4c70849761b87c84d2a72f1bc1f27dd24626328fd89fa3",
+      "sha256_utf8_lf": "65654ed458cf417052e02a785051d43843743844ad526e8cf7f54cfb60026e38"
+    },
+    {
+      "path": "src/dolphin/os/OSTime.c",
+      "source_root": "upstream",
+      "bytes": 1557,
+      "sha256_bytes": "fc511e5cabe19ba314b63517f7e3b18a291eaba014d693ad033098afd6d28a95",
+      "sha256_utf8_lf": "b56d76d9fe7e6f230a67f162a728b0e3c3d1ee849883c8946f4ad848f301bc16"
+    },
+    {
+      "path": "include/game/scanpath.h",
+      "source_root": "upstream",
+      "bytes": 2750,
+      "sha256_bytes": "a090fb6c91f8bc2b87057d1196f5266968ebb5b71f699dc9de5d9ab8c1885dc3",
+      "sha256_utf8_lf": "a7de610d9d641f223728ce91db45952c6934cf058d7a88713e83af3756a30b77"
+    },
+    {
+      "path": "src/game/scanpath.cpp",
+      "source_root": "upstream",
+      "bytes": 26536,
+      "sha256_bytes": "2145d5861d9c6a0aa0570f50928103bfc98000db7248f9cda8d509ffd97a3164",
+      "sha256_utf8_lf": "fd2dd8e391229d2c8d4d48241c073a0541a430bdbd1f531cdffd5f6d39a0669e"
+    },
+    {
+      "path": "include/game/enemy/e_obj_enemy.h",
+      "source_root": "upstream",
+      "bytes": 4922,
+      "sha256_bytes": "cc75a2b81ff848aac47daa770a3f79f9aa73c2eaa2eaee8cc20748b66d325f67",
+      "sha256_utf8_lf": "6ae17af8444ab717e74634eb9b8e726c90515a488a745893357ce20a486ddf38"
+    },
+    {
+      "path": "include/game/effect/eff_bomb.h",
+      "source_root": "upstream",
+      "bytes": 2972,
+      "sha256_bytes": "63f71605b7035f0f4815ff284064c72da58a091d49389c6e69752be07585b847",
+      "sha256_utf8_lf": "deee0a90985320ec995e9b9705260efd436978b2c810d994b76f5c8793faefb8"
+    },
+    {
+      "path": "include/game/setObj.h",
+      "source_root": "upstream",
+      "bytes": 1078,
+      "sha256_bytes": "352f4f6eccd097d6921bedbe98f7fd1d73b8335c47036a07f28261d8eb6dfdf3",
+      "sha256_utf8_lf": "2975495e7cbcf698b7b2ad19edc552a9996ffb156e4caaecc3aa0eaceff0e3ce"
+    },
+    {
+      "path": "src/game/setObj.cpp",
+      "source_root": "upstream",
+      "bytes": 4088,
+      "sha256_bytes": "dca4948704918c704b84695c04a497b48c8722bf6fc92e8bd42839934d15d3ea",
+      "sha256_utf8_lf": "570dd4ed7e009ff7ab001a628e745309cf1dc8ca19bd046077be5598d1e12935"
+    },
+    {
+      "path": "src/game/__ct__10TObjSetGenFP7TObject.cpp",
+      "source_root": "upstream",
+      "bytes": 1508,
+      "sha256_bytes": "e437d6822f7a5f9963cf0c0674626ff80a1d906e799cfb86df3c0ccfc70e363a",
+      "sha256_utf8_lf": "c62cc30ca821f110cc558f78870374fdef6e4258a97a88c45e31f173f9651c4c"
+    },
+    {
+      "path": "src/game/Exec__9TObjEnemyFv.cpp",
+      "source_root": "upstream",
+      "bytes": 541,
+      "sha256_bytes": "eec1d56b4346b58cf014d44e7bac4f999be52acec41f2c8563581e8a982e40c5",
+      "sha256_utf8_lf": "716f33b3e87ac1d799730d7cf20f2d17f8eeaeee4547c8294adfbbe978edac12"
+    },
+    {
+      "path": "src/game/main/main.cpp",
+      "source_root": "upstream",
+      "bytes": 11752,
+      "sha256_bytes": "89004b4176aa73545cc91d541ccf9fe41f18ee307e2e8ad1196cfdeaa2ea23da",
+      "sha256_utf8_lf": "b1d6c4a564058e3dacbd9cef648ba4702cb74f51b94f607ee4ff3c1c40491de1"
+    },
+    {
+      "path": "src/game/action.cpp",
+      "source_root": "upstream",
+      "bytes": 81924,
+      "sha256_bytes": "1c6c975e3a8f8ce55be171a1b41dc7fc062773355e765b1f80d810664b1751b6",
+      "sha256_utf8_lf": "a9bfea032b4a79068ecba20213043e0acde0b8148f2a165bf7a53c202fc133c1"
+    },
+    {
+      "path": "src/game/vibration.cpp",
+      "source_root": "upstream",
+      "bytes": 5581,
+      "sha256_bytes": "4a34412f95cd32d9dbc2045e6d4a1e67b9349834001501c8000ac6c1df5beee6",
+      "sha256_utf8_lf": "7e8ca8fca8f42d8a171dae6062ef92d9c9202cec92872a8bdca173cd9f02538a"
+    },
+    {
+      "path": "src/game/movie.cpp",
+      "source_root": "upstream",
+      "bytes": 3324,
+      "sha256_bytes": "15042a9bf7ae3494cc4ecdb89ea1c5e4da7993fdca713b5cc35e7101f8f50109",
+      "sha256_utf8_lf": "40df0f0ca3de0098a70078ff213501f17bb09f3b4fd0dae2d9bff993501c3c15"
+    },
+    {
+      "path": "src/game/obj_set_damage_collision.cpp",
+      "source_root": "upstream",
+      "bytes": 836,
+      "sha256_bytes": "fba8816a0e3cc09203a769453c87f5572fd3dbca66192ad0cfe839e6dc94ac43",
+      "sha256_utf8_lf": "28ac489650190bff13e10c686792697cefcc0b526be4142b15798971c54d0627"
+    },
+    {
+      "path": "src/game/enemy_voice.cpp",
+      "source_root": "upstream",
+      "bytes": 9925,
+      "sha256_bytes": "2a8474fdc372bdccb48792b0a65b3667159c61d982fe1cb86f887f91436aae01",
+      "sha256_utf8_lf": "1f89967f3e8449c229c4f902f285ce9bc235303bd93ae45170e376ff8f3815c3"
+    },
+    {
+      "path": "src/game/fn_801302B0.cpp",
+      "source_root": "upstream",
+      "bytes": 10411,
+      "sha256_bytes": "2e8d0a0ce6a27767e047d1adfeef26572fc48c6d16f1f3e7cf9abc11db2c0fe2",
+      "sha256_utf8_lf": "177c7549f3eb12053b4aad90bad6beb63a42b7ae7f59aba437b9d15dd668f08a"
+    },
+    {
+      "path": "src/game/fn_8005751C.cpp",
+      "source_root": "upstream",
+      "bytes": 73,
+      "sha256_bytes": "15481dc44bcf8ee29106e837ccb8fbad2d2bbeb1069c44b01f66911c996991b1",
+      "sha256_utf8_lf": "00e834edd00423610dd79adbfaef74ddd3e2b3388f1f6dd60460990b87b5ab2f"
+    },
+    {
+      "path": "src/game/fn_80057520.cpp",
+      "source_root": "upstream",
+      "bytes": 73,
+      "sha256_bytes": "584ffb8895c79827ed1cf1ee011087bf3f6010742fbcbc776d973eab515350fc",
+      "sha256_utf8_lf": "55a53438181e67b1fab217a1b588c0e3a8013d0be1f8fda98bf37275d70a021f"
+    },
+    {
+      "path": "src/game/fn_80057574.cpp",
+      "source_root": "upstream",
+      "bytes": 73,
+      "sha256_bytes": "ff4b2e1edbd5e0b0c705abd01abd659d68fda19de93ee64aaf914eed9ce132c0",
+      "sha256_utf8_lf": "8ff795ab41c65f6380c6d7e4f733292484d9d795591bf6be5c95b563cd070eb3"
+    },
+    {
+      "path": "src/game/fn_8005FD8C.cpp",
+      "source_root": "upstream",
+      "bytes": 1072,
+      "sha256_bytes": "4a94c49e169fccb5a8eb78fff36fe33a44dd881e467c089e3e05cdf4fc82aeda",
+      "sha256_utf8_lf": "8a2a549c5a4b35fc11ef9e9c939d1ce56b2dc17d4a9c4cba03f1b1ff0c617447"
+    },
+    {
+      "path": "src/game/fn_8009142C.cpp",
+      "source_root": "upstream",
+      "bytes": 780,
+      "sha256_bytes": "4e264c01523499c89c86fd177ea40842b651e6dc1696c2af69d36859ecf44849",
+      "sha256_utf8_lf": "3b3e0b0a3ae3d9840db67b052da592b1ac825be9f38844dc261ff7afc75a6063"
+    },
+    {
+      "path": "configure.py",
+      "source_root": "upstream",
+      "bytes": 681923,
+      "sha256_bytes": "03490ef2d1057bc69e7747d1a7d3b017b4c4f9c5b294602157163feaa12a6258",
+      "sha256_utf8_lf": "084861f788eabe1e34bf887f648cc8cbb3146331f46e3d7de72096a65127b2a5"
+    },
+    {
+      "path": "config/G9SE8P/splits.txt",
+      "source_root": "upstream",
+      "bytes": 271455,
+      "sha256_bytes": "4d7c3d09901a5a930788e24b24fe9301ed9605041e7b1407fe429bfbc882e6dd",
+      "sha256_utf8_lf": "4d7c3d09901a5a930788e24b24fe9301ed9605041e7b1407fe429bfbc882e6dd"
+    },
+    {
+      "path": "config/G9SE8P/symbols.txt",
+      "source_root": "upstream",
+      "bytes": 1321072,
+      "sha256_bytes": "e7fa612b0a47e2c2c6259e1f7054cc4f5be1a2fb8036657b3e82eb4a5d01c37b",
+      "sha256_utf8_lf": "e7fa612b0a47e2c2c6259e1f7054cc4f5be1a2fb8036657b3e82eb4a5d01c37b"
+    },
+    {
+      "path": "tools/fix_game_task_object.py",
+      "source_root": "upstream",
+      "bytes": 15173,
+      "sha256_bytes": "54e4064d96e228b324ed7ea185ac683bebb2f4514a796f1f2d5c8c0255023aa2",
+      "sha256_utf8_lf": "4aa87c4288b9909124ba2b69e8ee4d846ffe48101f498462bff46fc83511be9d"
+    },
+    {
+      "path": "tools/fix_game_main_symbols.py",
+      "source_root": "upstream",
+      "bytes": 1943,
+      "sha256_bytes": "ad6b6e3851d6c38c1edc6ef76c0532a26b5cceba25dc0435c75293976be228c8",
+      "sha256_utf8_lf": "1a636a087203c58ec69d683789b1bd9d0f348d764bbbe8fe1ab9ece7aca7a26d"
+    },
+    {
+      "path": "docs/NEXT_RUNTIME_READINESS.md",
+      "source_root": "port",
+      "bytes": 20083,
+      "sha256_bytes": "3de3ef1aeb39c9ca74bc43478bb9b3383595eba88af6775fec94d2d0662888e4",
+      "sha256_utf8_lf": "3de3ef1aeb39c9ca74bc43478bb9b3383595eba88af6775fec94d2d0662888e4"
+    },
+    {
+      "path": "docs/decomp-work-tracking.md",
+      "source_root": "upstream",
+      "bytes": 23831,
+      "sha256_bytes": "7f8bf02f7130b582c6d63c55b875e07490b4661b152b6db570ca1b1ee74627e6",
+      "sha256_utf8_lf": "7c3242f29128c95db4cf2ff01ef379fbbb5f87eef5d749e7863e4ccf3a7854bc"
+    },
+    {
+      "path": "docs/language-audit.md",
+      "source_root": "upstream",
+      "bytes": 172185,
+      "sha256_bytes": "13b64251a7061649e1de57e910fa6a2e1751183c4fc4c15b2b06cf067c73fa50",
+      "sha256_utf8_lf": "86ed97a57fd40c929239142dfd7cec34d3cc45aac134b24c6e1c0ab6ae2ec400"
+    },
+    {
+      "path": "docs/memory-unit-evidence.md",
+      "source_root": "upstream",
+      "bytes": 4162,
+      "sha256_bytes": "483982643206c8e02d01bcffa697ee1416fc53a455f53fbb0bf2a1d7c9a97fee",
+      "sha256_utf8_lf": "e78204be90e764b007aa1393972dc18aadeed7259fb2b8fba526069f67331586"
+    },
+    {
+      "path": "docs/setobj-unit-evidence.md",
+      "source_root": "upstream",
+      "bytes": 3515,
+      "sha256_bytes": "6efffc8f4bf73bd662d5f5d0050c3333abce35a25f11d0325302076030987c77",
+      "sha256_utf8_lf": "c3ea28e39d7a39c1278440d65b55c9fe4cc5249617e27cb432642b74e7b4a830"
+    }
+  ]
+}

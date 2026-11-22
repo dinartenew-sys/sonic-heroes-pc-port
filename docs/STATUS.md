@@ -1,4 +1,53 @@
-# Current milestone 0.16: optional controller navigation in resource previews
+# Current milestone 0.17: native task lifecycle with real Windows services
+
+Recorded 22 November 2026. The complete reconstructed Task.cpp contract now has
+an explicit native C++ semantic adaptation: eleven roots, intrusive sibling
+ordering, five distinct callback passes, literal flag branches and root-mask
+quirks, selected-root reset and deferred destruction. Real paired aligned CRT
+allocation and Windows QPC replace the console ABI, heap and clock. This runs
+authored diagnostic task classes; it does not execute original gameplay classes,
+the action loop, automatic SET factories or a stage.
+
+All **37 integrated Win32 Release CTest groups pass**. The three new groups
+also pass in Debug and an isolated, genuinely instrumented Win32 Release
+AddressSanitizer build. MSVC 19.44.35230.0/v143 and SDK 10.0.26100.0 compile
+strictly. The native task suite passes **2,211 checks with zero failures** in
+each of these configurations, including 32 literal flag cases, all five passes,
+root/mask/reset order, callback visibility, failure-atomic construction, stale
+handles, native multiple-inheritance storage and depth/work limits. The CLI
+passes **456 checks** for default/one/32 cycles, actual traces, lifecycle,
+timing and protected output paths. The platform suite tests exact conversion,
+real CRT allocations and actual QPC queries. No sanitizer diagnostics occurred
+in these bounded component runs; this is not whole-process or retail validation.
+
+Final review fixed two related service-boundary lifetime gaps: cleanup now stays
+guarded through the actual Free service, and Root/Main identities are cleared
+after destruction before a post-free service hook can query them. Regression
+hooks execute after the genuine CRT free and verify safe queries and rejected
+lifecycle reentry through reset/shutdown. An end-sample mutation regression also
+ensures a newly exhausted work budget cannot return stale success/counters.
+
+`HeroesTaskInspect --report <local.json> [--cycles 1..32]` observes actual
+callbacks, deferred kill, selective reset, retained roots, repeated shutdown,
+reinitialization and stale-epoch rejection. Direct Release and Debug runs each
+observe 29 native task allocations, 29 frees, zero invalid frees and zero
+outstanding native task storage, with a real 10 MHz QPC. Allocation accounting
+excludes standard-library/CRT/process storage. All outputs remain ignored.
+Retained NOREF maps/imports resolve the actual Kernel32 counter and matching
+Release/Debug CRT aligned allocation pair; the sanitizer PE imports confirm
+x86 instrumentation.
+
+Upstream HEAD and its forced-cache-bypass clean worktree were reverified; all
+38 raw and normalized upstream audit hashes match. The audit's earlier restricted
+Git observation is historical, resolved by this integration verification.
+Contributor attribution and all deliberate semantic changes are recorded in
+TASK_RUNTIME_ADAPTATION.md; independent tests in TASK_RUNTIME_TESTS.md and
+production diagnostic in TASK_DIAGNOSTIC.md. Gate 7 is now verified: the fixed
+checklist advances to **7/20 (35%)**, without implying 35% of total coding effort.
+Next: connect explicit SET binding/factories and reconstructed object behavior
+to this runtime. No original assets, co-op files or upstream sources changed.
+
+# Earlier milestone 0.16: optional controller navigation in resource previews
 
 Recorded 22 November 2026. Interactive model, world, scene and collision
 previews accept one explicit `--controller 0..3` selection. Navigation is off by

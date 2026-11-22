@@ -1,19 +1,19 @@
 # Sonic Heroes Windows port progress
 
-Updated 22 November 2026. Current tested checkpoint: **0.16**.
+Updated 22 November 2026. Current tested checkpoint: **0.17**.
 
 **Overall stage: working foundations and static previews. The port does not
 boot into playable Sonic Heroes yet. Most gameplay integration is still ahead.**
 
-**Verified delivery gates: 6 of 20 — 30%**
+**Verified delivery gates: 7 of 20 — 35%**
 
-`██████░░░░░░░░░░░░░░ 30%`
+`███████░░░░░░░░░░░░░ 35%`
 
 The bar counts completed gates in the checklist below. Each gate counts once,
 although their size and difficulty vary greatly. It is a checklist percentage;
 the port is still at the foundations stage and does not boot into gameplay.
 
-The current build passes **34 automated test groups**. Test counts are evidence
+The current build passes **37 automated test groups**. Test counts are evidence
 for individual gates. A whole-game effort estimate or finish date is not
 reliable yet.
 
@@ -27,6 +27,7 @@ reliable yet.
 | Collision groundwork | Collision files decode and display; original segment/triangle arithmetic and point-to-cell lookup run on Windows. |
 | Controllers | Real Windows controller reads and original stick/trigger normalization; optional preview controls pass automated camera/render tests. A hands-on navigation trial is still pending. |
 | Object communication | The original communication-list rebuild runs and matches an independent comparison across seven Seaside layouts. It does not create or run game objects. |
+| Task lifecycle | Native task creation, five callback passes, flags, deferred deletion and cleanup run with real Windows memory and timing services. Authored task tests pass in Release, Debug and AddressSanitizer builds; original gameplay classes are the next integration step. |
 
 These are tested building blocks. Static models are not animated playable
 characters, and a level preview is not a running stage.
@@ -35,7 +36,7 @@ characters, and a level preview is not a running stage.
 
 | Remaining area | Current state and next requirement |
 | --- | --- |
-| Game runtime and task system | Next major step: run and manage game objects with Windows-compatible layout, memory, timing and lifecycle behavior. |
+| Game runtime integration | The task foundation is verified; original game object classes and the action loop still need to be connected to it. |
 | Object loading and behavior | Communication lists are working; activation, central object creation, interactions and enemy behavior still need implementation and integration. |
 | Playable teams | Player movement, formations, character animation and the gameplay camera are not integrated. |
 | Gameplay collision | Data and selected queries work; full traversal, surface behavior and player/object collision response remain. |
@@ -57,7 +58,7 @@ Only integrated, verified gates are checked. Partial work stays unchecked.
 - [x] 4. Collision files, primitive queries and cell lookup.
 - [x] 5. Controller reads, normalization and automated preview-control tests.
 - [x] 6. Original object communication-list rebuilding.
-- [ ] 7. Native task lifecycle, allocation and timing boundary.
+- [x] 7. Native task lifecycle, allocation and timing boundary.
 - [ ] 8. Object activation and creation in running stages.
 - [ ] 9. Animated and skinned characters.
 - [ ] 10. Playable teams, formations and movement.
@@ -78,9 +79,9 @@ must be explained rather than silently changing the denominator.
 
 ## Next milestones
 
-1. Establish the native Windows task/object lifecycle and timing boundary.
-2. Connect real object loading, behavior, animated characters and gameplay
-   physics into a running scene.
+1. Connect parsed object layouts to explicit factories and original object
+   behavior using the verified native task lifecycle.
+2. Integrate animated characters and gameplay physics into a running scene.
 3. Reach a first controllable stage, then verify checkpoints, completion and
    progression.
 4. Expand to the remaining game content and complete compatibility and release
@@ -99,3 +100,6 @@ Original game files and generated captures remain local.
 For detailed technical evidence and earlier milestones, see
 [the milestone history](docs/STATUS.md). Current controller-preview behavior
 and testing are described in [controller previews](docs/CONTROLLER_PREVIEW.md).
+The new foundation and its limits are documented in
+[the task adaptation](docs/TASK_RUNTIME_ADAPTATION.md) and
+[the executable diagnostic](docs/TASK_DIAGNOSTIC.md).

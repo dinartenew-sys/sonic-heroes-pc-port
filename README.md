@@ -165,6 +165,20 @@ checks and a three-frame render check with byte-exact reset. These are host
 preview controls; physical navigation and original gameplay remain unverified.
 See [controller previews](docs/CONTROLLER_PREVIEW.md).
 
+Milestone 0.17 adds the native task lifecycle and real Windows allocation/timing
+services. It preserves the reconstructed task-pass and flag ordering through an
+explicit semantic adaptation, using native C++ objects. All 37 Release CTest
+groups pass; the three new groups also pass in Debug and an instrumented Win32
+AddressSanitizer build. The task suite passes 2,211 checks per configuration;
+the CLI passes 456. Its bounded scenario observes 29 native task allocations,
+29 frees and zero outstanding task allocations. Original gameplay classes and
+stage boot remain future work. See [adaptation](docs/TASK_RUNTIME_ADAPTATION.md),
+[tests](docs/TASK_RUNTIME_TESTS.md), and [diagnostic](docs/TASK_DIAGNOSTIC.md).
+
+```powershell
+build/managed-win32/Release/HeroesTaskInspect.exe --report build/task-report.json --cycles 3
+```
+
 ## Optional local reference data
 
 To import your own North American GameCube revision 0 RVZ:

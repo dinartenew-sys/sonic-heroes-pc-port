@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(HeroesPCPortBootstrap VERSION 0.16.0 LANGUAGES CXX)
+project(HeroesPCPortBootstrap VERSION 0.17.0 LANGUAGES CXX)
 
 if(NOT WIN32 OR NOT MSVC)
   message(FATAL_ERROR "This first host target requires Windows with MSVC.")
@@ -194,6 +194,26 @@ target_link_libraries(scene_tests PRIVATE heroes_scenes)
 add_executable(image_pool_tests tests/image_pool_tests.cpp)
 target_link_libraries(image_pool_tests PRIVATE heroes_scenes)
 
+add_library(heroes_task_services STATIC host/src/task_services.cpp)
+target_include_directories(heroes_task_services PUBLIC host/include)
+target_compile_features(heroes_task_services PUBLIC cxx_std_17)
+target_link_libraries(heroes_task_services PRIVATE kernel32)
+add_executable(task_services_tests tests/task_services_tests.cpp)
+target_link_libraries(task_services_tests PRIVATE heroes_task_services)
+
+add_library(heroes_tasks STATIC host/src/task_runtime.cpp)
+target_include_directories(heroes_tasks PUBLIC host/include)
+target_compile_features(heroes_tasks PUBLIC cxx_std_17)
+target_link_libraries(heroes_tasks PUBLIC heroes_task_services)
+add_executable(task_runtime_tests tests/task_runtime_tests.cpp)
+target_link_libraries(task_runtime_tests PRIVATE heroes_tasks)
+target_link_options(task_runtime_tests PRIVATE /OPT:NOREF /INCREMENTAL:NO
+  "/MAP:${CMAKE_BINARY_DIR}/task-runtime-$<CONFIG>.map")
+add_executable(HeroesTaskInspect host/src/task_inspect_main.cpp)
+target_link_libraries(HeroesTaskInspect PRIVATE heroes_tasks)
+target_link_options(HeroesTaskInspect PRIVATE /OPT:NOREF /INCREMENTAL:NO
+  "/MAP:${CMAKE_BINARY_DIR}/production-task-$<CONFIG>.map")
+
 add_library(heroes_preview_input STATIC host/src/preview_input.cpp)
 target_include_directories(heroes_preview_input PUBLIC host/include)
 target_compile_features(heroes_preview_input PUBLIC cxx_std_17)
@@ -202,7 +222,7 @@ target_link_libraries(preview_input_tests PRIVATE heroes_preview_input)
 
 add_executable(HeroesPortHost WIN32 host/src/windows_host.cpp)
 target_link_libraries(HeroesPortHost PRIVATE heroes_math heroes_textures heroes_models heroes_scenes heroes_worlds heroes_collisions heroes_preview_input heroes_xinput d3d11 dxgi d3dcompiler user32 gdi32 shell32)
-foreach(PORT_TARGET heroes_math matrix_host_tests HeroesPortHost heroes_resources resource_stream_tests HeroesResourceInspect heroes_textures texture_tests HeroesTextureDecode heroes_models model_tests HeroesModelInspect heroes_scenes scene_tests image_pool_tests heroes_archives archive_tests HeroesArchive heroes_worlds world_tests native_world_tests HeroesWorldInspect heroes_set_layouts set_layout_tests HeroesSetInspect heroes_collisions HeroesCollisionInspect collision_tests heroes_collision_math collision_math_tests heroes_collision_queries collision_query_tests HeroesCollisionQuery heroes_collision_trees heroes_collision_trees_test collision_tree_tests HeroesCollisionTreeQuery heroes_input input_tests heroes_xinput xinput_mapping_tests HeroesInputInspect heroes_set_communication set_communication_tests HeroesSetCommunication heroes_preview_input preview_input_tests)
+foreach(PORT_TARGET heroes_math matrix_host_tests HeroesPortHost heroes_resources resource_stream_tests HeroesResourceInspect heroes_textures texture_tests HeroesTextureDecode heroes_models model_tests HeroesModelInspect heroes_scenes scene_tests image_pool_tests heroes_archives archive_tests HeroesArchive heroes_worlds world_tests native_world_tests HeroesWorldInspect heroes_set_layouts set_layout_tests HeroesSetInspect heroes_collisions HeroesCollisionInspect collision_tests heroes_collision_math collision_math_tests heroes_collision_queries collision_query_tests HeroesCollisionQuery heroes_collision_trees heroes_collision_trees_test collision_tree_tests HeroesCollisionTreeQuery heroes_input input_tests heroes_xinput xinput_mapping_tests HeroesInputInspect heroes_set_communication set_communication_tests HeroesSetCommunication heroes_preview_input preview_input_tests heroes_task_services task_services_tests heroes_tasks task_runtime_tests HeroesTaskInspect)
   target_compile_options(${PORT_TARGET} PRIVATE /W4 /WX /permissive- /fp:precise /utf-8)
   target_compile_definitions(${PORT_TARGET} PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
 endforeach()
@@ -218,6 +238,8 @@ add_test(NAME host_collision_query_execution COMMAND collision_query_tests)
 add_test(NAME original_pad_normalization_execution COMMAND input_tests)
 add_test(NAME windows_input_mapping_execution COMMAND xinput_mapping_tests)
 add_test(NAME preview_controller_execution COMMAND preview_input_tests)
+add_test(NAME windows_task_services_execution COMMAND task_services_tests)
+add_test(NAME native_task_runtime_execution COMMAND task_runtime_tests)
 add_test(NAME original_set_communication_execution COMMAND set_communication_tests)
 add_test(NAME original_collision_tree_execution COMMAND collision_tree_tests "${CMAKE_BINARY_DIR}/synthetic-collision-tree.cl")
 set_tests_properties(original_collision_tree_execution PROPERTIES FIXTURES_SETUP collision_tree_fixture)
@@ -228,6 +250,9 @@ if(PORT_POWERSHELL AND NOT EXISTS "${PORT_POWERSHELL}")
   unset(PORT_POWERSHELL)
 endif()
 find_program(PORT_POWERSHELL NAMES pwsh powershell REQUIRED)
+add_test(NAME native_task_cli_execution COMMAND "${PORT_POWERSHELL}" -NoProfile -ExecutionPolicy Bypass
+  -File "${CMAKE_CURRENT_SOURCE_DIR}/tests/task_inspect_cli.ps1"
+  -InspectorPath "$<TARGET_FILE:HeroesTaskInspect>")
 add_test(NAME preview_controller_options COMMAND "${PORT_POWERSHELL}" -NoProfile -ExecutionPolicy Bypass
   -File "${CMAKE_CURRENT_SOURCE_DIR}/tests/controller_host_options.ps1"
   -HostPath "$<TARGET_FILE:HeroesPortHost>" -Fixture "${CMAKE_BINARY_DIR}/synthetic-collision.cl")

@@ -13,7 +13,7 @@ remaining systems and next milestone. Keep overall completion qualitative until
 a defensible full-game denominator exists; passing tests and numbered component
 milestones are not a whole-game percentage. Do not count co-op mod progress here.
 The user also requested a visible bar/percentage. PROGRESS.md now counts a fixed
-20-gate delivery checklist: six checked gates give 30% at checkpoint 0.16. This
+20-gate delivery checklist: seven checked gates give 35% at checkpoint 0.17. This
 is a gate-count percentage, with unequal effort per gate, and is labelled that
 way beside the bar. Update count, percent and 20-segment bar together only when
 a complete gate is integrated and verified; partial work does not move the bar.
@@ -28,7 +28,33 @@ whole-disc hash and all eighteen configured input hashes. Upstream stays clean,
 read-only and pinned in `upstream.lock.json`. Never commit assets, expanded
 resources, model dumps, captured images or tool binaries.
 
-Current checkpoint 0.16 adds opt-in controller navigation to interactive
+Current checkpoint 0.17 integrates native task lifecycle, real aligned CRT
+storage and real Windows QPC. Full Release CTest 37/37 pass; the three task
+service/runtime/CLI groups also pass Debug and isolated Win32 AddressSanitizer.
+Native task tests: 2,211 checks per configuration; CLI: 456. The direct bounded
+production diagnostic uses 29 native task allocations/frees with zero remaining
+storage and actual five-pass callback/deletion/reset/epoch traces. It executes
+authored task subclasses, not original gameplay classes or stage boot.
+
+Final review fixes keep destruction guarded through external Free and clear
+Root/Main identities after destruction but before a post-free service query.
+Regressions run hooks after actual CRT free, checking Busy lifecycle operations
+and safe handle queries. Ending Sample hooks cannot hide new work-budget faults
+or return stale counters. ASAN reports no diagnostic on all three bounded groups.
+Evidence remains ignored in local/task-runtime-asan-*.txt/.log and
+build/task-runtime-asan/. This does not prove full-process leak freedom or retail
+parity. The adaptation ledger distinguishes every native/safety change.
+
+Upstream HEAD/clean state plus all 38 audited raw+normalized source hashes were
+reverified. The root progress page now has gate7 checked, 7/20 and a seven-filled
+20-segment bar (35%). Keep gate8 unchecked until actual running-stage activation
+is integrated; a host explicit sample factory alone is partial work. Next source
+slice: native TObjSetObj binding and the available TObjSample2 behavior/factory,
+with explicit host activation, failure-atomic binding, checked range inputs and
+ordinary destruction versus SetEnd semantics. The missing automatic generator
+bodies must not become success stubs or invented serialized mappings.
+
+Previous checkpoint 0.16 adds opt-in controller navigation to interactive
 model/world/scene/collision previews. `--controller 0..3` is default-off, unique
 and rejected for cube/texture/headless modes. Polling occurs only while the
 preview is foreground/non-minimized; raw mapped status is normalized once.
@@ -243,8 +269,8 @@ are previewed. All three pass WARP and RTX5080 120-frame runs. Main capture
 inspected. `scripts/validate-collision.ps1 -BuildDirectory build/managed-win32
 -Hardware` reproduces the actual-data checks. Raw bytes/dumps stay ignored.
 
-Next: choose and implement an explicit host task/lifecycle boundary from the
-reconstructed source, then continue broader runtime/object and player integration.
+Next: connect native SET binding and original object behavior to the verified
+task foundation, then continue broader runtime/object and player integration.
 Native tree point lookup does not imply original line/sphere traversal support.
 Do not infer that support from the primitive or exhaustive host query either.
 The source readiness audit identifies an uninitialized-Y store in
