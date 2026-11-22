@@ -1,10 +1,14 @@
 # Attribution
 
-The unchanged reconstructed matrix source compiled from the pinned public
+The unchanged reconstructed source compiled from the pinned public
 Jovinull/sonicheroes checkout is copyright 2026 Jovinull and contributors, under
-its MIT license. See UPSTREAM_LICENSE.txt and upstream.lock.json. Its source
-comments and attribution remain intact. The reference checkout is retrieved
-separately and is not vendored as game data.
+the contributor-source scope of its MIT license. This includes matrix and
+RenderWare chunk routines, collision primitives and tree lookup, and the PAD
+normalizer as each component is integrated. See UPSTREAM_LICENSE.txt and
+upstream.lock.json for attribution and exact source identities. Source comments
+remain intact. The reference checkout is retrieved separately and is not
+vendored as game data. This attribution does not extend that license to original
+game assets, binaries or proprietary SDKs.
 
 Host adapters, tests, build scripts and diagnostic geometry are separate port
 work. Mathematical expectations in host tests do not establish GameCube binary

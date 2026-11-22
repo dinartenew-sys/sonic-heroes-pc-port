@@ -16,7 +16,38 @@ whole-disc hash and all eighteen configured input hashes. Upstream stays clean,
 read-only and pinned in `upstream.lock.json`. Never commit assets, expanded
 resources, model dumps, captured images or tool binaries.
 
-Current checkpoint 0.13 integrates the unchanged reconstructed `octree.cpp`
+Current checkpoint 0.14 reads genuine Windows SDK XInput 1.4 snapshots, maps
+named buttons and scaled axes under an explicit host policy, then executes the
+unchanged reconstructed `PADClamp`. All 29 Win32 Release CTest groups pass;
+Release and Debug pass 134,662 normalization checks, 393,242 mapping checks and
+76 CLI checks. `HeroesInputInspect` writes raw/mapped/normalized four-slot JSON
+reports with native status codes. A three-sample root live run observed two
+connected and ten disconnected slot readings, zero other errors, under ignored
+`build/input-validation/live-release.json`. No deliberate physical input trial
+or transport test occurred. These are diagnostics, not game/preview controls.
+
+The normalizer includes the entire pinned `.c` text as C++ with C linkage,
+local typed copies and a scoped warning accommodation for the unused circular
+helper. The emitted original helpers link completely with genuine CRT services;
+the circular/sqrt path is not emitted or supported. Windows mappings remain
+authored: signed axes /256 toward zero, no Y inversion or extra dead zone,
+raw triggers, named face/Start/D-pad, shoulders to L/R and Back to Z. Failures
+clear stale controls while preserving their native Windows status separately.
+See INPUT_NORMALIZATION.md and WINDOWS_INPUT.md for exact contracts and limits.
+
+NEXT_RUNTIME_READINESS.md and NEXT_RUNTIME_SOURCES.json preserve the source
+audit for the next boundary. A separately staged 0.15 SET communication kernel
+uses explicit caller condition flags/communication IDs; do not invent activation
+from serialized list/type IDs or claim the missing factories are implemented.
+
+Git's filesystem-monitor/untracked caches hid freshly copied source files in
+this environment. For authoritative status use `git -c core.fsmonitor=false
+-c core.untrackedCache=false status --short --untracked-files=all`, then stage
+explicit reviewed paths. CMake now bypasses those caches when verifying the
+upstream clean tree. Grant scopes may expire between turns; revalidate folder
+access before assuming a Git worktree error is repository damage.
+
+Milestone 0.13 integrates the unchanged reconstructed `octree.cpp`
 constructor/destructor and X/Z point-to-leaf/center methods. Read serialized
 bytes through `collision_tree::ReadMemory`/`ReadFile`; callers cannot bypass
 graph and numeric validation with a mutated Resource. Native arrays and external
@@ -148,7 +179,8 @@ are previewed. All three pass WARP and RTX5080 120-frame runs. Main capture
 inspected. `scripts/validate-collision.ps1 -BuildDirectory build/managed-win32
 -Hardware` reproduces the actual-data checks. Raw bytes/dumps stay ignored.
 
-Next: audit a useful runtime/object component boundary before player integration.
+Next: integrate and independently validate the original SET communication kernel
+before broader runtime/object and player integration.
 Native tree point lookup does not imply original line/sphere traversal support.
 Do not infer that support from the primitive or exhaustive host query either.
 The source readiness audit identifies an uninitialized-Y store in
@@ -158,7 +190,7 @@ The earlier SET-object mapping audit remains unfinished. Worker quota errors
 were temporary: fresh collision agents made verified progress on this resume.
 
 The user fixed terminal GitHub login and pushed the earlier saved checkpoints.
-The publication base for 0.13 was verified at `ee378be` (milestone 0.12).
+The publication base for 0.14 was verified at `c0c42d1` (milestone 0.13).
 Confirm the latest remote head before publishing another checkpoint. The user also
 granted the connected GitHub app private repository
 access. Read/write was verified by posting the existing README blob and obtaining

@@ -1,0 +1,30 @@
+{
+  "repository": "https://github.com/Jovinull/sonicheroes.git",
+  "commit": "2bef91384a8b4bf9ad3cec57b8e8bd0f06c0c208",
+  "hash_normalization": "UTF-8 source with CRLF normalized to LF",
+  "scope": "Read-only next-runtime source audit, no original assets or implementation",
+  "files": {
+    "src/dolphin/pad/Padclamp.c": "672b1c9827ec6e195c71fd930882e1e8428c9dd0c1cb1c7d50149936e8d9711a",
+    "include/types.h": "f4550b373f541bbffb88db060b64e5a0a40ecca79e5090dddff4e3a665febbb9",
+    "src/dolphin/pad/Pad.c": "549788b0670ae7bac6d7fabd79cdccf74ac9c25932b9873899fda31d87c70a1c",
+    "src/game/Peripheral.cpp": "5bfed505c91c0255ee4619fffc9856180c6d7ed7f51f0a275864b61c87bbf566",
+    "src/game/RebuildCommunicateIdList__10TObjSetGenFUc.cpp": "b2745c19d341835e127abc727a911cf9530194caa8af545d0786481911b3cf9d",
+    "src/game/fn_8005952C.cpp": "0fe3ad9ef399177a65a74cce150499740ecfc11965450f0c2579acf90a085a45",
+    "src/game/fn_8005B8A0.cpp": "0da5783e6b462007bb5aa7d75f9f42f17d9cd59f8e3381dd8ca75f71c1596287",
+    "src/game/fn_800593D0.cpp": "a7f96f850d3ddde6267aabf02b90c86d2103a2cb85e935f8a101d108ed3e085e",
+    "src/game/setObj.cpp": "570dd4ed7e009ff7ab001a628e745309cf1dc8ca19bd046077be5598d1e12935",
+    "include/game/setObj.h": "2975495e7cbcf698b7b2ad19edc552a9996ffb156e4caaecc3aa0eaceff0e3ce",
+    "include/game/pathctrl.h": "7a3bc6f540b1ee2d72bff5f90345a462dd03f5c8e63055a9b5327d19ed4633ff",
+    "src/game/GetPlayerPositionHistory__12PlayerMasterFiUc.cpp": "0c8f849f20fcb5d0f175c1a08781e7ed2e9cc61551501492e2a43e9f394a29ce",
+    "src/game/Task.cpp": "3cef6b7f7a5e4e67877b14037258679473d41f5563d1f345f929764fb648e505",
+    "src/game/Memory.cpp": "464a8d77e241cc3cbf9a5059fc9085aa973c2be7b3fc45804a567d3ec20bc4fd",
+    "src/game/time.cpp": "804b3d261b83fd828ba6c47aefab4434e122fba2e9087aa7efff8ad67179c98b",
+    "src/game/object_dispatch.cpp": "acf63b4fde1f4b1aaf43d39490815c0c2fc541696891571d257c3890641df38b",
+    "src/game/task_create.cpp": "14c4c83680010119478fe5aab0adc700a880087ebedd43cb829a035bc52ede75",
+    "src/game/action.cpp": "a9bfea032b4a79068ecba20213043e0acde0b8148f2a165bf7a53c202fc133c1",
+    "src/game/main.c": "8e195a4385ad89d5a718bbc1de195122b8ed43058c89557069a6d585d02aa067",
+    "LICENSE": "d2cf59e88f12c582a404b8306cfcf13b9f4342eb9af09a681606a0dbf385c77c",
+    "NOTICE": "d4411c9f2133d8643990731cb74fa037990db5468375073e4d2c4742c598e902",
+    "LEGAL.md": "a56ae397691c6b1b9c11cd044c46d951a453a6b99f8db12376d6c3a485f57e9d"
+  }
+}

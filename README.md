@@ -137,6 +137,15 @@ collision files, plus split and outside points. Original line/sphere traversal
 and player response remain separate work. See [the native boundary](docs/COLLISION_TREE_READINESS.md)
 and [the independent comparison](docs/COLLISION_TREE_REFERENCE.md).
 
+Milestone 0.14 adds real Windows XInput reads, an explicit controller mapping,
+and execution of the unchanged reconstructed `PADClamp` normalizer. All 29
+Release CTest groups pass. Both configurations pass 134,662 normalization checks,
+393,242 mapping checks and 76 diagnostic CLI checks. A bounded live read observed
+a connected controller; deliberate physical input and gameplay remain untested.
+See [normalization](docs/INPUT_NORMALIZATION.md) and
+[Windows input](docs/WINDOWS_INPUT.md). `HeroesInputInspect --report build/input.json`
+writes a local four-slot diagnostic; it does not control the game or preview.
+
 ## Optional local reference data
 
 To import your own North American GameCube revision 0 RVZ:

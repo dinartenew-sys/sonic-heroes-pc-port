@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(HeroesPCPortBootstrap VERSION 0.13.0 LANGUAGES CXX)
+project(HeroesPCPortBootstrap VERSION 0.14.0 LANGUAGES CXX)
 
 if(NOT WIN32 OR NOT MSVC)
   message(FATAL_ERROR "This first host target requires Windows with MSVC.")
@@ -17,7 +17,8 @@ execute_process(COMMAND "${GIT_EXECUTABLE}" -C "${PORT_UPSTREAM_DIR}" rev-parse 
 if(NOT GIT_RESULT EQUAL 0 OR NOT ACTUAL_COMMIT STREQUAL EXPECTED_COMMIT)
   message(FATAL_ERROR "Reference checkout differs from upstream.lock.json; run scripts/fetch-upstream.ps1.")
 endif()
-execute_process(COMMAND "${GIT_EXECUTABLE}" -C "${PORT_UPSTREAM_DIR}" status --porcelain
+execute_process(COMMAND "${GIT_EXECUTABLE}" -c core.fsmonitor=false -c core.untrackedCache=false
+  -C "${PORT_UPSTREAM_DIR}" status --porcelain
   OUTPUT_VARIABLE UPSTREAM_DIRTY RESULT_VARIABLE GIT_RESULT)
 if(NOT GIT_RESULT EQUAL 0 OR NOT UPSTREAM_DIRTY STREQUAL "")
   message(FATAL_ERROR "The reference checkout must be clean; preserve any changes before continuing.")
@@ -151,6 +152,26 @@ target_link_options(HeroesCollisionTreeQuery PRIVATE "$<$<CONFIG:Debug>:/OPT:NOR
   "$<$<CONFIG:Debug>:/INCREMENTAL:NO>"
   "$<$<CONFIG:Debug>:/MAP:${CMAKE_BINARY_DIR}/production-collision-tree-Debug.map>")
 
+add_library(heroes_input STATIC host/src/input.cpp)
+target_include_directories(heroes_input PUBLIC host/include PRIVATE "${PORT_UPSTREAM_DIR}/include")
+target_compile_features(heroes_input PUBLIC cxx_std_17)
+target_compile_definitions(heroes_input PRIVATE PORT_PAD_CLAMP_SOURCE="${PORT_UPSTREAM_DIR}/src/dolphin/pad/Padclamp.c")
+add_executable(input_tests tests/input_tests.cpp)
+target_link_libraries(input_tests PRIVATE heroes_input)
+target_link_options(input_tests PRIVATE /OPT:NOREF /INCREMENTAL:NO
+  "/MAP:${CMAKE_BINARY_DIR}/input-$<CONFIG>.map")
+add_library(heroes_xinput STATIC host/src/xinput_mapping.cpp host/src/windows_xinput.cpp)
+target_include_directories(heroes_xinput PUBLIC host/include)
+target_compile_features(heroes_xinput PUBLIC cxx_std_17)
+target_link_libraries(heroes_xinput PUBLIC heroes_input PRIVATE xinput)
+add_executable(xinput_mapping_tests tests/xinput_mapping_tests.cpp)
+target_link_libraries(xinput_mapping_tests PRIVATE heroes_xinput)
+add_executable(HeroesInputInspect host/src/input_inspect_main.cpp)
+target_link_libraries(HeroesInputInspect PRIVATE heroes_xinput)
+target_link_options(HeroesInputInspect PRIVATE "$<$<CONFIG:Debug>:/OPT:NOREF>"
+  "$<$<CONFIG:Debug>:/INCREMENTAL:NO>"
+  "$<$<CONFIG:Debug>:/MAP:${CMAKE_BINARY_DIR}/production-input-Debug.map>")
+
 add_library(heroes_scenes STATIC host/src/scene.cpp host/src/image_pool.cpp)
 target_include_directories(heroes_scenes PUBLIC host/include)
 target_compile_features(heroes_scenes PUBLIC cxx_std_17)
@@ -161,7 +182,7 @@ target_link_libraries(image_pool_tests PRIVATE heroes_scenes)
 
 add_executable(HeroesPortHost WIN32 host/src/windows_host.cpp)
 target_link_libraries(HeroesPortHost PRIVATE heroes_math heroes_textures heroes_models heroes_scenes heroes_worlds heroes_collisions d3d11 dxgi d3dcompiler user32 gdi32 shell32)
-foreach(PORT_TARGET heroes_math matrix_host_tests HeroesPortHost heroes_resources resource_stream_tests HeroesResourceInspect heroes_textures texture_tests HeroesTextureDecode heroes_models model_tests HeroesModelInspect heroes_scenes scene_tests image_pool_tests heroes_archives archive_tests HeroesArchive heroes_worlds world_tests native_world_tests HeroesWorldInspect heroes_set_layouts set_layout_tests HeroesSetInspect heroes_collisions HeroesCollisionInspect collision_tests heroes_collision_math collision_math_tests heroes_collision_queries collision_query_tests HeroesCollisionQuery heroes_collision_trees heroes_collision_trees_test collision_tree_tests HeroesCollisionTreeQuery)
+foreach(PORT_TARGET heroes_math matrix_host_tests HeroesPortHost heroes_resources resource_stream_tests HeroesResourceInspect heroes_textures texture_tests HeroesTextureDecode heroes_models model_tests HeroesModelInspect heroes_scenes scene_tests image_pool_tests heroes_archives archive_tests HeroesArchive heroes_worlds world_tests native_world_tests HeroesWorldInspect heroes_set_layouts set_layout_tests HeroesSetInspect heroes_collisions HeroesCollisionInspect collision_tests heroes_collision_math collision_math_tests heroes_collision_queries collision_query_tests HeroesCollisionQuery heroes_collision_trees heroes_collision_trees_test collision_tree_tests HeroesCollisionTreeQuery heroes_input input_tests heroes_xinput xinput_mapping_tests HeroesInputInspect)
   target_compile_options(${PORT_TARGET} PRIVATE /W4 /WX /permissive- /fp:precise /utf-8)
   target_compile_definitions(${PORT_TARGET} PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
 endforeach()
@@ -174,6 +195,8 @@ add_test(NAME set_layout_execution COMMAND set_layout_tests)
 add_test(NAME preview_image_pool_execution COMMAND image_pool_tests)
 add_test(NAME original_collision_math_execution COMMAND collision_math_tests)
 add_test(NAME host_collision_query_execution COMMAND collision_query_tests)
+add_test(NAME original_pad_normalization_execution COMMAND input_tests)
+add_test(NAME windows_input_mapping_execution COMMAND xinput_mapping_tests)
 add_test(NAME original_collision_tree_execution COMMAND collision_tree_tests "${CMAKE_BINARY_DIR}/synthetic-collision-tree.cl")
 set_tests_properties(original_collision_tree_execution PROPERTIES FIXTURES_SETUP collision_tree_fixture)
 add_test(NAME collision_decode_execution COMMAND collision_tests --write-fixture "${CMAKE_BINARY_DIR}/synthetic-collision.cl")
@@ -183,6 +206,9 @@ if(PORT_POWERSHELL AND NOT EXISTS "${PORT_POWERSHELL}")
   unset(PORT_POWERSHELL)
 endif()
 find_program(PORT_POWERSHELL NAMES pwsh powershell REQUIRED)
+add_test(NAME windows_input_cli_execution COMMAND "${PORT_POWERSHELL}" -NoProfile -ExecutionPolicy Bypass
+  -File "${CMAKE_CURRENT_SOURCE_DIR}/tests/input_inspect_cli.ps1"
+  -InspectorPath "$<TARGET_FILE:HeroesInputInspect>")
 add_test(NAME collision_host_options COMMAND "${PORT_POWERSHELL}" -NoProfile -ExecutionPolicy Bypass
   -File "${CMAKE_CURRENT_SOURCE_DIR}/tests/collision_host_options.ps1"
   -HostPath "$<TARGET_FILE:HeroesPortHost>" -InspectorPath "$<TARGET_FILE:HeroesCollisionInspect>"

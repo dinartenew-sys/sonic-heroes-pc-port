@@ -1,4 +1,44 @@
-# Current milestone 0.13: original native collision tree point lookup
+# Current milestone 0.14: Windows controller snapshots and original normalization
+
+Recorded 22 November 2026. The port reads all four XInput user slots through the
+installed Windows SDK's real XInput 1.4 service, then applies a separately named
+host mapping and the unchanged reconstructed `PADClamp`. Raw Windows values,
+mapped GameCube-style records and normalized records remain distinct. No rumble
+or controller-state write is performed. The pipeline ends before the original
+Peripheral/game-button/player conversion code.
+
+The complete pinned `Padclamp.c` text compiles as C++ inside a scoped C-linkage
+wrapper, with native copies of four 12-byte status records. Its octagonal
+integer normalization and nonzero-error skip behavior execute unchanged. A
+scoped C4244 accommodation covers narrowing in the unused circular helper;
+that helper and its sqrt call are not emitted by the selected compiler. Both
+configurations retain the emitted original helpers under `/OPT:NOREF`, with
+genuine CRT dependencies and no substituted device/math services. Upstream's
+Matching classification and remaining WIP source comment are recorded separately.
+
+All 29 integrated Win32 Release CTest groups pass. Release and Debug each pass
+134,662 normalization checks across 66,817 authored frames, 393,242 independent
+mapping checks and 76 CLI checks. Coverage includes every signed-byte stick pair
+for both clamp profiles, every signed-16 axis value, every button mask and trigger
+pair, every nonzero signed-byte error, four-slot separation and input preservation.
+The CLI verifies numeric/sample limits, failed-payload clearing, output aliases
+and fresh reports through the real API; those checks need no connected device.
+
+A separate three-sample live Release read observed all four slots disconnected
+initially, then slot zero connected in the next two samples: two connected and
+ten disconnected observations, zero other Windows errors. Reports remain in
+ignored `build/input-validation/`. This proves real polling and pipeline
+execution with a connected device, not deliberate button/stick movement,
+wireless transport, original calibration or gameplay input parity.
+
+The build's upstream clean-tree check now bypasses Git filesystem-monitor and
+untracked caches; this environment's cached status hid newly copied source
+files during integration. Source pin checks remain enforced and upstream is
+unchanged. See INPUT_NORMALIZATION.md, WINDOWS_INPUT.md and
+NEXT_RUNTIME_READINESS.md. Next: the original SET communication-list kernel over
+explicit runtime state, keeping missing activation/factory behavior separate.
+
+# Earlier milestone 0.13: original native collision tree point lookup
 
 Recorded 21 November 2026. The bridge compiles the complete unchanged pinned
 `octree.cpp` translation unit with real typed allocation services. Serialized
