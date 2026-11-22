@@ -4,6 +4,8 @@ This is a separate, early native Windows port project based on the public
 [Jovinull/sonicheroes](https://github.com/Jovinull/sonicheroes) reconstruction.
 It does **not** boot Sonic Heroes, display its menus or run a stage yet.
 
+**[Progress status: what works, what is left, and the next milestone](PROGRESS.md)**
+
 The first milestone compiles the upstream reconstructed matrix unit unchanged
 on Windows, supplies explicit host math dependencies, and uses those transforms
 in a small native Direct3D 11 graphics test. The second adds three unchanged
@@ -154,6 +156,14 @@ seven Seaside layouts: 1,792 queries and 3,102 eligible records per build, zero
 discrepancies. This does not activate or spawn objects. See
 [the runtime boundary](docs/SET_COMMUNICATION.md) and
 [the replay comparison](docs/SET_COMMUNICATION_REFERENCE.md).
+
+Milestone 0.16 adds optional controller navigation to the static resource
+previews: `--controller 0` selects the first Windows controller slot. Sticks pan
+and orbit, triggers zoom, A toggles rotation and B resets the view. All 34
+Release CTest groups pass; both configurations pass 107 helper checks, 27 option
+checks and a three-frame render check with byte-exact reset. These are host
+preview controls; physical navigation and original gameplay remain unverified.
+See [controller previews](docs/CONTROLLER_PREVIEW.md).
 
 ## Optional local reference data
 

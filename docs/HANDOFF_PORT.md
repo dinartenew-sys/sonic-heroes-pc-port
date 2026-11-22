@@ -6,6 +6,13 @@ do not purchase credits, and do not stop merely because a milestone is saved.
 The active thread goal records this request. Continue with tested increments
 and push source/progress to the existing private repository.
 
+The user requested a clear progress status before further feature work.
+`../PROGRESS.md` is the plain-language overview linked prominently from README.
+Update it with every saved checkpoint: current stage, verified capability,
+remaining systems and next milestone. Keep overall completion qualitative until
+a defensible full-game denominator exists; passing tests and numbered component
+milestones are not a whole-game percentage. Do not count co-op mod progress here.
+
 Workspace: `C:\Users\dinar\SonicHeroesPCPort`.
 Co-op workspace: `C:\Users\dinar\HeroesStoryCoop`, managed separately; do not edit it.
 Private remote: `dinartenew-sys/sonic-heroes-pc-port`, local branch
@@ -16,7 +23,35 @@ whole-disc hash and all eighteen configured input hashes. Upstream stays clean,
 read-only and pinned in `upstream.lock.json`. Never commit assets, expanded
 resources, model dumps, captured images or tool binaries.
 
-Current checkpoint 0.15 executes the complete unchanged SET communication-list
+Current checkpoint 0.16 adds opt-in controller navigation to interactive
+model/world/scene/collision previews. `--controller 0..3` is default-off, unique
+and rejected for cube/texture/headless modes. Polling occurs only while the
+preview is foreground/non-minimized; raw mapped status is normalized once.
+Main stick pans, substick orbits, triggers zoom, A-edge toggles rotation and
+B-edge resets stationary. The pure helper validates finite time/camera and
+normalized component ranges, bounds motion, and clears edge history on focus
+loss/disconnect/invalid input. First held actions after reactivation are suppressed.
+
+Confirmed 22 November 2026: all 34 Win32 Release CTest groups pass. The new
+107 helper checks, 27 host-option checks and controller-camera GPU check also
+pass in Debug, with its collision fixture dependency. The headless mode is
+`--controller-camera-self-test --collision <authored-fixture>` and never polls
+hardware. Authored raw snapshots pass through mapping/original normalization,
+then the same application adapter and render calls as interactive previews.
+Both configurations report three frames, 17,892 colored and 18,493 changed
+pixels, expected camera values, neutral inactive/disconnected state and
+byte-exact baseline restoration after B reset. Reports/captures are separate
+`build/managed-win32/controller-camera-Release-self-test.*` and Debug equivalents.
+
+This establishes the authored code/render join and hidden neutral gating,
+not a physical controller/focus-event/wireless trial or original gameplay
+controls. See CONTROLLER_PREVIEW.md. A read-only task/runtime audit is underway
+separately; do not conflate the scheduler's TMainTask with the similarly named
+mode-switch view in main/main.cpp. Native GameCube vptr placement, allocation
+signatures, absolute clock reads and mutation/lifetime semantics need an
+explicit host port boundary before executing that larger unit.
+
+Milestone 0.15 executes the complete unchanged SET communication-list
 kernel with caller-explicit condition flags and communication IDs. The genuine
 native 2,048-entry array and 256-head/tail generator satisfy checked Win32 ABI
 offsets. A mutex covers reset, original call, bounded pointer validation and
@@ -37,9 +72,8 @@ The CLI requires `--mode serialized-condition-replay`; it interprets the BE word
 at raw slot offset 0x18 and byte0x2a for all 2,048 slots, including zero list/type
 IDs. An authored inactive-payload fixture proves this distinction. This does not
 execute activation, missing SET factories, object behavior or enemy systems.
-See SET_COMMUNICATION.md and SET_COMMUNICATION_REFERENCE.md. Separately staged
-0.16 work adds optional controller navigation to host resource previews; it is
-not part of this checkpoint or a claim of original player controls.
+See SET_COMMUNICATION.md and SET_COMMUNICATION_REFERENCE.md. The later
+0.16 preview controls remain a separate host feature, not original player controls.
 
 Milestone 0.14 reads genuine Windows SDK XInput 1.4 snapshots, maps
 named buttons and scaled axes under an explicit host policy, then executes the
@@ -204,8 +238,8 @@ are previewed. All three pass WARP and RTX5080 120-frame runs. Main capture
 inspected. `scripts/validate-collision.ps1 -BuildDirectory build/managed-win32
 -Hardware` reproduces the actual-data checks. Raw bytes/dumps stay ignored.
 
-Next: integrate and verify optional controller navigation in the host previews,
-then continue the broader runtime/object and player integration boundaries.
+Next: choose and implement an explicit host task/lifecycle boundary from the
+reconstructed source, then continue broader runtime/object and player integration.
 Native tree point lookup does not imply original line/sphere traversal support.
 Do not infer that support from the primitive or exhaustive host query either.
 The source readiness audit identifies an uninitialized-Y store in
@@ -215,7 +249,7 @@ The earlier SET-object mapping audit remains unfinished. Worker quota errors
 were temporary: fresh collision agents made verified progress on this resume.
 
 The user fixed terminal GitHub login and pushed the earlier saved checkpoints.
-The publication base for 0.15 was verified at `5a6a303` (milestone 0.14).
+The publication base for 0.16 was verified at `00491ba` (milestone 0.15).
 Confirm the latest remote head before publishing another checkpoint. The user also
 granted the connected GitHub app private repository
 access. Read/write was verified by posting the existing README blob and obtaining

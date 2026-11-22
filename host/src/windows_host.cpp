@@ -40,6 +40,8 @@
 #include "port/texture.hpp"
 #include "port/world.hpp"
 #include "port/native_world.hpp"
+#include "port/preview_input.hpp"
+#include "port/xinput.hpp"
 
 namespace {
 using Microsoft::WRL::ComPtr;
@@ -806,8 +808,9 @@ private:
 
 struct Options {
     bool selfTest = false, textureSelfTest = false, modelSelfTest = false, sceneSelfTest = false, worldSelfTest = false;
-    bool collisionSelfTest = false, warp = false;
+    bool collisionSelfTest = false, controllerCameraSelfTest = false, warp = false;
     bool nativeWorld = false;
+    int controllerSlot = -1;
     unsigned int frameLimit = 0;
     std::size_t textureIndex = 0;
     std::filesystem::path report, capture, texture, model, modelTextures, scene, world, worldTextures, collision;
@@ -830,11 +833,12 @@ Options ParseOptions() {
         else if (arg == L"--scene-self-test") options.sceneSelfTest = true;
         else if (arg == L"--world-self-test") options.worldSelfTest = true;
         else if (arg == L"--collision-self-test") options.collisionSelfTest = true;
+        else if (arg == L"--controller-camera-self-test") options.controllerCameraSelfTest = true;
         else if (arg == L"--native") options.nativeWorld = true;
         else if (arg == L"--warp") options.warp = true;
         else if (arg == L"--report" || arg == L"--capture" || arg == L"--frames" ||
                  arg == L"--texture" || arg == L"--texture-index" || arg == L"--model" || arg == L"--model-textures" ||
-                 arg == L"--scene" || arg == L"--world" || arg == L"--world-textures" || arg == L"--collision") {
+                 arg == L"--scene" || arg == L"--world" || arg == L"--world-textures" || arg == L"--collision" || arg == L"--controller") {
             if (++i == args.size()) throw std::runtime_error("An option value is missing");
             if (arg == L"--report") options.report = args[i];
             else if (arg == L"--capture") options.capture = args[i];
@@ -844,6 +848,11 @@ Options ParseOptions() {
             else if (arg == L"--scene") options.scene = args[i];
             else if (arg == L"--world") options.world = args[i];
             else if (arg == L"--world-textures") options.worldTextures = args[i];
+            else if (arg == L"--controller") {
+                if (options.controllerSlot >= 0 || args[i].size() != 1 || args[i][0] < L'0' || args[i][0] > L'3')
+                    throw std::runtime_error("Choose one controller from 0 through 3");
+                options.controllerSlot = args[i][0] - L'0';
+            }
             else if (arg == L"--collision") {
                 if (args[i].empty()) throw std::runtime_error("Collision mode requires a nonempty --collision <CL> path");
                 options.collision = args[i];
@@ -868,13 +877,15 @@ Options ParseOptions() {
         static_cast<unsigned int>(!options.world.empty()) + static_cast<unsigned int>(!options.collision.empty());
     const unsigned int selfTestModes = static_cast<unsigned int>(options.selfTest) + static_cast<unsigned int>(options.textureSelfTest) +
         static_cast<unsigned int>(options.modelSelfTest) + static_cast<unsigned int>(options.sceneSelfTest) +
-        static_cast<unsigned int>(options.worldSelfTest) + static_cast<unsigned int>(options.collisionSelfTest);
+        static_cast<unsigned int>(options.worldSelfTest) + static_cast<unsigned int>(options.collisionSelfTest) +
+        static_cast<unsigned int>(options.controllerCameraSelfTest);
     if (explicitModes > 1 || selfTestModes > 1 || (options.selfTest && explicitModes != 0) ||
         (options.textureSelfTest && (!options.model.empty() || !options.scene.empty() || !options.world.empty() || !options.collision.empty())) ||
         (options.modelSelfTest && (!options.texture.empty() || !options.scene.empty() || !options.world.empty() || !options.collision.empty())) ||
         (options.sceneSelfTest && (!options.texture.empty() || !options.model.empty() || !options.world.empty() || !options.collision.empty())) ||
         (options.worldSelfTest && (!options.texture.empty() || !options.model.empty() || !options.scene.empty() || !options.collision.empty())) ||
-        (options.collisionSelfTest && (!options.texture.empty() || !options.model.empty() || !options.scene.empty() || !options.world.empty())))
+        (options.collisionSelfTest && (!options.texture.empty() || !options.model.empty() || !options.scene.empty() || !options.world.empty())) ||
+        (options.controllerCameraSelfTest && (!options.texture.empty() || !options.model.empty() || !options.scene.empty() || !options.world.empty())))
         throw std::runtime_error("Choose one cube, texture, model, scene, world or collision mode");
     if (options.textureSelfTest && options.texture.empty())
         throw std::runtime_error("Texture self-test requires --texture <TXD>");
@@ -885,8 +896,12 @@ Options ParseOptions() {
     if (options.sceneSelfTest && options.scene.empty()) throw std::runtime_error("Scene self-test requires --scene <manifest>");
     if (options.worldSelfTest && options.world.empty()) throw std::runtime_error("World self-test requires --world <BSP>");
     if (options.collisionSelfTest && options.collision.empty()) throw std::runtime_error("Collision self-test requires --collision <CL>");
+    if (options.controllerCameraSelfTest && options.collision.empty()) throw std::runtime_error("Controller camera self-test requires --collision <CL>");
     if (!options.worldTextures.empty() && options.world.empty()) throw std::runtime_error("World textures require --world <BSP>");
     if (options.nativeWorld && options.world.empty()) throw std::runtime_error("Native world decoding requires --world <RG1/BSP>");
+    if (options.controllerSlot >= 0 && (selfTestModes != 0 ||
+        (options.model.empty() && options.scene.empty() && options.world.empty() && options.collision.empty())))
+        throw std::runtime_error("Controller navigation requires an interactive model, scene, world or collision preview");
     if (!options.report.empty() && options.report.extension() != L".json")
         throw std::runtime_error("Report must use a .json extension");
     if (!options.capture.empty() && options.capture.extension() != L".bmp")
@@ -1281,8 +1296,24 @@ struct Application {
     bool minimized = false;
     bool navigable = false, autoRotate = true;
     float yaw = 3500, pitch = -4500, panX = 0, panY = 0, distance = 3.2f;
+    port::preview_input::ControllerState controllerState;
     std::string failure;
 };
+port::preview_input::Camera PreviewCamera(const Application& application) noexcept {
+    return {application.yaw, application.pitch, application.panX, application.panY, application.distance, application.autoRotate};
+}
+void ApplyNormalizedController(Application& application, const port::input::PadStatus& normalized,
+                               double elapsed, bool active) noexcept {
+    auto camera = PreviewCamera(application);
+    port::preview_input::Update(camera, application.controllerState, normalized, elapsed, active);
+    application.yaw = camera.yaw; application.pitch = camera.pitch;
+    application.panX = camera.pan_x; application.panY = camera.pan_y;
+    application.distance = camera.distance; application.autoRotate = camera.auto_rotate;
+}
+void DrawPreviewCamera(Application& application) {
+    application.renderer.SetPreviewCamera(application.pitch, application.panX, application.panY, application.distance);
+    application.renderer.DrawModel(static_cast<std::int32_t>(application.yaw));
+}
 LRESULT CALLBACK WindowProcedure(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
     Application* application = reinterpret_cast<Application*>(GetWindowLongPtrW(window, GWLP_USERDATA));
     if (message == WM_NCCREATE) {
@@ -1294,11 +1325,18 @@ LRESULT CALLBACK WindowProcedure(HWND window, UINT message, WPARAM wParam, LPARA
         case WM_SIZE:
             if (application) {
                 application->minimized = wParam == SIZE_MINIMIZED;
+                if (application->minimized) application->controllerState = {};
                 const auto width = static_cast<unsigned int>(LOWORD(lParam));
                 const auto height = static_cast<unsigned int>(HIWORD(lParam));
                 if (!application->minimized && width && height && application->renderer.Ready())
                     application->renderer.Resize(width, height);
             }
+            return 0;
+        case WM_KILLFOCUS:
+            if (application) application->controllerState = {};
+            return 0;
+        case WM_ACTIVATEAPP:
+            if (application && !wParam) application->controllerState = {};
             return 0;
         case WM_KEYDOWN:
             if (wParam == VK_ESCAPE) DestroyWindow(window);
@@ -1336,6 +1374,64 @@ LRESULT CALLBACK WindowProcedure(HWND window, UINT message, WPARAM wParam, LPARA
         return 0;
     }
     return DefWindowProcW(window, message, wParam, lParam);
+}
+
+int ControllerCameraSelfTest(const Options& options, Report& report) {
+    const LoadedModel model = LoadCollision(options);
+    Application application;
+    application.navigable = true; application.autoRotate = false;
+    application.renderer.Initialize(nullptr, 320, 320, true);
+    application.renderer.SetModel(model); port::math::Initialize();
+    DrawPreviewCamera(application); const Pixels baseline = application.renderer.Readback();
+    // Authored raw Windows value snapshots. No device poll, SDK injection or
+    // recorded controller data is involved in this headless join test.
+    const auto applyRaw = [&](const port::xinput::Snapshot& rawSnapshot, bool active = true) {
+        port::input::Pads raw{}; raw[0] = port::xinput::Map(rawSnapshot);
+        const auto normalized = port::input::Normalize(raw);
+        ApplyNormalizedController(application, normalized[0], .1, active);
+    };
+    port::xinput::Snapshot horizontal; horizontal.status = port::xinput::kSuccess;
+    horizontal.left_x = horizontal.right_x = 32767; horizontal.trigger_right = 255;
+    applyRaw(horizontal);
+    port::xinput::Snapshot vertical; vertical.status = port::xinput::kSuccess;
+    vertical.left_y = vertical.right_y = 32767; vertical.trigger_right = 255;
+    applyRaw(vertical);
+    if (application.yaw != 5300 || application.pitch != -5700 || std::fabs(application.panX - .15f) > .0001f ||
+        std::fabs(application.panY - .15f) > .0001f || std::fabs(application.distance - 2.7f) > .0001f || application.autoRotate)
+        throw std::runtime_error("Authored controller pipeline did not produce the expected preview camera");
+    DrawPreviewCamera(application); const Pixels changed = application.renderer.Readback();
+    const auto moved = PreviewCamera(application);
+    port::xinput::Snapshot disconnected;
+    applyRaw(disconnected); applyRaw(horizontal, false);
+    const auto neutral = PreviewCamera(application);
+    if (neutral.yaw != moved.yaw || neutral.pitch != moved.pitch || neutral.pan_x != moved.pan_x ||
+        neutral.pan_y != moved.pan_y || neutral.distance != moved.distance || neutral.auto_rotate != moved.auto_rotate ||
+        application.controllerState.armed)
+        throw std::runtime_error("Disconnected or inactive controller changed the preview camera");
+    port::xinput::Snapshot released; released.status = port::xinput::kSuccess; applyRaw(released);
+    port::xinput::Snapshot reset = released; reset.buttons = port::xinput::kB; applyRaw(reset);
+    if (application.yaw != 3500 || application.pitch != -4500 || application.panX != 0 || application.panY != 0 ||
+        application.distance != 3.2f || application.autoRotate)
+        throw std::runtime_error("Authored controller reset did not restore the stationary preview camera");
+    DrawPreviewCamera(application); const Pixels restored = application.renderer.Readback();
+    if (restored.rgba != baseline.rgba) throw std::runtime_error("Controller reset readback differs from the baseline view");
+    report = application.renderer.Information(); DescribeModel(report, model, application.renderer); report.frames = 3;
+    for (std::size_t offset = 0; offset < baseline.rgba.size(); offset += 4) {
+        bool colored = false, different = false;
+        for (std::size_t channel = 0; channel < 3; ++channel) {
+            const int background = static_cast<int>(kBackground[channel] * 255.0f + .5f);
+            colored |= std::abs(static_cast<int>(baseline.rgba[offset + channel]) - background) > 3;
+            different |= std::abs(static_cast<int>(baseline.rgba[offset + channel]) - static_cast<int>(changed.rgba[offset + channel])) > 3;
+        }
+        report.coloredPixels += colored ? 1u : 0u; report.changedPixels += different ? 1u : 0u;
+    }
+    if (report.coloredPixels < 64 || report.changedPixels < 16)
+        throw std::runtime_error("Authored controller preview did not establish visible and changed geometry");
+    report.checks.push_back("Authored raw Windows snapshots passed through mapping, original normalization and the same application camera adapter used by interactive previews");
+    report.checks.push_back("Rendered baseline, controller-changed and reset views in headless WARP; reset readback matches baseline byte for byte");
+    report.checks.push_back("Disconnected/inactive authored inputs left the camera unchanged and cleared button history");
+    report.checks.push_back("This is an authored host preview integration test; no physical controller poll, original gameplay control or retail camera parity is claimed");
+    WriteBmp(options.capture, changed); report.passed = true; return 0;
 }
 
 int Interactive(HINSTANCE instance, int show, const Options& options, Report& report) {
@@ -1394,10 +1490,19 @@ int Interactive(HINSTANCE instance, int show, const Options& options, Report& re
                 const auto now = std::chrono::steady_clock::now();
                 const double elapsed = (std::min)(.1, std::chrono::duration<double>(now - previousFrameTime).count());
                 previousFrameTime = now;
+                if (options.controllerSlot >= 0) {
+                    const bool active = GetForegroundWindow() == window && !application.minimized && application.navigable;
+                    port::input::PadStatus normalized;
+                    if (active) {
+                        port::input::Pads raw{};
+                        raw[0] = port::xinput::Map(port::xinput::PollSlot(static_cast<std::size_t>(options.controllerSlot)));
+                        normalized = port::input::Normalize(raw)[0];
+                    }
+                    ApplyNormalizedController(application, normalized, elapsed, active);
+                }
                 if (application.autoRotate) application.yaw += static_cast<float>(elapsed * 9000.0);
                 application.yaw = std::fmod(application.yaw, 65536.0f);
-                application.renderer.SetPreviewCamera(application.pitch, application.panX, application.panY, application.distance);
-                application.renderer.DrawModel(static_cast<std::int32_t>(application.yaw));
+                DrawPreviewCamera(application);
             }
             else if (textureMode) application.renderer.DrawTexture();
             else application.renderer.Draw(angle);
@@ -1425,6 +1530,8 @@ int Interactive(HINSTANCE instance, int show, const Options& options, Report& re
             report.checks.push_back("model_vertices counts expanded triangle corners; collision_positions counts the serialized position table");
             report.checks.push_back("Raw attribute/group colors are host diagnostics; this preview performs no collision queries or physics");
         }
+        if (options.controllerSlot >= 0)
+            report.checks.push_back("Optional controller navigation uses focused-window host preview controls; no original gameplay controls");
         if (IsWindow(window)) DestroyWindow(window);
         return 0;
     } catch (...) {
@@ -1441,12 +1548,14 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
     const bool headlessRequested = commandLine.find(L"--self-test") != std::wstring::npos ||
         commandLine.find(L"--texture-self-test") != std::wstring::npos || commandLine.find(L"--model-self-test") != std::wstring::npos ||
         commandLine.find(L"--scene-self-test") != std::wstring::npos || commandLine.find(L"--world-self-test") != std::wstring::npos ||
-        commandLine.find(L"--collision-self-test") != std::wstring::npos;
+        commandLine.find(L"--collision-self-test") != std::wstring::npos ||
+        commandLine.find(L"--controller-camera-self-test") != std::wstring::npos;
     try {
         options = ParseOptions();
         report.hasCollision = !options.collision.empty();
         const int code = options.selfTest ? SelfTest(options, report) :
             options.textureSelfTest ? TextureSelfTest(options, report) :
+            options.controllerCameraSelfTest ? ControllerCameraSelfTest(options, report) :
             (options.modelSelfTest || options.sceneSelfTest || options.worldSelfTest || options.collisionSelfTest) ? ModelSelfTest(options, report) : Interactive(instance, show, options, report);
         WriteReport(options.report, report);
         return code;

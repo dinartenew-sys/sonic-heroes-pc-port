@@ -18,5 +18,9 @@ are separate workspaces; changes here must not alter them.
 - Pin upstream commit and source hashes. Preserve attribution and licenses.
 - Test real host execution and rendering; distinguish synthetic expectations,
   source observations and retail parity, which is currently unverified.
+- Keep `PROGRESS.md` current with every saved checkpoint. It is the user's
+  plain-language status page: state what works, what remains, the next milestone
+  and the latest verified checks. Do not invent a whole-game percentage or count
+  the separate co-op mod's gameplay as native-port progress.
 - Use 32-bit Windows for the first host target. Handle serialized endian and
   pointer-width contracts explicitly before widening gameplay structures.

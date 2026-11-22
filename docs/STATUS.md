@@ -1,4 +1,42 @@
-# Current milestone 0.15: original SET communication-list rebuild
+# Current milestone 0.16: optional controller navigation in resource previews
+
+Recorded 22 November 2026. Interactive model, world, scene and collision
+previews accept one explicit `--controller 0..3` selection. Navigation is off by
+default and polls only while the preview is foreground, non-minimized and in a
+supported resource mode. Each active frame maps a fresh real XInput snapshot,
+normalizes raw status once through the reconstructed PADClamp, and applies an
+authored preview camera policy. Keyboard controls remain available.
+
+Main-stick input pans, substick input orbits and trigger difference zooms. A
+new press of A toggles rotation; B resets a stationary default view. Manual
+movement pauses rotation, with reset taking priority. Focus loss, minimize,
+disconnection and invalid input clear button history, suppressing stale held
+actions when focus or connection returns. Time and camera bounds are explicit.
+These are host camera controls, not original player or game-camera behavior.
+
+All 34 integrated Win32 Release CTest groups pass. The new 107-check helper,
+27-check option suite and headless controller-camera render test also pass in
+Debug. Hidden option runs verify neutral gating for every selected slot; they
+do not establish foreground hardware navigation. A separate headless test feeds
+authored raw snapshots through the real mapping/normalizer and the same
+application camera-transfer/draw functions used by interactive previews.
+
+Both configurations render three WARP frames: baseline, controller-changed and
+reset. They establish 17,892 non-background pixels and 18,493 changed pixels,
+assert the expected camera values and inactive/disconnected neutrality, and
+require reset readback to match baseline byte for byte. The test never polls a
+physical controller. Config-specific reports and changed-view captures remain
+ignored under `build/managed-win32/controller-camera-<config>-self-test.*`.
+
+Source review and authored tests cover the code path and its rendered effect.
+Physical controller navigation, actual focus-event delivery during such a trial,
+wireless transport, original camera parity and gameplay remain unverified. See
+CONTROLLER_PREVIEW.md. Next: audit a host-native task/lifecycle boundary from
+the reconstructed source, resolving its GameCube ABI and platform assumptions
+explicitly before broader runtime integration. Original assets and co-op stay
+separate and unchanged.
+
+# Earlier milestone 0.15: original SET communication-list rebuild
 
 Recorded 22 November 2026. The complete unchanged reconstructed communication
 kernel now runs over explicit caller-supplied condition flags and communication
