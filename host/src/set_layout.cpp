@@ -32,7 +32,7 @@ float BigFloat(const std::uint8_t* bytes)
     if (!std::isfinite(result)) { throw std::runtime_error("Active SET position contains a non-finite value."); }
     return result;
 }
-Layout Read(const std::uint8_t* bytes, std::size_t size, Limits limits)
+Layout Read(const std::uint8_t* bytes, std::size_t size, Limits limits, Projection projection)
 {
     if (limits.max_objects == 0 || limits.max_objects > kSlotCount || limits.max_misc_records > 65536) {
         throw std::runtime_error("SET object or misc-record limits are invalid.");
@@ -54,6 +54,7 @@ Layout Read(const std::uint8_t* bytes, std::size_t size, Limits limits)
     for (std::size_t slot = 0; slot < kSlotCount; ++slot) {
         const auto* record = bytes + slot * kSlotBytes;
         std::copy_n(record, kSlotBytes, result.raw_slots[slot].begin());
+        if (projection == Projection::RawSlots) { continue; }
         if (record[0x28] == 0 && record[0x29] == 0) { continue; }
         if (result.objects.size() == limits.max_objects) { throw std::runtime_error("SET active-object count exceeds its budget."); }
         Object object; object.slot_index = static_cast<std::uint32_t>(slot);
@@ -84,12 +85,12 @@ Layout Read(const std::uint8_t* bytes, std::size_t size, Limits limits)
 }
 } // namespace
 
-ReadResult ReadMemory(const std::uint8_t* bytes, std::size_t size, Limits limits)
+ReadResult ReadMemory(const std::uint8_t* bytes, std::size_t size, Limits limits, Projection projection)
 {
-    try { return {true, Read(bytes, size, limits), {}}; }
+    try { return {true, Read(bytes, size, limits, projection), {}}; }
     catch (const std::exception& error) { return {false, {}, error.what()}; }
 }
-ReadResult ReadFile(const std::filesystem::path& path, Limits limits)
+ReadResult ReadFile(const std::filesystem::path& path, Limits limits, Projection projection)
 {
     try {
         std::error_code error; const auto size = std::filesystem::file_size(path, error);
@@ -103,7 +104,7 @@ ReadResult ReadFile(const std::filesystem::path& path, Limits limits)
         if (!file || file.gcount() != static_cast<std::streamsize>(bytes.size()) || file.peek() != std::char_traits<char>::eof()) {
             throw std::runtime_error("SET file changed or could not be read completely.");
         }
-        return ReadMemory(bytes.data(), bytes.size(), limits);
+        return ReadMemory(bytes.data(), bytes.size(), limits, projection);
     } catch (const std::exception& error) { return {false, {}, error.what()}; }
 }
 } // namespace port::set_layout

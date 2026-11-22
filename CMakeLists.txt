@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(HeroesPCPortBootstrap VERSION 0.18.0 LANGUAGES CXX)
+project(HeroesPCPortBootstrap VERSION 0.19.0 LANGUAGES CXX)
 
 if(NOT WIN32 OR NOT MSVC)
   message(FATAL_ERROR "This first host target requires Windows with MSVC.")
@@ -308,6 +308,9 @@ endif()
 find_program(PORT_POWERSHELL NAMES pwsh powershell REQUIRED)
 add_test(NAME native_set_runtime_cli_execution COMMAND "${PORT_POWERSHELL}" -NoProfile -ExecutionPolicy Bypass
   -File "${CMAKE_CURRENT_SOURCE_DIR}/tests/set_runtime_cli.ps1"
+  -InspectorPath "$<TARGET_FILE:HeroesSetRuntime>")
+add_test(NAME stage_set_import_execution COMMAND "${PORT_POWERSHELL}" -NoProfile -ExecutionPolicy Bypass
+  -File "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_set_import.ps1"
   -InspectorPath "$<TARGET_FILE:HeroesSetRuntime>")
 add_test(NAME native_task_cli_execution COMMAND "${PORT_POWERSHELL}" -NoProfile -ExecutionPolicy Bypass
   -File "${CMAKE_CURRENT_SOURCE_DIR}/tests/task_inspect_cli.ps1"

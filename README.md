@@ -193,6 +193,11 @@ activation remain unfinished, so checklist progress stays 7/20 (35%). See
 build/managed-win32/Release/HeroesSetRuntime.exe --input local-layout.bin --slot 499 --factory sample2 --report build/set-runtime-report.json --ticks 32
 ```
 
+Milestone 0.19 loads stage SET records into the Windows task runtime. A stage
+prefix, team index and mode select the layout files in game order. An optional
+PowerPC comparison checks the native import against the local revision-0
+reference. See [stage SET loading](docs/STAGE_SET_LOADING.md).
+
 ## Optional local reference data
 
 To import your own North American GameCube revision 0 RVZ:

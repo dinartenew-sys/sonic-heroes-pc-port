@@ -17,6 +17,8 @@ namespace port::set_runtime {
 
 using SlotId = std::uint16_t;
 inline constexpr std::size_t kSlotCount = set_layout::kSlotCount;
+inline constexpr std::size_t kMaxStageLayouts = 3;
+inline constexpr std::size_t kStageMiscCapacity = 1023; // The 1,024-entry arena reserves slot zero.
 inline constexpr std::size_t kPlayerCount = 8;
 inline constexpr std::size_t kHistoryCount = 256;
 
@@ -40,6 +42,7 @@ struct SourceGuards {
     bool generator_available = true;
     bool set_buffer_available = true;
 };
+enum class MissingLayout { Fail, EmptyLayer };
 struct Config {
     set_layout::Limits layout_limits;
     std::size_t max_work_bytes_per_slot = 1024u * 1024u;
@@ -51,7 +54,8 @@ enum class Error {
     None, ParseFailure, InvalidConfig, InvalidSlot, InvalidRangeInputs,
     NonFinitePlacement, NotEligible, Occupied, Busy, WrongThread,
     SourceUnavailable, NoBoundObject, AllocationFailure, WorkLimit,
-    TaskFailure, CommunicationFailure, RevisionExhausted, InvalidBinding, Faulted
+    TaskFailure, CommunicationFailure, RevisionExhausted, InvalidBinding, Faulted,
+    StageCapacity, InvalidMiscIndex
 };
 struct Status {
     Error error = Error::None;
@@ -75,6 +79,11 @@ struct Sample2Snapshot {
     std::uint64_t exec_calls = 0;
     std::optional<Vec3> observed_discarded_delta;
 };
+struct StageOrigin {
+    std::size_t layout_index = 0; // Position in the ordered input file list.
+    SlotId file_slot = 0;
+    std::uint16_t misc_slot = 0; // Index of the owned stage copy; zero means absent.
+};
 struct RecordSnapshot {
     SlotId slot = 0;
     std::array<std::uint8_t, set_layout::kSlotBytes> serialized_bytes{};
@@ -84,6 +93,8 @@ struct RecordSnapshot {
     std::uint16_t unique_id = 0;
     std::uint8_t communication_id = 0, range = 0;
     std::uint32_t misc_index = 0;
+    std::optional<StageOrigin> stage_origin;
+    std::optional<std::array<std::uint8_t, 32>> stage_misc_payload;
     std::size_t original_work_bytes = 0;
     bool reserved = false;
     bool task_live = false; // Ownership lease is independent of source flags.
@@ -96,6 +107,8 @@ struct RecordSnapshot {
 struct RuntimeSnapshot {
     std::uint64_t revision = 0;
     std::size_t live_tasks = 0, reserved_slots = 0;
+    std::size_t stage_layouts = 0, imported_slots = 0, imported_misc = 0;
+    std::array<bool, kMaxStageLayouts> stage_files_present{};
     std::size_t work_allocations = 0, work_bytes = 0;
     std::int32_t destruction_mode = 0;
     SourceGuards source_guards;
@@ -120,6 +133,11 @@ struct EndResult {
 namespace detail { struct State; struct Binding; class SetObject; class Sample2Task; }
 struct LoadResult;
 
+// G9SE8P loader inputs. A missing team selects just the two base files.
+// Mode 2 selects P5 for any present team, otherwise team kinds 0..3 select P1..P4.
+Query<std::vector<std::filesystem::path>> StageLayoutPaths(const std::filesystem::path& prefix,
+    std::optional<std::uint8_t> team_kind, std::uint8_t stage_mode) noexcept;
+
 // Single-thread context. Each native task retains shared owned State, not this
 // facade or a borrowed TaskRuntime pointer. Destroying the facade first is safe.
 // Its operation/native-callback guards reject same-context reentry. They do not
@@ -130,6 +148,11 @@ public:
                                  const RangeInputs& inputs, Config config = {}) noexcept;
     static LoadResult ReadFile(const std::filesystem::path& path,
                                const RangeInputs& inputs, Config config = {}) noexcept;
+    // Import one to three caller-selected layouts in order. Runtime slot IDs are
+    // compacted across files. No runtime is published on a failed import.
+    static LoadResult LoadStageFiles(const std::vector<std::filesystem::path>& paths,
+                                     const RangeInputs& inputs, Config config = {},
+                                     MissingLayout missing = MissingLayout::Fail) noexcept;
     ~StageSetRuntime() noexcept;
     StageSetRuntime(const StageSetRuntime&) = delete;
     StageSetRuntime& operator=(const StageSetRuntime&) = delete;

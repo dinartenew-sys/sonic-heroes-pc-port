@@ -43,8 +43,14 @@ struct Layout {
 };
 struct ReadResult { bool ok = false; Layout layout; std::string error; };
 
+// The stage loader consumes the raw slot table using its own condition-bit
+// filter. Only the static inspector projects nonzero list/type into objects.
+enum class Projection { Objects, RawSlots };
+
 // New host reader for the fixed-capacity GameCube SET serialization. This does
 // not instantiate game objects, interpret condition bits or run object behavior.
-ReadResult ReadMemory(const std::uint8_t* bytes, std::size_t size, Limits limits = {});
-ReadResult ReadFile(const std::filesystem::path& path, Limits limits = {});
+ReadResult ReadMemory(const std::uint8_t* bytes, std::size_t size, Limits limits = {},
+                      Projection projection = Projection::Objects);
+ReadResult ReadFile(const std::filesystem::path& path, Limits limits = {},
+                    Projection projection = Projection::Objects);
 } // namespace port::set_layout

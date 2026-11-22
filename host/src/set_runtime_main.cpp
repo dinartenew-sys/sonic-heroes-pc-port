@@ -79,8 +79,9 @@ bool HasJsonExtension(const std::filesystem::path& path) {
 
 void ValidateOutput(const std::filesystem::path& report,
                     const std::filesystem::path& executable,
-                    const std::filesystem::path& input) {
-    if (!HasJsonExtension(report) || SameFile(report, executable) || SameFile(report, input)) {
+                    const std::vector<std::filesystem::path>& inputs) {
+    if (!HasJsonExtension(report) || SameFile(report, executable) ||
+        std::any_of(inputs.begin(), inputs.end(), [&](const auto& path) { return SameFile(report, path); })) {
         throw std::runtime_error("Require a JSON report distinct from the running diagnostic executable and SET input.");
     }
     const auto absolute = std::filesystem::absolute(report).lexically_normal();
@@ -119,12 +120,12 @@ void ValidateOutput(const std::filesystem::path& report,
 
 void WriteReport(const std::filesystem::path& report,
                  const std::filesystem::path& executable,
-                 const std::filesystem::path& input,
+                 const std::vector<std::filesystem::path>& inputs,
                  const std::string& payload) {
-    ValidateOutput(report, executable, input);
+    ValidateOutput(report, executable, inputs);
     const auto destination = std::filesystem::absolute(report).lexically_normal();
     std::filesystem::create_directories(destination.parent_path());
-    ValidateOutput(destination, executable, input);
+    ValidateOutput(destination, executable, inputs);
     std::filesystem::path temporary;
     HANDLE created = INVALID_HANDLE_VALUE;
     for (unsigned int attempt = 0; attempt < 32; ++attempt) {
@@ -152,7 +153,7 @@ void WriteReport(const std::filesystem::path& report,
         }
         if (!FlushFileBuffers(handle.value)) { FailWindows("Task diagnostic report flush failed"); }
         if (!handle.Close()) { FailWindows("Task diagnostic report close failed"); }
-        ValidateOutput(destination, executable, input);
+        ValidateOutput(destination, executable, inputs);
         if (!MoveFileExW(temporary.c_str(), destination.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
             FailWindows("Task diagnostic report replacement failed");
         }
@@ -273,12 +274,41 @@ struct RunObservation {
     RunResult result;
 };
 
-std::string Exercise(const std::filesystem::path& input, sr::SlotId slot,
+std::string StageReport(sr::StageSetRuntime& set) {
+    const auto snapshot = set.Snapshot();
+    SetOkay(snapshot.status, "Inspecting loaded stage");
+    const auto& stage = snapshot.value;
+    std::ostringstream out;
+    out << "{\"format\":\"sonic-heroes-windows-stage-set-v1\",\"layout_count\":" << stage.stage_layouts
+        << ",\"object_count\":" << stage.imported_slots << ",\"misc_count\":" << stage.imported_misc
+        << ",\"files_present\":[";
+    for (std::size_t index = 0; index < stage.stage_layouts; ++index) {
+        if (index != 0) out << ',';
+        out << std::boolalpha << stage.stage_files_present[index];
+    }
+    out << "],\"records\":[";
+    for (std::size_t slot = 0; slot < stage.imported_slots; ++slot) {
+        const auto record = Inspect(set, static_cast<sr::SlotId>(slot));
+        const auto& origin = record.stage_origin.value();
+        if (slot != 0) out << ',';
+        out << "\n{\"slot\":" << slot << ",\"layout_index\":" << origin.layout_index
+            << ",\"file_slot\":" << origin.file_slot << ",\"object_id\":" << record.unique_id
+            << ",\"condition_words\":";
+        Array(out, record.condition_words);
+        out << ",\"serialized_bytes\":";
+        Array(out, record.serialized_bytes);
+        out << ",\"misc_slot\":" << origin.misc_slot << ",\"misc_payload\":";
+        if (record.stage_misc_payload) Array(out, *record.stage_misc_payload);
+        else out << "null";
+        out << '}';
+    }
+    out << "]}\n";
+    return out.str();
+}
+
+std::string Exercise(sr::StageSetRuntime& set, sr::SlotId slot,
                      std::uint32_t ticks, const std::shared_ptr<CountingServices>& services) {
     sr::RangeInputs ranges;
-    auto loaded = sr::StageSetRuntime::ReadFile(input, ranges);
-    if (!loaded) throw std::runtime_error(std::string("SET load failed: ") + sr::ErrorName(loaded.status.error) + ": " + loaded.detail);
-    auto& set = *loaded.runtime;
     const auto before = Inspect(set, slot);
     Require((before.condition_words[0] & 1) != 0,
             "Explicit Sample2 selection requires this slot's condition bit 1; this diagnostic does not activate it.");
@@ -371,6 +401,7 @@ std::string Exercise(const std::filesystem::path& input, sr::SlotId slot,
         << "\n\"factory\":\"sample2\",\n\"activation_policy\":\"explicit host factory; existing condition bit 1 required; no serialized mapping\","
         << "\n\"scope\":\"native semantic adaptation of TObjSetObj and TObjSample2; no running stage or GameCube ABI claim\","
         << "\n\"range_input_policy\":\"authored owned player history centered on selected placement; no live players\","
+        << "\n\"slot_space\":\"" << (before.stage_origin ? "compacted stage" : "serialized file") << "\","
         << "\n\"slot\":" << slot << ",\n\"ticks\":" << ticks
         << ",\n\"native_task_allocations\":" << services->allocations << ",\n\"native_task_frees\":" << services->frees
         << ",\n\"native_task_outstanding\":" << services->outstanding << ",\n\"native_task_invalid_frees\":" << services->invalid_frees
@@ -414,36 +445,63 @@ std::string Exercise(const std::filesystem::path& input, sr::SlotId slot,
 
 int wmain(int argc, wchar_t* argv[]) {
     try {
-        std::filesystem::path input, report;
+        std::vector<std::filesystem::path> inputs;
+        std::filesystem::path report, stage_prefix;
+        std::optional<std::uint8_t> team_kind;
+        std::uint8_t stage_mode = 0;
         std::uint32_t slot = 0, ticks = 3;
-        std::array<bool, 5> seen{};
+        std::array<bool, 9> seen{};
+        const std::array<std::wstring, 9> options{{L"--input", L"--report", L"--slot", L"--factory", L"--ticks",
+                                                   L"--stage-layout", L"--stage-prefix", L"--team-index", L"--stage-mode"}};
         for (int index = 1; index < argc; ++index) {
             const std::wstring option(argv[index]);
-            const std::array<std::wstring, 5> options{{L"--input", L"--report", L"--slot", L"--factory", L"--ticks"}};
             const auto found = std::find(options.begin(), options.end(), option);
             if (found == options.end() || index + 1 >= argc) throw std::runtime_error("Unknown option or missing value.");
             const auto number = static_cast<std::size_t>(found - options.begin());
-            if (seen[number]) throw std::runtime_error("Duplicate SET runtime option.");
+            if (seen[number] && number != 5) throw std::runtime_error("Duplicate SET runtime option.");
             seen[number] = true;
             const wchar_t* value = argv[++index];
             if (*value == 0) throw std::runtime_error("SET runtime option values must not be empty.");
             switch (number) {
-            case 0: input = value; break;
+            case 0:
+            case 5:
+                Require(inputs.size() < sr::kMaxStageLayouts, "At most three ordered SET layouts can be imported.");
+                inputs.emplace_back(value);
+                break;
             case 1: report = value; break;
             case 2: slot = Decimal(value, 0, 2047); break;
             case 3: Require(std::wstring(value) == L"sample2", "Only the explicit sample2 factory is supported."); break;
             case 4: ticks = Decimal(value, 1, 1024); break;
+            case 6: stage_prefix = value; break;
+            case 7: team_kind = static_cast<std::uint8_t>(Decimal(value, 0, 255)); break;
+            case 8: stage_mode = static_cast<std::uint8_t>(Decimal(value, 0, 255)); break;
             default: throw std::runtime_error("Invalid parsed option.");
             }
         }
-        Require(seen[0] && seen[1] && seen[2] && seen[3],
-                "Usage: HeroesSetRuntime --input layout.bin --slot 0..2047 --factory sample2 --report local.json [--ticks 1..1024].");
+        Require(seen[0] + seen[5] + seen[6] == 1 && seen[1],
+                "Choose --input, --stage-layout or --stage-prefix and supply --report local.json.");
+        Require(seen[6] || (!seen[7] && !seen[8]), "--team-index and --stage-mode require --stage-prefix.");
+        Require(seen[2] == seen[3] && (seen[3] || (!seen[0] && !seen[4])),
+                "Use --slot with --factory sample2. Both are required for --input or --ticks.");
+        if (seen[6]) {
+            auto paths = sr::StageLayoutPaths(stage_prefix, team_kind, stage_mode);
+            SetOkay(paths.status, "Selecting stage layouts");
+            inputs = std::move(paths.value);
+        }
         const auto executable = Executable();
-        ValidateOutput(report, executable, input);
-        const auto services = std::make_shared<CountingServices>(MakeHostServices());
-        const auto payload = Exercise(input, static_cast<sr::SlotId>(slot), ticks, services);
-        WriteReport(report, executable, input, payload);
-        std::cout << "Explicit Sample2 SET diagnostic: " << ticks << " source-adapted Exec ticks; 13 real task allocations/frees; PASS.\n";
+        ValidateOutput(report, executable, inputs);
+        const auto missing = seen[6] ? sr::MissingLayout::EmptyLayer : sr::MissingLayout::Fail;
+        auto loaded = seen[0] ? sr::StageSetRuntime::ReadFile(inputs.front(), {})
+                              : sr::StageSetRuntime::LoadStageFiles(inputs, {}, {}, missing);
+        if (!loaded) throw std::runtime_error(std::string("SET load failed: ") + sr::ErrorName(loaded.status.error) + ": " + loaded.detail);
+        if (seen[3]) {
+            const auto services = std::make_shared<CountingServices>(MakeHostServices());
+            WriteReport(report, executable, inputs, Exercise(*loaded.runtime, static_cast<sr::SlotId>(slot), ticks, services));
+            std::cout << "Explicit Sample2 SET diagnostic: " << ticks << " source-adapted Exec ticks; 13 real task allocations/frees; PASS.\n";
+        } else {
+            WriteReport(report, executable, inputs, StageReport(*loaded.runtime));
+            std::cout << "Imported " << inputs.size() << " ordered stage SET layout(s).\n";
+        }
         return 0;
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';

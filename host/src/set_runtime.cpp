@@ -97,6 +97,7 @@ struct Record {
     std::array<std::uint8_t, set_layout::kSlotBytes> raw{};
     std::array<std::uint32_t, 4> conditions{};
     std::optional<Placement> placement;
+    std::optional<StageOrigin> stage_origin;
     void* work = nullptr;
     std::size_t work_bytes = 0;
     Binding* lease = nullptr; // Cleared before Binding/task destruction ends.
@@ -105,11 +106,20 @@ struct Record {
     // Safe value identity for source objPointer semantics; never a stale C++
     // address. The actual typed SET-base pointer lives only in a live Binding.
     std::uint64_t source_association = 0;
+
+    void ReadSlot(const std::array<std::uint8_t, set_layout::kSlotBytes>& slot) noexcept {
+        raw = slot;
+        for (std::size_t word = 0; word < conditions.size(); ++word)
+            conditions[word] = BigWord(raw.data() + 0x18 + word * 4);
+    }
 };
 struct State {
     Config config;
     RangeInputs inputs;
-    set_layout::Layout layout; // Owns raw slots and all misc bytes/references.
+    std::vector<set_layout::MiscRecord> file_misc; // Backing for the raw diagnostic's file indices.
+    std::vector<std::array<std::uint8_t, 32>> stage_misc; // Stage ID n uses element n - 1.
+    std::size_t stage_layouts = 0, imported_slots = 0;
+    std::array<bool, kMaxStageLayouts> stage_files_present{};
     std::array<Record, kSlotCount> records{};
     const std::thread::id thread = std::this_thread::get_id();
     bool busy = false;
@@ -118,16 +128,16 @@ struct State {
     std::array<bool, 256> dirty{};
     Error fault = Error::None;
 
-    State(set_layout::Layout decoded, const RangeInputs& range_inputs, Config options)
-        : config(std::move(options)), inputs(range_inputs), layout(std::move(decoded)) {
+    State(const RangeInputs& range_inputs, Config options)
+        : config(std::move(options)), inputs(range_inputs) { dirty.fill(true); }
+
+    State(set_layout::Layout layout, const RangeInputs& range_inputs, Config options)
+        : State(range_inputs, std::move(options)) {
         if (layout.raw_slots.size() != kSlotCount)
             throw std::invalid_argument("SET reader did not provide all slots");
-        dirty.fill(true);
+        file_misc = std::move(layout.misc_records);
         for (std::size_t index = 0; index < kSlotCount; ++index) {
-            auto& record = records[index];
-            record.raw = layout.raw_slots[index];
-            for (std::size_t word = 0; word < record.conditions.size(); ++word)
-                record.conditions[word] = BigWord(record.raw.data() + 0x18 + word * 4);
+            records[index].ReadSlot(layout.raw_slots[index]);
         }
         for (const auto& object : layout.objects) {
             if (object.slot_index >= kSlotCount)
@@ -136,6 +146,36 @@ struct State {
                 {object.position[0], object.position[1], object.position[2]},
                 {object.rotation[0], object.rotation[1], object.rotation[2]}};
         }
+    }
+
+    // G9SE8P 0x8005ACF0. The enclosing LoadStageFiles owns this unpublished
+    // state until all files succeed. Keep original bytes for source inspection.
+    Status Import(const set_layout::Layout& layout) {
+        for (std::size_t slot = 0; slot < layout.raw_slots.size(); ++slot) {
+            const auto& raw = layout.raw_slots[slot];
+            if ((BigWord(raw.data() + 0x18) & 1u) == 0) continue;
+            if (imported_slots >= config.layout_limits.max_objects) return {Error::StageCapacity};
+
+            StageOrigin origin{stage_layouts, static_cast<SlotId>(slot), 0};
+            const auto file_misc_index = BigWord(raw.data() + 0x2c);
+            if (file_misc_index != 0) {
+                if (file_misc_index >= layout.misc_records.size()) return {Error::InvalidMiscIndex};
+                if (stage_misc.size() >= kStageMiscCapacity) return {Error::StageCapacity};
+                stage_misc.push_back(layout.misc_records[file_misc_index].bytes);
+                origin.misc_slot = static_cast<std::uint16_t>(stage_misc.size());
+            }
+            auto& record = records[imported_slots++];
+            record.ReadSlot(raw);
+            record.stage_origin = origin;
+            auto& words = record.conditions;
+            words[0] &= ~0x52u;
+            words[2] &= ~0x10u;
+            words[1] = words[3];
+            constexpr std::uint32_t fromFirstWord = 0x080000ffu;
+            words[0] = (words[0] & fromFirstWord) | (words[2] & ~fromFirstWord);
+        }
+        stage_files_present[stage_layouts++] = true;
+        return {};
     }
     ~State() noexcept {
         // Authored final context policy: retained raw work must not leak after
@@ -398,6 +438,57 @@ LoadResult StageSetRuntime::ReadFile(const std::filesystem::path& path,
     } catch (...) { return {{Error::AllocationFailure}, {}, {}}; }
 }
 
+Query<std::vector<std::filesystem::path>> StageLayoutPaths(const std::filesystem::path& prefix,
+    std::optional<std::uint8_t> team_kind, std::uint8_t stage_mode) noexcept {
+    try {
+        const auto name = prefix.filename();
+        if (name.empty() || name == L"." || name == L".." || (team_kind && stage_mode != 2 && *team_kind > 3))
+            return {{Error::InvalidConfig}, {}};
+        std::vector<std::filesystem::path> paths;
+        auto append = [&](const wchar_t* suffix) {
+            paths.push_back(prefix);
+            paths.back() += suffix;
+        };
+        append(L"_PB.bin");
+        append(L"_DB.bin");
+        if (team_kind) {
+            constexpr const wchar_t* variants[] = {L"_P1.bin", L"_P2.bin", L"_P3.bin", L"_P4.bin"};
+            append(stage_mode == 2 ? L"_P5.bin" : variants[*team_kind]);
+        }
+        return {{}, std::move(paths)};
+    } catch (...) { return {{Error::AllocationFailure}, {}}; }
+}
+
+LoadResult StageSetRuntime::LoadStageFiles(const std::vector<std::filesystem::path>& paths,
+                                          const RangeInputs& inputs, Config config, MissingLayout missing) noexcept {
+    if (!ValidConfig(config) || paths.empty() || paths.size() > kMaxStageLayouts)
+        return {{Error::InvalidConfig}, {}, {}};
+    if (!ValidInputs(inputs)) return {{Error::InvalidRangeInputs}, {}, {}};
+    try {
+        auto state = std::make_shared<detail::State>(inputs, config);
+        auto limits = config.layout_limits;
+        limits.max_file_bytes = (std::min)(limits.max_file_bytes, std::size_t{0x42000});
+        for (const auto& path : paths) {
+            if (missing == MissingLayout::EmptyLayer) {
+                std::error_code error;
+                const bool present = std::filesystem::exists(path, error);
+                if (error) return {{Error::ParseFailure}, {}, error.message()};
+                if (!present) {
+                    ++state->stage_layouts;
+                    continue;
+                }
+            }
+            auto read = set_layout::ReadFile(path, limits, set_layout::Projection::RawSlots);
+            if (!read.ok) return {{Error::ParseFailure}, {}, std::move(read.error)};
+            const auto status = state->Import(read.layout);
+            if (!status) return {status, {}, {}};
+        }
+        if (std::none_of(state->stage_files_present.begin(), state->stage_files_present.end(), [](bool v) { return v; }))
+            return {{Error::ParseFailure}, {}, "No layout files for the requested stage selection"};
+        return {{}, std::unique_ptr<StageSetRuntime>(new StageSetRuntime(std::move(state))), {}};
+    } catch (...) { return {{Error::AllocationFailure}, {}, {}}; }
+}
+
 Status StageSetRuntime::SetRangeInputs(const RangeInputs& inputs) noexcept {
     detail::Operation operation(*state_);
     if (!operation) return operation.GetStatus();
@@ -600,6 +691,9 @@ Query<RecordSnapshot> StageSetRuntime::Inspect(SlotId slot) const noexcept {
     result.communication_id = record.raw[0x2a];
     result.range = record.raw[0x2b];
     result.misc_index = BigWord(record.raw.data() + 0x2c);
+    result.stage_origin = record.stage_origin;
+    if (record.stage_origin && record.stage_origin->misc_slot != 0)
+        result.stage_misc_payload = state_->stage_misc[record.stage_origin->misc_slot - 1u];
     result.original_work_bytes = record.work_bytes;
     result.reserved = record.reserved;
     result.task_live = record.lease && !record.reserved &&
@@ -619,6 +713,10 @@ Query<RuntimeSnapshot> StageSetRuntime::Snapshot() const noexcept {
     RuntimeSnapshot result;
     result.revision = state_->revision;
     result.work_allocations = state_->work_allocations;
+    result.stage_layouts = state_->stage_layouts;
+    result.stage_files_present = state_->stage_files_present;
+    result.imported_slots = state_->imported_slots;
+    result.imported_misc = state_->stage_misc.size();
     result.work_bytes = state_->work_bytes;
     result.destruction_mode = state_->config.destruction_mode;
     result.source_guards = state_->config.source_guards;
@@ -637,6 +735,8 @@ const char* ErrorName(Error error) noexcept {
     case Error::ParseFailure: return "SET parse failure";
     case Error::InvalidConfig: return "invalid SET runtime configuration";
     case Error::InvalidSlot: return "invalid SET slot";
+    case Error::StageCapacity: return "compacted SET object or settings capacity exceeded";
+    case Error::InvalidMiscIndex: return "imported SET slot refers outside its file's settings table";
     case Error::InvalidRangeInputs: return "invalid range inputs";
     case Error::NonFinitePlacement: return "non-finite selected placement";
     case Error::NotEligible: return "condition bit 1 is clear";

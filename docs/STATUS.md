@@ -1,4 +1,16 @@
-# Current milestone 0.18: first SET-associated original object behavior
+# Current milestone 0.19: stage SET selection and import
+
+Recorded 22 November 2026. The Win32 SET runtime selects stage layout files,
+compacts eligible records, copies referenced settings and supplies the resulting
+slots to the existing communication and explicit Sample2 paths. Across 60 stage
+prefixes, all 151 tested selections matched the original PowerPC selection and
+import loops for 85,426 record observations and 81,103 settings copies.
+
+All 40 test groups passed Win32 Release, Debug and Release AddressSanitizer.
+Gate 8 remains open pending automatic activation, factory dispatch and running
+stage integration. See [stage SET loading](STAGE_SET_LOADING.md).
+
+## Milestone 0.18: first SET-associated original object behavior
 
 Recorded 22 November 2026. Native semantic adaptations of the complete available
 TObjSetObj lifecycle/range component and TObjSample2 constructor/Exec/destructor
