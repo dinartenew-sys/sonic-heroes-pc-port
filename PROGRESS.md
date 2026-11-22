@@ -5,9 +5,17 @@ Updated 22 November 2026. Current tested checkpoint: **0.16**.
 **Overall stage: working foundations and static previews. The port does not
 boot into playable Sonic Heroes yet. Most gameplay integration is still ahead.**
 
-The current build passes **34 automated test groups**. Those checks verify
-specific components; they do not measure a percentage of the finished game.
-There is no reliable overall completion percentage or finish date yet.
+**Verified delivery gates: 6 of 20 — 30%**
+
+`██████░░░░░░░░░░░░░░ 30%`
+
+The bar counts completed gates in the checklist below. Each gate counts once,
+although their size and difficulty vary greatly. It is a checklist percentage;
+the port is still at the foundations stage and does not boot into gameplay.
+
+The current build passes **34 automated test groups**. Test counts are evidence
+for individual gates. A whole-game effort estimate or finish date is not
+reliable yet.
 
 ## What works now
 
@@ -38,6 +46,35 @@ characters, and a level preview is not a running stage.
 Some central object-creation routines have not been found as completed source
 in the pinned reconstruction. Other code assumes GameCube memory and C++ layout.
 Those are substantial remaining tasks and make a whole-game estimate uncertain.
+
+## Delivery gate checklist
+
+Only integrated, verified gates are checked. Partial work stays unchecked.
+
+- [x] 1. Windows build and DX11 diagnostic rendering.
+- [x] 2. Archive extraction and supported static-asset readers.
+- [x] 3. Textured static level previews.
+- [x] 4. Collision files, primitive queries and cell lookup.
+- [x] 5. Controller reads, normalization and automated preview-control tests.
+- [x] 6. Original object communication-list rebuilding.
+- [ ] 7. Native task lifecycle, allocation and timing boundary.
+- [ ] 8. Object activation and creation in running stages.
+- [ ] 9. Animated and skinned characters.
+- [ ] 10. Playable teams, formations and movement.
+- [ ] 11. Gameplay camera.
+- [ ] 12. Player/object collision response and surface behavior.
+- [ ] 13. Interactive stage objects and gimmicks.
+- [ ] 14. Enemies and combat.
+- [ ] 15. Game startup, menus and stage entry.
+- [ ] 16. Checkpoints, deaths, goals, results and stage progression.
+- [ ] 17. Audio integration.
+- [ ] 18. Saving and loading game progress.
+- [ ] 19. Remaining game content and cutscenes integrated.
+- [ ] 20. Settings, performance, packaging and full-game compatibility acceptance.
+
+The checklist is a fixed roadmap, not an effort-weighted estimate. A checkpoint
+may improve an unfinished gate without increasing the percentage. Scope changes
+must be explained rather than silently changing the denominator.
 
 ## Next milestones
 

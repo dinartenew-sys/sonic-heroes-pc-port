@@ -12,6 +12,11 @@ Update it with every saved checkpoint: current stage, verified capability,
 remaining systems and next milestone. Keep overall completion qualitative until
 a defensible full-game denominator exists; passing tests and numbered component
 milestones are not a whole-game percentage. Do not count co-op mod progress here.
+The user also requested a visible bar/percentage. PROGRESS.md now counts a fixed
+20-gate delivery checklist: six checked gates give 30% at checkpoint 0.16. This
+is a gate-count percentage, with unequal effort per gate, and is labelled that
+way beside the bar. Update count, percent and 20-segment bar together only when
+a complete gate is integrated and verified; partial work does not move the bar.
 
 Workspace: `C:\Users\dinar\SonicHeroesPCPort`.
 Co-op workspace: `C:\Users\dinar\HeroesStoryCoop`, managed separately; do not edit it.

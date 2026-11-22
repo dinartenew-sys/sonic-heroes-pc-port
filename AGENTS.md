@@ -22,5 +22,9 @@ are separate workspaces; changes here must not alter them.
   plain-language status page: state what works, what remains, the next milestone
   and the latest verified checks. Do not invent a whole-game percentage or count
   the separate co-op mod's gameplay as native-port progress.
+- Its progress bar is the percentage of checked gates in the fixed 20-gate
+  delivery checklist, not a coding-effort estimate. Update the checked count,
+  percentage and 20-segment bar together after a gate is integrated and verified.
+  Partial work stays unchecked; explain any roadmap scope/denominator change.
 - Use 32-bit Windows for the first host target. Handle serialized endian and
   pointer-width contracts explicitly before widening gameplay structures.
