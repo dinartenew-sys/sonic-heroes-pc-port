@@ -1,4 +1,43 @@
-# Current milestone 0.14: Windows controller snapshots and original normalization
+# Current milestone 0.15: original SET communication-list rebuild
+
+Recorded 22 November 2026. The complete unchanged reconstructed communication
+kernel now runs over explicit caller-supplied condition flags and communication
+IDs. A genuine owned 2,048-entry native C array and native generator satisfy the
+source ABI. One mutex protects arena reset, original execution and a bounded,
+validated snapshot; no native address escapes. Every call resets all native
+records and returns value links ordered by slot, with `0xffff` empty endpoints.
+Membership follows condition bit zero and the requested ID, independently of
+serialized list/type presence. This is not activation or object spawning.
+
+All 31 integrated Win32 Release CTest groups pass. The kernel passes 4,864 checks
+in each configuration, including 2,411 sequential and 512 concurrent queries;
+the CLI passes 34 checks in each. Tests cover every sole-member slot, every ID,
+flag bits, complete/sparse chains, result/input lifetime and cross-call/thread
+isolation. Debug `/OPT:NOREF` maps retain the complete original function and
+real native array with genuine CRT services and no GameCube service substitutes.
+
+`HeroesSetCommunication` requires explicit `--mode serialized-condition-replay`.
+It reads the big-endian condition word at slot offset `0x18` and communication
+byte `0x2a` from all 2,048 raw slots, including zero list/type entries. An authored
+fixture proves those entries participate even with opaque inactive payloads.
+The report labels this data interpretation separately from original activation.
+
+Actual Release and Debug comparisons each pass all 256 IDs in seven Seaside
+layouts: 1,792 queries, 3,102 eligible records and 83 nonempty lists, zero
+discrepancies in IDs, order, head/tail or previous/next links. Expectations come
+from an independent one-pass bucket partition, not the original per-ID scan.
+Sixteen additional authored end-to-end checks prove all output aliases are
+rejected before writes, with input bytes unchanged. Full value-chain reports
+remain under ignored `build/set-communication-validation[-debug]/`.
+
+The central loader/factories, activation policy, object models/behavior, enemy
+systems and playable stage integration remain unfinished. See
+SET_COMMUNICATION.md and SET_COMMUNICATION_REFERENCE.md. Next: connect the
+verified input pipeline to optional host preview navigation while keeping the
+remaining original runtime boundaries explicit. The co-op workspace and original
+assets remain unchanged.
+
+# Earlier milestone 0.14: Windows controller snapshots and original normalization
 
 Recorded 22 November 2026. The port reads all four XInput user slots through the
 installed Windows SDK's real XInput 1.4 service, then applies a separately named

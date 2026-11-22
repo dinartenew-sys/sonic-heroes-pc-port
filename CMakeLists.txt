@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(HeroesPCPortBootstrap VERSION 0.14.0 LANGUAGES CXX)
+project(HeroesPCPortBootstrap VERSION 0.15.0 LANGUAGES CXX)
 
 if(NOT WIN32 OR NOT MSVC)
   message(FATAL_ERROR "This first host target requires Windows with MSVC.")
@@ -172,6 +172,20 @@ target_link_options(HeroesInputInspect PRIVATE "$<$<CONFIG:Debug>:/OPT:NOREF>"
   "$<$<CONFIG:Debug>:/INCREMENTAL:NO>"
   "$<$<CONFIG:Debug>:/MAP:${CMAKE_BINARY_DIR}/production-input-Debug.map>")
 
+add_library(heroes_set_communication STATIC host/src/set_communication.cpp)
+target_include_directories(heroes_set_communication PUBLIC host/include PRIVATE "${PORT_UPSTREAM_DIR}/include")
+target_compile_features(heroes_set_communication PUBLIC cxx_std_17)
+target_compile_definitions(heroes_set_communication PRIVATE PORT_SET_COMMUNICATION_SOURCE="${PORT_UPSTREAM_DIR}/src/game/RebuildCommunicateIdList__10TObjSetGenFUc.cpp")
+add_executable(set_communication_tests tests/set_communication_tests.cpp)
+target_link_libraries(set_communication_tests PRIVATE heroes_set_communication)
+target_link_options(set_communication_tests PRIVATE /OPT:NOREF /INCREMENTAL:NO
+  "/MAP:${CMAKE_BINARY_DIR}/set-communication-$<CONFIG>.map")
+add_executable(HeroesSetCommunication host/src/set_communication_main.cpp)
+target_link_libraries(HeroesSetCommunication PRIVATE heroes_set_communication heroes_set_layouts)
+target_link_options(HeroesSetCommunication PRIVATE "$<$<CONFIG:Debug>:/OPT:NOREF>"
+  "$<$<CONFIG:Debug>:/INCREMENTAL:NO>"
+  "$<$<CONFIG:Debug>:/MAP:${CMAKE_BINARY_DIR}/production-set-communication-Debug.map>")
+
 add_library(heroes_scenes STATIC host/src/scene.cpp host/src/image_pool.cpp)
 target_include_directories(heroes_scenes PUBLIC host/include)
 target_compile_features(heroes_scenes PUBLIC cxx_std_17)
@@ -182,7 +196,7 @@ target_link_libraries(image_pool_tests PRIVATE heroes_scenes)
 
 add_executable(HeroesPortHost WIN32 host/src/windows_host.cpp)
 target_link_libraries(HeroesPortHost PRIVATE heroes_math heroes_textures heroes_models heroes_scenes heroes_worlds heroes_collisions d3d11 dxgi d3dcompiler user32 gdi32 shell32)
-foreach(PORT_TARGET heroes_math matrix_host_tests HeroesPortHost heroes_resources resource_stream_tests HeroesResourceInspect heroes_textures texture_tests HeroesTextureDecode heroes_models model_tests HeroesModelInspect heroes_scenes scene_tests image_pool_tests heroes_archives archive_tests HeroesArchive heroes_worlds world_tests native_world_tests HeroesWorldInspect heroes_set_layouts set_layout_tests HeroesSetInspect heroes_collisions HeroesCollisionInspect collision_tests heroes_collision_math collision_math_tests heroes_collision_queries collision_query_tests HeroesCollisionQuery heroes_collision_trees heroes_collision_trees_test collision_tree_tests HeroesCollisionTreeQuery heroes_input input_tests heroes_xinput xinput_mapping_tests HeroesInputInspect)
+foreach(PORT_TARGET heroes_math matrix_host_tests HeroesPortHost heroes_resources resource_stream_tests HeroesResourceInspect heroes_textures texture_tests HeroesTextureDecode heroes_models model_tests HeroesModelInspect heroes_scenes scene_tests image_pool_tests heroes_archives archive_tests HeroesArchive heroes_worlds world_tests native_world_tests HeroesWorldInspect heroes_set_layouts set_layout_tests HeroesSetInspect heroes_collisions HeroesCollisionInspect collision_tests heroes_collision_math collision_math_tests heroes_collision_queries collision_query_tests HeroesCollisionQuery heroes_collision_trees heroes_collision_trees_test collision_tree_tests HeroesCollisionTreeQuery heroes_input input_tests heroes_xinput xinput_mapping_tests HeroesInputInspect heroes_set_communication set_communication_tests HeroesSetCommunication)
   target_compile_options(${PORT_TARGET} PRIVATE /W4 /WX /permissive- /fp:precise /utf-8)
   target_compile_definitions(${PORT_TARGET} PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
 endforeach()
@@ -197,6 +211,7 @@ add_test(NAME original_collision_math_execution COMMAND collision_math_tests)
 add_test(NAME host_collision_query_execution COMMAND collision_query_tests)
 add_test(NAME original_pad_normalization_execution COMMAND input_tests)
 add_test(NAME windows_input_mapping_execution COMMAND xinput_mapping_tests)
+add_test(NAME original_set_communication_execution COMMAND set_communication_tests)
 add_test(NAME original_collision_tree_execution COMMAND collision_tree_tests "${CMAKE_BINARY_DIR}/synthetic-collision-tree.cl")
 set_tests_properties(original_collision_tree_execution PROPERTIES FIXTURES_SETUP collision_tree_fixture)
 add_test(NAME collision_decode_execution COMMAND collision_tests --write-fixture "${CMAKE_BINARY_DIR}/synthetic-collision.cl")
@@ -206,6 +221,9 @@ if(PORT_POWERSHELL AND NOT EXISTS "${PORT_POWERSHELL}")
   unset(PORT_POWERSHELL)
 endif()
 find_program(PORT_POWERSHELL NAMES pwsh powershell REQUIRED)
+add_test(NAME set_communication_cli_execution COMMAND "${PORT_POWERSHELL}" -NoProfile -ExecutionPolicy Bypass
+  -File "${CMAKE_CURRENT_SOURCE_DIR}/tests/set_communication_cli.ps1"
+  -QueryTool "$<TARGET_FILE:HeroesSetCommunication>")
 add_test(NAME windows_input_cli_execution COMMAND "${PORT_POWERSHELL}" -NoProfile -ExecutionPolicy Bypass
   -File "${CMAKE_CURRENT_SOURCE_DIR}/tests/input_inspect_cli.ps1"
   -InspectorPath "$<TARGET_FILE:HeroesInputInspect>")

@@ -146,6 +146,15 @@ See [normalization](docs/INPUT_NORMALIZATION.md) and
 [Windows input](docs/WINDOWS_INPUT.md). `HeroesInputInspect --report build/input.json`
 writes a local four-slot diagnostic; it does not control the game or preview.
 
+Milestone 0.15 executes the unchanged original SET communication-list rebuild
+over explicit runtime flags and IDs. All 31 Release CTest groups pass; both
+configurations pass 4,864 kernel checks and 34 CLI checks. Explicit serialized
+condition replay agrees with an independent partition for all 256 IDs in all
+seven Seaside layouts: 1,792 queries and 3,102 eligible records per build, zero
+discrepancies. This does not activate or spawn objects. See
+[the runtime boundary](docs/SET_COMMUNICATION.md) and
+[the replay comparison](docs/SET_COMMUNICATION_REFERENCE.md).
+
 ## Optional local reference data
 
 To import your own North American GameCube revision 0 RVZ:

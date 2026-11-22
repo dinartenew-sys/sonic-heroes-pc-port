@@ -16,7 +16,32 @@ whole-disc hash and all eighteen configured input hashes. Upstream stays clean,
 read-only and pinned in `upstream.lock.json`. Never commit assets, expanded
 resources, model dumps, captured images or tool binaries.
 
-Current checkpoint 0.14 reads genuine Windows SDK XInput 1.4 snapshots, maps
+Current checkpoint 0.15 executes the complete unchanged SET communication-list
+kernel with caller-explicit condition flags and communication IDs. The genuine
+native 2,048-entry array and 256-head/tail generator satisfy checked Win32 ABI
+offsets. A mutex covers reset, original call, bounded pointer validation and
+value snapshot copying. Every call starts with fresh native records; no native
+pointer or stale link becomes public state. Membership uses condition bit zero,
+not serialized list/type presence or a newly invented activation policy.
+
+Confirmed 22 November 2026: all 31 Win32 Release CTest groups pass. Kernel 4,864
+checks and CLI 34 checks also pass in Debug; the kernel includes 512 concurrent
+queries. Complete original function/array symbols remain in Debug NOREF maps.
+Actual Release and Debug independent comparisons each pass 1,792 queries across
+all 256 IDs and all seven Seaside SET variants: 3,102 eligible records, 83
+nonempty lists, zero discrepancies. Reports and full chains remain ignored in
+`build/set-communication-validation[-debug]/`. Sixteen retained end-to-end output
+guard checks also pass before any diagnostic writes, preserving inputs.
+
+The CLI requires `--mode serialized-condition-replay`; it interprets the BE word
+at raw slot offset 0x18 and byte0x2a for all 2,048 slots, including zero list/type
+IDs. An authored inactive-payload fixture proves this distinction. This does not
+execute activation, missing SET factories, object behavior or enemy systems.
+See SET_COMMUNICATION.md and SET_COMMUNICATION_REFERENCE.md. Separately staged
+0.16 work adds optional controller navigation to host resource previews; it is
+not part of this checkpoint or a claim of original player controls.
+
+Milestone 0.14 reads genuine Windows SDK XInput 1.4 snapshots, maps
 named buttons and scaled axes under an explicit host policy, then executes the
 unchanged reconstructed `PADClamp`. All 29 Win32 Release CTest groups pass;
 Release and Debug pass 134,662 normalization checks, 393,242 mapping checks and
@@ -36,7 +61,7 @@ clear stale controls while preserving their native Windows status separately.
 See INPUT_NORMALIZATION.md and WINDOWS_INPUT.md for exact contracts and limits.
 
 NEXT_RUNTIME_READINESS.md and NEXT_RUNTIME_SOURCES.json preserve the source
-audit for the next boundary. A separately staged 0.15 SET communication kernel
+audit for the runtime boundaries. The 0.15 SET communication kernel
 uses explicit caller condition flags/communication IDs; do not invent activation
 from serialized list/type IDs or claim the missing factories are implemented.
 
@@ -179,8 +204,8 @@ are previewed. All three pass WARP and RTX5080 120-frame runs. Main capture
 inspected. `scripts/validate-collision.ps1 -BuildDirectory build/managed-win32
 -Hardware` reproduces the actual-data checks. Raw bytes/dumps stay ignored.
 
-Next: integrate and independently validate the original SET communication kernel
-before broader runtime/object and player integration.
+Next: integrate and verify optional controller navigation in the host previews,
+then continue the broader runtime/object and player integration boundaries.
 Native tree point lookup does not imply original line/sphere traversal support.
 Do not infer that support from the primitive or exhaustive host query either.
 The source readiness audit identifies an uninitialized-Y store in
@@ -190,7 +215,7 @@ The earlier SET-object mapping audit remains unfinished. Worker quota errors
 were temporary: fresh collision agents made verified progress on this resume.
 
 The user fixed terminal GitHub login and pushed the earlier saved checkpoints.
-The publication base for 0.14 was verified at `c0c42d1` (milestone 0.13).
+The publication base for 0.15 was verified at `5a6a303` (milestone 0.14).
 Confirm the latest remote head before publishing another checkpoint. The user also
 granted the connected GitHub app private repository
 access. Read/write was verified by posting the existing README blob and obtaining

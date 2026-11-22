@@ -34,6 +34,7 @@
     "docs/calc-colli-constant-order.md": "b606bc51e9c6f979efc9c9854970eef0a6ef61e24a3282f39e303756fb5dbf43",
     "src/dolphin/pad/Padclamp.c": "672b1c9827ec6e195c71fd930882e1e8428c9dd0c1cb1c7d50149936e8d9711a",
     "src/dolphin/pad/Pad.c": "549788b0670ae7bac6d7fabd79cdccf74ac9c25932b9873899fda31d87c70a1c",
-    "src/game/Peripheral.cpp": "5bfed505c91c0255ee4619fffc9856180c6d7ed7f51f0a275864b61c87bbf566"
+    "src/game/Peripheral.cpp": "5bfed505c91c0255ee4619fffc9856180c6d7ed7f51f0a275864b61c87bbf566",
+    "src/game/RebuildCommunicateIdList__10TObjSetGenFUc.cpp": "b2745c19d341835e127abc727a911cf9530194caa8af545d0786481911b3cf9d"
   }
 }
