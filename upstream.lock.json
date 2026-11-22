@@ -51,6 +51,17 @@
     "src/game/misc.cpp": "e2217c9a3c1068b33774005ce0a5e4e640084fedeac3e5b1d72a3d871ebb6bcc",
     "src/rel/sample2_object.cpp": "9e0da173440f5de5c9eb0dbbf6c51ceb94a463a09ac129ecf0b9184e5462e84b",
     "src/rel/sample2_create.cpp": "55c531f2ea02106c41278d6504638699eafb9b62e31ac39ba3abd6aa11ab8421",
-    "src/rel/sample2_register.cpp": "b66020ff1a3f45764c523f1451f2cdabf6aa4190329a9ce67165a939469ed6ab"
+    "src/rel/sample2_register.cpp": "b66020ff1a3f45764c523f1451f2cdabf6aa4190329a9ce67165a939469ed6ab",
+    "src/rel/prolog.c": "e38e4b0e3b74faead1e8f9dcc70376179470bbecd24c3434419c3df2faccedb9",
+    "src/rel/stage40_prolog.cpp": "ae244281c60bf8c0223050f85e8ff65d2a734f8439aca6deabb34d0c467001d6",
+    "src/rel/system_object1_class.inc": "7a26936f7a416a5f98fb4b18f07158eadf5aa0338ac38f9c297886b82f0c3505",
+    "src/rel/system_object1_create.cpp": "5ad6d30dff41b5755cff3cdde13659a1c27e759f5446e24df46653f82ec5561e",
+    "src/rel/system_object1_ctor.cpp": "3ae390b6142125e59b45e0801e91a9f9194eae6b271e6ef771de0dcaee5bf3f4",
+    "src/rel/system_object1_exec.cpp": "90c401e45f569a964ac49671653f231ba0fd76afe571602bda23f41584131a22",
+    "src/rel/system_object1_dtor.cpp": "7e2966c3263fe6e2cbdc0aa1ad0d70e0c3f6e00e78f60c1451b073dc901d04ad",
+    "src/rel/system_object1_object.cpp": "d46f2b6f7b11e8c22076b91d12fe828d66996a96155360f1a199095ecbacedaa",
+    "src/rel/system_object1_register.cpp": "fa10cb35ab537ea0d134f3cd643df80d4b757017b48652c7d4a480363836fff1",
+    "src/rel/sample1_register.cpp": "780d8fb7cf63a1d84b6ec45d89afcaa4cb97a4f487ed0e0045d7ee25e1950357",
+    "config/G9SE8P/build.sha1": "c9cb156a99067f836218dcf8fb21753f8c40b5b2dee82cc19aed4af50eb50c9c"
   }
 }

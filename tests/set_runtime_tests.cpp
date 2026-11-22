@@ -11,6 +11,7 @@
 #include <filesystem>
 #include <fstream>
 #include <functional>
+#include <initializer_list>
 #include <iostream>
 #include <limits>
 #include <memory>
@@ -193,6 +194,18 @@ struct NativeRun {
     }
 };
 
+struct TemporaryLayout {
+    std::filesystem::path path = std::filesystem::temp_directory_path() /
+        ("heroes-authored-set-runtime-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()) + ".bin");
+    void Write(const Bytes& bytes) const {
+        std::ofstream file(path, std::ios::binary);
+        file.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+        file.close();
+        if (!file) throw std::runtime_error("Fixture write failed");
+    }
+    ~TemporaryLayout() { std::error_code error; std::filesystem::remove(path, error); }
+};
+
 void ParsingAndOwnership() {
     auto bytes = Fixture(); auto inputs = Inputs();
     const auto parsed = port::set_layout::ReadMemory(bytes.data(), bytes.size());
@@ -236,12 +249,10 @@ void ParsingAndOwnership() {
     native.Close();
     Check(State(*stage).live_tasks == 0 && !Record(*stage).task_live, "Runtime destruction releases SET lease");
 
-    const auto path = std::filesystem::temp_directory_path() /
-        ("heroes-authored-set-runtime-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()) + ".bin");
-    struct FileCleanup { std::filesystem::path path; ~FileCleanup() { std::error_code error; std::filesystem::remove(path,error); } } cleanup{path};
+    TemporaryLayout file;
     const auto file_bytes = Fixture();
-    { std::ofstream file(path,std::ios::binary); file.write(reinterpret_cast<const char*>(file_bytes.data()), static_cast<std::streamsize>(file_bytes.size())); if (!file) throw std::runtime_error("Fixture write failed"); }
-    const auto from_file = sr::StageSetRuntime::ReadFile(path,Inputs());
+    file.Write(file_bytes);
+    const auto from_file = sr::StageSetRuntime::ReadFile(file.path,Inputs());
     Check(from_file && Record(*from_file.runtime).serialized_bytes == before.serialized_bytes,
           "Real file-reader path agrees with memory parser on authored bytes");
     const auto malformed = sr::StageSetRuntime::ReadMemory(file_bytes.data(),port::set_layout::kMiscOffset - 1,Inputs());
@@ -635,9 +646,172 @@ void AllocatingOperationFailures() {
     Check(committed_failure,"Actually executed allocating communication failure after irreversible End cleanup");
 #endif
 }
+struct GeneratorSlot {
+    std::uint16_t id;
+    sr::Vec3 position;
+    std::uint8_t range = 1;
+    std::uint32_t flags = 1;
+};
+std::unique_ptr<sr::StageSetRuntime> ImportGeneratorStage(std::initializer_list<GeneratorSlot> slots) {
+    Bytes bytes(port::set_layout::kMiscOffset, 0);
+    sr::SlotId file_slot = 5;
+    for (const auto& slot : slots) {
+        PutSlot(bytes, file_slot, slot.flags, slot.position, 0, slot.range,
+                static_cast<std::uint8_t>(slot.id >> 8), static_cast<std::uint8_t>(slot.id));
+        Word(bytes, file_slot * port::set_layout::kSlotBytes + 0x20, slot.flags);
+        file_slot += 3;
+    }
+    TemporaryLayout file;
+    file.Write(bytes);
+    auto loaded = sr::StageSetRuntime::LoadStageFiles({file.path}, {});
+    if (!loaded) throw std::runtime_error("Generator stage import failed: " + loaded.detail);
+    return std::move(loaded.runtime);
+}
+sr::GeneratorFrame Tick(NativeRun& native, sr::StageSetRuntime& stage,
+                        sr::Error expected = sr::Error::None) {
+    const auto run = native.tasks.Run(tr::Pass::Exec);
+    Check(run && run.timing_available, "Generator runs inside a timed native task pass");
+    auto observed = stage.LastGeneratorFrame();
+    if (!observed) throw std::runtime_error("Generator frame unavailable");
+    Check(observed.value.status.error == expected, "Generator frame status");
+    return std::move(observed.value);
+}
+void Requests(const sr::GeneratorFrame& frame, std::initializer_list<sr::SlotId> expected) {
+    std::vector<sr::SlotId> slots;
+    for (const auto& request : frame.requests) slots.push_back(request.slot);
+    Check(frame.visited == 2048 && slots == std::vector<sr::SlotId>(expected),
+          "Every slot visited and requests arrived in expected slot order at frame " + std::to_string(frame.number));
+}
+void Countdown(NativeRun& native, sr::StageSetRuntime& stage) {
+    for (std::uint64_t i = 1; i <= 2; ++i) {
+        const auto frame = Tick(native, stage);
+        Check(frame.number == i && frame.delay == 2 - i && frame.visited == 0 && frame.requests.empty(),
+              "Two countdown frames precede activation");
+    }
+}
+void GeneratorSelection() {
+    const auto stage = ImportGeneratorStage({
+        {0xfff0, {100,0,0}}, {0xfff0, {0,0,100}}, {0xfff0, {0,60,80}},
+        {0xfff0, {std::nextafter(100.0f, 0.0f),0,0}}, {0xfffe, {5000,2,3}},
+        {0xfff0, {9000,0,0}, 0, 0x401}, {0xfffe, {9000,0,0}, 0, 0x08000001},
+        {0xfff0, {}, 1, 0x02000001}, {0xffff, {}}, {0xfff0, {}, 0}
+    });
+    NativeRun native;
+    Okay(stage->StartGenerator(native.tasks), "Shared generator installed");
+    const auto count = native.memory->allocations;
+    Check(stage->StartGenerator(native.tasks).error == sr::Error::Occupied && native.memory->allocations == count,
+          "A second start leaves a single generator and companion");
+    const auto l00 = native.tasks.Root(tr::RootId::L00);
+    Check(native.tasks.Inspect(native.tasks.Inspect(l00).value().first_child).value().name == "TObjSetGen",
+          "Stage generator installed under TL_00");
+    Countdown(native, *stage);
+    const auto initial = Tick(native, *stage);
+    Requests(initial, {3,5,6,8});
+    const auto system = Record(*stage, 3);
+    Check(system.live_factory == sr::StageFactory::System1 && system.live_exec_calls == 1 &&
+          native.tasks.Inspect(system.task).value().parent == native.tasks.Root(tr::RootId::L05),
+          "System1 runs under TL_05 in its creation frame");
+    Check(initial.requests.at(3).factory == sr::StageFactory::Unsupported &&
+          !initial.requests.at(3).created && !Record(*stage, 8).task_live, "Unported Sample1 has no placeholder task");
+    const auto transient = Record(*stage, 6);
+    Check(transient.condition_words[0] == 3 && (native.tasks.Inspect(transient.task).value().signals & 1u),
+          "One-shot bypass clears before Sample2 queues an out-of-range kill");
+    sr::RangeInputs inputs;
+    inputs.multiplayer = true;
+    inputs.teams[1] = {2, {0, 1, 5}};
+    inputs.history_heads[5] = 31;
+    inputs.history[5][31] = {5000,2,3};
+    Okay(stage->SetRangeInputs(inputs), "Enable the second team's current leader");
+    Requests(Tick(native, *stage), {4,8});
+    const auto sample = Record(*stage, 4);
+    Check(sample.live_factory == sr::StageFactory::Sample2 && sample.sample2 && sample.sample2->angles.y == 0x38e,
+          "Second leader activates Sample2 and its real Exec advances its yaw");
+    Check(!native.tasks.Inspect(transient.task) && !Record(*stage, 6).task_live &&
+          Record(*stage, 5).condition_words[0] == 0x403, "Deferred kill consumed while persistent bypass remains");
+    Okay(stage->SetConditionBits(3, 4), "Mark System1 for deferred kill");
+    Requests(Tick(native, *stage), {8});
+    Check((native.tasks.Inspect(system.task).value().signals & 1u) != 0, "System1 requests deferred kill");
+    Requests(Tick(native, *stage), {8});
+    Check(!native.tasks.Inspect(system.task), "Previous System1 handle is stale after the kill sweep");
+    Requests(Tick(native, *stage), {3,8});
+    Check(Record(*stage, 3).binding_generation > system.binding_generation, "Eligible slot obtains a new lease");
+    native.Close();
+    Check(State(*stage).live_tasks == 0 && State(*stage).reserved_slots == 0, "Stage releases all SET leases");
+}
+void GeneratorRestoration() {
+    auto stage = ImportGeneratorStage({{0xfff0, {}, 1, 0x01000001u}, {0xffff, {}}});
+    NativeRun native;
+    Okay(stage->StartGenerator(native.tasks), "Install generator for reactivation");
+    Countdown(native, *stage);
+    Requests(Tick(native, *stage), {0,1});
+    const auto original = Record(*stage, 0);
+    Okay(stage->SetEnd(0), "End the original membership with its task still alive");
+    sr::RangeInputs inputs;
+    inputs.multiplayer = true;
+    inputs.history[0][0] = {500,0,0};
+    inputs.teams[1].members[0] = 1;
+    Okay(stage->SetRangeInputs(inputs), "Only the second leader is in range");
+    Check(Tick(native, *stage).armed == 0, "One nearby leader prevents rearming");
+    inputs.history[1][0] = {-500,0,0};
+    Okay(stage->SetRangeInputs(inputs), "Both leaders leave the slot");
+    const auto armed = Tick(native, *stage);
+    Requests(armed, {});
+    Check(armed.armed == 1 && armed.restored == 0 && Record(*stage, 0).condition_words[0] == 0x01000040u,
+          "Inactive membership is armed on a separate frame");
+    List(*stage, {1}, "Armed slot stays off its communication list");
+    inputs.history[0][0] = {};
+    Okay(stage->SetRangeInputs(inputs), "First leader returns before restoration");
+    const auto restored = Tick(native, *stage);
+    Requests(restored, {1});
+    Check(restored.restored == 1 && !State(*stage).communication_dirty[communication] &&
+          Record(*stage, 0).condition_words == std::array<std::uint32_t,4>{0x01000001u,0xabcdef01u,0x01000001u,0xabcdef01u},
+          "Restore copies backup words, clears arm and rebuilds communication before next activation");
+    List(*stage, {0,1}, "Restored communication");
+    Requests(Tick(native, *stage), {0,1});
+    const auto next = Record(*stage, 0);
+    Check(!native.tasks.Inspect(original.task) && next.task != original.task, "Restored slot spawns a new task");
+    Okay(stage->SetEnd(0), "End the second membership while still in range");
+    Okay(stage->SetConditionBits(0, 0x40), "Arm restoration with the old task still in range");
+    Check(Tick(native, *stage).restored == 1, "Restore membership of a leased slot");
+    Requests(Tick(native, *stage), {1});
+    Check(Record(*stage, 0).task == next.task, "Generator respects an outstanding lease after SetEnd");
+    native.Close();
+}
+void GeneratorFailureAndRetry() {
+    auto stage = ImportGeneratorStage({{0xfffe, {}, 1, 0x0a000001}, {0xfff0, {}}});
+    NativeRun native;
+    auto raw = Load();
+    Check(raw->StartGenerator(native.tasks).error == sr::Error::InvalidConfig, "Generator requires imported stage slots");
+    native.memory->deny_next = true;
+    const auto failed = stage->StartGenerator(native.tasks, 255);
+    Check(failed.error == sr::Error::TaskFailure && failed.task_error == tr::Error::AllocationFailure &&
+          !stage->LastGeneratorFrame() && native.memory->Outstanding() == 12, "Failed startup publishes no generator");
+    native.memory->after_allocate = [&] { native.memory->deny_next = true; };
+    Okay(stage->StartGenerator(native.tasks, 255), "Retry generator start with a nonzero game byte");
+    native.memory->after_allocate = {};
+    Check(native.memory->Outstanding() == 13, "Missing load-time companion allows the countdown to run");
+    Countdown(native, *stage);
+    Check(native.memory->Outstanding() == 14, "Countdown expiry retries the companion allocation");
+    Okay(stage->SetDestructionMode(1), "Suppress active dispatch");
+    Requests(Tick(native, *stage), {});
+    Okay(stage->SetDestructionMode(2), "Only destruction mode one suppresses dispatch");
+    Okay(stage->SetConditionBits(0, 0x40), "Preserve both transient bits on refusal");
+    const auto before = Record(*stage, 0);
+    native.memory->deny_next = true;
+    const auto frame = Tick(native, *stage, sr::Error::TaskFailure);
+    Requests(frame, {0,1});
+    Check(frame.status.task_error == tr::Error::AllocationFailure && !frame.requests.at(0).created &&
+          frame.requests.at(1).created && SameUnbound(before, Record(*stage, 0)),
+          "Unsuccessful factory rolls back its slot and a later eligible object still runs");
+    Requests(Tick(native, *stage), {0});
+    Check(Record(*stage, 0).condition_words[0] == 0x02000003 && Record(*stage, 0).live_exec_calls == 1,
+          "Retry consumes the transient bits and binds exactly once");
+    native.Close();
+    Check(State(*stage).live_tasks == 0 && State(*stage).reserved_slots == 0, "Retried bindings shut down cleanly");
+}
 } // namespace
 
-int main() {
+int main(int argc, char** argv) {
     std::cout.setf(std::ios::unitbuf);
 #ifdef _DEBUG
     _CrtSetReportMode(_CRT_WARN,_CRTDBG_MODE_FILE);
@@ -648,8 +822,12 @@ int main() {
     _CrtSetReportFile(_CRT_ASSERT,_CRTDBG_FILE_STDERR);
 #endif
     try {
-        ParsingAndOwnership(); LifecycleFlagsAndWork(); RangesAndHistory();
-        ExecutionAndDeferredKill(); FailuresGuardsAndLifetimes(); AllocatingOperationFailures();
+        if (argc == 2 && std::string(argv[1]) == "--generator") {
+            GeneratorSelection(); GeneratorRestoration(); GeneratorFailureAndRetry();
+        } else if (argc == 1) {
+            ParsingAndOwnership(); LifecycleFlagsAndWork(); RangesAndHistory();
+            ExecutionAndDeferredKill(); FailuresGuardsAndLifetimes(); AllocatingOperationFailures();
+        } else { throw std::invalid_argument("Unknown test selection"); }
     } catch (const std::exception& error) { ++failures; std::cerr << "EXCEPTION: " << error.what() << '\n'; }
     catch (...) { ++failures; std::cerr << "EXCEPTION: unknown\n"; }
     std::cout << "Native authored SET runtime: " << checks << " checks, " << failures << " failures\n";

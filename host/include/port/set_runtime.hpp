@@ -42,6 +42,13 @@ struct SourceGuards {
     bool generator_available = true;
     bool set_buffer_available = true;
 };
+enum class StageFactory { Unsupported, System1, Sample2 };
+struct GeneratorEvent {
+    SlotId slot = 0;
+    std::uint16_t object_id = 0;
+    StageFactory factory = StageFactory::Unsupported;
+    tasks::TaskHandle created;
+};
 enum class MissingLayout { Fail, EmptyLayer };
 struct Config {
     set_layout::Limits layout_limits;
@@ -72,6 +79,13 @@ struct FactoryResult {
     tasks::TaskHandle handle;
     explicit operator bool() const noexcept { return static_cast<bool>(status); }
 };
+struct GeneratorFrame {
+    Status status;
+    std::uint64_t number = 0;
+    std::uint8_t delay = 0;
+    std::size_t visited = 0, armed = 0, restored = 0;
+    std::vector<GeneratorEvent> requests; // Eligible slots in original scan order.
+};
 struct Sample2Snapshot {
     Vec3 position;
     Angles angles;
@@ -98,6 +112,8 @@ struct RecordSnapshot {
     std::size_t original_work_bytes = 0;
     bool reserved = false;
     bool task_live = false; // Ownership lease is independent of source flags.
+    StageFactory live_factory = StageFactory::Unsupported;
+    std::uint64_t live_exec_calls = 0;
     bool source_associated = false;
     bool source_association_stale = false;
     std::uint64_t binding_generation = 0;
@@ -173,6 +189,11 @@ public:
     // SetDestroy effects, preserving prior flags, work and association.
     FactoryResult CreateSample2(tasks::TaskRuntime& tasks,
                                 tasks::TaskHandle parent, SlotId slot) noexcept;
+
+    // Installs the shared stage generator under TL_00, before its TL_05 objects.
+    // Call once on a freshly imported stage. Run the task tree to advance it.
+    Status StartGenerator(tasks::TaskRuntime& tasks, std::uint8_t game_byte_05 = 0) noexcept;
+    Query<GeneratorFrame> LastGeneratorFrame() const noexcept;
 
     Query<bool> CheckMustKill(SlotId slot) const noexcept;
     Query<bool> CheckRangeOut(SlotId slot) const noexcept;

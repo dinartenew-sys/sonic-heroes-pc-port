@@ -183,8 +183,7 @@ Milestone 0.18 connects parsed SET records, native task creation and the first
 reconstructed object behavior through an explicit Sample2 factory. All 39
 Release test groups pass; the new runtime/CLI groups also pass Debug and Win32
 AddressSanitizer. Source range, deferred kill, SET work cleanup and communication
-behavior execute with owned inputs. Automatic object generation and running-stage
-activation remain unfinished, so checklist progress stays 7/20 (35%). See
+behavior execute with owned inputs. See
 [object integration](docs/SET_RUNTIME_ADAPTATION.md),
 [validation](docs/SET_RUNTIME_VERIFICATION_NOTES.md) and
 [the diagnostic](docs/SET_RUNTIME_DIAGNOSTIC.md).
@@ -197,6 +196,12 @@ Milestone 0.19 loads stage SET records into the Windows task runtime. A stage
 prefix, team index and mode select the layout files in game order. An optional
 PowerPC comparison checks the native import against the local revision-0
 reference. See [stage SET loading](docs/STAGE_SET_LOADING.md).
+
+Milestone 0.20 runs the stage generator in the native task diagnostic. It
+automatically creates System1 and Sample2 and reports the other requested
+object IDs. Win32 Release, Debug and Release AddressSanitizer pass all 41 test
+groups. Running-stage activation is the next integration step.
+See [stage object generation](docs/STAGE_GENERATOR.md).
 
 ## Optional local reference data
 
@@ -304,8 +309,8 @@ command is `HeroesPortHost.exe --world build/world-validation/s01-ons-10.bsp --w
 See [portable world format](docs/WORLD_FORMAT.md) and
 [independent world comparison](docs/WORLD_REFERENCE.md).
 
-1. Recover and verify central object generation/activation, then integrate
-   additional object behavior into a running stage. Original collision traversal,
+1. Drive the generator from a running stage with stage-owned team positions,
+   then integrate additional object behavior. Original collision traversal,
    surface response and player physics also remain separate work.
 2. Replace platform services at explicit OS, input, timing, file and renderer seams.
 3. Resolve remaining source/ABI/module dependencies before attempting menu boot.

@@ -9,7 +9,7 @@
 #include <thread>
 #include <utility>
 
-// Native semantic adaptation of contributor-written setObj.cpp and Sample2,
+// Native semantic adaptation of contributor-written setObj.cpp, System1 and Sample2,
 // Jovinull/sonicheroes, MIT, copyright (c) 2026 Jovinull, reference commit
 // 2bef91384a8b4bf9ad3cec57b8e8bd0f06c0c208. See SET_RUNTIME_ADAPTATION.md.
 // No GameCube object layout, vtable, allocator or absolute global is emulated.
@@ -119,6 +119,9 @@ struct State {
     std::vector<set_layout::MiscRecord> file_misc; // Backing for the raw diagnostic's file indices.
     std::vector<std::array<std::uint8_t, 32>> stage_misc; // Stage ID n uses element n - 1.
     std::size_t stage_layouts = 0, imported_slots = 0;
+    bool generator_started = false;
+    tasks::TaskHandle generator_companion;
+    GeneratorFrame generator_frame;
     std::array<bool, kMaxStageLayouts> stage_files_present{};
     std::array<Record, kSlotCount> records{};
     const std::thread::id thread = std::this_thread::get_id();
@@ -285,6 +288,7 @@ struct Binding {
     SetObject* owner = nullptr;
     Sample2Task* sample = nullptr;
     tasks::TaskHandle task;
+    std::uint64_t exec_calls = 0;
 
     Binding(std::shared_ptr<State> context, SlotId id, std::uint64_t identity,
             Placement initial) noexcept
@@ -366,45 +370,61 @@ SetObject::SetObject(std::shared_ptr<Binding> binding) : binding_(std::move(bind
 }
 SetObject::~SetObject() noexcept { binding_->Destroy(); }
 
-class Sample2Task final : public tasks::TaskObject, public SetObject {
+class NativeSetTask : public tasks::TaskObject, public SetObject {
 public:
-    explicit Sample2Task(std::shared_ptr<Binding> binding)
-        : TaskObject("TObjSample2"), SetObject(std::move(binding)),
-          position_(binding_->placement.position), angles_(binding_->placement.angles) {
-        binding_->sample = this;
-    }
-    ~Sample2Task() noexcept override = default;
-    Sample2Snapshot Snapshot() const noexcept {
-        return {position_, angles_, exec_calls_, observed_delta_};
-    }
+    NativeSetTask(const char* name, std::shared_ptr<Binding> binding)
+        : TaskObject(name), SetObject(std::move(binding)) {}
 protected:
-    void Exec() override {
+    void Exec() final {
         auto& context = *binding_->state;
         Operation operation(context);
         if (!operation) throw std::logic_error(ErrorName(operation.GetStatus().error));
         if (!binding_->Matches() || binding_->phase != Binding::Phase::Committed)
             throw std::logic_error("SET callback has no committed ownership lease");
         auto& record = context.records[binding_->slot];
-        if (exec_calls_ != (std::numeric_limits<std::uint64_t>::max)()) ++exec_calls_;
+        if (binding_->exec_calls != (std::numeric_limits<std::uint64_t>::max)()) ++binding_->exec_calls;
         const auto range = context.RangeOut(record, false);
         if (!range) throw std::logic_error(ErrorName(range.status.error));
         // Original ordering: range is evaluated before the must-kill flag.
         if (range.value || (record.conditions[0] & 4u) != 0) {
             const auto status = Runtime().RequestKill(Handle());
             if (!status) throw std::logic_error(tasks::ErrorName(status.error));
-        } else if (OnEdit() != 0) {
+        } else InRange();
+    }
+    virtual void InRange() = 0;
+};
+
+class System1Task final : public NativeSetTask {
+public:
+    explicit System1Task(std::shared_ptr<Binding> binding)
+        : NativeSetTask("TObjSystem1", std::move(binding)) {}
+private:
+    void InRange() override {} // System1 Exec only performs the range and kill tests.
+};
+
+class Sample2Task final : public NativeSetTask {
+public:
+    explicit Sample2Task(std::shared_ptr<Binding> binding)
+        : NativeSetTask("TObjSample2", std::move(binding)),
+          position_(binding_->placement.position), angles_(binding_->placement.angles) {
+        binding_->sample = this;
+    }
+    Sample2Snapshot Snapshot() const noexcept {
+        return {position_, angles_, binding_->exec_calls, observed_delta_};
+    }
+private:
+    void InRange() override {
+        if (OnEdit() != 0) {
             position_ = binding_->placement.position;
         } else {
             angles_.y = AddAngle(angles_.y);
-            observed_delta_ = Subtract(context.inputs.reference_position,
+            observed_delta_ = Subtract(binding_->state->inputs.reference_position,
                                        binding_->placement.position);
         }
     }
     void Disp() override { } // Complete original callback is intentionally empty.
-private:
     Vec3 position_;
     Angles angles_;
-    std::uint64_t exec_calls_ = 0;
     std::optional<Vec3> observed_delta_;
 };
 } // namespace detail
@@ -529,30 +549,31 @@ Status StageSetRuntime::SetConditionBits(SlotId slot, std::uint32_t set_mask,
     return {};
 }
 
-FactoryResult StageSetRuntime::CreateSample2(tasks::TaskRuntime& runtime,
-                                            tasks::TaskHandle parent, SlotId slot) noexcept {
-    detail::Operation operation(*state_);
-    if (!operation) return {operation.GetStatus(), {}};
+namespace {
+FactoryResult SpawnSetTask(const std::shared_ptr<detail::State>& state, tasks::TaskRuntime& runtime,
+                           tasks::TaskHandle parent, SlotId slot, StageFactory factory) noexcept {
     if (slot >= kSlotCount) return {{Error::InvalidSlot}, {}};
-    auto& record = state_->records[slot];
+    auto& record = state->records[slot];
     // Ownership wins over source flags, especially after a live task's SetEnd.
     if (record.lease || record.reserved) return {{Error::Occupied}, {}};
-    if (!state_->config.source_guards.generator_available ||
-        !state_->config.source_guards.set_buffer_available)
+    if (!state->config.source_guards.generator_available ||
+        !state->config.source_guards.set_buffer_available)
         return {{Error::SourceUnavailable}, {}};
     if ((record.conditions[0] & 1u) == 0) return {{Error::NotEligible}, {}};
-    const auto placement = state_->PlacementFor(record);
+    const auto placement = state->PlacementFor(record);
     if (!placement) return {placement.status, {}};
-    if (!state_->CanRevise() ||
-        state_->next_generation == (std::numeric_limits<std::uint64_t>::max)())
+    if (!state->CanRevise() ||
+        state->next_generation == (std::numeric_limits<std::uint64_t>::max)())
         return {{Error::RevisionExhausted}, {}};
     try {
-        auto binding = std::make_shared<detail::Binding>(state_, slot,
-            state_->next_generation + 1u, placement.value);
-        ++state_->next_generation;
+        auto binding = std::make_shared<detail::Binding>(state, slot,
+            state->next_generation + 1u, placement.value);
+        ++state->next_generation;
         record.lease = binding.get();
         record.reserved = true;
-        const auto created = runtime.Spawn<detail::Sample2Task>(parent, binding);
+        const auto created = factory == StageFactory::System1
+            ? runtime.Spawn<detail::System1Task>(parent, binding)
+            : runtime.Spawn<detail::Sample2Task>(parent, binding);
         if (!created) {
             binding->ReleasePending();
             return {{Error::TaskFailure, created.status.error}, {}};
@@ -560,6 +581,149 @@ FactoryResult StageSetRuntime::CreateSample2(tasks::TaskRuntime& runtime,
         binding->Commit(created.handle);
         return {{}, created.handle};
     } catch (...) { return {{Error::AllocationFailure}, {}}; }
+}
+
+// The generator rejects equality at each comparison. The original SET object's
+// later destruction test uses a different radius and arithmetic order.
+bool InGeneratorRange(Vec3 leader, Vec3 pos, float limit) noexcept {
+    const float dx = leader.x - pos.x;
+    if (dx >= limit) return false;
+    const float xx = dx * dx;
+    if (xx >= limit) return false;
+    const float dz = leader.z - pos.z;
+    const float xz = xx + dz * dz;
+    if (xz >= limit) return false;
+    const float dy = leader.y - pos.y;
+    return xz + dy * dy < limit;
+}
+
+class StageGeneratorTask final : public tasks::TaskObject {
+public:
+    StageGeneratorTask(std::shared_ptr<detail::State> state, std::uint8_t game_byte_05)
+        : TaskObject("TObjSetGen"), state_(std::move(state)), game_byte_05_(game_byte_05) {}
+private:
+    Query<bool> InRange(const detail::Record& record) const noexcept {
+        if ((record.conditions[0] & 0x08000400u) != 0) return {{}, true};
+        const auto placement = state_->PlacementFor(record);
+        if (!placement) return {placement.status, false};
+        const unsigned range = record.raw[0x2b];
+        const float limit = 10000.0f * static_cast<float>(range * range);
+        const auto pos = placement.value.position;
+        return {{}, InGeneratorRange(state_->Leader(0), pos, limit) ||
+                    (state_->inputs.multiplayer && InGeneratorRange(state_->Leader(1), pos, limit))};
+    }
+    Status Scan(SlotId slot) {
+        auto& record = state_->records[slot];
+        auto& words = record.conditions;
+        auto& frame = state_->generator_frame;
+        if ((words[0] & 1u) == 0) {
+            if ((words[2] & 1u) == 0) return {};
+            if ((words[0] & 0x40u) != 0) {
+                const auto saved = words;
+                words[0] = (words[2] | 1u) & ~0x40u;
+                words[1] = words[3];
+                const auto rebuilt = state_->Rebuild(record.raw[0x2a]);
+                if (!rebuilt) { words = saved; return rebuilt.status; }
+                ++frame.restored;
+                state_->Revise();
+            } else if ((words[0] & 0x01000000u) != 0) {
+                const auto inside = InRange(record);
+                if (!inside) return inside.status;
+                if (!inside.value) {
+                    words[0] |= 0x40u;
+                    ++frame.armed;
+                    state_->Revise();
+                }
+            }
+            return {};
+        }
+        // SetEnd can clear the source binding flag while its task still owns
+        // the slot. A restored slot must wait for that task's destructor.
+        if (record.lease || state_->config.destruction_mode == 1 || (words[0] & 2u) != 0 ||
+            (game_byte_05_ == 0 && (words[0] & 0x02000000u) != 0)) return {};
+        const auto inside = InRange(record);
+        if (!inside || !inside.value) return inside.status;
+
+        const auto id = static_cast<std::uint16_t>((record.raw[0x28] << 8) | record.raw[0x29]);
+        // First matching registration in the shared modules' stageSlotB.
+        const auto factory = id == 0xfff0 ? StageFactory::System1 :
+                             id == 0xfffe ? StageFactory::Sample2 : StageFactory::Unsupported;
+        frame.requests.push_back({slot, id, factory, {}});
+        const auto before = words[0];
+        words[0] &= ~0x08000040u;
+        if (factory == StageFactory::Unsupported) {
+            if (before != words[0]) state_->Revise();
+            return {};
+        }
+        const auto made = SpawnSetTask(state_, Runtime(), Runtime().Root(tasks::RootId::L05), slot, factory);
+        if (!made) { words[0] = before; return made.status; }
+        frame.requests.back().created = made.handle;
+        return {};
+    }
+    void Exec() override {
+        auto& frame = state_->generator_frame;
+        detail::Operation operation(*state_);
+        if (!operation) throw std::logic_error(ErrorName(operation.GetStatus().error));
+        ++frame.number;
+        frame.status = {};
+        frame.visited = frame.armed = frame.restored = 0;
+        frame.requests.clear();
+        if (frame.delay != 0) {
+            if (--frame.delay == 0 && !state_->generator_companion) {
+                const auto made = Runtime().Spawn<tasks::TaskObject>(Runtime().Root(tasks::RootId::L05));
+                state_->generator_companion = made.handle;
+                if (!made) frame.status = {Error::TaskFailure, made.status.error};
+            }
+            return;
+        }
+        if (!state_->config.source_guards.generator_available || !state_->config.source_guards.set_buffer_available) {
+            frame.status = {Error::SourceUnavailable};
+            return;
+        }
+        for (SlotId slot = 0; slot < kSlotCount; ++slot) {
+            ++frame.visited;
+            if (!state_->CanRevise()) { frame.status = {Error::RevisionExhausted}; break; }
+            const auto status = Scan(slot);
+            // A failed factory keeps its flags for retry. Later slots still get
+            // their turn, and the caller can inspect the first failure.
+            if (!status && frame.status) frame.status = status;
+        }
+    }
+    std::shared_ptr<detail::State> state_;
+    std::uint8_t game_byte_05_;
+};
+} // namespace
+
+FactoryResult StageSetRuntime::CreateSample2(tasks::TaskRuntime& runtime,
+                                            tasks::TaskHandle parent, SlotId slot) noexcept {
+    detail::Operation operation(*state_);
+    if (!operation) return {operation.GetStatus(), {}};
+    return SpawnSetTask(state_, runtime, parent, slot, StageFactory::Sample2);
+}
+
+Status StageSetRuntime::StartGenerator(tasks::TaskRuntime& runtime, std::uint8_t game_byte_05) noexcept {
+    detail::Operation operation(*state_);
+    if (!operation) return operation.GetStatus();
+    if (state_->stage_layouts == 0) return {Error::InvalidConfig};
+    if (state_->generator_started) return {Error::Occupied};
+    try { state_->generator_frame.requests.reserve(kSlotCount); }
+    catch (...) { return {Error::AllocationFailure}; }
+    const auto made = runtime.Spawn<StageGeneratorTask>(runtime.Root(tasks::RootId::L00), state_, game_byte_05);
+    if (!made) return {Error::TaskFailure, made.status.error};
+    state_->generator_started = true;
+    state_->generator_frame.delay = 2;
+    // The original accepts a null auxiliary TObject on load and tries once
+    // more when the countdown expires.
+    state_->generator_companion = runtime.Spawn<tasks::TaskObject>(runtime.Root(tasks::RootId::L05)).handle;
+    return {};
+}
+
+Query<GeneratorFrame> StageSetRuntime::LastGeneratorFrame() const noexcept {
+    detail::Operation operation(*state_, true);
+    if (!operation) return {operation.GetStatus(), {}};
+    if (!state_->generator_started) return {{Error::InvalidConfig}, {}};
+    try { return {{}, state_->generator_frame}; }
+    catch (...) { return {{Error::AllocationFailure}, {}}; }
 }
 
 Query<bool> StageSetRuntime::CheckMustKill(SlotId slot) const noexcept {
@@ -702,6 +866,8 @@ Query<RecordSnapshot> StageSetRuntime::Inspect(SlotId slot) const noexcept {
     result.source_association_stale = result.source_associated && !result.task_live;
     result.binding_generation = record.last_generation;
     if (result.task_live) {
+        result.live_factory = record.lease->sample ? StageFactory::Sample2 : StageFactory::System1;
+        result.live_exec_calls = record.lease->exec_calls;
         result.task = record.lease->task;
         if (record.lease->sample) result.sample2 = record.lease->sample->Snapshot();
     }

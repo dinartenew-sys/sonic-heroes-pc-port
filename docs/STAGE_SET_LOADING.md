@@ -4,7 +4,7 @@ Checkpoint 0.19 connects the revision-0 stage layout selection and object
 record import to `StageSetRuntime`. A stage prefix and caller-supplied team
 and mode select the input files. The resulting records are available to the
 existing task factory and communication rebuild under their compacted slot IDs.
-Automatic factory dispatch and the running stage loop are still open.
+Checkpoint 0.20 consumes these records in the [stage generator diagnostic](STAGE_GENERATOR.md).
 
 ## Run the component
 

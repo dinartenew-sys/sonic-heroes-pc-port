@@ -1,6 +1,6 @@
 # Sonic Heroes Windows port progress
 
-Updated 22 November 2026. Current tested checkpoint: **0.19**.
+Updated 22 November 2026. Current tested checkpoint: **0.20**.
 
 **Overall stage: working foundations and static previews. The port does not
 boot into playable Sonic Heroes yet. Most gameplay integration is still ahead.**
@@ -9,18 +9,21 @@ boot into playable Sonic Heroes yet. Most gameplay integration is still ahead.**
 
 `███████░░░░░░░░░░░░░ 35%`
 
-**Gate 8 in progress.** The Windows SET loader now selects the stage's layout
-files and combines their objects and settings into one runtime table. Across 60
-stage prefixes, all 151 tested selections matched the original PowerPC loop in
-emulation for 85,426 object records and 81,103 settings copies.
-The remaining work includes choosing and creating the right objects during stage execution.
+**Gate 8 in progress.** The Windows generator now chooses and creates two
+supported object classes in the task diagnostic. With the original s13 layouts,
+System1 appeared on frame three and ran three times. The one-leader and
+two-leader trials matched the original scan in emulation for 8 and 89 ordered
+requests respectively. The comparison skipped unported factories and matched
+the final flags of all 824 imported slots.
+The next step is to drive this work from the stage frame loop with its own team positions.
 
 The bar counts completed gates in the checklist below. Each gate counts once,
 although their size and difficulty vary greatly. It is a checklist percentage;
 the port is still at the foundations stage and does not boot into gameplay.
 
-Win32 Release, Debug and Release AddressSanitizer each pass **40 automated test
-groups**. The sanitizer build stages its x86 runtime beside the executables. Test counts are evidence
+Win32 Release, Debug and Release AddressSanitizer each pass **41 automated test
+groups**. These include 134 generator checks, 2,211 task lifecycle checks and
+456 end-to-end task diagnostic checks in each build. Test counts are evidence
 for individual gates. A whole-game effort estimate or finish date is not
 reliable yet.
 
@@ -35,8 +38,8 @@ reliable yet.
 | Controllers | Real Windows controller reads and original stick/trigger normalization; optional preview controls pass automated camera/render tests. A hands-on navigation trial is still pending. |
 | Object communication | The original communication-list rebuild runs and matches an independent comparison across seven Seaside layouts. It now also joins the explicit Sample2 lifecycle diagnostic. |
 | Task lifecycle | Native task creation, five callback passes, flags, deferred deletion and cleanup run with real Windows memory and timing services. Authored task tests pass in Release, Debug and AddressSanitizer builds; player/enemy classes and the action loop remain separate work. |
-| First object behavior | The reconstructed SET base and Sample2 class now create, execute and clean up through the native task system. Factory selection and player-history inputs are explicit host diagnostics; automatic stage loading remains unfinished. |
-| Stage object loading | A stage prefix, team index and mode select the SET files. The loader preserves file order, compacts eligible slots and copies each referenced settings payload. The existing Sample2 diagnostic can run against a compacted slot. |
+| First object behavior | The generator creates System1 and Sample2 through the native task system. Both run in their creation frame and can request deferred deletion. Moving leaders, leaving range, restoring inactive slots and allocation retry have regression tests. |
+| Stage object loading | A stage prefix, team index and mode select the SET files. The loader preserves file order, compacts eligible slots and copies each referenced settings payload. Across 60 stage prefixes, 151 selections matched the original import loop. |
 
 These are tested building blocks. Static models are not animated playable
 characters, and a level preview is not a running stage.
@@ -46,7 +49,7 @@ characters, and a level preview is not a running stage.
 | Remaining area | Current state and next requirement |
 | --- | --- |
 | Game runtime integration | The task foundation and first Sample2 object work; player/enemy classes and the action loop still need integration. |
-| Object loading and behavior | The stage loader supplies the runtime records. The generator still needs its activation scan, class lookup and dispatch in a running stage. |
+| Object loading and behavior | The diagnostic supplies leader histories for the activation scan. Running stages still need to own those inputs, advance the task tree and implement the other requested classes. |
 | Playable teams | Player movement, formations, character animation and the gameplay camera are not integrated. |
 | Gameplay collision | Data and selected queries work; full traversal, surface behavior and player/object collision response remain. |
 | Game startup and stage flow | Menus, integrated stage loading, checkpoints, deaths, goals, results and progression are not running in this port. |
@@ -88,8 +91,8 @@ must be explained rather than silently changing the denominator.
 
 ## Next milestones
 
-1. Connect the imported SET table to the generator's activation scan and
-   registered object factories, then run the path during stage execution.
+1. Connect the generator to a Windows stage frame loop, supply stage-owned
+   leader positions and verify creation and retirement as the stage advances.
 2. Integrate animated characters and gameplay physics into a running scene.
 3. Reach a first controllable stage, then verify checkpoints, completion and
    progression.
@@ -115,8 +118,8 @@ The new foundation and its limits are documented in
 
 The first SET-associated object path and its execution limits are documented in
 [object integration](docs/SET_RUNTIME_ADAPTATION.md) and
-[its executable diagnostic](docs/SET_RUNTIME_DIAGNOSTIC.md). Gate 8 stays unchecked
-because a controlled explicit factory is not automatic activation in a running stage.
+[its executable diagnostic](docs/SET_RUNTIME_DIAGNOSTIC.md).
 
 The stage file selection and record comparison are documented in
-[stage SET loading](docs/STAGE_SET_LOADING.md).
+[stage SET loading](docs/STAGE_SET_LOADING.md). For the automatic activation
+checks and their reproduction commands, see [stage object generation](docs/STAGE_GENERATOR.md).

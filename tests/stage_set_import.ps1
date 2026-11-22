@@ -139,6 +139,46 @@ try {
     $r = Run @('--stage-layout', $second)
     Check ($r.object_count -eq 1 -and $r.records[0].serialized_bytes[0] -eq 127) 'Import must copy opaque placement bits'
     Reject @('--stage-layout', $second, '--slot', '0', '--factory', 'sample2')
+
+    $generatorFile = Join-Path $scratch 'generator.bin'
+    $fixture = [byte[]]::new(0x18000)
+    foreach ($slot in 0..2) {
+        $offset = 48 * $slot
+        PutWord $fixture ($offset + 0x18) 1
+        $fixture[$offset + 0x28] = 255
+        $fixture[$offset + 0x2b] = 1
+    }
+    $fixture[0x29] = 240
+    $fixture[48 + 0x29] = 254
+    $fixture[96 + 0x29] = 255
+    PutWord $fixture 48 0x447a0000 # Second object at x = 1000.
+    PutWord $fixture (48 + 0x20) 0x02000001
+    [IO.File]::WriteAllBytes($generatorFile, $fixture)
+    $stage = @('--stage-layout', $generatorFile)
+    $generate = $stage + @('--generator', 'shared')
+    $r = Run $generate
+    Check ($r.format -ceq 'sonic-heroes-windows-stage-generator-v1' -and $r.shutdown_clean -and
+           $r.frames.Count -eq 3 -and ($r.frames.visited -join ',') -ceq '0,0,2048') 'Unexpected generator frame report'
+    Check (($r.frames[2].requests[0] -join ',') -ceq '0,65520,TObjSystem1' -and
+           ($r.frames[2].requests[1] -join ',') -ceq '2,65535,' -and $r.frames[2].requests.Count -eq 2) 'Single leader factory order differs'
+    $r = Run ($generate + @('--leader', '0,0,0', '--second-leader', '1e3,0,0', '--game-byte-05', '255', '--ticks', '5'))
+    Check ($r.leaders.Count -eq 2 -and $r.game_byte_05 -eq 255 -and $r.frames.Count -eq 5 -and
+           ($r.frames[2].requests[1] -join ',') -ceq '1,65534,TObjSample2') 'Second leader or nonzero game byte was ignored'
+    Check ($r.slots[0].task -ceq 'TObjSystem1' -and $r.slots[1].task -ceq 'TObjSample2' -and
+           $r.slots[0].exec_calls -eq 3 -and $r.slots[1].exec_calls -eq 3 -and
+           $null -eq $r.slots[2].task -and $r.shutdown_clean) 'Generator reported the wrong task execution or shutdown'
+    Reject ($generate + @('--slot', '0', '--factory', 'sample2'))
+    Reject @('--input', $generatorFile, '--generator', 'shared')
+    Reject ($stage + @('--generator', 'unknown'))
+    Reject ($stage + @('--leader', '0,0,0'))
+    Reject ($stage + @('--second-leader', '0,0,0'))
+    Reject ($stage + @('--game-byte-05', '1'))
+    Reject ($generate + @('--game-byte-05', '256'))
+    Reject ($generate + @('--ticks', '33'))
+    Reject ($generate + @('--leader', '0,0,0', '--leader', '1,1,1'))
+    foreach ($bad in @('1,2', '1,2,3,4', '1;2;3', '1,2,3tail', 'nan,0,0', '0,1e100,0')) {
+        Reject ($generate + @('--second-leader', $bad))
+    }
     Write-Output "Stage SET import passed $checks checks."
 } finally {
     $cleanup = (Resolve-Path -LiteralPath $scratch).Path

@@ -11,12 +11,12 @@ remain intact. The reference checkout is retrieved separately and is not
 vendored as game data. This attribution does not extend that license to original
 game assets, binaries or proprietary SDKs.
 
-The native task runtime and SET-associated Sample2 component are semantic
-adaptations of the same contributor-written Task.cpp, setObj.cpp and Sample2
-sources, not unchanged-source compilations. They retain the narrow MIT contributor
-attribution above. docs/TASK_RUNTIME_ADAPTATION.md and docs/SET_RUNTIME_ADAPTATION.md
-record native object, memory, timing and safety changes separately from source
-behavior.
+The native task runtime and SET-associated System1 and Sample2 classes adapt
+the contributor-written Task.cpp, setObj.cpp and the two object classes under
+the MIT contributor attribution above. The shared stage prolog and registration
+sources are also credited to Jovinull and contributors. docs/TASK_RUNTIME_ADAPTATION.md,
+docs/SET_RUNTIME_ADAPTATION.md and docs/STAGE_GENERATOR.md identify the source
+behavior, native changes and local reference checks.
 
 Host adapters, tests, build scripts and diagnostic geometry are separate port
 work. Mathematical expectations in host tests do not establish GameCube binary

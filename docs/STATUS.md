@@ -1,4 +1,18 @@
-# Current milestone 0.19: stage SET selection and import
+# Current milestone 0.20: shared stage object generation
+
+Recorded 22 November 2026. The Win32 SET generator automatically dispatches
+System1 and Sample2 inside the native task diagnostic. Five-frame s13 trials
+matched the original PowerPC scan for 8 requests with one leader and 89 with
+two leaders. Both created System1 on frame three. All 824 imported slots
+matched on final conditions. The reference harness executed three original
+registrars in each of the 13 shared stage modules.
+
+All 41 CTest groups passed in Win32 Release, Debug and Release AddressSanitizer.
+The stage import and generator CLI also passed 82 checks in Windows PowerShell
+5.1. Gate 8 remains open for execution with stage-owned leader inputs in the
+Windows stage frame loop. See [stage object generation](STAGE_GENERATOR.md).
+
+## Milestone 0.19: stage SET selection and import
 
 Recorded 22 November 2026. The Win32 SET runtime selects stage layout files,
 compacts eligible records, copies referenced settings and supplies the resulting

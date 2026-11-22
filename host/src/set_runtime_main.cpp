@@ -10,6 +10,7 @@
 #include <windows.h>
 
 #include <algorithm>
+#include <cmath>
 #include <array>
 #include <cstdint>
 #include <filesystem>
@@ -249,6 +250,17 @@ void SetOkay(sr::Status status, const char* operation) {
     if (!status) throw std::runtime_error(std::string(operation) + ": " + sr::ErrorName(status.error) +
                                          " / " + port::tasks::ErrorName(status.task_error));
 }
+sr::Vec3 ParseLeader(const wchar_t* value) {
+    std::wistringstream stream(value);
+    stream.imbue(std::locale::classic());
+    sr::Vec3 point;
+    wchar_t first = 0, second = 0;
+    Require((stream >> point.x >> first >> point.y >> second >> point.z) &&
+            first == L',' && second == L',' && stream.peek() == std::char_traits<wchar_t>::eof() &&
+            std::isfinite(point.x) && std::isfinite(point.y) && std::isfinite(point.z),
+            "A leader position requires three finite comma-separated coordinates.");
+    return point;
+}
 sr::RecordSnapshot Inspect(sr::StageSetRuntime& set, sr::SlotId slot) {
     auto query = set.Inspect(slot);
     SetOkay(query.status, "SET record inspection");
@@ -303,6 +315,70 @@ std::string StageReport(sr::StageSetRuntime& set) {
         out << '}';
     }
     out << "]}\n";
+    return out.str();
+}
+
+std::string GeneratorReport(sr::StageSetRuntime& set, std::uint32_t ticks, sr::Vec3 leader,
+                            const std::optional<sr::Vec3>& second, std::uint8_t game_byte) {
+    sr::RangeInputs ranges;
+    ranges.history[0][0] = leader;
+    ranges.multiplayer = second.has_value();
+    if (second) { ranges.teams[1].members[0] = 1; ranges.history[1][0] = *second; }
+    SetOkay(set.SetRangeInputs(ranges), "Setting generator leaders");
+    TaskRuntime tasks;
+    Require(static_cast<bool>(tasks.Initialize()), "Task initialization failed.");
+    SetOkay(set.StartGenerator(tasks, game_byte), "Starting the stage generator");
+    std::ostringstream out;
+    out.imbue(std::locale::classic());
+    out.precision((std::numeric_limits<float>::max_digits10));
+    out << "{\"format\":\"sonic-heroes-windows-stage-generator-v1\",\"game_byte_05\":" << +game_byte
+        << ",\"leaders\":[";
+    VecJson(out, leader);
+    if (second) { out << ','; VecJson(out, *second); }
+    out << "],\"frames\":[";
+    for (std::uint32_t i = 0; i < ticks; ++i) {
+        const auto run = tasks.Run(Pass::Exec);
+        Require(run && run.timing_available, "Task frame or host clock failed.");
+        const auto observed = set.LastGeneratorFrame();
+        SetOkay(observed.status, "Reading generator frame");
+        const auto& frame = observed.value;
+        SetOkay(frame.status, "Generating stage objects");
+        if (i) out << ',';
+        out << "{\"number\":" << frame.number << ",\"delay\":" << +frame.delay
+            << ",\"visited\":" << frame.visited << ",\"armed\":" << frame.armed
+            << ",\"restored\":" << frame.restored << ",\"requests\":[";
+        bool first = true;
+        for (const auto& event : frame.requests) {
+            if (!first) out << ',';
+            first = false;
+            out << '[' << event.slot << ',' << event.object_id << ',';
+            if (event.created) {
+                const auto node = tasks.Inspect(event.created);
+                Require(node && node->parent == tasks.Root(RootId::L05), "Created task has the wrong owner.");
+                out << JsonString(node->name);
+            } else out << "null";
+            out << ']';
+        }
+        out << "]}";
+    }
+    const auto snapshot = set.Snapshot();
+    SetOkay(snapshot.status, "Reading stage state");
+    out << "],\"slots\":[";
+    for (std::size_t i = 0; i < snapshot.value.imported_slots; ++i) {
+        const auto record = Inspect(set, static_cast<sr::SlotId>(i));
+        if (i) out << ',';
+        out << "{\"conditions\":";
+        Array(out, record.condition_words);
+        out << ",\"exec_calls\":" << record.live_exec_calls << ",\"task\":";
+        if (record.task_live) out << JsonString(tasks.Inspect(record.task).value().name);
+        else out << "null";
+        out << '}';
+    }
+    Require(static_cast<bool>(tasks.Shutdown()), "Stage task shutdown failed.");
+    const auto closed = set.Snapshot();
+    Require(closed && closed.value.live_tasks == 0 && closed.value.reserved_slots == 0 &&
+            tasks.Snapshot().object_count == 0, "Stage task cleanup left live ownership.");
+    out << "],\"shutdown_clean\":true}\n";
     return out.str();
 }
 
@@ -450,9 +526,13 @@ int wmain(int argc, wchar_t* argv[]) {
         std::optional<std::uint8_t> team_kind;
         std::uint8_t stage_mode = 0;
         std::uint32_t slot = 0, ticks = 3;
-        std::array<bool, 9> seen{};
-        const std::array<std::wstring, 9> options{{L"--input", L"--report", L"--slot", L"--factory", L"--ticks",
-                                                   L"--stage-layout", L"--stage-prefix", L"--team-index", L"--stage-mode"}};
+        sr::Vec3 leader;
+        std::optional<sr::Vec3> second_leader;
+        std::uint8_t game_byte = 0;
+        std::array<bool, 13> seen{};
+        const std::array<std::wstring, 13> options{{L"--input", L"--report", L"--slot", L"--factory", L"--ticks",
+            L"--stage-layout", L"--stage-prefix", L"--team-index", L"--stage-mode", L"--generator",
+            L"--leader", L"--second-leader", L"--game-byte-05"}};
         for (int index = 1; index < argc; ++index) {
             const std::wstring option(argv[index]);
             const auto found = std::find(options.begin(), options.end(), option);
@@ -475,14 +555,21 @@ int wmain(int argc, wchar_t* argv[]) {
             case 6: stage_prefix = value; break;
             case 7: team_kind = static_cast<std::uint8_t>(Decimal(value, 0, 255)); break;
             case 8: stage_mode = static_cast<std::uint8_t>(Decimal(value, 0, 255)); break;
+            case 9: Require(std::wstring(value) == L"shared", "Only the shared stage registry is supported."); break;
+            case 10: leader = ParseLeader(value); break;
+            case 11: second_leader = ParseLeader(value); break;
+            case 12: game_byte = static_cast<std::uint8_t>(Decimal(value, 0, 255)); break;
             default: throw std::runtime_error("Invalid parsed option.");
             }
         }
         Require(seen[0] + seen[5] + seen[6] == 1 && seen[1],
                 "Choose --input, --stage-layout or --stage-prefix and supply --report local.json.");
         Require(seen[6] || (!seen[7] && !seen[8]), "--team-index and --stage-mode require --stage-prefix.");
-        Require(seen[2] == seen[3] && (seen[3] || (!seen[0] && !seen[4])),
-                "Use --slot with --factory sample2. Both are required for --input or --ticks.");
+        Require(seen[2] == seen[3] && (seen[3] || !seen[0]) && (seen[3] || seen[9] || !seen[4]),
+                "Use --slot with --factory sample2. --ticks requires a factory or generator.");
+        Require(!seen[9] || (!seen[3] && !seen[0] && ticks <= 32),
+                "The generator runs 1..32 ticks on imported layouts and chooses its own factories.");
+        Require(seen[9] || !(seen[10] || seen[11] || seen[12]), "Leader and game-byte options require --generator shared.");
         if (seen[6]) {
             auto paths = sr::StageLayoutPaths(stage_prefix, team_kind, stage_mode);
             SetOkay(paths.status, "Selecting stage layouts");
@@ -494,7 +581,10 @@ int wmain(int argc, wchar_t* argv[]) {
         auto loaded = seen[0] ? sr::StageSetRuntime::ReadFile(inputs.front(), {})
                               : sr::StageSetRuntime::LoadStageFiles(inputs, {}, {}, missing);
         if (!loaded) throw std::runtime_error(std::string("SET load failed: ") + sr::ErrorName(loaded.status.error) + ": " + loaded.detail);
-        if (seen[3]) {
+        if (seen[9]) {
+            WriteReport(report, executable, inputs, GeneratorReport(*loaded.runtime, ticks, leader, second_leader, game_byte));
+            std::cout << "Ran " << ticks << " native stage-generator frames.\n";
+        } else if (seen[3]) {
             const auto services = std::make_shared<CountingServices>(MakeHostServices());
             WriteReport(report, executable, inputs, Exercise(*loaded.runtime, static_cast<sr::SlotId>(slot), ticks, services));
             std::cout << "Explicit Sample2 SET diagnostic: " << ticks << " source-adapted Exec ticks; 13 real task allocations/frees; PASS.\n";
