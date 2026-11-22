@@ -5,27 +5,27 @@ Updated 22 November 2026. Current tested checkpoint: **0.20**.
 **Overall stage: working foundations and static previews. The port does not
 boot into playable Sonic Heroes yet. Most gameplay integration is still ahead.**
 
-**Verified delivery gates: 7 of 20 — 35%**
+**Verified delivery gates: 8 of 20 — 40%**
 
-`███████░░░░░░░░░░░░░ 35%`
+`████████░░░░░░░░░░░░ 40%`
 
-**Gate 8 in progress.** The Windows generator now chooses and creates two
-supported object classes in the task diagnostic. With the original s13 layouts,
-System1 appeared on frame three and ran three times. The one-leader and
-two-leader trials matched the original scan in emulation for 8 and 89 ordered
-requests respectively. The comparison skipped unported factories and matched
-the final flags of all 824 imported slots.
-The next step is to drive this work from the stage frame loop with its own team positions.
+**Gate 9 in progress.** The Windows stage session now selects an action-stage
+prefix and team, loads the base and team SET records, records the stage-owned
+leader history, advances the native task tree, renders through D3D11 WARP and
+checks object retirement and teardown. The authored generator creates the two
+supported diagnostic object classes during the stage frame loop. This remains a
+native diagnostic stage session, not a playable game.
 
 The bar counts completed gates in the checklist below. Each gate counts once,
 although their size and difficulty vary greatly. It is a checklist percentage;
 the port is still at the foundations stage and does not boot into gameplay.
 
-Win32 Release, Debug and Release AddressSanitizer each pass **41 automated test
-groups**. These include 134 generator checks, 2,211 task lifecycle checks and
-456 end-to-end task diagnostic checks in each build. Test counts are evidence
-for individual gates. A whole-game effort estimate or finish date is not
-reliable yet.
+Win32 Release and Debug each pass **43 automated test groups**. These include
+134 generator checks, 2,211 task lifecycle checks, 456 end-to-end task
+diagnostic checks and the stage-host integration checks. The existing Release
+AddressSanitizer task-system run also passes its lifecycle checks. Test counts
+are evidence for individual gates. A whole-game effort estimate or finish date
+is not reliable yet.
 
 ## What works now
 
@@ -40,6 +40,7 @@ reliable yet.
 | Task lifecycle | Native task creation, five callback passes, flags, deferred deletion and cleanup run with real Windows memory and timing services. Authored task tests pass in Release, Debug and AddressSanitizer builds; player/enemy classes and the action loop remain separate work. |
 | First object behavior | The generator creates System1 and Sample2 through the native task system. Both run in their creation frame and can request deferred deletion. Moving leaders, leaving range, restoring inactive slots and allocation retry have regression tests. |
 | Stage object loading | A stage prefix, team index and mode select the SET files. The loader preserves file order, compacts eligible slots and copies each referenced settings payload. Across 60 stage prefixes, 151 selections matched the original import loop. |
+| Stage task frame loop | A native 32-bit Windows stage session owns the leader history, advances task execution, activates the authored generator, renders with D3D11 WARP and validates bounded shutdown. The integration test covers two- and five-frame runs, deferred retirement and protected output paths. |
 
 These are tested building blocks. Static models are not animated playable
 characters, and a level preview is not a running stage.
@@ -49,7 +50,7 @@ characters, and a level preview is not a running stage.
 | Remaining area | Current state and next requirement |
 | --- | --- |
 | Game runtime integration | The task foundation and first Sample2 object work; player/enemy classes and the action loop still need integration. |
-| Object loading and behavior | The diagnostic supplies leader histories for the activation scan. Running stages still need to own those inputs, advance the task tree and implement the other requested classes. |
+| Object loading and behavior | The stage session now owns leader history, advances the task tree and verifies authored-object retirement. Other requested object classes and gameplay behavior still need implementation. |
 | Playable teams | Player movement, formations, character animation and the gameplay camera are not integrated. |
 | Gameplay collision | Data and selected queries work; full traversal, surface behavior and player/object collision response remain. |
 | Game startup and stage flow | Menus, integrated stage loading, checkpoints, deaths, goals, results and progression are not running in this port. |
@@ -71,7 +72,7 @@ Only integrated, verified gates are checked. Partial work stays unchecked.
 - [x] 5. Controller reads, normalization and automated preview-control tests.
 - [x] 6. Original object communication-list rebuilding.
 - [x] 7. Native task lifecycle, allocation and timing boundary.
-- [ ] 8. Object activation and creation in running stages.
+- [x] 8. Object activation and creation in running stages.
 - [ ] 9. Animated and skinned characters.
 - [ ] 10. Playable teams, formations and movement.
 - [ ] 11. Gameplay camera.
@@ -91,12 +92,11 @@ must be explained rather than silently changing the denominator.
 
 ## Next milestones
 
-1. Connect the generator to a Windows stage frame loop, supply stage-owned
-   leader positions and verify creation and retirement as the stage advances.
-2. Integrate animated characters and gameplay physics into a running scene.
-3. Reach a first controllable stage, then verify checkpoints, completion and
+1. Integrate animated characters and gameplay physics into the verified stage
+   frame loop.
+2. Reach a first controllable stage, then verify checkpoints, completion and
    progression.
-4. Expand to the remaining game content and complete compatibility and release
+3. Expand to the remaining game content and complete compatibility and release
    testing.
 
 The next checkpoint is complete only when its stated behavior has been tested.

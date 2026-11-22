@@ -86,6 +86,13 @@ struct GeneratorFrame {
     std::size_t visited = 0, armed = 0, restored = 0;
     std::vector<GeneratorEvent> requests; // Eligible slots in original scan order.
 };
+// Constant-size observation for the stage frame loop. Object counters include
+// every native SET task that has bound to this context.
+struct GeneratorActivity {
+    Status status;
+    std::uint64_t frames = 0, requests = 0, creations = 0, retirements = 0, object_execs = 0;
+    std::size_t live_objects = 0;
+};
 struct Sample2Snapshot {
     Vec3 position;
     Angles angles;
@@ -176,6 +183,7 @@ public:
     StageSetRuntime& operator=(StageSetRuntime&&) = delete;
 
     Status SetRangeInputs(const RangeInputs& inputs) noexcept;
+    Query<std::uint8_t> RecordPlayerPosition(std::uint8_t player, Vec3 position) noexcept;
     Status SetSourceGuards(SourceGuards guards) noexcept;
     Status SetDestructionMode(std::int32_t mode) noexcept;
     Status SetConditionBits(SlotId slot, std::uint32_t set_mask,
@@ -194,6 +202,7 @@ public:
     // Call once on a freshly imported stage. Run the task tree to advance it.
     Status StartGenerator(tasks::TaskRuntime& tasks, std::uint8_t game_byte_05 = 0) noexcept;
     Query<GeneratorFrame> LastGeneratorFrame() const noexcept;
+    Query<GeneratorActivity> ObserveGenerator() const noexcept;
 
     Query<bool> CheckMustKill(SlotId slot) const noexcept;
     Query<bool> CheckRangeOut(SlotId slot) const noexcept;

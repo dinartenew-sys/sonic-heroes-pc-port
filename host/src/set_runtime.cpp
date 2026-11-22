@@ -122,6 +122,7 @@ struct State {
     bool generator_started = false;
     tasks::TaskHandle generator_companion;
     GeneratorFrame generator_frame;
+    GeneratorActivity activity;
     std::array<bool, kMaxStageLayouts> stage_files_present{};
     std::array<Record, kSlotCount> records{};
     const std::thread::id thread = std::this_thread::get_id();
@@ -316,6 +317,8 @@ struct Binding {
         record.conditions[0] |= 2u;
         record.conditions[0] &= ~4u;
         record.source_association = generation;
+        ++state->activity.creations;
+        ++state->activity.live_objects;
         state->Revise();
     }
     // Source SetDestroy effects only. It deliberately does not release the
@@ -350,6 +353,8 @@ struct Binding {
         if (std::this_thread::get_id() != state->thread && state->fault == Error::None)
             state->fault = Error::WrongThread;
         SourceDestroy();
+        ++state->activity.retirements;
+        --state->activity.live_objects;
         if (Matches()) {
             // Even disabled source guards cannot leave an unsafe native owner
             // pointer. A nonzero logical source identity is reported stale.
@@ -383,6 +388,7 @@ protected:
             throw std::logic_error("SET callback has no committed ownership lease");
         auto& record = context.records[binding_->slot];
         if (binding_->exec_calls != (std::numeric_limits<std::uint64_t>::max)()) ++binding_->exec_calls;
+        ++context.activity.object_execs;
         const auto range = context.RangeOut(record, false);
         if (!range) throw std::logic_error(ErrorName(range.status.error));
         // Original ordering: range is evaluated before the must-kill flag.
@@ -518,6 +524,18 @@ Status StageSetRuntime::SetRangeInputs(const RangeInputs& inputs) noexcept {
     state_->Revise();
     return {};
 }
+Query<std::uint8_t> StageSetRuntime::RecordPlayerPosition(std::uint8_t player, Vec3 position) noexcept {
+    detail::Operation operation(*state_);
+    if (!operation) return {operation.GetStatus(), 0};
+    if (player >= kPlayerCount || !Finite(position)) return {{Error::InvalidRangeInputs}, 0};
+    if (!state_->CanRevise()) return {{Error::RevisionExhausted}, 0};
+    // G9SE8P fn_8003EC84 increments the byte cursor before the position write.
+    auto& head = state_->inputs.history_heads[player];
+    head = static_cast<std::uint8_t>(head + 1u);
+    state_->inputs.history[player][head] = position;
+    state_->Revise();
+    return {{}, head};
+}
 Status StageSetRuntime::SetSourceGuards(SourceGuards guards) noexcept {
     detail::Operation operation(*state_);
     if (!operation) return operation.GetStatus();
@@ -649,6 +667,7 @@ private:
         const auto factory = id == 0xfff0 ? StageFactory::System1 :
                              id == 0xfffe ? StageFactory::Sample2 : StageFactory::Unsupported;
         frame.requests.push_back({slot, id, factory, {}});
+        ++state_->activity.requests;
         const auto before = words[0];
         words[0] &= ~0x08000040u;
         if (factory == StageFactory::Unsupported) {
@@ -724,6 +743,15 @@ Query<GeneratorFrame> StageSetRuntime::LastGeneratorFrame() const noexcept {
     if (!state_->generator_started) return {{Error::InvalidConfig}, {}};
     try { return {{}, state_->generator_frame}; }
     catch (...) { return {{Error::AllocationFailure}, {}}; }
+}
+Query<GeneratorActivity> StageSetRuntime::ObserveGenerator() const noexcept {
+    detail::Operation operation(*state_, true);
+    if (!operation) return {operation.GetStatus(), {}};
+    if (!state_->generator_started) return {{Error::InvalidConfig}, {}};
+    auto result = state_->activity;
+    result.frames = state_->generator_frame.number;
+    result.status = state_->generator_frame.status;
+    return {{}, result};
 }
 
 Query<bool> StageSetRuntime::CheckMustKill(SlotId slot) const noexcept {

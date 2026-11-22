@@ -20,9 +20,11 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <exception>
 #include <iterator>
 #include <limits>
 #include <memory>
+#include <optional>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -37,6 +39,7 @@
 #include "port/collision.hpp"
 #include "port/resource_stream.hpp"
 #include "port/scene.hpp"
+#include "port/stage_session.hpp"
 #include "port/texture.hpp"
 #include "port/world.hpp"
 #include "port/native_world.hpp"
@@ -101,6 +104,8 @@ struct Report {
     unsigned int featureLevel = 0;
     unsigned int width = 0, height = 0;
     unsigned int frames = 0;
+    std::uint64_t stageTickMicroseconds = 0;
+    std::optional<port::stage_session::SummaryData> stage;
     std::size_t coloredPixels = 0, changedPixels = 0;
     bool hasTexture = false;
     unsigned int textureWidth = 0, textureHeight = 0, textureFormat = 0;
@@ -140,7 +145,8 @@ void WriteReport(const std::filesystem::path& path, const Report& report) {
     MakeParent(path);
     std::ofstream out(path, std::ios::binary);
     if (!out) throw std::runtime_error("Opening JSON report failed");
-    out << "{\n  \"milestone\": " << JsonString(report.hasCollision ?
+    out << "{\n  \"milestone\": " << JsonString(report.stage ?
+            "Native stage task frames using the team start locator and SET generator" : report.hasCollision ?
             "Static collision triangle diagnostic in D3D11; no original collision behavior or gameplay" : report.hasWorld ?
             "Static GameCube BSP world-chunk geometry and textured D3D11 display; no level boot" : report.hasScene ?
             "Authored multiobject scene with GameCube static assets; no game stage boot" : report.hasModel ?
@@ -152,8 +158,20 @@ void WriteReport(const std::filesystem::path& path, const Report& report) {
         << "  \"adapter\": " << JsonString(report.adapter) << ",\n"
         << "  \"feature_level\": " << report.featureLevel << ",\n"
         << "  \"width\": " << report.width << ",\n  \"height\": " << report.height << ",\n"
-        << "  \"frames\": " << report.frames << ",\n"
-        << "  \"colored_pixels\": " << report.coloredPixels << ",\n"
+        << "  \"frames\": " << report.frames << ",\n";
+    if (report.stage) {
+        const auto& s = *report.stage;
+        out << "  \"stage\": {\"stage_id\":" << s.stage_id << ",\"team\":" << +s.team
+            << ",\"frames\":" << s.frames << ",\"leader_history_head\":" << +s.leader_history_head
+            << ",\"leader_position\":[" << s.leader_position.x << ',' << s.leader_position.y
+            << ',' << s.leader_position.z << "],\"imported_slots\":" << s.imported_slots
+            << ",\"requests\":" << s.requests << ",\"creations\":" << s.creations
+            << ",\"retirements\":" << s.retirements << ",\"object_execs\":" << s.object_execs
+            << ",\"live_objects\":" << s.live_objects << ",\"shutdown_clean\":"
+            << (s.shutdown_clean ? "true" : "false") << ",\"tick_elapsed_microseconds\":"
+            << report.stageTickMicroseconds << "},\n";
+    }
+    out << "  \"colored_pixels\": " << report.coloredPixels << ",\n"
         << "  \"changed_pixels\": " << report.changedPixels << ",\n"
         << "  \"texture_name\": " << JsonString(report.textureName) << ",\n"
         << "  \"texture_format\": " << report.textureFormat << ",\n"
@@ -813,6 +831,8 @@ struct Options {
     int controllerSlot = -1;
     unsigned int frameLimit = 0;
     std::size_t textureIndex = 0;
+    std::filesystem::path stagePrefix;
+    std::optional<std::uint8_t> stageTeam;
     std::filesystem::path report, capture, texture, model, modelTextures, scene, world, worldTextures, collision;
 };
 Options ParseOptions() {
@@ -836,6 +856,17 @@ Options ParseOptions() {
         else if (arg == L"--controller-camera-self-test") options.controllerCameraSelfTest = true;
         else if (arg == L"--native") options.nativeWorld = true;
         else if (arg == L"--warp") options.warp = true;
+        else if (arg == L"--stage-prefix" || arg == L"--stage-team") {
+            if (++i == args.size() || args[i].empty()) throw std::runtime_error("A stage option value is missing");
+            if (arg == L"--stage-prefix") {
+                if (!options.stagePrefix.empty()) throw std::runtime_error("Choose one stage prefix");
+                options.stagePrefix = args[i];
+            } else {
+                if (options.stageTeam || args[i].size() != 1 || args[i][0] < L'0' || args[i][0] > L'3')
+                    throw std::runtime_error("Choose one stage team from 0 through 3");
+                options.stageTeam = static_cast<std::uint8_t>(args[i][0] - L'0');
+            }
+        }
         else if (arg == L"--report" || arg == L"--capture" || arg == L"--frames" ||
                  arg == L"--texture" || arg == L"--texture-index" || arg == L"--model" || arg == L"--model-textures" ||
                  arg == L"--scene" || arg == L"--world" || arg == L"--world-textures" || arg == L"--collision" || arg == L"--controller") {
@@ -879,6 +910,10 @@ Options ParseOptions() {
         static_cast<unsigned int>(options.modelSelfTest) + static_cast<unsigned int>(options.sceneSelfTest) +
         static_cast<unsigned int>(options.worldSelfTest) + static_cast<unsigned int>(options.collisionSelfTest) +
         static_cast<unsigned int>(options.controllerCameraSelfTest);
+    if (options.stageTeam.has_value() != !options.stagePrefix.empty())
+        throw std::runtime_error("Stage mode requires both --stage-prefix and --stage-team");
+    if (options.stageTeam && (selfTestModes || !options.texture.empty() || !options.model.empty() || !options.collision.empty()))
+        throw std::runtime_error("Stage mode supports an optional world or scene in the interactive host");
     if (explicitModes > 1 || selfTestModes > 1 || (options.selfTest && explicitModes != 0) ||
         (options.textureSelfTest && (!options.model.empty() || !options.scene.empty() || !options.world.empty() || !options.collision.empty())) ||
         (options.modelSelfTest && (!options.texture.empty() || !options.scene.empty() || !options.world.empty() || !options.collision.empty())) ||
@@ -906,7 +941,14 @@ Options ParseOptions() {
         throw std::runtime_error("Report must use a .json extension");
     if (!options.capture.empty() && options.capture.extension() != L".bmp")
         throw std::runtime_error("Capture must use a .bmp extension");
-    for (const auto& input : {options.texture, options.model, options.modelTextures, options.scene, options.world, options.worldTextures, options.collision}) {
+    std::vector<std::filesystem::path> inputs = {options.texture, options.model, options.modelTextures,
+        options.scene, options.world, options.worldTextures, options.collision};
+    if (options.stageTeam) {
+        const auto paths = port::set_runtime::StageLayoutPaths(options.stagePrefix, options.stageTeam, 0);
+        if (!paths) throw std::runtime_error("Invalid stage layout prefix");
+        inputs.insert(inputs.end(), paths.value.begin(), paths.value.end());
+    }
+    for (const auto& input : inputs) {
         if (input.empty()) continue;
         for (const auto& output : {options.report, options.capture}) {
             if (output.empty()) continue;
@@ -1456,7 +1498,8 @@ int Interactive(HINSTANCE instance, int show, const Options& options, Report& re
     application.navigable = modelMode; application.autoRotate = !sceneMode && !worldMode && !collisionMode;
     RECT bounds = {0,0,960,640};
     if (!AdjustWindowRectEx(&bounds, WS_OVERLAPPEDWINDOW, FALSE, 0)) throw std::runtime_error("Sizing host window failed");
-    HWND window = CreateWindowExW(0, className, collisionMode ? L"Heroes PC Port - collision diagnostic (arrows orbit, WASD pan, Q/E zoom)" :
+    HWND window = CreateWindowExW(0, className, options.stageTeam ? L"Heroes PC Port - stage task loop" :
+        collisionMode ? L"Heroes PC Port - collision diagnostic (arrows orbit, WASD pan, Q/E zoom)" :
         worldMode ? L"Heroes PC Port - world chunk preview (arrows orbit, WASD pan, Q/E zoom)" :
         sceneMode ? L"Heroes PC Port - scene preview (arrows orbit, WASD pan, Q/E zoom)" :
         modelMode ? L"Heroes PC Port - static model preview" : textureMode ?
@@ -1464,7 +1507,11 @@ int Interactive(HINSTANCE instance, int show, const Options& options, Report& re
         WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, bounds.right-bounds.left, bounds.bottom-bounds.top,
         nullptr, nullptr, instance, &application);
     if (!window) throw std::runtime_error("Creating host window failed");
+    std::unique_ptr<port::stage_session::Session> stage;
+    bool stageCloseAttempted = false;
+    std::uint64_t stageTickMicroseconds = 0;
     try {
+        if (options.stageTeam) stage = port::stage_session::Session::Open(options.stagePrefix, *options.stageTeam);
         RECT client = {};
         if (!GetClientRect(window, &client)) throw std::runtime_error("Reading host window size failed");
         application.renderer.Initialize(window, static_cast<unsigned int>(client.right), static_cast<unsigned int>(client.bottom), options.warp);
@@ -1484,6 +1531,13 @@ int Interactive(HINSTANCE instance, int show, const Options& options, Report& re
             }
             if (!running) break;
             if (application.minimized) { WaitMessage(); continue; }
+            if (stage) {
+                const auto tickStart = std::chrono::steady_clock::now();
+                stage->Tick();
+                stageTickMicroseconds += static_cast<std::uint64_t>(
+                    std::chrono::duration_cast<std::chrono::microseconds>(
+                        std::chrono::steady_clock::now() - tickStart).count());
+            }
             const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now()-start).count();
             const auto angle = static_cast<std::int32_t>(std::fmod(seconds*9000.0,65536.0));
             if (modelMode) {
@@ -1515,6 +1569,14 @@ int Interactive(HINSTANCE instance, int show, const Options& options, Report& re
         }
         if (!application.failure.empty()) throw std::runtime_error(application.failure);
         report = application.renderer.Information(); report.frames = frames;
+        report.stageTickMicroseconds = stageTickMicroseconds;
+        if (stage) {
+            stageCloseAttempted = true;
+            stage->Close();
+            report.stage = stage->Summary();
+            if (!report.stage->shutdown_clean || report.stage->frames != frames)
+                throw std::runtime_error("Stage cleanup or presented frame count failed");
+        }
         if (textureMode) DescribeTexture(report, texture);
         if (modelMode) DescribeModel(report, model, application.renderer);
         report.passed = frames != 0;
@@ -1535,8 +1597,16 @@ int Interactive(HINSTANCE instance, int show, const Options& options, Report& re
         if (IsWindow(window)) DestroyWindow(window);
         return 0;
     } catch (...) {
+        const auto failure = std::current_exception();
         if (IsWindow(window)) DestroyWindow(window);
-        throw;
+        if (stage && !stageCloseAttempted) {
+            stageCloseAttempted = true;
+            try {
+                stage->Close();
+                report.stage = stage->Summary();
+            } catch (...) {}
+        }
+        std::rethrow_exception(failure);
     }
 }
 } // namespace
@@ -1549,7 +1619,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
         commandLine.find(L"--texture-self-test") != std::wstring::npos || commandLine.find(L"--model-self-test") != std::wstring::npos ||
         commandLine.find(L"--scene-self-test") != std::wstring::npos || commandLine.find(L"--world-self-test") != std::wstring::npos ||
         commandLine.find(L"--collision-self-test") != std::wstring::npos ||
-        commandLine.find(L"--controller-camera-self-test") != std::wstring::npos;
+        commandLine.find(L"--controller-camera-self-test") != std::wstring::npos ||
+        (commandLine.find(L"--stage-") != std::wstring::npos && commandLine.find(L"--frames") != std::wstring::npos);
     try {
         options = ParseOptions();
         report.hasCollision = !options.collision.empty();
