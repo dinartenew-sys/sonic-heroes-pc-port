@@ -4,6 +4,7 @@
 #include "port/character_model.hpp"
 
 #include <array>
+#include <cstdint>
 #include <filesystem>
 #include <optional>
 #include <string>
@@ -17,7 +18,10 @@ struct Member {
     std::optional<character::Animation> forward_jump;
 };
 
-// Speed, power and fly order. The caller binds the material dictionaries.
+// Story teams 0..3, in speed, power and fly order. The caller binds the material dictionaries.
+std::array<Member, 3> Load(const std::filesystem::path& playmodel, std::uint8_t team);
+std::array<std::filesystem::path, 9> InputPaths(const std::filesystem::path& playmodel, std::uint8_t team);
+
 std::array<Member, 3> LoadSonic(const std::filesystem::path& playmodel);
 std::array<std::filesystem::path, 9> SonicInputPaths(const std::filesystem::path& playmodel);
 } // namespace port::team_assets

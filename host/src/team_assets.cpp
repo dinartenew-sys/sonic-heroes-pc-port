@@ -2,6 +2,7 @@
 #include "port/archive.hpp"
 
 #include <algorithm>
+#include <iterator>
 #include <stdexcept>
 #include <utility>
 
@@ -16,11 +17,29 @@ struct AssetNames {
     const char* forward_jump;
 };
 
-constexpr std::array<AssetNames, 3> names{{
-    {"Sonic", "so", "SONIC_LOCATOR.DFF", "SN_IDLE.ANM", "SN_MID_RUN.ANM", "SN_FW_JUMP.ANM"},
-    {"Knuckles", "kn", "KNUCKLES_LOCATOR.DFF", "KN_IDLE.ANM", "KN_MID_RUN.ANM", "KN_FW_JUMP.ANM"},
-    {"Tails", "ta", "TAILS_LOCATOR.DFF", "TA_IDLE.ANM", "TA_MID_RUN.ANM", "TA_FW_JUMP.ANM"}
-}};
+using Roster = std::array<AssetNames, 3>;
+constexpr Roster rosters[] = {
+    {{
+        {"Sonic", "so", "SONIC_LOCATOR.DFF", "SN_IDLE.ANM", "SN_MID_RUN.ANM", "SN_FW_JUMP.ANM"},
+        {"Knuckles", "kn", "KNUCKLES_LOCATOR.DFF", "KN_IDLE.ANM", "KN_MID_RUN.ANM", "KN_FW_JUMP.ANM"},
+        {"Tails", "ta", "TAILS_LOCATOR.DFF", "TA_IDLE.ANM", "TA_MID_RUN.ANM", "TA_FW_JUMP.ANM"}
+    }},
+    {{
+        {"Shadow", "sh", "SHADOW_LOCATOR.DFF", "SH_IDLE_HALF.ANM", "SH_MID_SKATE.ANM", "SH_FW_JUMP.ANM"},
+        {"Omega", "om", "OMEGA_LOCATOR.DFF", "OM_IDLE.ANM", "OM_MID_RUN.ANM", "OM_FW_JUMP.ANM"},
+        {"Rouge", "ro", "ROUGE_LOCATOR.DFF", "RO_IDLE.ANM", "RO_MID_RUN.ANM", "RO_FW_JUMP.ANM"}
+    }},
+    {{
+        {"Amy", "am", "AMY_LOCATOR.DFF", "AM_IDLE_HALF.ANM", "AM_MID_RUN.ANM", "AM_FW_JUMP.ANM"},
+        {"Big", "bi", "BIG_LOCATOR.DFF", "BI_IDLE_HALF.ANM", "BI_MID_RUN.ANM", "BI_FW_JUMP.ANM"},
+        {"Cream", "cr", "CREAM_LOCATOR.DFF", "CR_IDLE_HALF.ANM", "CR_MID_RUN.ANM", "CR_FW_JUMP.ANM"}
+    }},
+    {{
+        {"Espio", "es", "ESPIO_LOCATOR.DFF", "ES_IDLE_HALF.ANM", "ES_MID_RUN.ANM", "ES_FW_JUMP.ANM"},
+        {"Vector", "ve", "VECTOR_LOCATOR.DFF", "VE_IDLE_HALF.ANM", "VE_MID_RUN.ANM", "VE_FW_JUMP.ANM"},
+        {"Charmy", "be", "BEE_LOCATOR.DFF", "BE_IDLE.ANM", "BE_MID_RUN.ANM", "BE_FW_JUMP.ANM"}
+    }}
+};
 
 archive::IndexResult Index(const std::filesystem::path& path)
 {
@@ -46,9 +65,8 @@ std::vector<std::uint8_t> Extract(const std::filesystem::path& path, const archi
 }
 
 using Inputs = std::array<std::filesystem::path, 9>;
-Member LoadMember(const Inputs& paths, std::size_t role)
+Member LoadMember(const Inputs& paths, std::size_t role, const AssetNames& source)
 {
-    const auto& source = names[role];
     const auto& models = paths[role * 3];
     const auto& animations = paths[role * 3 + 1];
     const auto& textures = paths[role * 3 + 2];
@@ -77,8 +95,10 @@ Member LoadMember(const Inputs& paths, std::size_t role)
 }
 } // namespace
 
-std::array<std::filesystem::path, 9> SonicInputPaths(const std::filesystem::path& playmodel)
+std::array<std::filesystem::path, 9> InputPaths(const std::filesystem::path& playmodel, std::uint8_t team)
 {
+    if (team >= std::size(rosters)) throw std::invalid_argument("Unknown story team for character assets.");
+    const auto& names = rosters[team];
     Inputs paths;
     for (std::size_t i = 0; i < names.size(); ++i) {
         const std::string prefix = names[i].prefix;
@@ -89,9 +109,20 @@ std::array<std::filesystem::path, 9> SonicInputPaths(const std::filesystem::path
     return paths;
 }
 
+std::array<Member, 3> Load(const std::filesystem::path& playmodel, std::uint8_t team)
+{
+    const auto paths = InputPaths(playmodel, team);
+    const auto& names = rosters[team];
+    return {{LoadMember(paths, 0, names[0]), LoadMember(paths, 1, names[1]), LoadMember(paths, 2, names[2])}};
+}
+
 std::array<Member, 3> LoadSonic(const std::filesystem::path& playmodel)
 {
-    const auto paths = SonicInputPaths(playmodel);
-    return {{LoadMember(paths, 0), LoadMember(paths, 1), LoadMember(paths, 2)}};
+    return Load(playmodel, 0);
+}
+
+std::array<std::filesystem::path, 9> SonicInputPaths(const std::filesystem::path& playmodel)
+{
+    return InputPaths(playmodel, 0);
 }
 } // namespace port::team_assets

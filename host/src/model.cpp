@@ -30,7 +30,7 @@ namespace {
 struct View { const std::uint8_t* data; std::size_t size; };
 struct Chunk { std::uint32_t type, version; View body; };
 using Matrix = std::array<float, 12>; // basis rows right/up/at, then translation
-struct Frame { Matrix local{}, world{}; std::int32_t parent = -1; };
+struct Frame { Matrix local{}, world{}; std::int32_t parent = -1; bool follows_bone = false; };
 struct Triangle { std::array<std::uint32_t, 3> vertices; std::uint32_t material; };
 struct Geometry { std::vector<Vertex> vertices; std::vector<Triangle> triangles; std::vector<Material> materials; bool has_uv = false; std::shared_ptr<const character::Skin> skin; };
 struct Atomic { std::uint32_t frame, geometry, flags; };
@@ -179,7 +179,11 @@ std::vector<Frame> Frames(const Chunk& container, Limits limits, CharacterRig* r
             auto& frame = frames[*item];
             frame.world = frame.parent == -1 ? frame.local : Product(frame.local, frames[static_cast<std::size_t>(frame.parent)].world);
             state[*item] = 2;
-            if (rig) rig->frame_order.push_back(static_cast<std::uint32_t>(*item));
+            if (rig) {
+                frame.follows_bone = rig->frame_bones[*item] >= 0 ||
+                    (frame.parent >= 0 && frames[frame.parent].follows_bone);
+                rig->frame_order.push_back(static_cast<std::uint32_t>(*item));
+            }
         }
     }
     return frames;
@@ -337,6 +341,7 @@ Model DecodeClump(View input, Limits limits, CharacterRig* rig)
     Model result;
     result.frame_count = static_cast<std::uint32_t>(frames.size()); result.geometry_count = geometryCount; result.atomic_count = atomicCount;
     bool hasBounds = false;
+    bool hasAnimatedPart = false;
     for (const auto& atomic : atomics) {
         if (!(atomic.flags & 4)) continue; // RenderWare render-enable bit; no invisible atomic is fabricated.
         const auto& geometry = geometries[atomic.geometry];
@@ -346,6 +351,7 @@ Model DecodeClump(View input, Limits limits, CharacterRig* rig)
         const auto baseVertex = static_cast<std::uint32_t>(result.vertices.size());
         const auto baseMaterial = static_cast<std::uint32_t>(result.materials.size());
         if (rig) {
+            if (geometry.skin || frames[atomic.frame].follows_bone) hasAnimatedPart = true;
             CharacterRig::Part part{{}, geometry.skin, atomic.frame};
             part.positions.reserve(geometry.vertices.size());
             for (const auto& vertex : geometry.vertices) part.positions.push_back(vertex.position);
@@ -370,6 +376,7 @@ Model DecodeClump(View input, Limits limits, CharacterRig* rig)
         result.materials.insert(result.materials.end(), geometry.materials.begin(), geometry.materials.end());
     }
     if (result.vertices.empty() || result.indices.empty()) Fail("Model has no render-enabled static triangles.");
+    if (rig && !hasAnimatedPart) Fail("Character has no visible geometry attached to its skeleton.");
     return result;
 }
 } // namespace
@@ -409,8 +416,6 @@ CharacterModel CharacterModel::Decode(const std::uint8_t* bytes, std::size_t siz
     auto rig = std::make_shared<CharacterRig>();
     CharacterModel character(rig);
     character.bind_model = DecodeClump({bytes, size}, limits, rig.get());
-    if (std::none_of(rig->parts.begin(), rig->parts.end(), [](const auto& part) { return !!part.skin; }))
-        Fail("Character has no visible skinned geometry.");
     return character;
 }
 CharacterModel CharacterModel::Load(const std::filesystem::path& path, Limits limits)

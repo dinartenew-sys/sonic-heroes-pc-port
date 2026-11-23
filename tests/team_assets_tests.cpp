@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
@@ -108,28 +109,52 @@ Bytes JumpAnimation(unsigned tracks = 2) {
     return file;
 }
 
-void WriteTeam(const fs::path& dir, const Bytes& dff, const Bytes& anm, bool with_jumps) {
-    fs::create_directories(dir);
-    Check(fs::is_empty(dir), "Team test fixture output requires an empty directory.");
-    const auto paths = port::team_assets::SonicInputPaths(dir);
-    const char* models[] = {"SONIC_LOCATOR.DFF", "KNUCKLES_LOCATOR.DFF", "TAILS_LOCATOR.DFF"};
-    const char* prefixes[] = {"SN", "KN", "TA"};
+struct FixtureMember {
+    const char* name;
+    const char* archive;
+    const char* model;
+    const char* clip_prefix;
+    const char* idle;
+    const char* move;
+    std::size_t bones;
+    int jump_frames_at_60hz;
+};
+
+constexpr FixtureMember teams[4][3] = {
+    {{"Sonic","so","SONIC","SN","IDLE","MID_RUN",57,15},
+     {"Knuckles","kn","KNUCKLES","KN","IDLE","MID_RUN",45,15},
+     {"Tails","ta","TAILS","TA","IDLE","MID_RUN",49,15}},
+    {{"Shadow","sh","SHADOW","SH","IDLE_HALF","MID_SKATE",54,14},
+     {"Omega","om","OMEGA","OM","IDLE","MID_RUN",58,14},
+     {"Rouge","ro","ROUGE","RO","IDLE","MID_RUN",46,15}},
+    {{"Amy","am","AMY","AM","IDLE_HALF","MID_RUN",48,14},
+     {"Big","bi","BIG","BI","IDLE_HALF","MID_RUN",48,14},
+     {"Cream","cr","CREAM","CR","IDLE_HALF","MID_RUN",56,14}},
+    {{"Espio","es","ESPIO","ES","IDLE_HALF","MID_RUN",44,15},
+     {"Vector","ve","VECTOR","VE","IDLE_HALF","MID_RUN",51,14},
+     {"Charmy","be","BEE","BE","IDLE","MID_RUN",47,14}}
+};
+
+void WriteTeam(const fs::path& dir, std::uint8_t team, const Bytes& dff, const Bytes& anm, bool with_jumps) {
     for (std::size_t i = 0; i < 3; ++i) {
-        Archive(paths[3*i], {{models[i], dff}});
-        const std::string prefix = prefixes[i];
-        Entries clips{{prefix + "_MID_RUN.ANM", anm}, {prefix + "_IDLE.ANM", anm}};
-        if (with_jumps) clips.emplace_back(prefix + "_FW_JUMP.ANM", JumpAnimation());
-        Archive(paths[3*i + 1], clips);
+        const auto& member = teams[team][i];
+        const std::string base = member.archive;
+        const std::string prefix = std::string(member.clip_prefix) + "_";
+        const std::string model = std::string(member.model) + "_LOCATOR.DFF";
+        Archive(dir / (base + "_dff.one"), {{"K_" + model, {0,1}}, {model, dff}});
+        Entries clips{{prefix + member.move + ".ANM", anm}, {prefix + member.idle + ".ANM", anm}};
+        if (with_jumps) clips.emplace_back(prefix + "FW_JUMP.ANM", JumpAnimation());
+        Archive(dir / (base + "_anm.one"), clips);
         // Authored meshes are untextured. Keep a dictionary input for alias checks.
         Bytes body, dictionary;
         Chunk(body, 1, {0,0,0,0});
         Chunk(dictionary, 0x16, body);
-        Write(paths[3*i + 2], dictionary);
+        Write(dir / (base + ".txd"), dictionary);
     }
 }
 
-void Rejection(const fs::path& dir, const char* expected) {
-    try { (void)port::team_assets::LoadSonic(dir); }
+void Rejection(const fs::path& dir, const char* expected, std::uint8_t team = 0) {
+    try { (void)port::team_assets::Load(dir, team); }
     catch (const std::runtime_error& error) {
         if (std::string(error.what()).find(expected) == std::string::npos) throw;
         return;
@@ -142,14 +167,31 @@ void RejectInvalid() {
         std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
     Check(fs::create_directory(directory), "Could not create private team test directory.");
     try {
-        const auto paths = port::team_assets::SonicInputPaths(directory);
-        Check(paths.front() == directory / "so_dff.one" && paths.back() == directory / "ta.txd",
-              "Team inputs must include the speed archive and fly textures.");
+        for (std::uint8_t team = 0; team < 4; ++team) {
+            const auto paths = port::team_assets::InputPaths(directory, team);
+            for (std::size_t role = 0; role < 3; ++role) {
+                const std::string base = teams[team][role].archive;
+                Check(paths[role*3] == directory / (base + "_dff.one") &&
+                      paths[role*3+1] == directory / (base + "_anm.one") &&
+                      paths[role*3+2] == directory / (base + ".txd"),
+                      "Team input paths differ from the selected roster.");
+            }
+        }
+        for (const auto team : std::array<std::uint8_t, 2>{4, 255}) {
+            bool paths_rejected = false, load_rejected = false;
+            try { (void)port::team_assets::InputPaths(directory, team); }
+            catch (const std::invalid_argument&) { paths_rejected = true; }
+            try { (void)port::team_assets::Load(directory, team); }
+            catch (const std::invalid_argument&) { load_rejected = true; }
+            Check(paths_rejected && load_rejected, "Invalid team must fail before archive access.");
+        }
+        const auto paths = port::team_assets::InputPaths(directory, 0);
         Rejection(directory, "so_dff.one");
         Archive(paths[0], {{"K_SONIC_LOCATOR.DFF", {0,1}}});
         Rejection(directory, "Missing team asset: SONIC_LOCATOR.DFF");
         Archive(paths[0], {{"SONIC_LOCATOR.DFF", {0,1}}, {"SONIC_LOCATOR.DFF", {0,1}}});
         Rejection(directory, "Ambiguous team asset: SONIC_LOCATOR.DFF");
+        Rejection(directory, "sh_dff.one", 1);
     } catch (...) {
         fs::remove(directory / "so_dff.one");
         fs::remove(directory);
@@ -159,14 +201,14 @@ void RejectInvalid() {
     fs::remove(directory);
 }
 
-void VerifyMembers(const fs::path& dir, bool originals, const std::array<bool, 3>& has_jump) {
-    const auto members = port::team_assets::LoadSonic(dir);
-    const std::array<std::size_t, 3> originalBones{57, 45, 49};
-    const std::array<std::string, 3> names{"Sonic", "Knuckles", "Tails"};
+void VerifyMembers(const fs::path& dir, bool originals, const std::array<bool, 3>& has_jump, std::uint8_t team = 0) {
+    const auto members = port::team_assets::Load(dir, team);
     for (std::size_t i = 0; i < members.size(); ++i) {
         const auto& member = members[i];
-        Check(member.name == names[i], "Unexpected team member order.");
-        Check(member.model.BoneCount() == (originals ? originalBones[i] : 2u),
+        const auto& expected = teams[team][i];
+        Check(member.name == expected.name, "Unexpected team member order.");
+        Check(member.textures == dir / (std::string(expected.archive) + ".txd"), "Wrong member texture dictionary.");
+        Check(member.model.BoneCount() == (originals ? expected.bones : 2u),
               "Team member skeleton differs.");
         for (const auto* clip : {&member.idle, &member.move}) {
             const auto pose = port::character::SamplePose(*clip, clip->duration * 0.5f);
@@ -176,7 +218,8 @@ void VerifyMembers(const fs::path& dir, bool originals, const std::array<bool, 3
         Check(member.forward_jump.has_value() == has_jump[i], "Optional jump clip presence differs.");
         if (member.forward_jump) {
             const auto& jump = *member.forward_jump;
-            Check(jump.duration == .25f && jump.tracks.size() == member.model.BoneCount(),
+            const float duration = originals ? expected.jump_frames_at_60hz / 60.f : .25f;
+            Check(std::abs(jump.duration - duration) < .000001f && jump.tracks.size() == member.model.BoneCount(),
                   "Wrong forward-jump clip duration or rig.");
             const auto first = member.model.Deform(port::character::SamplePose(jump, 0));
             const auto mid = member.model.Deform(port::character::SamplePose(jump, jump.duration * .5f));
@@ -193,13 +236,13 @@ void CheckOptionalEntries(const Bytes& dff, const Bytes& ground_clip) {
     const auto dir = fs::temp_directory_path() / ("heroes-team-jump-" +
         std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
     Check(fs::create_directory(dir), "Could not create private jump test directory.");
-    const auto paths = port::team_assets::SonicInputPaths(dir);
+    const auto paths = port::team_assets::InputPaths(dir, 0);
     auto cleanup = [&] {
         for (const auto& path : paths) fs::remove(path);
         fs::remove(dir);
     };
     try {
-        WriteTeam(dir, dff, ground_clip, false);
+        WriteTeam(dir, 0, dff, ground_clip, false);
         Entries entries{{"TA_IDLE.ANM",ground_clip}, {"TA_MID_RUN.ANM",ground_clip},
                         {"TA_FW_JUMP_TA.ANM",JumpAnimation(1)}};
         Archive(paths[7], entries);
@@ -225,17 +268,26 @@ int wmain(int argc, wchar_t** argv) {
     try {
         RejectInvalid();
         if (argc == 5 && (std::wstring(argv[1]) == L"--write-fixtures" ||
-                          std::wstring(argv[1]) == L"--write-jump-fixtures")) {
-            const bool with_jumps = std::wstring(argv[1]) == L"--write-jump-fixtures";
+                          std::wstring(argv[1]) == L"--write-jump-fixtures" ||
+                          std::wstring(argv[1]) == L"--write-roster-fixtures")) {
+            const bool all_teams = std::wstring(argv[1]) == L"--write-roster-fixtures";
+            const bool with_jumps = std::wstring(argv[1]) != L"--write-fixtures";
             const auto dff = ReadFixture(argv[3]);
             const auto anm = ReadFixture(argv[4]);
-            if (with_jumps) CheckOptionalEntries(dff, anm);
-            WriteTeam(argv[2], dff, anm, with_jumps);
-            VerifyMembers(argv[2], false, {with_jumps, with_jumps, with_jumps});
-        } else if (argc == 3 && std::wstring(argv[1]) == L"--check-real") {
-            VerifyMembers(argv[2], true, {true, true, true});
+            if (with_jumps && !all_teams) CheckOptionalEntries(dff, anm);
+            fs::create_directories(argv[2]);
+            Check(fs::is_empty(argv[2]), "Team test fixture output requires an empty directory.");
+            for (std::uint8_t team = 0; team < (all_teams ? 4 : 1); ++team) {
+                WriteTeam(argv[2], team, dff, anm, with_jumps);
+                VerifyMembers(argv[2], false, {with_jumps, with_jumps, with_jumps}, team);
+            }
+        } else if (argc == 3 && (std::wstring(argv[1]) == L"--check-real" ||
+                                 std::wstring(argv[1]) == L"--check-real-rosters")) {
+            const bool all_teams = std::wstring(argv[1]) == L"--check-real-rosters";
+            for (std::uint8_t team = 0; team < (all_teams ? 4 : 1); ++team)
+                VerifyMembers(argv[2], true, {true, true, true}, team);
         } else if (argc != 1) {
-            throw std::runtime_error("Usage: team_assets_tests [--write-fixtures|--write-jump-fixtures dir model.dff clip.anm | --check-real playmodel]");
+            throw std::runtime_error("Usage: team_assets_tests [--write-fixtures|--write-jump-fixtures|--write-roster-fixtures dir model.dff clip.anm | --check-real|--check-real-rosters playmodel]");
         }
         std::cout << "Team asset selection checks passed\n";
         return 0;

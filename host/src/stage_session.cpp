@@ -30,7 +30,6 @@ void Check(tasks::Status status, const char* action) {
 
 std::unique_ptr<Session> Session::Open(const std::filesystem::path& prefix, std::uint8_t team,
                                        bool control_team, const std::filesystem::path& ground_path) {
-    if (control_team && team != 0) throw std::invalid_argument("Team control currently requires Team Sonic");
     if (!ground_path.empty() && !control_team)
         throw std::invalid_argument("Stage ground requires a controlled team");
     const auto id = ActionStageId(prefix);

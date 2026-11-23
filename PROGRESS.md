@@ -1,16 +1,17 @@
 # Sonic Heroes Windows port progress
 
-Updated 23 November 2026. Current tested checkpoint **0.29**.
+Updated 23 November 2026. Current tested checkpoint **0.30**.
 
 **9 of 20 delivery gates verified (45%)**
 
 `█████████░░░░░░░░░░░ 45%`
 
-**Team Sonic can move, jump and land on Seaside Hill's terrain, with a separate
-airborne animation for each character.** In a 120-frame Windows test, Sonic
-jumped, Tails took over in midair and Knuckles performed a second jump. The
-team landed twice and finished idle. The same run passed on the RTX 5080. All three final foot positions agreed
-with a separate exhaustive check of the original stage collision mesh.
+**All four story teams can move, switch leaders, jump and land in the Seaside
+Hill terrain diagnostic.** The host loads each team's three characters, start
+position and object layout. Team Chaotix starts 220 units above the floor and
+lands after 42 simulation ticks. Each team completed 120 frames on the Windows
+software renderer and the RTX 5080. All twelve characters' final foot positions
+agreed with an exhaustive scan of the original stage collision mesh.
 [Try the terrain controls](docs/STAGE_TEAM.md#walking-and-jumping-on-seaside-hill).
 
 Gates 10 and 12 remain in progress. The port still needs the teams' distinct
@@ -27,7 +28,7 @@ the port is still at the foundations stage and does not boot into gameplay.
 
 Win32 Release, Debug and Release AddressSanitizer each pass **53 automated test
 groups**. These include character hierarchy, skin, animation, deformation and
-stage rendering tests, 277 team movement checks, 698 terrain checks, 22 camera-slot checks, 156 generator checks,
+stage rendering tests, 422 team movement checks, 698 terrain checks, 22 camera-slot checks, 156 generator checks,
 2,240 task lifecycle checks, 456 end-to-end task diagnostic checks and the
 stage-host integration checks. Test counts are evidence for individual gates.
 A whole-game effort estimate or finish date is not reliable yet.
@@ -55,8 +56,8 @@ not add a delivery gate.
 | Windows graphics | Native 32-bit Windows host and Direct3D 11 rendering; software and RTX 5080 rendering have been exercised. |
 | Original files | Bounded archive extraction and readers for supported textures, static models, world geometry and object layouts. |
 | Static level previews | Selected original Seaside Hill resources render together with textures and a movable preview camera. |
-| Animated characters | A type-1 animation drives a character skeleton, weighted mesh and rigid attachments. Original Sonic, Tails and Knuckles assets each passed a textured D3D11 WARP stage-loop run. |
-| Team Sonic movement | Keyboard or XInput controls one leader at a time. Two teammates follow across terrain, and formation changes work in midair. Automated stage runs exercise the shared input path, character movement, animation and rendering. |
+| Animated characters | The stage host renders all twelve original story characters with their idle, movement and jump clips. Omega animates through 44 rigid mesh parts attached to its skeleton. |
+| Story team movement | Keyboard or XInput controls one leader at a time. Two teammates follow across terrain, and formation changes work in midair. All four rosters exercised the shared input path, character movement, animation and rendering in the automated demo. |
 | Collision groundwork | Collision files decode and display; a stage can use the original segment/triangle calculation to place each team member on its floor. |
 | Controllers | Real Windows controller reads and original stick/trigger normalization; optional preview controls pass automated camera/render tests. A hands-on navigation trial is still pending. |
 | Object communication | The original communication-list rebuild runs and matches an independent comparison across seven Seaside layouts. It now also joins the explicit Sample2 lifecycle diagnostic. |
@@ -72,7 +73,7 @@ not add a delivery gate.
 | --- | --- |
 | Game runtime integration | The task foundation and first Sample2 object work; player/enemy classes and the action loop still need integration. |
 | Object loading and behavior | The stage session now owns leader history, advances the task tree and verifies authored-object retirement. Other requested object classes and gameplay behavior still need implementation. |
-| Playable teams and camera | Team Sonic has ground travel, jumps, midair handoff and individual jump animations. Role-specific actions, the other rosters and the gameplay camera remain open. |
+| Playable teams and camera | All four rosters have ground travel, jumps, handoffs and individual jump animations. Speed, flight and power actions and the gameplay camera remain open. |
 | Gameplay collision | Foot contacts support slopes and landings. Walls, ceilings, moving platforms and collision with gameplay objects remain open. |
 | Game startup and stage flow | Menus, integrated stage loading, checkpoints, deaths, goals, results and progression are not running in this port. |
 | Other game systems | Audio, saving, cutscenes and the rest of the original runtime need host implementations and integration. |
@@ -113,8 +114,8 @@ must be explained rather than silently changing the denominator.
 
 ## Next milestones
 
-1. Implement and test role-specific actions, then verify the
-   other team rosters. Connect the gameplay camera to the stage and leader.
+1. Connect the gameplay camera to the stage and active leader. Implement and
+   test role-specific speed, flight and power actions.
 2. Reach a first controllable stage, then verify checkpoints, completion and
    progression.
 3. Expand to the remaining game content and complete compatibility and release

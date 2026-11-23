@@ -136,6 +136,72 @@ void Platform(port::collision::Resource& mesh, float z0, float z1, float y, floa
     mesh.bounds_max = {64,(std::max)(mesh.bounds_max[1], (std::max)(y,y1)), (std::max)(mesh.bounds_max[2],z1)};
 }
 
+void ElevatedStarts() {
+    using port::stage_ground::Ground;
+    using port::stage_locator::Start;
+    port::collision::Resource mesh;
+    Platform(mesh, -32, 8, 30);
+    const Ground floor(std::move(mesh));
+    constexpr Start start{0,250,0,0,0,0,0};
+    Team falling(start, &floor);
+    const auto spawn = falling.Snapshot();
+    for (std::size_t role = 0; role < 3; ++role)
+        Check(spawn.positions[role].y == 250 && !spawn.grounded[role] &&
+              !spawn.ground_polygon[role] && spawn.vertical_speed[role] == 0,
+              "Elevated members must start at locator height with no contact");
+    for (int tick = 1; tick <= 42; ++tick) {
+        falling.Step(Sample(0,0,port::input::kButtonA)); // A held in the air cannot launch a jump.
+        const auto& s = falling.Snapshot();
+        const float y = tick == 42 ? 30.f : 250.f - .125f * tick * (tick + 1);
+        for (std::size_t role = 0; role < 3; ++role)
+            Check(Near(s.positions[role], {spawn.positions[role].x,y,spawn.positions[role].z}) &&
+                  s.grounded[role] == (tick == 42) && s.ground_polygon[role].has_value() == s.grounded[role],
+                  "A 220-unit neutral start must fall under gravity until each foot reaches the floor");
+    }
+    Check(falling.Snapshot().jumps == 0 && falling.Snapshot().landings == 3 &&
+          falling.Snapshot().void_recoveries == 0, "Each elevated member must land once without jumping");
+
+    const auto yStart = [](float y, int state = 0) { return Start{0,y,0,0,0,state,0}; };
+    Check(Team(yStart(94), &floor).Snapshot().grounded[0], "Ordinary spawn snap includes a 64-unit drop");
+    Check(!Team(yStart(95), &floor).Snapshot().grounded[0], "Elevated start begins beyond the ordinary snap");
+    Check(!Team(yStart(286), &floor).Snapshot().grounded[0], "Elevated start includes a 256-unit drop");
+    auto rejected = [](Start locator, const Ground& ground) {
+        try { Team team(locator, &ground); }
+        catch (const std::invalid_argument&) { return true; }
+        return false;
+    };
+    Check(rejected(yStart(286.125f), floor), "A floor beyond the elevated spawn limit must be rejected");
+    for (int state : {1,2,3})
+        Check(rejected(yStart(250, state), floor), "Only neutral starts support the elevated drop");
+    port::collision::Resource ledge;
+    Platform(ledge, -2, 2, 30); // Only the leader has floor underfoot.
+    Check(rejected(start, Ground(std::move(ledge))), "Each follower requires its own verified landing surface");
+    port::collision::Resource distant;
+    Platform(distant, -32, 32, 134217728.f);
+    Check(rejected(yStart(134217728.f + 224), Ground(std::move(distant))),
+          "Heights too large to resolve a gravity tick cannot start airborne");
+
+    port::collision::Resource levels;
+    Platform(levels, -32, 8, 30);
+    Platform(levels, -1, 2, 240); // Leader starts grounded, followers must descend.
+    const Ground mixed(std::move(levels));
+    Team recovering(start, &mixed);
+    const auto initial = recovering.Snapshot();
+    Check(initial.grounded[0] && initial.positions[0].y == 240 && !initial.grounded[1] &&
+          !initial.grounded[2], "Start contact is determined independently for each member");
+    for (int tick = 0; tick < 150 && !recovering.Snapshot().void_recoveries; ++tick)
+        recovering.Step(Sample(0,72));
+    const auto& restored = recovering.Snapshot();
+    Check(restored.void_recoveries == 1 && restored.grounded == initial.grounded &&
+          restored.ground_polygon == initial.ground_polygon && restored.vertical_speed == initial.vertical_speed,
+          "Void recovery must restore mixed grounded and airborne contact state");
+    for (std::size_t role = 0; role < 3; ++role)
+        Check(Near(restored.positions[role], initial.positions[role]), "Recovery must restore each spawn height");
+    recovering.Step({});
+    Check(restored.positions[0].y == 240 && restored.positions[1].y == 249.75f &&
+          restored.positions[2].y == 249.75f, "Post-recovery gravity must resume for airborne members only");
+}
+
 void TerrainCases() {
     using port::stage_ground::Ground;
     constexpr auto a = port::input::kButtonA;
@@ -253,6 +319,7 @@ int main() {
         MovementCases();
         SwitchCases();
         TerrainCases();
+        ElevatedStarts();
         std::printf("Stage team: %d checks passed\n", checks);
         return 0;
     } catch (const std::exception& error) {

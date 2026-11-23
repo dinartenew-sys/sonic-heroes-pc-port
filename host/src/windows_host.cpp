@@ -170,9 +170,9 @@ void WriteReport(const std::filesystem::path& path, const Report& report) {
     std::ofstream out(path, std::ios::binary);
     if (!out) throw std::runtime_error("Opening JSON report failed");
     out << "{\n  \"milestone\": " << JsonString(!report.teamInput.empty() ?
-            "Team Sonic movement and animated formations in the native stage task loop" : report.animationSampledFrames ?
-            (report.stage ? "Animated skinned character in the native stage task frame loop" :
-                            "Animated skinned character in the Windows D3D11 preview") : report.stage ?
+            "Story team movement and animated formations in the native stage task loop" : report.animationSampledFrames ?
+            (report.stage ? "Animated character in the native stage task frame loop" :
+                            "Animated character in the Windows D3D11 preview") : report.stage ?
             "Native stage task frames using the team start locator and SET generator" : report.hasCollision ?
             "Static collision triangle diagnostic in D3D11; no original collision behavior or gameplay" : report.hasWorld ?
             "Static GameCube BSP world-chunk geometry and textured D3D11 display; no level boot" : report.hasScene ?
@@ -1090,8 +1090,8 @@ Options ParseOptions() {
         throw std::runtime_error("Stage mode requires both --stage-prefix and --stage-team");
     if (!options.teamGround.empty() && options.teamAssets.empty())
         throw std::runtime_error("--team-ground requires --team-assets");
-    if (!options.teamAssets.empty() && (options.stageTeam != 0 || explicitModes || selfTestModes))
-        throw std::runtime_error("Team assets require a Team Sonic stage and a dedicated team view");
+    if (!options.teamAssets.empty() && (!options.stageTeam || explicitModes || selfTestModes))
+        throw std::runtime_error("Team assets require a stage team and a dedicated team view");
     if (options.teamDemo && (options.teamAssets.empty() || !options.frameLimit || options.controllerSlot >= 0))
         throw std::runtime_error("Team demo requires team assets and a bounded frame count");
     if (!options.animation.empty() && (options.model.empty() || selfTestModes))
@@ -1129,7 +1129,7 @@ Options ParseOptions() {
     std::vector<std::filesystem::path> inputs = {options.texture, options.model, options.modelTextures, options.animation,
         options.scene, options.world, options.worldTextures, options.collision, options.teamGround};
     if (!options.teamAssets.empty()) {
-        const auto teamPaths = port::team_assets::SonicInputPaths(options.teamAssets);
+        const auto teamPaths = port::team_assets::InputPaths(options.teamAssets, *options.stageTeam);
         inputs.insert(inputs.end(), teamPaths.begin(), teamPaths.end());
     }
     if (options.stageTeam) {
@@ -1605,7 +1605,7 @@ struct CharacterPlayback {
 };
 class TeamPlayback {
 public:
-    explicit TeamPlayback(const std::filesystem::path& dir) : members_(port::team_assets::LoadSonic(dir)) {}
+    TeamPlayback(const std::filesystem::path& dir, std::uint8_t team) : members_(port::team_assets::Load(dir, team)) {}
 
     LoadedModel Bind(const port::stage_team::State& initial) {
         LoadedModel model;
@@ -1862,7 +1862,7 @@ int Interactive(HINSTANCE instance, int show, const Options& options, Report& re
     const bool collisionMode = !options.collision.empty();
     const bool modelMode = !options.teamAssets.empty() || !options.model.empty() || sceneMode || worldMode || collisionMode;
     if (textureMode) texture = LoadTexture(options);
-    if (!options.teamAssets.empty()) team.emplace(options.teamAssets);
+    if (!options.teamAssets.empty()) team.emplace(options.teamAssets, *options.stageTeam);
     else if (!options.animation.empty()) {
         playback.emplace(options);
         model = BindModelTextures(playback->rig.bind_model, options.modelTextures);
@@ -2014,7 +2014,7 @@ int Interactive(HINSTANCE instance, int show, const Options& options, Report& re
             collisionMode ? "Displayed all stored collision polygons with diagnostic colors, white fallback, depth and keyboard orbit/pan/zoom; no original collision behavior or gameplay" :
             worldMode ? "Displayed decoded world chunk with named textures, shared depth and host preview camera" :
             sceneMode ? "Displayed authored multiobject scene with source-relative placement, depth and keyboard orbit/pan/zoom" :
-            playback ? "Sampled the character animation, deformed the skinned vertices and drew the posed mesh through D3D11" :
+            playback ? "Sampled the character animation and drew the posed mesh through D3D11" :
             "Displayed decoded static model with named material textures, depth and host preview camera") : textureMode ?
             "Displayed decoded game texture on a point-sampled quad over a checkerboard; aspect ratio preserved" :
             "Rendered reconstructed matrix transforms through the native Windows D3D11 host");

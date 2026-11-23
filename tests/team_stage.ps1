@@ -15,20 +15,10 @@ function InvokeHost([string[]]$Arguments) {
         return $p.ExitCode
     } finally { $p.Dispose() }
 }
-try {
-    $dir = Join-Path $scratch 'team archives'
-    $prefix = Join-Path $scratch 's01'
-    $dff = Join-Path $scratch 'model.dff'
-    $anm = Join-Path $scratch 'clip.anm'
-    & $FixtureTool --write-fixtures $dff $anm
-    if ($LASTEXITCODE) { throw 'Could not generate two-bone fixtures' }
-    & $ArchiveTool --write-fixtures $dir $dff $anm
-    if ($LASTEXITCODE) { throw 'Could not generate Team Sonic archives' }
-    [IO.File]::WriteAllBytes(($prefix + '_PB.bin'), [byte[]]::new(0x18000))
-    $options = @('--team-assets',$dir,'--team-demo','--warp','--stage-prefix',$prefix,'--stage-team','0')
+function TestPlanarRoster([string[]]$Options, [int]$TeamId, [string]$Names, [int[]]$Locator) {
     $results = foreach ($frames in @(1,30,90)) {
-        $report = Join-Path $scratch ("frames-$frames.json")
-        if ((InvokeHost ($options + @('--frames',"$frames",'--report',$report))) -ne 0) {
+        $report = Join-Path $scratch ("team-$TeamId-frames-$frames.json")
+        if ((InvokeHost ($Options + @('--frames',"$frames",'--report',$report))) -ne 0) {
             throw ("Team stage failed: " + (Get-Content -LiteralPath $report -Raw))
         }
         $r = Get-Content -LiteralPath $report -Raw | ConvertFrom-Json
@@ -36,10 +26,11 @@ try {
         if (!$r.passed -or !$r.software_renderer -or !$r.stage.shutdown_clean -or
             $r.frames -ne $frames -or $r.stage.frames -ne $frames -or
             $r.stage.leader_history_head -ne $frames -or $team.input_mode -ne 'demo' -or
-            ($team.member_names -join ',') -cne 'Sonic,Knuckles,Tails' -or
+            $r.stage.team -ne $TeamId -or $r.stage.imported_slots -ne ($TeamId + 1) -or
+            ($team.member_names -join ',') -cne $Names -or
             $team.member_positions.Count -ne 3 -or $r.object_contribution_pixels.Count -ne 3 -or
             ($team.member_positions[$team.leader] -join ',') -ne ($r.stage.leader_position -join ',')) {
-            throw "Stage or leader history disagrees at frame $frames"
+            throw "Wrong roster, SET selection or leader history for team $TeamId at frame $frames"
         }
         foreach ($role in 0..2) {
             if ($team.sample_frames[$role] -ne $frames -or
@@ -54,6 +45,11 @@ try {
         ($results.team_control.switch_count -join ',') -ne '0,1,2') { throw 'Formation switch order differs' }
     $start = $results[0].stage.leader_position
     $end = $results[2].stage.leader_position
+    # The first demo tick moves the speed leader 1.5 units along negative Z.
+    if ([Math]::Abs($start[0] - $Locator[0]) -gt 0.01 -or $start[1] -ne $Locator[1] -or
+        [Math]::Abs($start[2] - ($Locator[2] - 1.5)) -gt 0.01) {
+        throw "Incorrect Seaside Hill start locator for team $TeamId"
+    }
     if ([Math]::Abs($end[0] - $start[0]) -lt 10 -or [Math]::Abs($end[2] - $start[2]) -lt 10 -or
         $end[1] -ne $start[1]) { throw 'Expected planar travel along both stage axes' }
     $final = $results[2].team_control
@@ -61,6 +57,56 @@ try {
         if ($final.move_ticks[$role] -le 0 -or $final.idle_ticks[$role] -le 0 -or
             $final.final_clips[$role] -ne 'idle') { throw "Role $role did not move and settle" }
     }
+}
+function TestInputAlias([string[]]$Options, [string]$Path) {
+    $before = (Get-FileHash -LiteralPath $Path).Hash
+    $alias = Join-Path $scratch ((Split-Path $Path -Leaf) + '.json')
+    New-Item -ItemType HardLink -Path $alias -Target $Path | Out-Null
+    if ((InvokeHost ($Options + @('--frames','1','--report',$alias))) -eq 0 -or
+        (Get-FileHash -LiteralPath $Path).Hash -ne $before) { throw "Output guard failed for $Path" }
+}
+try {
+    $dir = Join-Path $scratch 'team archives'
+    $allTeamsDir = Join-Path $scratch 'all team archives'
+    $prefix = Join-Path $scratch 's01'
+    $dff = Join-Path $scratch 'model.dff'
+    $anm = Join-Path $scratch 'clip.anm'
+    & $FixtureTool --write-fixtures $dff $anm
+    if ($LASTEXITCODE) { throw 'Could not generate two-bone fixtures' }
+    & $ArchiveTool --write-fixtures $dir $dff $anm
+    if ($LASTEXITCODE) { throw 'Could not generate Team Sonic archives' }
+    & $ArchiveTool --write-roster-fixtures $allTeamsDir $dff $anm
+    if ($LASTEXITCODE) { throw 'Could not generate story team archives' }
+    [IO.File]::WriteAllBytes(($prefix + '_PB.bin'), [byte[]]::new(0x18000))
+    $rosters = @(
+        @{names='Sonic,Knuckles,Tails'; start=@(0,20,2960); alias='so_dff.one'},
+        @{names='Shadow,Omega,Rouge'; start=@(0,20,2960); alias='sh_dff.one'},
+        @{names='Amy,Big,Cream'; start=@(-4470,45,-10250); alias='bi_anm.one'},
+        @{names='Espio,Vector,Charmy'; start=@(0,250,-4530); alias='be.txd'}
+    )
+    foreach ($id in 0..3) {
+        # A different number of System1 records in every P1..P4 layer makes
+        # the chosen SET observable, even for teams sharing a start locator.
+        $layer = [byte[]]::new(0x18000)
+        for ($slot = 0; $slot -le $id; ++$slot) {
+            $offset = $slot * 0x30
+            $layer[$offset + 0x1b] = 1
+            $layer[$offset + 0x22] = 4
+            $layer[$offset + 0x28] = 0xff
+            $layer[$offset + 0x29] = 0xf0
+        }
+        [IO.File]::WriteAllBytes(($prefix + "_P$($id + 1).bin"), $layer)
+    }
+    foreach ($id in 0..3) {
+        $roster = $rosters[$id]
+        $teamOptions = @('--team-assets',$allTeamsDir,'--team-demo','--warp','--stage-prefix',$prefix,'--stage-team',"$id")
+        TestPlanarRoster $teamOptions $id $roster.names $roster.start
+        TestInputAlias $teamOptions (Join-Path $allTeamsDir $roster.alias)
+    }
+    if ((InvokeHost @('--team-assets',$allTeamsDir,'--stage-prefix',$prefix,'--stage-team','4','--warp','--frames','1')) -eq 0) {
+        throw 'Accepted a stage team outside the four story rosters'
+    }
+    $options = @('--team-assets',$dir,'--team-demo','--warp','--stage-prefix',$prefix,'--stage-team','0')
     $ramp = Join-Path $scratch 'slope.cl'
     & $CollisionTool --write-stage-ramp $ramp
     if ($LASTEXITCODE) { throw 'Could not create authored collision slope' }
@@ -160,15 +206,8 @@ try {
     New-Item -ItemType HardLink -Path $groundAlias -Target $ramp | Out-Null
     if ((InvokeHost ($options + @('--team-ground',$ramp,'--frames','1','--report',$groundAlias))) -eq 0 -or
         (Get-FileHash -LiteralPath $ramp).Hash -ne $groundHash) { throw 'Collision input alias guard failed' }
-    foreach ($file in @('so_dff.one','kn_anm.one','ta.txd')) {
-        $path = Join-Path $dir $file
-        $before = (Get-FileHash -LiteralPath $path).Hash
-        $alias = Join-Path $scratch ("$file.json")
-        New-Item -ItemType HardLink -Path $alias -Target $path | Out-Null
-        if ((InvokeHost ($options + @('--frames','1','--report',$alias))) -eq 0 -or
-            (Get-FileHash -LiteralPath $path).Hash -ne $before) { throw "Output guard failed for $file" }
-    }
-    Write-Output 'Team stage passed planar movement, sloped terrain, airborne animation handoff, endpoint hold, landing and legacy clip fallback.'
+    foreach ($file in @('kn_anm.one','ta.txd')) { TestInputAlias $options (Join-Path $dir $file) }
+    Write-Output 'All four story teams passed roster, SET, start locator, movement, handoff and rendering checks. Team Sonic also passed sloped terrain, jump playback, landing and clip fallback.'
 } finally {
     $target = [IO.Path]::GetFullPath($scratch)
     if ([IO.Path]::GetDirectoryName($target) -ne $tempRoot -or

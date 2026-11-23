@@ -44,6 +44,7 @@
     "src/game/camera_slot_create.cpp": "ed89040798350ed00fca802f6b542cef2a136c76a805753c0f10db2ed28fb8a6",
     "src/game/fn_8013EFA0.cpp": "de3fb33c8cc375754e8162551aa3c24995d475c5e56f627a3549d567aa0c9362",
     "include/game/locateTable.h": "a81521a1ca07f77b388a56aab1b5618cd8583cac68117b82ae2f30321cb3ca6e",
+    "src/game/storyTable.cpp": "cc0ac03d878f3dc3460eb48ad6695e2ab020a75463a013bc3ee43461c8c29fcb",
     "src/game/fn_80091830.cpp": "611bfe48b10e68cd9e843dc0be0a40caba83881970a9ba1f1ce06990968161e6",
     "src/game/fn_800EE4D0.cpp": "c986b44bff99c78f6ff8baae33558881d3300f7a8b2d0e9e9ee531461bb4763a",
     "src/game/fn_800EE69C.cpp": "fa7befbd15059a461a6979f4940a6db871fd5916718511ca86aa1671a81ce9f6",

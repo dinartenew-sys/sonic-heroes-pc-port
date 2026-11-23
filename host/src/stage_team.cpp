@@ -15,6 +15,7 @@ constexpr std::uint16_t teamButtons = switchButtons | input::kButtonA;
 
 // Host point-foot movement at 60 Hz. Heights and speeds are in stage units.
 constexpr float spawnRise = 4, spawnDrop = 64, stepHeight = 2;
+constexpr float elevatedSpawnDrop = 256;
 // A one-unit horizontal interval rises by at most sqrt(3) on a walkable face.
 constexpr float groundSampleSpacing = 1;
 constexpr float jumpSpeed = 3.5f, gravity = .25f, maxFallSpeed = 12;
@@ -67,7 +68,20 @@ Team::Team(stage_locator::Start locator, const stage_ground::Ground* ground)
         for (std::size_t role = 0; role < state_.positions.size(); ++role) {
             auto& p = state_.positions[role];
             const auto contact = ground_->Probe(p.x, p.y, p.z, spawnRise, spawnDrop);
-            if (!contact) throw std::invalid_argument("Team start has no walkable surface within the spawn window");
+            if (!contact) {
+                // Neutral locators may start in the air (Chaotix starts 220 units
+                // above Seaside Hill). Verify a floor and keep the original height.
+                if (locator.state == 0) { // ENUM_STAGE_START_STATE_NONE
+                    const auto floor = ground_->Probe(p.x, p.y, p.z, 0, elevatedSpawnDrop);
+                    if (floor) {
+                        // Both ends of the fall must resolve a single gravity tick.
+                        if (p.y - gravity == p.y || floor->y - gravity == floor->y)
+                            throw std::invalid_argument("Team start height exceeds airborne movement precision");
+                        continue;
+                    }
+                }
+                throw std::invalid_argument("Team start has no walkable surface within the spawn window");
+            }
             p.y = contact->y;
             state_.grounded[role] = true;
             state_.ground_polygon[role] = contact->polygon;
@@ -183,7 +197,8 @@ void Team::Step(const input::PadStatus& pad) {
             state_.yaw = start_yaw_;
             state_.positions = spawn_positions_;
             state_.ground_polygon = spawn_polygons_;
-            state_.grounded.fill(true);
+            for (std::size_t role = 0; role < spawn_polygons_.size(); ++role)
+                state_.grounded[role] = spawn_polygons_[role].has_value();
             state_.vertical_speed.fill(0);
             ++state_.void_recoveries;
             break;

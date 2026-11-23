@@ -109,25 +109,26 @@ Bytes Geometry(bool skinned)
     return geometry;
 }
 
-Bytes Atomic(std::uint32_t frame, std::uint32_t geometry)
+Bytes Atomic(std::uint32_t frame, std::uint32_t geometry, std::uint32_t flags = 5)
 {
     Bytes result;
-    Chunk(result, 1, Words({frame, geometry, 5, 0}));
+    Chunk(result, 1, Words({frame, geometry, flags, 0}));
     Chunk(result, 3, {});
     return result;
 }
 
-Bytes ModelFile()
+Bytes ModelFile(bool weighted, std::uint32_t bodyFrame, std::uint32_t mountFrame,
+                std::uint32_t mountFlags = 5)
 {
     Bytes geometries, clump, file;
     Chunk(geometries, 1, Words({2}));
-    Chunk(geometries, 15, Geometry(true));
+    Chunk(geometries, 15, Geometry(weighted));
     Chunk(geometries, 15, Geometry(false));
     Chunk(clump, 1, Words({2, 0, 0}));
     Chunk(clump, 14, Frames());
     Chunk(clump, 26, geometries);
-    Chunk(clump, 20, Atomic(0, 0));
-    Chunk(clump, 20, Atomic(3, 1));
+    Chunk(clump, 20, Atomic(bodyFrame, 0));
+    Chunk(clump, 20, Atomic(mountFrame, 1, mountFlags));
     Chunk(clump, 3, {});
     Chunk(file, 16, clump);
     return file;
@@ -176,6 +177,29 @@ bool Near(const Position& actual, const Position& expected)
         if (!(std::abs(actual[i] - expected[i]) <= 0.00001f)) return false;
     return true;
 }
+
+void CheckRigidCharacters(const port::character::Animation& clip)
+{
+    const auto endPose = port::character::SamplePose(clip, duration);
+    const auto bones = ModelFile(false, 1, 2);
+    const auto direct = port::model::CharacterModel::Decode(bones.data(), bones.size()).Deform(endPose);
+    Check(direct.size() == 6 && Near(direct[0], {2,0,0}) && Near(direct[3], {3,2,0}) &&
+          Near(direct[4], {3,2.5f,0}), "Rigid parts must follow their individual bone transforms.");
+
+    const auto mount = ModelFile(false, 0, 3);
+    const auto indirect = port::model::CharacterModel::Decode(mount.data(), mount.size()).Deform(endPose);
+    Check(indirect.size() == 6 && Near(indirect[0], {0,0,0}) && Near(indirect[1], {.5f,0,0}) &&
+          Near(indirect[3], {3,2.5f,0}), "An untagged mount must follow its bone while detached geometry stays fixed.");
+
+    // The only bone-mounted part is hidden. A visible static clump alone cannot animate.
+    const auto detached = ModelFile(false, 0, 3, 1);
+    bool rejected = false;
+    try { (void)port::model::CharacterModel::Decode(detached.data(), detached.size()); }
+    catch (const std::runtime_error& error) {
+        rejected = std::string(error.what()) == "Character has no visible geometry attached to its skeleton.";
+    }
+    Check(rejected, "The skeleton must drive at least one render-enabled part.");
+}
 }
 
 int wmain(int argc, wchar_t** argv)
@@ -183,10 +207,11 @@ int wmain(int argc, wchar_t** argv)
     try {
         if (argc != 1 && (argc != 4 || std::wstring(argv[1]) != L"--write-fixtures"))
             throw std::runtime_error("Usage: character_model_tests [--write-fixtures file.dff file.anm]");
-        const auto dff = ModelFile();
+        const auto dff = ModelFile(true, 0, 3);
         const auto anm = AnimationFile();
         const auto model = port::model::CharacterModel::Decode(dff.data(), dff.size());
         const auto clip = port::character::DecodeAnimation(anm.data(), anm.size());
+        CheckRigidCharacters(clip);
         Check(model.BoneCount() == 2 && model.bind_model.atomic_count == 2 &&
               model.bind_model.vertices.size() == 6 && model.bind_model.indices.size() == 6,
               "Expected two bones, two triangles, and both atomics.");

@@ -30,11 +30,12 @@ resources, model dumps, captured images or tool binaries.
 
 ## Current work
 
-Checkpoint 0.29 connects Team Sonic's airborne animations to stage terrain. See the latest entry in
-[STATUS.md](STATUS.md), the controls in [STAGE_TEAM.md](STAGE_TEAM.md) and the
-fixed checklist in [PROGRESS.md](../PROGRESS.md). Gates 10 and 12 are in
-progress. Next, integrate an action from the reconstructed player code or connect the
-verified camera calculations to the running team.
+Checkpoint 0.30 runs all four story rosters on Seaside Hill's terrain, including
+Chaotix's elevated start and Omega's rigid skeleton attachments. See the latest
+entry in [STATUS.md](STATUS.md) and the controls in [STAGE_TEAM.md](STAGE_TEAM.md).
+The [fixed checklist](../PROGRESS.md) has 9 of 20 gates verified. Next, connect
+the camera-slot update to the active leader and verify that characters and
+terrain use the same view through movement, handoff and landing.
 
 ## Historical notes
 

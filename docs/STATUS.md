@@ -1,3 +1,20 @@
+# Checkpoint 0.30: four story teams on Seaside Hill
+
+The Win32 stage host selects the three character archives, start locator and
+SET layer for each story team. All twelve characters rendered their original
+idle, movement and jump clips. Omega's 44 rigid mesh parts follow its 58-bone
+skeleton. Team Chaotix started at its elevated locator, landed after 42 ticks,
+then completed a jump under the same controls as the other teams.
+
+Release, Debug and Release AddressSanitizer each passed all 53 CTest groups,
+including 422 formation and movement checks. All four rosters completed a
+120-frame original-asset run on WARP in each build and on the RTX 5080 in
+Release. All sixteen runs finished with two leader changes, three visible
+characters, clean shutdown and zero void recoveries. The final polygon and
+height of every foot matched a separate exhaustive query across 15,048 stage
+triangles. The checklist holds at 9/20. Role-specific actions, stage cameras
+and broader collision responses remain open. [Controls and start behavior](STAGE_TEAM.md)
+
 # Checkpoint 0.29 — airborne character animations
 
 The three members of Team Sonic use their original forward-jump animations

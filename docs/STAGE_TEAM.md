@@ -1,7 +1,7 @@
-# Team Sonic stage controls
+# Story team stage controls
 
-The Win32 host runs the stage SET task loop and a three-member Team Sonic
-movement diagnostic. To use the keyboard, launch from the repository root:
+The Win32 host runs the stage SET task loop with a selected three-member team.
+Run this command from the repository root to control Team Sonic with the keyboard.
 
 ```powershell
 $app = 'build/managed-win32/Release/HeroesPortHost.exe'
@@ -14,6 +14,23 @@ Knuckles. Y cycles the other way. Hold a direction to continue moving and
 release it to stop. To use a connected XInput controller, add `--controller 0`
 and use the left stick and X/Y buttons. The host normalizes input through the
 original PADClamp routine. Esc closes the window.
+
+Select a different roster with `--stage-team`. The same number selects the
+stage's start locator and team-specific SET layer. X cycles from speed to
+flight to power on a speed start. The report lists members in the role order below.
+
+| Stage team | Team | Speed | Power | Flight |
+| --- | --- | --- | --- | --- |
+| 0 | Sonic | Sonic | Knuckles | Tails |
+| 1 | Dark | Shadow | Omega | Rouge |
+| 2 | Rose | Amy | Big | Cream |
+| 3 | Chaotix | Espio | Vector | Charmy |
+
+The story order comes from the pinned `STORYMANAGE::storyInfo` table. Each
+character uses its own local model, texture dictionary, and animation archive.
+Shadow's moving clip is `SH_MID_SKATE.ANM`. Omega's model attaches rigid
+parts to its animated skeleton. The teams share the host movement and jump
+controls. Character-specific actions and story missions remain open.
 
 For the deterministic 90-tick check, add `--team-demo --warp --frames 90
 --report build/team-demo.json`. The demo moves forward, turns, switches twice
@@ -37,6 +54,13 @@ motion at that position. The followers each query the floor under their own
 feet. Leaving the terrain entirely restores the diagnostic's starting
 formation. Checkpoints and lives are still open.
 
+Team Chaotix starts at height 250 on Seaside Hill with the floor 220 units
+below. For a neutral start, each member with no support in the usual 64-unit
+window may start airborne if a walkable floor lies within 256 units below the
+locator. Gravity then carries the member to its floor. These distances and the
+fall rate are host choices. A void recovery restores the initial airborne or
+grounded state of each member.
+
 The shaded surface is the level's collision mesh. Ground and characters share
 the depth buffer. The optional terrain mode uses a host-authored point-foot
 model and a spatial index over polygon bounds. Upward-facing triangles up to
@@ -53,7 +77,7 @@ The stage locator supplies the starting position, yaw and formation. On each
 followers. Switching transfers control at the leader's previous position.
 The stage writes all three positions into separate history rings before task
 dispatch. SET range selection looks up the newly selected leader's latest
-position. The renderer draws all three skinned characters relative to that
+position. The renderer draws all three animated characters relative to that
 leader with one shared depth buffer. Each character transitions between its
 own idle, running and forward-jump clips as its motion and ground contact change.
 
@@ -66,8 +90,9 @@ and translation-tracking view. The ground-aware mode adds an authored jump. Role
 and the gameplay camera remain open. Source identities are in
 [the upstream lock](../upstream.lock.json).
 
-The asset loader selects the following case-sensitive entries by name. The
-two ONE files per member contain its model and animations, respectively.
+For Team Sonic, the asset loader selects the following case-sensitive entries.
+The two ONE files per member contain its model and animations, respectively.
+The [roster definitions](../host/src/team_assets.cpp) give the exact entries for all twelve characters.
 
 | Member | Archives and textures | Model | Idle, running and forward-jump clips |
 | --- | --- | --- | --- |
@@ -120,3 +145,11 @@ ticks in speed, power and flight order. The authored cases include complete,
 partial and idle/run-only rosters, corrupt and duplicate entries, and a
 track-count mismatch. The 120-frame run also passed on the RTX 5080 with all
 three characters visible and matching final floor contacts.
+
+At checkpoint 0.30, all four teams completed the 120-frame Seaside Hill run on
+WARP in Win32 Release, Debug and Release AddressSanitizer, and on an RTX 5080 in
+Release. The three grounded teams jumped and landed twice. Chaotix reached
+polygon 3005 at height 30 on frame 42, then performed the second scripted jump.
+All final contacts matched separate exhaustive segment queries. To exercise the
+same sequence, choose a team in the terrain command above and append
+`--team-demo --warp --frames 120 --report build/team-terrain.json`.
