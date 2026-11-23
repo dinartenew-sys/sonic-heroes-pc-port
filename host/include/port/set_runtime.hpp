@@ -184,6 +184,9 @@ public:
 
     Status SetRangeInputs(const RangeInputs& inputs) noexcept;
     Query<std::uint8_t> RecordPlayerPosition(std::uint8_t player, Vec3 position) noexcept;
+    // Advance all three roster histories and publish the selected leader together.
+    Query<std::uint8_t> RecordTeamPositions(std::uint8_t team, std::uint8_t leader,
+                                           const std::array<Vec3, 3>& positions) noexcept;
     Status SetSourceGuards(SourceGuards guards) noexcept;
     Status SetDestructionMode(std::int32_t mode) noexcept;
     Status SetConditionBits(SlotId slot, std::uint32_t set_mask,

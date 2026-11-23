@@ -689,6 +689,38 @@ void Countdown(NativeRun& native, sr::StageSetRuntime& stage) {
               "Two countdown frames precede activation");
     }
 }
+void GeneratorTeamHistory() {
+    auto stage = ImportGeneratorStage({{0xfff0, {0, 0, 0}}});
+    sr::RangeInputs inputs;
+    inputs.teams[0].members = {4, 7, 1};
+    inputs.history_heads[7] = 254;
+    Okay(stage->SetRangeInputs(inputs), "Install noncontiguous team roster");
+    NativeRun native;
+    Okay(stage->StartGenerator(native.tasks), "Attach generator to team histories");
+    Countdown(native, *stage);
+
+    const std::array<sr::Vec3, 3> positions{{{500,0,0}, {5,0,0}, {600,0,0}}};
+    Okay(stage->RecordTeamPositions(0, 0, positions), "Record all members with distant leader");
+    Requests(Tick(native, *stage), {});
+    auto invalid = positions;
+    invalid[2].x = std::numeric_limits<float>::quiet_NaN();
+    const auto revision = State(*stage).revision;
+    Check(!stage->RecordTeamPositions(0, 1, invalid) &&
+          !stage->RecordTeamPositions(0, 3, positions) && !stage->RecordTeamPositions(1, 1, positions) &&
+          State(*stage).revision == revision, "Rejected team frame preserves every cursor and the leader");
+    auto next = positions;
+    next[1].x = 9;
+    const auto head = stage->RecordTeamPositions(0, 1, next);
+    Check(head && head.value == 0 &&
+          Equal(stage->PlayerPositionHistory(7, 1).value, positions[1]) &&
+          Equal(stage->PlayerPositionHistory(7, 0).value, next[1]) &&
+          Equal(stage->PlayerPositionHistory(4, 0).value, positions[0]) &&
+          Equal(stage->PlayerPositionHistory(1, 0).value, positions[2]),
+          "Handoff selects the new leader's wrapped history and retains both followers");
+    Requests(Tick(native, *stage), {0});
+    Check(Record(*stage, 0).live_factory == sr::StageFactory::System1,
+          "Stage generator creates the object when the new leader reaches its range");
+}
 void GeneratorSelection() {
     const auto stage = ImportGeneratorStage({
         {0xfff0, {100,0,0}}, {0xfff0, {0,0,100}}, {0xfff0, {0,60,80}},
@@ -823,7 +855,7 @@ int main(int argc, char** argv) {
 #endif
     try {
         if (argc == 2 && std::string(argv[1]) == "--generator") {
-            GeneratorSelection(); GeneratorRestoration(); GeneratorFailureAndRetry();
+            GeneratorSelection(); GeneratorRestoration(); GeneratorFailureAndRetry(); GeneratorTeamHistory();
         } else if (argc == 1) {
             ParsingAndOwnership(); LifecycleFlagsAndWork(); RangesAndHistory();
             ExecutionAndDeferredKill(); FailuresGuardsAndLifetimes(); AllocatingOperationFailures();

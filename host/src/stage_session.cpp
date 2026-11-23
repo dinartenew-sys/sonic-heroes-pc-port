@@ -28,7 +28,9 @@ void Check(tasks::Status status, const char* action) {
 }
 } // namespace
 
-std::unique_ptr<Session> Session::Open(const std::filesystem::path& prefix, std::uint8_t team) {
+std::unique_ptr<Session> Session::Open(const std::filesystem::path& prefix, std::uint8_t team,
+                                       bool control_team) {
+    if (control_team && team != 0) throw std::invalid_argument("Team control currently requires Team Sonic");
     const auto id = ActionStageId(prefix);
     const auto start = stage_locator::LookupStart(id, team);
     if (!start) throw std::invalid_argument("Missing start locator for this stage and team");
@@ -36,12 +38,18 @@ std::unique_ptr<Session> Session::Open(const std::filesystem::path& prefix, std:
     auto stage = std::unique_ptr<Session>(new Session());
     stage->summary_.stage_id = id;
     stage->summary_.team = team;
-    stage->leader_position_ = {start->x, start->y, start->z};
-    stage->summary_.leader_position = stage->leader_position_;
+    stage->summary_.leader_position = {start->x, start->y, start->z};
     sr::RangeInputs inputs;
-    // The single retained leader occupies native history lane zero. Fresh
-    // placement writes the current slot without advancing its cursor.
-    inputs.history[0][0] = stage->leader_position_;
+    if (control_team) {
+        stage->team_.emplace(*start);
+        const auto& state = stage->team_->Snapshot();
+        stage->summary_.formation = state;
+        inputs.teams[0] = {state.leader, {0, 1, 2}};
+        for (std::size_t role = 0; role < state.positions.size(); ++role)
+            inputs.history[role][0] = state.positions[role];
+    } else {
+        inputs.history[0][0] = stage->summary_.leader_position;
+    }
     const auto paths = sr::StageLayoutPaths(prefix, team, 0);
     Check(paths.status, "Selecting stage layouts");
     auto loaded = sr::StageSetRuntime::LoadStageFiles(paths.value, inputs, {}, sr::MissingLayout::EmptyLayer);
@@ -56,9 +64,18 @@ std::unique_ptr<Session> Session::Open(const std::filesystem::path& prefix, std:
     return stage;
 }
 
-void Session::Tick() {
+void Session::Tick(const input::PadStatus& normalized) {
     if (summary_.shutdown_clean) throw std::logic_error("Stage frame after shutdown");
-    const auto history = set_->RecordPlayerPosition(0, leader_position_);
+    sr::Query<std::uint8_t> history;
+    if (team_) {
+        team_->Step(normalized);
+        const auto& state = team_->Snapshot();
+        history = set_->RecordTeamPositions(0, state.leader, state.positions);
+        summary_.formation = state;
+        summary_.leader_position = state.positions[state.leader];
+    } else {
+        history = set_->RecordPlayerPosition(0, summary_.leader_position);
+    }
     Check(history.status, "Recording stage leader history");
     const auto run = tasks_.Run(tasks::Pass::Exec);
     Check(run.status, "Running stage tasks");

@@ -1,19 +1,20 @@
 # Sonic Heroes Windows port progress
 
-Updated 23 November 2026. Current tested checkpoint: **0.26**.
+Updated 23 November 2026. Current tested checkpoint: **0.27**.
 
-**Overall stage: animated character rendering and a working stage task loop.
-Playable team movement and game startup are still ahead.**
+**Overall stage: a three-member Team Sonic movement diagnostic. Game startup,
+terrain interaction and full character actions remain open.**
 
 **Verified delivery gates: 9 of 20 (45%)**
 
 `█████████░░░░░░░░░░░ 45%`
 
-**Gate 9 verified.** Sonic, Tails and Knuckles each rendered for 31 frames
-with their own skeleton, skin, animation and textures in the Seaside Hill task
-loop. The host sampled the clip and deformed the visible mesh each frame.
-With a fixed camera, the first and last poses produced visibly different
-framebuffers for all three. Each run displayed one explicitly selected character.
+**Gate 10 in progress.** Sonic, Knuckles and Tails now appear together in the
+Seaside Hill stage task loop. Movement advances all three position histories.
+Changing formation hands control to a new leader, and the SET generator reads
+that member's position. The host selects each character's idle or running
+animation from its local archive. In a 90-tick run, the team moved, switched
+leaders twice and returned to idle with all three characters visible.
 
 Checkpoint 0.25 runs the reconstructed camera-slot calculations on caller-supplied
 Windows state. It also tests two task teardown boundaries. A kill that fits the
@@ -24,9 +25,9 @@ The bar counts completed gates in the checklist below. Each gate counts once,
 although their size and difficulty vary greatly. It is a checklist percentage;
 the port is still at the foundations stage and does not boot into gameplay.
 
-Win32 Release, Debug and Release AddressSanitizer each pass **49 automated test
+Win32 Release, Debug and Release AddressSanitizer each pass **52 automated test
 groups**. These include character hierarchy, skin, animation, deformation and
-stage rendering tests, plus 22 camera-slot checks, 134 generator checks,
+stage rendering tests, 110 team movement checks, 22 camera-slot checks, 156 generator checks,
 2,240 task lifecycle checks, 456 end-to-end task diagnostic checks and the
 stage-host integration checks. Test counts are evidence for individual gates.
 A whole-game effort estimate or finish date is not reliable yet.
@@ -55,6 +56,7 @@ not add a delivery gate.
 | Original files | Bounded archive extraction and readers for supported textures, static models, world geometry and object layouts. |
 | Static level previews | Selected original Seaside Hill resources render together with textures and a movable preview camera. |
 | Animated characters | A type-1 animation drives a character skeleton, weighted mesh and rigid attachments. Original Sonic, Tails and Knuckles assets each passed a textured D3D11 WARP stage-loop run. |
+| Team Sonic movement | Keyboard or XInput controls one leader at a time. Two teammates follow and form up when the leader changes. Automated stage runs exercise the shared input path, character movement, animation and rendering. |
 | Collision groundwork | Collision files decode and display; original segment/triangle arithmetic and point-to-cell lookup run on Windows. |
 | Controllers | Real Windows controller reads and original stick/trigger normalization; optional preview controls pass automated camera/render tests. A hands-on navigation trial is still pending. |
 | Object communication | The original communication-list rebuild runs and matches an independent comparison across seven Seaside layouts. It now also joins the explicit Sample2 lifecycle diagnostic. |
@@ -70,7 +72,7 @@ not add a delivery gate.
 | --- | --- |
 | Game runtime integration | The task foundation and first Sample2 object work; player/enemy classes and the action loop still need integration. |
 | Object loading and behavior | The stage session now owns leader history, advances the task tree and verifies authored-object retirement. Other requested object classes and gameplay behavior still need implementation. |
-| Playable teams and camera | The stage still needs team membership, playable movement and formations, action-driven clip selection, and player-owned camera state. |
+| Playable teams and camera | Team Sonic has planar travel, leader switching and two clips per member. The other rosters, speed/fly/power actions, terrain-aware movement and gameplay camera remain open. |
 | Gameplay collision | Data and selected queries work; full traversal, surface behavior and player/object collision response remain. |
 | Game startup and stage flow | Menus, integrated stage loading, checkpoints, deaths, goals, results and progression are not running in this port. |
 | Other game systems | Audio, saving, cutscenes and the rest of the original runtime need host implementations and integration. |
@@ -111,9 +113,8 @@ must be explained rather than silently changing the denominator.
 
 ## Next milestones
 
-1. Give the stage a controllable team, drive the leader from normalized input
-   and connect team formations and movement to the displayed characters (Gate 10).
-   The gameplay camera also needs a stage and player owner (Gate 11).
+1. Extend team movement to stage terrain and character actions, then verify the
+   other team rosters. Connect the gameplay camera to the stage and leader.
 2. Reach a first controllable stage, then verify checkpoints, completion and
    progression.
 3. Expand to the remaining game content and complete compatibility and release

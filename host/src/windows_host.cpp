@@ -38,6 +38,7 @@
 #include "port/model.hpp"
 #include "port/character_model.hpp"
 #include "port/character_animation.hpp"
+#include "port/team_assets.hpp"
 #include "port/collision.hpp"
 #include "port/resource_stream.hpp"
 #include "port/scene.hpp"
@@ -107,6 +108,9 @@ struct Report {
     unsigned int width = 0, height = 0;
     unsigned int frames = 0;
     std::uint64_t stageTickMicroseconds = 0;
+    std::string teamInput;
+    std::array<std::uint64_t, 3> teamMoveTicks{}, teamIdleTicks{}, teamSamples{};
+    std::array<bool, 3> teamMoving{};
     std::optional<port::stage_session::SummaryData> stage;
     std::size_t coloredPixels = 0, changedPixels = 0;
     bool hasTexture = false;
@@ -151,7 +155,8 @@ void WriteReport(const std::filesystem::path& path, const Report& report) {
     MakeParent(path);
     std::ofstream out(path, std::ios::binary);
     if (!out) throw std::runtime_error("Opening JSON report failed");
-    out << "{\n  \"milestone\": " << JsonString(report.animationSampledFrames ?
+    out << "{\n  \"milestone\": " << JsonString(!report.teamInput.empty() ?
+            "Team Sonic movement and animated formations in the native stage task loop" : report.animationSampledFrames ?
             (report.stage ? "Animated skinned character in the native stage task frame loop" :
                             "Animated skinned character in the Windows D3D11 preview") : report.stage ?
             "Native stage task frames using the team start locator and SET generator" : report.hasCollision ?
@@ -169,6 +174,24 @@ void WriteReport(const std::filesystem::path& path, const Report& report) {
         << "  \"frames\": " << report.frames << ",\n";
     if (report.stage) {
         const auto& s = *report.stage;
+        if (!report.teamInput.empty()) {
+            const auto& formation = s.formation;
+            out << "  \"team_control\": {\"input_mode\":" << JsonString(report.teamInput)
+                << ",\"leader\":" << +formation.leader << ",\"switch_count\":" << formation.switches
+                << ",\"yaw\":" << formation.yaw << ",\"member_names\":[";
+            for (std::size_t i = 0; i < 3; ++i) out << (i ? "," : "") << JsonString(report.sceneObjectNames.at(i));
+            out << "],\"member_positions\":[";
+            for (std::size_t i = 0; i < 3; ++i) {
+                const auto& p = formation.positions[i];
+                out << (i ? ",[" : "[") << p.x << ',' << p.y << ',' << p.z << ']';
+            }
+            out << "],\"move_ticks\":[" << report.teamMoveTicks[0] << ',' << report.teamMoveTicks[1] << ',' << report.teamMoveTicks[2]
+                << "],\"idle_ticks\":[" << report.teamIdleTicks[0] << ',' << report.teamIdleTicks[1] << ',' << report.teamIdleTicks[2]
+                << "],\"sample_frames\":[" << report.teamSamples[0] << ',' << report.teamSamples[1] << ',' << report.teamSamples[2]
+                << "],\"final_clips\":[";
+            for (std::size_t i = 0; i < 3; ++i) out << (i ? "," : "") << (report.teamMoving[i] ? "\"move\"" : "\"idle\"");
+            out << "]},\n";
+        }
         out << "  \"stage\": {\"stage_id\":" << s.stage_id << ",\"team\":" << +s.team
             << ",\"frames\":" << s.frames << ",\"leader_history_head\":" << +s.leader_history_head
             << ",\"leader_position\":[" << s.leader_position.x << ',' << s.leader_position.y
@@ -854,11 +877,11 @@ private:
 struct Options {
     bool selfTest = false, textureSelfTest = false, modelSelfTest = false, sceneSelfTest = false, worldSelfTest = false;
     bool collisionSelfTest = false, controllerCameraSelfTest = false, warp = false;
-    bool nativeWorld = false;
+    bool nativeWorld = false, teamDemo = false;
     int controllerSlot = -1;
     unsigned int frameLimit = 0;
     std::size_t textureIndex = 0;
-    std::filesystem::path stagePrefix;
+    std::filesystem::path stagePrefix, teamAssets;
     std::optional<std::uint8_t> stageTeam;
     std::filesystem::path report, capture, texture, model, modelTextures, animation, scene, world, worldTextures, collision;
 };
@@ -883,6 +906,15 @@ Options ParseOptions() {
         else if (arg == L"--controller-camera-self-test") options.controllerCameraSelfTest = true;
         else if (arg == L"--native") options.nativeWorld = true;
         else if (arg == L"--warp") options.warp = true;
+        else if (arg == L"--team-demo") {
+            if (options.teamDemo) throw std::runtime_error("Duplicate team demo");
+            options.teamDemo = true;
+        }
+        else if (arg == L"--team-assets") {
+            if (++i == args.size() || args[i].empty() || !options.teamAssets.empty())
+                throw std::runtime_error("Choose one playmodel directory");
+            options.teamAssets = args[i];
+        }
         else if (arg == L"--stage-prefix" || arg == L"--stage-team") {
             if (++i == args.size() || args[i].empty()) throw std::runtime_error("A stage option value is missing");
             if (arg == L"--stage-prefix") {
@@ -943,6 +975,10 @@ Options ParseOptions() {
         static_cast<unsigned int>(options.controllerCameraSelfTest);
     if (options.stageTeam.has_value() != !options.stagePrefix.empty())
         throw std::runtime_error("Stage mode requires both --stage-prefix and --stage-team");
+    if (!options.teamAssets.empty() && (options.stageTeam != 0 || explicitModes || selfTestModes))
+        throw std::runtime_error("Team assets require a Team Sonic stage and a dedicated team view");
+    if (options.teamDemo && (options.teamAssets.empty() || !options.frameLimit || options.controllerSlot >= 0))
+        throw std::runtime_error("Team demo requires team assets and a bounded frame count");
     if (!options.animation.empty() && (options.model.empty() || selfTestModes))
         throw std::runtime_error("Animation requires --model and the interactive host");
     if (options.stageTeam && (selfTestModes || !options.texture.empty() ||
@@ -969,7 +1005,7 @@ Options ParseOptions() {
     if (!options.worldTextures.empty() && options.world.empty()) throw std::runtime_error("World textures require --world <BSP>");
     if (options.nativeWorld && options.world.empty()) throw std::runtime_error("Native world decoding requires --world <RG1/BSP>");
     if (options.controllerSlot >= 0 && (selfTestModes != 0 ||
-        (options.model.empty() && options.scene.empty() && options.world.empty() && options.collision.empty())))
+        (options.model.empty() && options.scene.empty() && options.world.empty() && options.collision.empty() && options.teamAssets.empty())))
         throw std::runtime_error("Controller navigation requires an interactive model, scene, world or collision preview");
     if (!options.report.empty() && options.report.extension() != L".json")
         throw std::runtime_error("Report must use a .json extension");
@@ -977,6 +1013,10 @@ Options ParseOptions() {
         throw std::runtime_error("Capture must use a .bmp extension");
     std::vector<std::filesystem::path> inputs = {options.texture, options.model, options.modelTextures, options.animation,
         options.scene, options.world, options.worldTextures, options.collision};
+    if (!options.teamAssets.empty()) {
+        const auto teamPaths = port::team_assets::SonicInputPaths(options.teamAssets);
+        inputs.insert(inputs.end(), teamPaths.begin(), teamPaths.end());
+    }
     if (options.stageTeam) {
         const auto paths = port::set_runtime::StageLayoutPaths(options.stagePrefix, options.stageTeam, 0);
         if (!paths) throw std::runtime_error("Invalid stage layout prefix");
@@ -1110,6 +1150,50 @@ LoadedModel LoadCollision(const Options& options) {
     result.collisionBoundsMax = decoded.resource.bounds_max;
     return result;
 }
+void AppendSceneObject(LoadedModel& merged, LoadedModel source, const port::scene::Object& object) {
+    constexpr std::size_t maxVertices = 1024u * 1024u, maxIndices = 3u * 1024u * 1024u;
+    if (source.geometry.vertices.size() > maxVertices - merged.geometry.vertices.size() ||
+        source.geometry.indices.size() > maxIndices - merged.geometry.indices.size() ||
+        source.geometry.materials.size() > 4096u - merged.geometry.materials.size() ||
+        source.geometry.meshes.size() > 65536u - merged.geometry.meshes.size())
+        throw std::runtime_error("Combined scene geometry exceeds preview budgets");
+    const auto vertexOffset = static_cast<std::uint32_t>(merged.geometry.vertices.size());
+    const auto indexOffset = static_cast<std::uint32_t>(merged.geometry.indices.size());
+    const auto materialOffset = static_cast<std::uint32_t>(merged.geometry.materials.size());
+    merged.objectRanges.push_back({merged.geometry.meshes.size(), source.geometry.meshes.size()});
+    merged.objectNames.push_back(object.name);
+    for (auto vertex : source.geometry.vertices) {
+        std::array<float, 3> transformed;
+        if (!port::scene::TransformPosition(object, vertex.position, transformed))
+            throw std::runtime_error("Authored scene transform produced invalid coordinates");
+        vertex.position = transformed;
+        for (std::size_t axis = 0; axis < 3; ++axis) {
+            merged.geometry.bounds_min[axis] = (std::min)(merged.geometry.bounds_min[axis], transformed[axis]);
+            merged.geometry.bounds_max[axis] = (std::max)(merged.geometry.bounds_max[axis], transformed[axis]);
+        }
+        merged.geometry.vertices.push_back(vertex);
+    }
+    for (auto index : source.geometry.indices) merged.geometry.indices.push_back(index + vertexOffset);
+    for (auto mesh : source.geometry.meshes) {
+        mesh.first_index += indexOffset; mesh.material_index += materialOffset;
+        merged.geometry.meshes.push_back(mesh);
+    }
+    for (auto& material : source.geometry.materials) merged.geometry.materials.push_back(std::move(material));
+    for (auto& image : source.materialImages) {
+        merged.materialImages.push_back(std::move(image));
+    }
+    for (auto& name : source.resolvedNames)
+        if (std::find(merged.resolvedNames.begin(), merged.resolvedNames.end(), name) == merged.resolvedNames.end())
+            merged.resolvedNames.push_back(std::move(name));
+    merged.texturedMaterials += source.texturedMaterials;
+    const auto addCount = [](unsigned int& target, unsigned int count) {
+        if (count > (std::numeric_limits<unsigned int>::max)() - target) throw std::runtime_error("Scene source count overflow");
+        target += count;
+    };
+    addCount(merged.geometry.frame_count, source.geometry.frame_count);
+    addCount(merged.geometry.geometry_count, source.geometry.geometry_count);
+    addCount(merged.geometry.atomic_count, source.geometry.atomic_count);
+}
 LoadedModel LoadScene(const Options& options) {
     const auto loaded = port::scene::LoadFile(options.scene);
     if (!loaded.ok) throw std::runtime_error("Load authored scene: " + loaded.error);
@@ -1137,48 +1221,7 @@ LoadedModel LoadScene(const Options& options) {
             source = LoadWorld(sourceOptions, &images);
             if (sourceOptions.nativeWorld) { ++merged.sceneNativeWorlds; } else { ++merged.sceneWorlds; }
         }
-        constexpr std::size_t maxVertices = 1024u * 1024u, maxIndices = 3u * 1024u * 1024u;
-        if (source.geometry.vertices.size() > maxVertices - merged.geometry.vertices.size() ||
-            source.geometry.indices.size() > maxIndices - merged.geometry.indices.size() ||
-            source.geometry.materials.size() > 4096u - merged.geometry.materials.size() ||
-            source.geometry.meshes.size() > 65536u - merged.geometry.meshes.size())
-            throw std::runtime_error("Combined scene geometry exceeds preview budgets");
-        const auto vertexOffset = static_cast<std::uint32_t>(merged.geometry.vertices.size());
-        const auto indexOffset = static_cast<std::uint32_t>(merged.geometry.indices.size());
-        const auto materialOffset = static_cast<std::uint32_t>(merged.geometry.materials.size());
-        merged.objectRanges.push_back({merged.geometry.meshes.size(), source.geometry.meshes.size()});
-        merged.objectNames.push_back(object.name);
-        for (auto vertex : source.geometry.vertices) {
-            std::array<float, 3> transformed;
-            if (!port::scene::TransformPosition(object, vertex.position, transformed))
-                throw std::runtime_error("Authored scene transform produced invalid coordinates");
-            vertex.position = transformed;
-            for (std::size_t axis = 0; axis < 3; ++axis) {
-                merged.geometry.bounds_min[axis] = (std::min)(merged.geometry.bounds_min[axis], transformed[axis]);
-                merged.geometry.bounds_max[axis] = (std::max)(merged.geometry.bounds_max[axis], transformed[axis]);
-            }
-            merged.geometry.vertices.push_back(vertex);
-        }
-        for (auto index : source.geometry.indices) merged.geometry.indices.push_back(index + vertexOffset);
-        for (auto mesh : source.geometry.meshes) {
-            mesh.first_index += indexOffset; mesh.material_index += materialOffset;
-            merged.geometry.meshes.push_back(mesh);
-        }
-        for (auto& material : source.geometry.materials) merged.geometry.materials.push_back(std::move(material));
-        for (auto& image : source.materialImages) {
-            merged.materialImages.push_back(std::move(image));
-        }
-        for (auto& name : source.resolvedNames)
-            if (std::find(merged.resolvedNames.begin(), merged.resolvedNames.end(), name) == merged.resolvedNames.end())
-                merged.resolvedNames.push_back(std::move(name));
-        merged.texturedMaterials += source.texturedMaterials;
-        const auto addCount = [](unsigned int& target, unsigned int count) {
-            if (count > (std::numeric_limits<unsigned int>::max)() - target) throw std::runtime_error("Scene source count overflow");
-            target += count;
-        };
-        addCount(merged.geometry.frame_count, source.geometry.frame_count);
-        addCount(merged.geometry.geometry_count, source.geometry.geometry_count);
-        addCount(merged.geometry.atomic_count, source.geometry.atomic_count);
+        AppendSceneObject(merged, std::move(source), object);
     }
     if (merged.geometry.vertices.empty() || merged.objectRanges.empty()) throw std::runtime_error("Authored scene is empty");
     return merged;
@@ -1215,6 +1258,18 @@ void DescribeModel(Report& report, const LoadedModel& model, const Renderer& ren
     }
 }
 
+std::size_t DifferentPixels(const Pixels& a, const Pixels& b) {
+    if (a.width != b.width || a.height != b.height || a.rgba.size() != b.rgba.size())
+        throw std::runtime_error("Render comparison dimensions changed");
+    std::size_t differences = 0;
+    for (std::size_t offset = 0; offset < a.rgba.size(); offset += 4) {
+        bool different = false;
+        for (std::size_t channel = 0; channel < 3; ++channel)
+            different |= std::abs(static_cast<int>(a.rgba[offset + channel]) - static_cast<int>(b.rgba[offset + channel])) > 3;
+        differences += different ? 1u : 0u;
+    }
+    return differences;
+}
 int ModelSelfTest(const Options& options, Report& report) {
     const bool collisionMode = !options.collision.empty();
     const LoadedModel model = collisionMode ? LoadCollision(options) : !options.world.empty() ? LoadWorld(options) :
@@ -1248,21 +1303,11 @@ int ModelSelfTest(const Options& options, Report& report) {
             "Collision readback did not establish visible geometry and a changed rotated view" :
             "Model readback did not establish visible rotated and texture-dependent geometry");
     if (options.sceneSelfTest) {
-        const auto differenceCount = [](const Pixels& a, const Pixels& b) {
-            std::size_t differences = 0;
-            for (std::size_t offset = 0; offset < a.rgba.size(); offset += 4) {
-                bool different = false;
-                for (std::size_t channel = 0; channel < 3; ++channel)
-                    different |= std::abs(static_cast<int>(a.rgba[offset + channel]) - static_cast<int>(b.rgba[offset + channel])) > 3;
-                differences += different ? 1u : 0u;
-            }
-            return differences;
-        };
         std::size_t contributingObjects = 0;
         for (std::size_t object = 0; object < model.objectRanges.size(); ++object) {
             renderer.DrawModel(3500, false, object); const Pixels omittedFirst = renderer.Readback();
             renderer.DrawModel(13500, false, object); const Pixels omittedSecond = renderer.Readback();
-            const auto contribution = (std::max)(differenceCount(first, omittedFirst), differenceCount(second, omittedSecond));
+            const auto contribution = (std::max)(DifferentPixels(first, omittedFirst), DifferentPixels(second, omittedSecond));
             report.objectContributionPixels.push_back(contribution);
             if (contribution >= 4) ++contributingObjects;
             report.frames += 2;
@@ -1443,6 +1488,113 @@ struct CharacterPlayback {
         report.coloredPixels = coloredPixels;
     }
 };
+class TeamPlayback {
+public:
+    explicit TeamPlayback(const std::filesystem::path& dir) : members_(port::team_assets::LoadSonic(dir)) {}
+
+    LoadedModel Bind(const port::stage_team::State& initial) {
+        LoadedModel model;
+        model.geometry.bounds_min.fill((std::numeric_limits<float>::max)());
+        model.geometry.bounds_max.fill(-(std::numeric_limits<float>::max)());
+        port::preview::ImagePool images;
+        previous_ = initial.positions;
+        for (std::size_t i = 0; i < members_.size(); ++i) {
+            const auto& member = members_[i];
+            port::scene::Object object;
+            object.name = member.name;
+            object.translation = RelativePosition(initial, i);
+            object.rotation_degrees[1] = initial.yaw * (360.0f / 65536.0f);
+            AppendSceneObject(model, BindModelTextures(member.model.bind_model, member.textures, &images), object);
+            ++model.sceneModels;
+        }
+        posed_.reserve(model.geometry.vertices.size());
+        return model;
+    }
+
+    void Tick(const port::stage_team::State& state) {
+        for (std::size_t i = 0; i < members_.size(); ++i) {
+            const auto& p = state.positions[i];
+            const auto& old = previous_[i];
+            const float dx = p.x-old.x, dy = p.y-old.y, dz = p.z-old.z;
+            // Sub-millimetric convergence in the formation is visually stationary.
+            const bool moved = dx*dx + dy*dy + dz*dz > .000001f;
+            clipTick_[i] = moved != moving_[i] ? 0 : clipTick_[i] + 1;
+            ++(moved ? moveTicks_[i] : idleTicks_[i]);
+            moving_[i] = moved;
+        }
+        previous_ = state.positions;
+    }
+
+    void Draw(Application& app, const port::stage_team::State& state, bool verify) {
+        constexpr double radians = 6.2831853071795864769 / 65536.0;
+        const float sine = static_cast<float>(std::sin(state.yaw * radians));
+        const float cosine = static_cast<float>(std::cos(state.yaw * radians));
+        posed_.clear();
+        for (std::size_t i = 0; i < members_.size(); ++i) {
+            const auto& member = members_[i];
+            const auto& clip = moving_[i] ? member.move : member.idle;
+            const float t = static_cast<float>(std::fmod(static_cast<double>(clipTick_[i]) / 60, clip.duration));
+            const auto local = member.model.Deform(port::character::SamplePose(clip, t));
+            const auto translation = RelativePosition(state, i);
+            for (const auto& p : local) {
+                posed_.push_back({cosine*p[0] + sine*p[2] + translation[0], p[1] + translation[1],
+                                  cosine*p[2] - sine*p[0] + translation[2]});
+            }
+            ++samples_[i];
+        }
+        app.renderer.SetPose(posed_);
+        DrawPreviewCamera(app);
+        if (!verify) return;
+        const auto all = app.renderer.Readback();
+        for (std::size_t i = 0; i < members_.size(); ++i) {
+            app.renderer.DrawModel(static_cast<std::int32_t>(app.yaw), false, i);
+            const auto omitted = app.renderer.Readback();
+            contributions_.push_back(DifferentPixels(all, omitted));
+        }
+        DrawPreviewCamera(app);
+    }
+
+    void Describe(Report& report, const Options& options) const {
+        report.teamInput = options.teamDemo ? "demo" : options.controllerSlot >= 0 ? "xinput" : "keyboard";
+        report.teamMoveTicks = moveTicks_; report.teamIdleTicks = idleTicks_;
+        report.teamMoving = moving_; report.teamSamples = samples_;
+        report.objectContributionPixels = contributions_;
+    }
+private:
+    static port::model::Position RelativePosition(const port::stage_team::State& state, std::size_t member) {
+        const auto& p = state.positions[member];
+        const auto& origin = state.positions[state.leader]; // Translation-only tracking camera.
+        return {p.x-origin.x, p.y-origin.y, p.z-origin.z};
+    }
+    std::array<port::team_assets::Member,3> members_;
+    std::array<port::set_runtime::Vec3,3> previous_{};
+    std::array<bool,3> moving_{};
+    std::array<std::uint64_t,3> clipTick_{}, moveTicks_{}, idleTicks_{}, samples_{};
+    std::vector<port::model::Position> posed_;
+    std::vector<std::size_t> contributions_;
+};
+
+port::input::PadStatus TeamInput(HWND window, const Options& options, std::uint64_t tick) {
+    port::input::Pads raw{};
+    auto& pad = raw.front();
+    if (options.teamDemo) {
+        if (tick < 24 || (tick >= 48 && tick < 64)) pad.stick_y = 127;
+        if (tick >= 24 && tick < 48) pad.stick_x = 127;
+        if (tick == 24 || tick == 48) pad.buttons = port::input::kButtonX;
+    } else if (GetForegroundWindow() != window) {
+        pad.error = -1;
+    } else if (options.controllerSlot >= 0) {
+        pad = port::xinput::Map(port::xinput::PollSlot(static_cast<std::size_t>(options.controllerSlot)));
+    } else {
+        const auto down = [](int key) { return GetAsyncKeyState(key) < 0; };
+        pad.stick_x = static_cast<std::int8_t>(127 * (down(VK_RIGHT) - down(VK_LEFT)));
+        pad.stick_y = static_cast<std::int8_t>(127 * (down(VK_UP) - down(VK_DOWN)));
+        if (down('X')) pad.buttons |= port::input::kButtonX;
+        if (down('Y')) pad.buttons |= port::input::kButtonY;
+    }
+    return port::input::Normalize(raw)[0];
+}
+
 LRESULT CALLBACK WindowProcedure(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
     Application* application = reinterpret_cast<Application*>(GetWindowLongPtrW(window, GWLP_USERDATA));
     if (message == WM_NCCREATE) {
@@ -1567,13 +1719,15 @@ int Interactive(HINSTANCE instance, int show, const Options& options, Report& re
     LoadedTexture texture;
     LoadedModel model;
     std::optional<CharacterPlayback> playback;
+    std::optional<TeamPlayback> team;
     const bool textureMode = !options.texture.empty();
     const bool sceneMode = !options.scene.empty();
     const bool worldMode = !options.world.empty();
     const bool collisionMode = !options.collision.empty();
-    const bool modelMode = !options.model.empty() || sceneMode || worldMode || collisionMode;
+    const bool modelMode = !options.teamAssets.empty() || !options.model.empty() || sceneMode || worldMode || collisionMode;
     if (textureMode) texture = LoadTexture(options);
-    if (!options.animation.empty()) {
+    if (!options.teamAssets.empty()) team.emplace(options.teamAssets);
+    else if (!options.animation.empty()) {
         playback.emplace(options);
         model = BindModelTextures(playback->rig.bind_model, options.modelTextures);
     } else if (modelMode) {
@@ -1588,7 +1742,9 @@ int Interactive(HINSTANCE instance, int show, const Options& options, Report& re
     if (!RegisterClassExW(&windowClass) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS)
         throw std::runtime_error("Registering host window failed");
     Application application;
-    application.navigable = modelMode; application.autoRotate = !sceneMode && !worldMode && !collisionMode && !playback;
+    application.navigable = modelMode && !team;
+    application.autoRotate = !sceneMode && !worldMode && !collisionMode && !playback && !team;
+    if (team) { application.yaw = 0; application.pitch = -8000; }
     RECT bounds = {0,0,960,640};
     if (!AdjustWindowRectEx(&bounds, WS_OVERLAPPEDWINDOW, FALSE, 0)) throw std::runtime_error("Sizing host window failed");
     HWND window = CreateWindowExW(0, className, options.stageTeam ? L"Heroes PC Port - stage task loop" :
@@ -1605,7 +1761,8 @@ int Interactive(HINSTANCE instance, int show, const Options& options, Report& re
     bool stageCloseAttempted = false;
     std::uint64_t stageTickMicroseconds = 0;
     try {
-        if (options.stageTeam) stage = port::stage_session::Session::Open(options.stagePrefix, *options.stageTeam);
+        if (options.stageTeam) stage = port::stage_session::Session::Open(options.stagePrefix, *options.stageTeam, team.has_value());
+        if (team) model = team->Bind(stage->Summary().formation);
         RECT client = {};
         if (!GetClientRect(window, &client)) throw std::runtime_error("Reading host window size failed");
         application.renderer.Initialize(window, static_cast<unsigned int>(client.right), static_cast<unsigned int>(client.bottom), options.warp);
@@ -1615,6 +1772,9 @@ int Interactive(HINSTANCE instance, int show, const Options& options, Report& re
         ShowWindow(window, show);
         const auto start = std::chrono::steady_clock::now();
         auto previousFrameTime = start;
+        auto teamClock = start;
+        constexpr double tickSeconds = 1.0/60.0;
+        double teamRemainder = 0.0;
         unsigned int frames = 0;
         MSG message = {};
         bool running = true;
@@ -1624,17 +1784,33 @@ int Interactive(HINSTANCE instance, int show, const Options& options, Report& re
                 TranslateMessage(&message); DispatchMessageW(&message);
             }
             if (!running) break;
-            if (application.minimized) { WaitMessage(); continue; }
+            if (application.minimized) {
+                WaitMessage();
+                teamClock = std::chrono::steady_clock::now();
+                continue;
+            }
             if (stage) {
                 const auto tickStart = std::chrono::steady_clock::now();
-                stage->Tick();
+                if (team) {
+                    teamRemainder += options.teamDemo ? tickSeconds :
+                        (std::min)(0.1, std::chrono::duration<double>(tickStart-teamClock).count());
+                    teamClock = tickStart;
+                    while (teamRemainder >= tickSeconds) {
+                        stage->Tick(TeamInput(window, options, stage->Summary().frames));
+                        team->Tick(stage->Summary().formation);
+                        teamRemainder -= tickSeconds;
+                    }
+                } else stage->Tick();
                 stageTickMicroseconds += static_cast<std::uint64_t>(
                     std::chrono::duration_cast<std::chrono::microseconds>(
                         std::chrono::steady_clock::now() - tickStart).count());
             }
             const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now()-start).count();
             const auto angle = static_cast<std::int32_t>(std::fmod(seconds*9000.0,65536.0));
-            if (modelMode) {
+            if (team) {
+                team->Draw(application, stage->Summary().formation,
+                           options.frameLimit && frames + 1 == options.frameLimit);
+            } else if (modelMode) {
                 const auto now = std::chrono::steady_clock::now();
                 const double elapsed = (std::min)(.1, std::chrono::duration<double>(now - previousFrameTime).count());
                 previousFrameTime = now;
@@ -1685,16 +1861,18 @@ int Interactive(HINSTANCE instance, int show, const Options& options, Report& re
             stageCloseAttempted = true;
             stage->Close();
             report.stage = stage->Summary();
-            if (!report.stage->shutdown_clean || report.stage->frames != frames)
+            if (!report.stage->shutdown_clean || ((!team || options.teamDemo) && report.stage->frames != frames))
                 throw std::runtime_error("Stage cleanup or presented frame count failed");
         }
         if (textureMode) DescribeTexture(report, texture);
         if (modelMode) DescribeModel(report, model, application.renderer);
         if (playback) playback->Describe(report);
+        if (team) team->Describe(report, options);
         report.passed = frames != 0;
         if (!report.passed) throw std::runtime_error("Host closed before any frame was rendered");
         report.checks.push_back(modelMode ?
-            (collisionMode ? "Displayed all stored collision polygons with diagnostic colors, white fallback, depth and keyboard orbit/pan/zoom; no original collision behavior or gameplay" :
+            (team ? "Drew the three animated team members with stage-space formation offsets and a shared depth buffer" :
+            collisionMode ? "Displayed all stored collision polygons with diagnostic colors, white fallback, depth and keyboard orbit/pan/zoom; no original collision behavior or gameplay" :
             worldMode ? "Displayed decoded world chunk with named textures, shared depth and host preview camera" :
             sceneMode ? "Displayed authored multiobject scene with source-relative placement, depth and keyboard orbit/pan/zoom" :
             playback ? "Sampled the character animation, deformed the skinned vertices and drew the posed mesh through D3D11" :
@@ -1705,7 +1883,7 @@ int Interactive(HINSTANCE instance, int show, const Options& options, Report& re
             report.checks.push_back("model_vertices counts expanded triangle corners; collision_positions counts the serialized position table");
             report.checks.push_back("Raw attribute/group colors are host diagnostics; this preview performs no collision queries or physics");
         }
-        if (options.controllerSlot >= 0)
+        if (options.controllerSlot >= 0 && !team)
             report.checks.push_back("Optional controller navigation uses focused-window host preview controls; no original gameplay controls");
         if (IsWindow(window)) DestroyWindow(window);
         return 0;

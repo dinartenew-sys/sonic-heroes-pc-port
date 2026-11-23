@@ -1,3 +1,13 @@
+# Checkpoint 0.27: three-member Team Sonic stage controls
+
+Team Sonic now loads all three members from the local player archives and
+advances movement, formation, character animations and SET tasks at 60 Hz.
+The authored WARP test covers 1, 30 and 90 frames, handoffs and three visible
+members. All 52 CTest groups passed in Win32 Release, Debug and Release
+AddressSanitizer. The original three-member 90-tick run also passed in each
+build. Gate 10 remains in progress at 9/20 gates. See
+[Team Sonic movement](STAGE_TEAM.md) for controls, source boundaries and results.
+
 # Checkpoint 0.26: animated and skinned characters
 
 The Win32 D3D11 host samples type-1 ANM tracks, resolves HAnim frame IDs and

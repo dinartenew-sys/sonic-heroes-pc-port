@@ -2,8 +2,9 @@
 
 This is a separate, early native Windows port project based on the public
 [Jovinull/sonicheroes](https://github.com/Jovinull/sonicheroes) reconstruction.
-The 32-bit Windows host runs a diagnostic stage task loop and renders original
-animated, textured characters. Game startup, menus and playable teams remain open.
+The 32-bit Windows host runs a diagnostic stage task loop. Its Team Sonic mode
+draws three animated characters and accepts input for planar movement and
+formation changes. Game startup, menus and full character actions remain open.
 
 **[Progress status: what works, what is left, and the next milestone](PROGRESS.md)**
 
@@ -18,6 +19,7 @@ Game assets and original binaries stay local and are not included in this reposi
 
 For character playback, tested asset combinations and the bounded stage run,
 see [character animation](docs/CHARACTER_ANIMATION.md).
+For the three-member stage controls, see [Team Sonic movement](docs/STAGE_TEAM.md).
 
 ## Separation from current co-op work
 

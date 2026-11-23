@@ -205,6 +205,13 @@ struct State {
         const auto index = static_cast<std::uint8_t>(inputs.history_heads[player] - offset);
         return inputs.history[player][index];
     }
+    std::uint8_t AppendPosition(std::uint8_t player, Vec3 position) noexcept {
+        // fn_8003EC84 advances the byte cursor before writing the position.
+        auto& head = inputs.history_heads[player];
+        head = static_cast<std::uint8_t>(head + 1u);
+        inputs.history[player][head] = position;
+        return head;
+    }
     Vec3 Leader(std::size_t team_index) const noexcept {
         const auto& team = inputs.teams[team_index];
         return History(team.members[team.leader_index], 0);
@@ -529,12 +536,30 @@ Query<std::uint8_t> StageSetRuntime::RecordPlayerPosition(std::uint8_t player, V
     if (!operation) return {operation.GetStatus(), 0};
     if (player >= kPlayerCount || !Finite(position)) return {{Error::InvalidRangeInputs}, 0};
     if (!state_->CanRevise()) return {{Error::RevisionExhausted}, 0};
-    // G9SE8P fn_8003EC84 increments the byte cursor before the position write.
-    auto& head = state_->inputs.history_heads[player];
-    head = static_cast<std::uint8_t>(head + 1u);
-    state_->inputs.history[player][head] = position;
+    const auto head = state_->AppendPosition(player, position);
     state_->Revise();
     return {{}, head};
+}
+Query<std::uint8_t> StageSetRuntime::RecordTeamPositions(std::uint8_t team, std::uint8_t leader,
+                                                        const std::array<Vec3, 3>& positions) noexcept {
+    detail::Operation operation(*state_);
+    if (!operation) return {operation.GetStatus(), 0};
+    if (team >= (state_->inputs.multiplayer ? 2 : 1) || leader >= positions.size())
+        return {{Error::InvalidRangeInputs}, 0};
+    auto& roster = state_->inputs.teams[team];
+    std::array<bool, kPlayerCount> seen{};
+    for (std::size_t role = 0; role < positions.size(); ++role) {
+        const auto player = roster.members[role];
+        if (player >= kPlayerCount || seen[player] || !Finite(positions[role]))
+            return {{Error::InvalidRangeInputs}, 0};
+        seen[player] = true;
+    }
+    if (!state_->CanRevise()) return {{Error::RevisionExhausted}, 0};
+    for (std::size_t role = 0; role < positions.size(); ++role)
+        state_->AppendPosition(roster.members[role], positions[role]);
+    roster.leader_index = leader;
+    state_->Revise();
+    return {{}, state_->inputs.history_heads[roster.members[leader]]};
 }
 Status StageSetRuntime::SetSourceGuards(SourceGuards guards) noexcept {
     detail::Operation operation(*state_);

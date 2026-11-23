@@ -27,6 +27,10 @@ The character hierarchy traversal follows the contributor-written
 readers and pose calculations also refer to aap/librw, copyright 2014 aap
 (MIT). The source identities and license are in docs/CHARACTER_ANIMATION.md.
 
+The team controls use formation codes and follower arithmetic from the
+contributor-written sources listed in docs/STAGE_TEAM.md under the Jovinull
+MIT attribution above.
+
 Host adapters, tests, build scripts and diagnostic geometry are separate port
 work. Mathematical expectations in host tests do not establish GameCube binary
 or runtime equivalence.
