@@ -133,6 +133,7 @@ struct Report {
     std::array<float, 3> teamClipSeconds{};
     std::optional<port::stage_session::SummaryData> stage;
     std::optional<std::size_t> springPixels, springDeformedPixels;
+    std::optional<std::size_t> ringPixels, ringHudPixels;
     std::size_t coloredPixels = 0, changedPixels = 0;
     bool hasTexture = false;
     unsigned int textureWidth = 0, textureHeight = 0, textureFormat = 0;
@@ -259,6 +260,20 @@ void WriteReport(const std::filesystem::path& path, const Report& report) {
             }
         }
         if (s.formation.terrain_enabled) {
+            out << "  \"stage_rings\": {\"count\":" << s.rings.counter.rings
+                << ",\"collected\":" << s.rings.counter.collected << ",\"member_collected\":[";
+            for (unsigned i = 0; i < 3; ++i) out << (i ? "," : "") << s.rings.counter.members[i];
+            out << "],\"visible_pixels\":";
+            if (report.ringPixels) out << *report.ringPixels; else out << "null";
+            out << ",\"hud_pixels\":";
+            if (report.ringHudPixels) out << *report.ringHudPixels; else out << "null";
+            out << ",\"live\":[";
+            for (std::size_t i = 0; i < s.rings.live.size(); ++i) {
+                const auto& ring = s.rings.live[i];
+                out << (i ? ",{" : "{") << "\"slot\":" << ring.slot << ",\"index\":" << ring.index
+                    << ",\"position\":[" << ring.position[0] << ',' << ring.position[1] << ',' << ring.position[2] << "]}";
+            }
+            out << "]},\n";
             out << "  \"stage_springs\": {\"total_launches\":" << s.springs.total_launches
                 << ",\"visible_pixels\":";
             if (report.springPixels) out << *report.springPixels; else out << "null";
@@ -697,6 +712,30 @@ public:
               "Create stage ground shader");
     }
     void SetStageOrigin(port::set_runtime::Vec3 origin) { stageOrigin_ = origin; }
+    void SetRings(const port::set_runtime::RingFrame& rings, std::uint64_t tick) {
+        if (rings.live.size() > 4096) throw std::runtime_error("Ring diagnostic geometry exceeds 4096 live rings");
+        ringCount_ = rings.counter.rings;
+        std::vector<Vertex> vertices;
+        vertices.reserve(rings.live.size()*384);
+        const double spin = (tick % 180) * (6.2831853071795864769 / 180);
+        for (const auto& ring : rings.live) {
+            const double yaw = spin + (static_cast<std::uint32_t>(ring.yaw)&0xffffu) * (6.2831853071795864769/65536);
+            const float sine = static_cast<float>(std::sin(yaw)), cosine = static_cast<float>(std::cos(yaw));
+            const auto point = [&](unsigned segment, unsigned edge) {
+                const float angle = segment*(6.28318530718f/16);
+                const float radius = edge < 2 ? 4.f : 2.7f, depth = edge==0 || edge==3 ? -.6f : .6f;
+                const float x = radius*std::cos(angle), y = radius*std::sin(angle);
+                const float shade = edge < 2 ? 1.f : .72f;
+                return Vertex{{ring.position[0]+x*cosine+depth*sine,ring.position[1]+y,
+                               ring.position[2]+depth*cosine-x*sine}, {shade,.75f*shade,.08f*shade}};
+            };
+            for (unsigned i=0;i<16;++i) for (unsigned edge=0;edge<4;++edge) {
+                const auto a=point(i,edge), b=point(i+1,edge), c=point(i,(edge+1)%4), d=point(i+1,(edge+1)%4);
+                vertices.insert(vertices.end(),{a,b,c,c,b,d});
+            }
+        }
+        UploadDiagnostic(vertices,ringVertices_,ringVertexCount_,ringCapacity_);
+    }
     void SetSprings(const std::vector<port::set_runtime::SpringSnapshot>& springs, bool rest = false) {
         if (springs.size() > port::set_runtime::kSlotCount)
             throw std::runtime_error("Spring render count exceeds SET capacity");
@@ -757,9 +796,10 @@ public:
         cameraPanX_ = (std::clamp)(panX, -5.0f, 5.0f); cameraPanY_ = (std::clamp)(panY, -5.0f, 5.0f);
         cameraDistance_ = (std::clamp)(distance, 1.35f, 12.0f);
     }
+    enum class OmitStage { Nothing, Ground, Springs, Rings, RingHud };
     void DrawModel(std::int32_t angle, bool forceWhite = false,
-                   std::size_t omittedObject = (std::numeric_limits<std::size_t>::max)(), bool omitGround = false,
-                   bool omitSprings = false) {
+                   std::size_t omittedObject = (std::numeric_limits<std::size_t>::max)(),
+                   OmitStage omit = OmitStage::Nothing) {
         if (modelGeometry_.vertices.empty() || !modelVertexBuffer_) throw std::runtime_error("No static model is loaded");
         const auto view = ModelView(angle);
         auto& transformed = transformedModel_;
@@ -789,8 +829,9 @@ public:
         context_->RSSetViewports(1, &viewport); context_->RSSetState(rasterState_.Get());
         context_->OMSetDepthStencilState(depthState_.Get(), 0);
         context_->OMSetBlendState(modelBlendState_.Get(), nullptr, 0xffffffffu);
-        if (groundVertices_ && !omitGround) DrawStageGeometry(view, groundVertices_.Get(), groundVertexCount_);
-        if (springVertexCount_ && !omitSprings) DrawStageGeometry(view, springVertices_.Get(), springVertexCount_);
+        if (groundVertices_ && omit != OmitStage::Ground) DrawStageGeometry(view, groundVertices_.Get(), groundVertexCount_);
+        if (springVertexCount_ && omit != OmitStage::Springs) DrawStageGeometry(view, springVertices_.Get(), springVertexCount_);
+        if (ringVertexCount_ && omit != OmitStage::Rings) DrawStageGeometry(view, ringVertices_.Get(), ringVertexCount_);
         context_->IASetInputLayout(modelInputLayout_.Get());
         context_->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
         const UINT stride = sizeof(ModelVertex), offset = 0;
@@ -816,6 +857,7 @@ public:
             context_->PSSetShaderResources(0,1,&textureView); context_->PSSetSamplers(0,1,&sampler);
             context_->DrawIndexed(mesh.index_count, mesh.first_index, 0);
         }
+        if (ringCount_ && omit != OmitStage::RingHud) DrawRingHud();
     }
     void DrawTexture() {
         if (!assetView_) throw std::runtime_error("No decoded texture is loaded");
@@ -953,6 +995,68 @@ private:
         context_->VSSetShader(groundShader_.Get(), nullptr, 0);
         context_->PSSetShader(pixelShader_.Get(), nullptr, 0);
         context_->Draw(count, 0);
+    }
+    void UploadDiagnostic(const std::vector<Vertex>& vertices, ComPtr<ID3D11Buffer>& buffer, UINT& count, UINT& capacity) {
+        count = static_cast<UINT>(vertices.size());
+        if (!count) return;
+        if (count > capacity) {
+            D3D11_BUFFER_DESC desc{};
+            desc.ByteWidth = count*static_cast<UINT>(sizeof(Vertex)); desc.Usage = D3D11_USAGE_DYNAMIC;
+            desc.BindFlags = D3D11_BIND_VERTEX_BUFFER; desc.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
+            Check(device_->CreateBuffer(&desc,nullptr,buffer.ReleaseAndGetAddressOf()),"Create ring diagnostic buffer");
+            capacity = count;
+        }
+        D3D11_MAPPED_SUBRESOURCE mapped{};
+        Check(context_->Map(buffer.Get(),0,D3D11_MAP_WRITE_DISCARD,0,&mapped),"Map ring diagnostic buffer");
+        std::memcpy(mapped.pData,vertices.data(),vertices.size()*sizeof(Vertex)); context_->Unmap(buffer.Get(),0);
+    }
+    void DrawRingHud() {
+        if (!ringHudShader_) {
+            const char shader[] = "struct V { float3 p:POSITION; float3 c:COLOR; };"
+                "struct P { float4 p:SV_POSITION; float4 c:COLOR; };"
+                "P main(V v) { P o; o.p=float4(v.p,1); o.c=float4(v.c,1); return o; }";
+            ComPtr<ID3DBlob> code;
+            Check(D3DCompile(shader,sizeof(shader)-1,"ring_count",nullptr,nullptr,"main","vs_4_0",
+                             D3DCOMPILE_ENABLE_STRICTNESS,0,&code,nullptr),"Compile ring count shader");
+            Check(device_->CreateVertexShader(code->GetBufferPointer(),code->GetBufferSize(),nullptr,&ringHudShader_),
+                  "Create ring count shader");
+            D3D11_DEPTH_STENCIL_DESC depth{};
+            depth.DepthEnable = FALSE; depth.DepthWriteMask = D3D11_DEPTH_WRITE_MASK_ZERO;
+            depth.DepthFunc = D3D11_COMPARISON_ALWAYS;
+            Check(device_->CreateDepthStencilState(&depth,&ringHudDepth_),"Create overlay depth state");
+        }
+        // Host-authored 5x7 label and digits, rendered into the capture too.
+        constexpr unsigned glyphs[][7] = {
+            {30,17,17,30,20,18,17}, {31,4,4,4,4,4,31}, {17,25,25,21,19,19,17},
+            {14,17,16,23,17,17,14}, {15,16,16,14,1,1,30}, {0,0,0,0,0,0,0},
+            {14,17,19,21,25,17,14}, {4,12,4,4,4,4,14}, {14,17,1,2,4,8,31},
+            {30,1,1,14,1,1,30}, {2,6,10,18,31,2,2}, {31,16,16,30,1,1,30},
+            {14,16,16,30,17,17,14}, {31,1,2,4,8,8,8}, {14,17,17,14,17,17,14}, {14,17,17,15,1,1,14}
+        };
+        std::vector<Vertex> vertices;
+        const auto rectangle = [&](float x,float y,float w,float h,bool ink) {
+            const auto point=[&](float px,float py) {
+                return Vertex{{2*px/width_-1,1-2*py/height_,0},
+                              {ink?1.f:.025f,ink?.8f:.035f,ink?.15f:.055f}};
+            };
+            const auto a=point(x,y),b=point(x+w,y),c=point(x,y+h),d=point(x+w,y+h);
+            vertices.insert(vertices.end(),{a,b,c,c,b,d});
+        };
+        rectangle(8,8,178,37,false);
+        const unsigned count=ringCount_.value();
+        const unsigned text[]={0,1,2,3,4,5,6+count/100,6+(count/10)%10,6+count%10};
+        for (unsigned letter=0;letter<9;++letter) for (unsigned row=0;row<7;++row) for (unsigned column=0;column<5;++column)
+            if (glyphs[text[letter]][row] & (1u<<(4-column))) rectangle(16+letter*18.f+column*3.f,16+row*3.f,3,3,true);
+        UploadDiagnostic(vertices,ringHudVertices_,ringHudVertexCount_,ringHudCapacity_);
+        const UINT stride=sizeof(Vertex),offset=0; const auto buffer=ringHudVertices_.Get();
+        context_->OMSetDepthStencilState(ringHudDepth_.Get(),0);
+        context_->OMSetBlendState(nullptr,nullptr,0xffffffffu);
+        context_->IASetInputLayout(inputLayout_.Get());
+        context_->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+        context_->IASetVertexBuffers(0,1,&buffer,&stride,&offset);
+        context_->VSSetShader(ringHudShader_.Get(),nullptr,0);
+        context_->PSSetShader(pixelShader_.Get(),nullptr,0);
+        context_->Draw(ringHudVertexCount_,0);
     }
     struct ModelMaterialResource {
         ComPtr<ID3D11Texture2D> texture;
@@ -1110,6 +1214,11 @@ private:
     UINT groundVertexCount_ = 0;
     ComPtr<ID3D11Buffer> springVertices_;
     UINT springVertexCount_ = 0, springCapacity_ = 0;
+    ComPtr<ID3D11Buffer> ringVertices_, ringHudVertices_;
+    ComPtr<ID3D11VertexShader> ringHudShader_;
+    ComPtr<ID3D11DepthStencilState> ringHudDepth_;
+    UINT ringVertexCount_ = 0, ringCapacity_ = 0, ringHudVertexCount_ = 0, ringHudCapacity_ = 0;
+    std::optional<unsigned> ringCount_;
     port::set_runtime::Vec3 stageOrigin_{};
     std::optional<port::stage_camera::View> followCamera_;
     ComPtr<ID3D11RasterizerState> rasterState_;
@@ -1149,6 +1258,7 @@ struct Options {
     bool selfTest = false, textureSelfTest = false, modelSelfTest = false, sceneSelfTest = false, worldSelfTest = false;
     bool collisionSelfTest = false, controllerCameraSelfTest = false, warp = false;
     bool nativeWorld = false, teamDemo = false, teamActionDemo = false, teamSpringDemo = false, teamFollowCamera = false;
+    bool teamRingDemo = false;
     int controllerSlot = -1;
     unsigned int frameLimit = 0;
     std::size_t textureIndex = 0;
@@ -1177,11 +1287,12 @@ Options ParseOptions() {
         else if (arg == L"--controller-camera-self-test") options.controllerCameraSelfTest = true;
         else if (arg == L"--native") options.nativeWorld = true;
         else if (arg == L"--warp") options.warp = true;
-        else if (arg == L"--team-demo" || arg == L"--team-action-demo" || arg == L"--team-spring-demo") {
+        else if (arg == L"--team-demo" || arg == L"--team-action-demo" || arg == L"--team-spring-demo" || arg == L"--team-ring-demo") {
             if (options.teamDemo) throw std::runtime_error("Duplicate team demo");
             options.teamDemo = true;
             options.teamActionDemo = arg == L"--team-action-demo";
             options.teamSpringDemo = arg == L"--team-spring-demo";
+            options.teamRingDemo = arg == L"--team-ring-demo";
         }
         else if (arg == L"--team-camera") {
             if (++i == args.size() || args[i] != L"follow" || options.teamFollowCamera)
@@ -1266,7 +1377,7 @@ Options ParseOptions() {
         throw std::runtime_error("Team assets require a stage team and a dedicated team view");
     if (options.teamDemo && (options.teamAssets.empty() || !options.frameLimit || options.controllerSlot >= 0))
         throw std::runtime_error("Team demo requires team assets and a bounded frame count");
-    if ((options.teamActionDemo || options.teamSpringDemo) && options.teamGround.empty())
+    if ((options.teamActionDemo || options.teamSpringDemo || options.teamRingDemo) && options.teamGround.empty())
         throw std::runtime_error("Team action demo requires --team-ground");
     if (!options.animation.empty() && (options.model.empty() || selfTestModes))
         throw std::runtime_error("Animation requires --model and the interactive host");
@@ -1863,6 +1974,7 @@ public:
         }
         app.renderer.SetStageOrigin(state.positions[state.leader]);
         app.renderer.SetSprings(stage.springs.live);
+        if (state.terrain_enabled) app.renderer.SetRings(stage.rings,stage.frames);
         if (stage.camera) app.renderer.SetFollowCamera(*stage.camera);
         else app.renderer.SetPreviewCamera(app.pitch, app.panX, app.panY, app.distance);
         app.renderer.SetPose(posed_);
@@ -1876,11 +1988,15 @@ public:
             contributions_.push_back(DifferentPixels(all, omitted));
         }
         if (state.terrain_enabled) {
-            app.renderer.DrawModel(yaw, false,
-                                   (std::numeric_limits<std::size_t>::max)(), true);
+            constexpr auto allObjects = (std::numeric_limits<std::size_t>::max)();
+            app.renderer.DrawModel(yaw, false, allObjects, Renderer::OmitStage::Ground);
             groundPixels_ = DifferentPixels(all, app.renderer.Readback());
-            app.renderer.DrawModel(yaw, false, (std::numeric_limits<std::size_t>::max)(), false, true);
+            app.renderer.DrawModel(yaw, false, allObjects, Renderer::OmitStage::Springs);
             springPixels_ = DifferentPixels(all, app.renderer.Readback());
+            app.renderer.DrawModel(yaw, false, allObjects, Renderer::OmitStage::Rings);
+            ringPixels_ = DifferentPixels(all, app.renderer.Readback());
+            app.renderer.DrawModel(yaw, false, allObjects, Renderer::OmitStage::RingHud);
+            ringHudPixels_ = DifferentPixels(all, app.renderer.Readback());
             app.renderer.SetSprings(stage.springs.live, true);
             app.renderer.DrawModel(yaw);
             springDeformedPixels_ = DifferentPixels(all, app.renderer.Readback());
@@ -1898,7 +2014,7 @@ public:
     }
 
     void Describe(Report& report, const Options& options) const {
-        report.teamInput = options.teamSpringDemo ? "spring_demo" : options.teamActionDemo ? "action_demo" : options.teamDemo ? "demo" :
+        report.teamInput = options.teamRingDemo ? "ring_demo" : options.teamSpringDemo ? "spring_demo" : options.teamActionDemo ? "action_demo" : options.teamDemo ? "demo" :
                            options.controllerSlot >= 0 ? "xinput" : "keyboard";
         report.teamMoveTicks = moveTicks_; report.teamIdleTicks = idleTicks_;
         report.teamJumpClipTicks = jumpClipTicks_; report.teamSamples = samples_;
@@ -1909,6 +2025,7 @@ public:
         report.cameraChangedPixels = cameraChangedPixels_;
         report.springPixels = springPixels_;
         report.springDeformedPixels = springDeformedPixels_;
+        report.ringPixels = ringPixels_; report.ringHudPixels = ringHudPixels_;
     }
 private:
     static port::model::Position RelativePosition(const port::stage_team::State& state, std::size_t member) {
@@ -1926,6 +2043,7 @@ private:
     std::vector<std::size_t> contributions_;
     std::optional<std::size_t> groundPixels_;
     std::optional<std::size_t> springPixels_, springDeformedPixels_;
+    std::optional<std::size_t> ringPixels_, ringHudPixels_;
     std::optional<port::stage_camera::View> initialCamera_;
     std::optional<std::size_t> cameraChangedPixels_;
 };
@@ -1933,7 +2051,9 @@ private:
 port::input::PadStatus TeamInput(HWND window, const Options& options, std::uint64_t tick) {
     port::input::Pads raw{};
     auto& pad = raw.front();
-    if (options.teamSpringDemo) {
+    if (options.teamRingDemo) {
+        if (tick == 50) pad.buttons = port::input::kButtonB;
+    } else if (options.teamSpringDemo) {
         // Same normalized path as interactive controls. Dash into a nearby
         // authored spring, then steer away after its control lock and land.
         if (tick == 50) pad.buttons = port::input::kButtonB;

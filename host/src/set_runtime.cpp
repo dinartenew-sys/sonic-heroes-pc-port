@@ -93,6 +93,7 @@ std::int32_t AddAngle(std::int32_t angle) noexcept {
 namespace detail {
 class Sample2Task;
 class SpringTask;
+class RingTask;
 struct Binding;
 struct Record {
     std::array<std::uint8_t, set_layout::kSlotBytes> raw{};
@@ -127,6 +128,8 @@ struct State {
     std::optional<std::array<stage_spring::Motion, 3>> pending_spring_motions, spring_motions;
     std::array<std::optional<SpringLaunch>, 3> spring_launches{};
     std::uint64_t spring_launch_count = 0;
+    std::optional<std::array<stage_ring::Motion, 3>> pending_ring_motions, ring_motions;
+    stage_ring::Counter ring_counter;
     std::array<bool, kMaxStageLayouts> stage_files_present{};
     std::array<Record, kSlotCount> records{};
     const std::thread::id thread = std::this_thread::get_id();
@@ -300,6 +303,7 @@ struct Binding {
     SetObject* owner = nullptr;
     Sample2Task* sample = nullptr;
     SpringTask* spring = nullptr;
+    RingTask* ring = nullptr;
     StageFactory factory = StageFactory::Unsupported;
     tasks::TaskHandle task;
     std::uint64_t exec_calls = 0;
@@ -318,6 +322,7 @@ struct Binding {
         owner = nullptr;
         sample = nullptr;
         spring = nullptr;
+        ring = nullptr;
         phase = Phase::Released;
     }
     void Commit(tasks::TaskHandle handle) noexcept {
@@ -378,6 +383,7 @@ struct Binding {
         owner = nullptr;
         sample = nullptr;
         spring = nullptr;
+        ring = nullptr;
         phase = Phase::Released;
         state->Revise();
     }
@@ -472,6 +478,44 @@ private:
         }
     }
     stage_spring::Spring spring_;
+};
+
+class RingTask final : public NativeSetTask {
+public:
+    RingTask(std::shared_ptr<Binding> binding, stage_ring::Group group)
+        : NativeSetTask("TObjSetRing/host", std::move(binding)), group_(std::move(group)) { binding_->ring = this; }
+    void Observe(RingFrame& frame) const {
+        for (unsigned i = 0; i < group_.Count(); ++i)
+            if (!group_.Collected(i)) frame.live.push_back({binding_->slot,i,group_.Positions()[i],binding_->placement.angles.y});
+    }
+private:
+    void InRange() override {
+        auto& context = *binding_->state;
+        auto& record = context.records[binding_->slot];
+        // Source counts live rings before their Exec. The final pickup hides
+        // immediately; the following Exec ends the placement and requests kill.
+        if (group_.Remaining() == 0) {
+            if (!context.config.source_guards.generator_available || !context.CanRevise())
+                throw std::logic_error("Cannot end collected ring placement");
+            record.conditions[0] &= ~1u;
+            context.dirty[record.raw[0x2a]] = true;
+            binding_->SourceDestroy();
+            context.FreeWork(record);
+            context.Revise();
+            const auto rebuilt = context.Rebuild(record.raw[0x2a]);
+            if (!rebuilt) throw std::logic_error(ErrorName(rebuilt.status.error));
+            const auto killed = Runtime().RequestKill(Handle());
+            if (!killed) throw std::logic_error(tasks::ErrorName(killed.error));
+            return;
+        }
+        const auto pickups = group_.Step(context.ring_motions);
+        if (!pickups.count) return;
+        context.ring_counter.Credit(pickups);
+        // Copy bytes, never alias a typed object through raw placement storage.
+        if (record.work) std::memcpy(record.work, group_.Storage().data(), sizeof(stage_ring::Bitmap));
+        context.Revise();
+    }
+    stage_ring::Group group_;
 };
 } // namespace detail
 
@@ -639,16 +683,39 @@ FactoryResult SpawnSetTask(const std::shared_ptr<detail::State>& state, tasks::T
     const auto placement = state->PlacementFor(record);
     if (!placement) return {placement.status, {}};
     std::optional<stage_spring::Parameters> spring;
+    std::optional<stage_ring::Group> ring;
     if (factory == StageFactory::Spring) {
         if (!record.stage_origin || record.stage_origin->misc_slot == 0)
             return {{Error::InvalidObjectParameters}, {}};
         try { spring = stage_spring::Decode(state->stage_misc[record.stage_origin->misc_slot - 1u]); }
         catch (...) { return {{Error::InvalidObjectParameters}, {}}; }
     }
+    if (factory == StageFactory::Ring) {
+        if (!record.stage_origin || record.stage_origin->misc_slot == 0 ||
+            (record.work && record.work_bytes != sizeof(stage_ring::Bitmap)))
+            return {{Error::InvalidObjectParameters}, {}};
+        if (!record.work && (sizeof(stage_ring::Bitmap) > state->config.max_work_bytes_per_slot ||
+            sizeof(stage_ring::Bitmap) > state->config.max_total_work_bytes - state->work_bytes))
+            return {{Error::WorkLimit}, {}};
+        try {
+            stage_ring::Bitmap bitmap{};
+            if (record.work) std::memcpy(bitmap.data(), record.work, sizeof(bitmap));
+            const auto p = stage_ring::Decode(state->stage_misc[record.stage_origin->misc_slot - 1u]);
+            const auto& v = placement.value;
+            ring.emplace(stage_ring::Point{v.position.x,v.position.y,v.position.z},
+                         stage_ring::Angles{v.angles.x,v.angles.y,v.angles.z}, p, bitmap);
+        } catch (...) { return {{Error::InvalidObjectParameters}, {}}; }
+    }
     if (!state->CanRevise() ||
         state->next_generation == (std::numeric_limits<std::uint64_t>::max)())
         return {{Error::RevisionExhausted}, {}};
     try {
+        const auto free_storage = [](void* p) { ::operator delete(p); };
+        std::unique_ptr<void, decltype(free_storage)> ring_storage(nullptr, free_storage);
+        if (ring && !record.work) {
+            ring_storage.reset(::operator new(sizeof(stage_ring::Bitmap)));
+            std::memset(ring_storage.get(), 0, sizeof(stage_ring::Bitmap));
+        }
         auto binding = std::make_shared<detail::Binding>(state, slot,
             state->next_generation + 1u, placement.value);
         binding->factory = factory;
@@ -657,11 +724,16 @@ FactoryResult SpawnSetTask(const std::shared_ptr<detail::State>& state, tasks::T
         record.reserved = true;
         tasks::SpawnResult created;
         if (factory == StageFactory::Spring) created = runtime.Spawn<detail::SpringTask>(parent, binding, *spring);
+        else if (factory == StageFactory::Ring) created = runtime.Spawn<detail::RingTask>(parent, binding, *ring);
         else if (factory == StageFactory::System1) created = runtime.Spawn<detail::System1Task>(parent, binding);
         else created = runtime.Spawn<detail::Sample2Task>(parent, binding);
         if (!created) {
             binding->ReleasePending();
             return {{Error::TaskFailure, created.status.error}, {}};
+        }
+        if (ring_storage) {
+            record.work = ring_storage.release(); record.work_bytes = sizeof(stage_ring::Bitmap);
+            state->work_bytes += record.work_bytes; ++state->work_allocations;
         }
         binding->Commit(created.handle);
         return {{}, created.handle};
@@ -734,6 +806,14 @@ private:
         auto factory = id == 0xfff0 ? StageFactory::System1 :
                        id == 0xfffe ? StageFactory::Sample2 : StageFactory::Unsupported;
         if (id == 1 && state_->config.enable_springs && record.raw[0x2a] == 0) factory = StageFactory::Spring;
+        if (id == 3 && state_->config.enable_rings && record.raw[0x2a] == 0) {
+            factory = StageFactory::Ring;
+            // Kind 4 has moving/scattered-ring behavior, not stationary pickups.
+            if (record.stage_origin && record.stage_origin->misc_slot) {
+                const auto& p = state_->stage_misc[record.stage_origin->misc_slot - 1u];
+                if (p[0] == 0 && p[1] == 4) factory = StageFactory::Unsupported;
+            }
+        }
         frame.requests.push_back({slot, id, factory, {}});
         ++state_->activity.requests;
         const auto before = words[0];
@@ -754,6 +834,7 @@ private:
         ++frame.number;
         state_->spring_motions = std::exchange(state_->pending_spring_motions, std::nullopt);
         state_->spring_launches.fill(std::nullopt);
+        state_->ring_motions = std::exchange(state_->pending_ring_motions, std::nullopt);
         frame.status = {};
         frame.visited = frame.armed = frame.restored = 0;
         frame.requests.clear();
@@ -834,6 +915,29 @@ Status StageSetRuntime::SetSpringMotions(const std::array<stage_spring::Motion, 
     state_->pending_spring_motions = motions;
     state_->Revise();
     return {};
+}
+Status StageSetRuntime::SetRingMotions(const std::array<stage_ring::Motion, 3>& motions) noexcept {
+    detail::Operation operation(*state_);
+    if (!operation) return operation.GetStatus();
+    if (!state_->config.enable_rings || !state_->generator_started) return {Error::InvalidConfig};
+    for (const auto& motion : motions)
+        if (!stage_spring::Valid(motion)) return {Error::InvalidRangeInputs};
+    if (!state_->CanRevise()) return {Error::RevisionExhausted};
+    state_->pending_ring_motions = motions;
+    state_->Revise();
+    return {};
+}
+Query<RingFrame> StageSetRuntime::ObserveRings() const noexcept {
+    detail::Operation operation(*state_, true);
+    if (!operation) return {operation.GetStatus(), {}};
+    try {
+        RingFrame frame;
+        frame.counter = state_->ring_counter;
+        for (const auto& record : state_->records)
+            if (record.lease && record.lease->phase == detail::Binding::Phase::Committed && record.lease->ring)
+                record.lease->ring->Observe(frame);
+        return {{}, std::move(frame)};
+    } catch (...) { return {{Error::AllocationFailure}, {}}; }
 }
 Query<SpringFrame> StageSetRuntime::ObserveSprings() const noexcept {
     detail::Operation operation(*state_, true);

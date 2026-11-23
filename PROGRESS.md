@@ -1,10 +1,27 @@
 # Sonic Heroes Windows port progress
 
-Updated 23 November 2026 after the directional-spring stage checks. Current tested checkpoint **0.36**.
+Updated 23 November 2026 after the stationary-ring pickup checks. Current tested checkpoint **0.38**.
 
 **10 of 20 delivery gates verified (50%)**
 
 `██████████░░░░░░░░░░ 50%`
+
+**Team members now collect stationary rings in the Windows terrain diagnostic.**
+Ungrouped single, line, circle and arc placements create visible spinning rings.
+Contact removes each ring once and updates the visible team counter up to 999.
+Partial collection survives task unloading and re-entry; exhausted placements
+retire cleanly. The contact sphere, ring geometry and counter graphics are
+authored diagnostics. Gated/moving rings, original effects, ring loss, score,
+extra lives and checkpoint restoration remain open.
+[Ring behavior and reproduction](docs/STAGE_RINGS.md).
+
+Win32 Release, Debug and Release AddressSanitizer each passed all 60 CTest
+groups, including 661 focused ring checks. Each build collected all 1,077
+substances in 279 ungrouped original Seaside Hill placements in a 15,374-check
+audit using diagnostic contacts. Two activator-controlled placements remain
+excluded. Bounded original scalar-code comparisons, with modeled matrix calls,
+also passed for 3,081 synthetic/original ring positions. These checks do not
+establish retail runtime parity or complete the interactive-objects gate.
 
 **Springs now launch team members along their placed direction.**
 Upright, pitched and sideways springs rotate their trigger and visible geometry
@@ -80,9 +97,9 @@ The bar counts completed gates in the checklist below. Each gate counts once,
 although their size and difficulty vary greatly. It is a checklist percentage;
 the port is still at the foundations stage and does not boot into gameplay.
 
-Win32 Release, Debug and Release AddressSanitizer each pass **58 automated test
+Win32 Release, Debug and Release AddressSanitizer each pass **60 automated test
 groups**. These include character hierarchy, skin, animation, deformation and
-stage rendering tests, 2,295 spring checks, 890 team movement/action checks, 177 body-sweep checks,
+stage rendering tests, 661 ring checks, 2,295 spring checks, 890 team movement/action checks, 177 body-sweep checks,
 710 terrain checks, 56 stage-camera checks, 156 generator checks,
 2,240 task lifecycle checks, 456 end-to-end task diagnostic checks and the
 stage-host integration checks. Test counts are evidence for individual gates.
@@ -121,6 +138,7 @@ not add a delivery gate.
 | Task lifecycle | Native task creation, five callback passes, flags, deferred deletion and cleanup run with real Windows memory and timing services. Authored task tests pass in Release, Debug and AddressSanitizer builds; player/enemy classes and the action loop remain separate work. |
 | First object behavior | The generator creates System1 and Sample2 through the native task system. Both run in their creation frame and can request deferred deletion. Moving leaders, leaving range, restoring inactive slots and allocation retry have regression tests. |
 | Spring interactions | Ungrouped springs activate at any orientation, launch individual members along their axis and visibly deform. Source power/cooldown values join host contact and control policies; ballistic travel, narrow-platform landings, wall/ceiling stops and task cleanup are tested. |
+| Ring pickups | Ungrouped stationary rings use their serialized arrangements, disappear on collection and update a visible team count capped at 999. Collection bits survive range unloading; exhausted tasks retire and free their work. |
 | Stage object loading | A stage prefix, team index and mode select the SET files. The loader preserves file order, compacts eligible slots and copies each referenced settings payload. Across 60 stage prefixes, 151 selections matched the original import loop. |
 | Stage task frame loop | A native 32-bit Windows stage session owns the leader history, advances task execution, activates the authored generator, renders with D3D11 WARP and validates bounded shutdown. The integration test covers two- and five-frame runs, deferred retirement and protected output paths. |
 | Camera integration | The opt-in follow mode binds camera-slot smoothing to the active leader and renders characters and collision terrain through one stage-space view. Stage-authored camera resources remain open. |
@@ -130,7 +148,7 @@ not add a delivery gate.
 | Remaining area | Current state and next requirement |
 | --- | --- |
 | Game runtime integration | The task foundation and first Sample2 object work; player/enemy classes and the action loop still need integration. |
-| Object loading and behavior | The stage session activates and runs directional springs with contact response. Group-controlled springs, their original graphics/sound and other interactive object classes remain unfinished. |
+| Object loading and behavior | The stage session runs directional springs and stationary ring pickups. Group-controlled springs/rings, moving rings, original graphics/sound and other interactive object classes remain unfinished. |
 | Playable teams and camera | The four rosters have ground travel, jumps, handoffs, a follow camera and host-authored role actions. Target reactions, character-specific abilities and fuller formation behavior remain open. |
 | Gameplay collision | Feet support slopes and diagonal landings; a common body sphere responds to static walls and ceilings, and rotated swept foot triggers activate springs. Moving platforms, character-specific shapes, solid objects and surface behavior remain open. |
 | Game startup and stage flow | Menus, integrated stage loading, checkpoints, deaths, goals, results and progression are not running in this port. |

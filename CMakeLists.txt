@@ -232,7 +232,7 @@ target_compile_features(heroes_camera_slot PUBLIC cxx_std_17)
 add_executable(camera_slot_tests tests/camera_slot_tests.cpp)
 target_link_libraries(camera_slot_tests PRIVATE heroes_camera_slot)
 
-add_library(heroes_set_runtime STATIC host/src/set_runtime.cpp host/src/stage_spring.cpp)
+add_library(heroes_set_runtime STATIC host/src/set_runtime.cpp host/src/stage_spring.cpp host/src/stage_ring.cpp)
 target_include_directories(heroes_set_runtime PUBLIC host/include)
 target_compile_features(heroes_set_runtime PUBLIC cxx_std_17)
 target_link_libraries(heroes_set_runtime PUBLIC heroes_set_layouts heroes_set_communication heroes_tasks)
@@ -265,6 +265,8 @@ add_executable(stage_body_tests tests/stage_body_tests.cpp)
 target_link_libraries(stage_body_tests PRIVATE heroes_stage_runtime)
 add_executable(stage_spring_tests tests/stage_spring_tests.cpp)
 target_link_libraries(stage_spring_tests PRIVATE heroes_stage_runtime heroes_input heroes_math)
+add_executable(stage_ring_tests tests/stage_ring_tests.cpp)
+target_link_libraries(stage_ring_tests PRIVATE heroes_stage_runtime)
 add_executable(stage_ground_tests tests/stage_ground_tests.cpp)
 target_link_libraries(stage_ground_tests PRIVATE heroes_stage_runtime)
 add_executable(stage_camera_tests tests/stage_camera_tests.cpp)
@@ -342,6 +344,7 @@ add_test(NAME stage_locator_execution COMMAND stage_locator_tests)
 add_test(NAME stage_team_execution COMMAND stage_team_tests)
 add_test(NAME stage_body_execution COMMAND stage_body_tests)
 add_test(NAME stage_spring_execution COMMAND stage_spring_tests)
+add_test(NAME stage_ring_execution COMMAND stage_ring_tests)
 add_test(NAME stage_camera_execution COMMAND stage_camera_tests)
 add_test(NAME stage_ground_execution COMMAND stage_ground_tests)
 add_test(NAME team_asset_selection COMMAND team_assets_tests)
@@ -367,6 +370,10 @@ add_test(NAME stage_spring_render COMMAND "${PORT_POWERSHELL}" -NoProfile -Execu
   -File "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_springs.ps1" -HostPath "$<TARGET_FILE:HeroesPortHost>"
   -FixtureTool "$<TARGET_FILE:character_model_tests>" -ArchiveTool "$<TARGET_FILE:team_assets_tests>"
   -CollisionTool "$<TARGET_FILE:collision_tests>" -SpringTool "$<TARGET_FILE:stage_spring_tests>")
+add_test(NAME stage_ring_render COMMAND "${PORT_POWERSHELL}" -NoProfile -ExecutionPolicy Bypass
+  -File "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_rings.ps1" -HostPath "$<TARGET_FILE:HeroesPortHost>"
+  -FixtureTool "$<TARGET_FILE:character_model_tests>" -ArchiveTool "$<TARGET_FILE:team_assets_tests>"
+  -CollisionTool "$<TARGET_FILE:collision_tests>" -RingTool "$<TARGET_FILE:stage_ring_tests>")
 add_test(NAME animated_character_stage_render COMMAND "${PORT_POWERSHELL}" -NoProfile -ExecutionPolicy Bypass
   -File "${CMAKE_CURRENT_SOURCE_DIR}/tests/character_stage.ps1"
   -HostPath "$<TARGET_FILE:HeroesPortHost>" -FixtureTool "$<TARGET_FILE:character_model_tests>")

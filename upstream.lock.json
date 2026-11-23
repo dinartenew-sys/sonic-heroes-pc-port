@@ -79,6 +79,16 @@
     "src/rel/spring_object.inc": "2e17b8b7944fce4fab4bd5cc75cbd3ae4caa6cc7ffa4b0cf054fd7efe204ca41",
     "src/rel/spring_runtime.inc": "6e8cf0354264fed4324ef0df8714e09635dfb50a75a9bb71ef0ec7b75838cdd0",
     "src/game/fn_800E0CC8.cpp": "df896968197ad2073c2df393dc9a52eb804077412f9045d8a6debb7bb0430180",
-    "src/game/fn_8003E9B4.cpp": "3aa31e7c9cc015800d405410055102f86e3d0eb61823c4a425b75f501fc2b59b"
+    "src/game/fn_8003E9B4.cpp": "3aa31e7c9cc015800d405410055102f86e3d0eb61823c4a425b75f501fc2b59b",
+    "src/rel/ring_register.cpp": "e2eda34ef2ba08e510a6000ae97eef1ed51c692f536320d3dd27eb8c65d017ac",
+    "src/rel/ring_object_edit.cpp": "9ba6746726d369ecb51d72644737e8877ba315ce1865fc347c76eb4d09685dae",
+    "src/rel/ring_object_storage.cpp": "a3328493a769f915c47a6a48a2d1c00396bcaf772f7438c747b6803f5ea06954",
+    "src/rel/ring_object_reset.cpp": "a913d80b4d852f9ab7f8627aa7dfc03d3505745f3c5ce88a546791e3ad359a32",
+    "src/rel/scroll_ring_field_init.cpp": "9f67b23d9f463c756b03a17199d2b30c2d48b7efda05c28ae2399a807827c043",
+    "src/rel/scroll_ring_touch.cpp": "34d89f33cde99f6e1254b599dae4c060fb22ccafb37465739e8cb6f40994170e",
+    "src/rel/ring_exec.cpp": "d77e9a6c348016abcfff5487b28a85326bfaf49990a3c4f3bc81a5bf04274c93",
+    "src/rel/ring_object_disp.cpp": "465c4266fe54e8d8266be4d87f8764b95b3feb4094552fd041b3a748224dfb43",
+    "src/game/gParam.cpp": "fe37614216ac9ce2c8e102f5d900d6c70a0d6e0beba8a4b36879b82eeda2cd29",
+    "config/G9SE8P/stage01D/symbols.txt": "b0f3c0db818cf6551ba68d36fd9a4ade5961db91ba12a73abeeadc6e41c967d1"
   }
 }

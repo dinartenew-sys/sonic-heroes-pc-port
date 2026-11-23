@@ -24,6 +24,8 @@ Game assets and original binaries stay local and are not included in this reposi
 For character playback, tested asset combinations and the bounded stage run,
 see [character animation](docs/CHARACTER_ANIMATION.md).
 For the three-member stage controls, see [Team Sonic movement](docs/STAGE_TEAM.md).
+For stationary ring pickups, persistent collection and the visible team counter,
+see [ring behavior and verification](docs/STAGE_RINGS.md).
 
 ## Separation from current co-op work
 

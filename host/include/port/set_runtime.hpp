@@ -4,6 +4,7 @@
 #include "port/set_layout.hpp"
 #include "port/task_runtime.hpp"
 #include "port/stage_spring.hpp"
+#include "port/stage_ring.hpp"
 
 #include <array>
 #include <cstddef>
@@ -43,7 +44,7 @@ struct SourceGuards {
     bool generator_available = true;
     bool set_buffer_available = true;
 };
-enum class StageFactory { Unsupported, System1, Sample2, Spring };
+enum class StageFactory { Unsupported, System1, Sample2, Spring, Ring };
 struct GeneratorEvent {
     SlotId slot = 0;
     std::uint16_t object_id = 0;
@@ -58,6 +59,7 @@ struct Config {
     std::int32_t destruction_mode = 0; // Source compares exactly with 1.
     SourceGuards source_guards;
     bool enable_springs = false; // Controlled terrain sessions opt in.
+    bool enable_rings = false;
 };
 enum class Error {
     None, ParseFailure, InvalidConfig, InvalidSlot, InvalidRangeInputs,
@@ -114,6 +116,11 @@ struct SpringFrame {
     std::array<std::optional<SpringLaunch>, 3> launches{};
     std::uint64_t total_launches = 0;
     std::vector<SpringSnapshot> live;
+};
+struct RingSnapshot { SlotId slot = 0; unsigned index = 0; stage_ring::Point position{}; std::int32_t yaw = 0; };
+struct RingFrame {
+    stage_ring::Counter counter;
+    std::vector<RingSnapshot> live; // Only uncollected substances of active tasks.
 };
 struct StageOrigin {
     std::size_t layout_index = 0; // Position in the ordered input file list.
@@ -226,6 +233,8 @@ public:
     // can launch each role at most once per frame.
     Status SetSpringMotions(const std::array<stage_spring::Motion, 3>& motions) noexcept;
     Query<SpringFrame> ObserveSprings() const noexcept;
+    Status SetRingMotions(const std::array<stage_ring::Motion, 3>& motions) noexcept;
+    Query<RingFrame> ObserveRings() const noexcept;
 
     Query<bool> CheckMustKill(SlotId slot) const noexcept;
     Query<bool> CheckRangeOut(SlotId slot) const noexcept;

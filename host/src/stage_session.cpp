@@ -68,6 +68,7 @@ std::unique_ptr<Session> Session::Open(const std::filesystem::path& prefix, std:
     Check(paths.status, "Selecting stage layouts");
     sr::Config config;
     config.enable_springs = stage->ground_ != nullptr;
+    config.enable_rings = stage->ground_ != nullptr;
     auto loaded = sr::StageSetRuntime::LoadStageFiles(paths.value, inputs, config, sr::MissingLayout::EmptyLayer);
     if (!loaded) throw std::runtime_error(std::string("Loading stage layouts: ") +
                                          sr::ErrorName(loaded.status.error) + " " + loaded.detail);
@@ -97,6 +98,7 @@ void Session::Tick(const input::PadStatus& normalized) {
                 motions[role] = {{old.x,old.y,old.z}, {p.x,p.y,p.z}};
             }
             Check(set_->SetSpringMotions(motions), "Recording spring contact motion");
+            Check(set_->SetRingMotions(motions), "Recording ring contact motion");
         }
         history = set_->RecordTeamPositions(0, state.leader, state.positions);
         summary_.formation = state;
@@ -114,6 +116,9 @@ void Session::Tick(const input::PadStatus& normalized) {
         for (unsigned role = 0; role < 3; ++role)
             if (springs.value.launches[role]) team_->LaunchSpring(role, springs.value.launches[role]->impulse);
         summary_.springs = std::move(springs.value);
+        auto rings = set_->ObserveRings();
+        Check(rings.status, "Reading ring pickups");
+        summary_.rings = std::move(rings.value);
         summary_.formation = team_->Snapshot();
     }
     const auto activity = set_->ObserveGenerator();
