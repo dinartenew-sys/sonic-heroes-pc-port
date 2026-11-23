@@ -13,12 +13,13 @@ struct AssetNames {
     const char* model;
     const char* idle;
     const char* move;
+    const char* forward_jump;
 };
 
 constexpr std::array<AssetNames, 3> names{{
-    {"Sonic", "so", "SONIC_LOCATOR.DFF", "SN_IDLE.ANM", "SN_MID_RUN.ANM"},
-    {"Knuckles", "kn", "KNUCKLES_LOCATOR.DFF", "KN_IDLE.ANM", "KN_MID_RUN.ANM"},
-    {"Tails", "ta", "TAILS_LOCATOR.DFF", "TA_IDLE.ANM", "TA_MID_RUN.ANM"}
+    {"Sonic", "so", "SONIC_LOCATOR.DFF", "SN_IDLE.ANM", "SN_MID_RUN.ANM", "SN_FW_JUMP.ANM"},
+    {"Knuckles", "kn", "KNUCKLES_LOCATOR.DFF", "KN_IDLE.ANM", "KN_MID_RUN.ANM", "KN_FW_JUMP.ANM"},
+    {"Tails", "ta", "TAILS_LOCATOR.DFF", "TA_IDLE.ANM", "TA_MID_RUN.ANM", "TA_FW_JUMP.ANM"}
 }};
 
 archive::IndexResult Index(const std::filesystem::path& path)
@@ -58,14 +59,21 @@ Member LoadMember(const Inputs& paths, std::size_t role)
     const auto index = Index(animations);
     auto clip = [&](const char* name) {
         const auto bytes = Extract(animations, index, name);
-        auto result = character::DecodeAnimation(bytes.data(), bytes.size());
+        character::Animation result;
+        try { result = character::DecodeAnimation(bytes.data(), bytes.size()); }
+        catch (const std::runtime_error& error) { throw std::runtime_error(std::string(name) + ": " + error.what()); }
         if (result.tracks.size() != model.BoneCount())
             throw std::runtime_error(std::string(name) + ": track count differs from team member's skeleton.");
         return result;
     };
     auto idle = clip(source.idle);
     auto move = clip(source.move);
-    return {source.member, std::move(model), std::move(idle), std::move(move), textures};
+    std::optional<character::Animation> forward_jump;
+    if (std::any_of(index.entries.begin(), index.entries.end(), [&](const archive::Entry& entry) {
+            return entry.name == source.forward_jump;
+        }))
+        forward_jump = clip(source.forward_jump);
+    return {source.member, std::move(model), std::move(idle), std::move(move), textures, std::move(forward_jump)};
 }
 } // namespace
 

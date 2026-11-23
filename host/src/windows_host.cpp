@@ -102,6 +102,16 @@ std::string JsonString(const std::string& value) {
     return out.str() + '"';
 }
 
+enum class TeamClip { Idle, Move, ForwardJump };
+const char* TeamClipName(TeamClip clip) {
+    switch (clip) {
+        case TeamClip::Idle: return "idle";
+        case TeamClip::Move: return "move";
+        case TeamClip::ForwardJump: return "forward_jump";
+    }
+    throw std::logic_error("Unknown team animation");
+}
+
 struct Report {
     bool passed = false;
     bool software = false;
@@ -112,8 +122,9 @@ struct Report {
     std::string teamInput;
     std::size_t groundTriangles = 0;
     std::optional<std::size_t> groundPixels;
-    std::array<std::uint64_t, 3> teamMoveTicks{}, teamIdleTicks{}, teamSamples{};
-    std::array<bool, 3> teamMoving{};
+    std::array<std::uint64_t, 3> teamMoveTicks{}, teamIdleTicks{}, teamJumpClipTicks{}, teamSamples{};
+    std::array<TeamClip, 3> teamClips{};
+    std::array<float, 3> teamClipSeconds{};
     std::optional<port::stage_session::SummaryData> stage;
     std::size_t coloredPixels = 0, changedPixels = 0;
     bool hasTexture = false;
@@ -190,10 +201,12 @@ void WriteReport(const std::filesystem::path& path, const Report& report) {
             }
             out << "],\"move_ticks\":[" << report.teamMoveTicks[0] << ',' << report.teamMoveTicks[1] << ',' << report.teamMoveTicks[2]
                 << "],\"idle_ticks\":[" << report.teamIdleTicks[0] << ',' << report.teamIdleTicks[1] << ',' << report.teamIdleTicks[2]
+                << "],\"jump_clip_ticks\":[" << report.teamJumpClipTicks[0] << ',' << report.teamJumpClipTicks[1] << ',' << report.teamJumpClipTicks[2]
                 << "],\"sample_frames\":[" << report.teamSamples[0] << ',' << report.teamSamples[1] << ',' << report.teamSamples[2]
                 << "],\"final_clips\":[";
-            for (std::size_t i = 0; i < 3; ++i) out << (i ? "," : "") << (report.teamMoving[i] ? "\"move\"" : "\"idle\"");
-            out << "]},\n";
+            for (std::size_t i = 0; i < 3; ++i) out << (i ? "," : "") << JsonString(TeamClipName(report.teamClips[i]));
+            out << "],\"final_clip_seconds\":[" << report.teamClipSeconds[0] << ',' << report.teamClipSeconds[1]
+                << ',' << report.teamClipSeconds[2] << "]},\n";
             if (formation.terrain_enabled) {
                 out << "  \"team_ground\": {\"source_triangles\":" << report.groundTriangles
                     << ",\"visible_pixels\":";
@@ -1620,9 +1633,14 @@ public:
             const float dx = p.x-old.x, dy = p.y-old.y, dz = p.z-old.z;
             // Sub-millimetric convergence in the formation is visually stationary.
             const bool moved = dx*dx + dy*dy + dz*dz > .000001f;
-            clipTick_[i] = moved != moving_[i] ? 0 : clipTick_[i] + 1;
             ++(moved ? moveTicks_[i] : idleTicks_[i]);
-            moving_[i] = moved;
+            TeamClip next = moved ? TeamClip::Move : TeamClip::Idle;
+            if (state.terrain_enabled && !state.grounded[i] && members_[i].forward_jump) {
+                next = TeamClip::ForwardJump;
+                ++jumpClipTicks_[i];
+            }
+            clipTick_[i] = next != clips_[i] ? 0 : clipTick_[i] + 1;
+            clips_[i] = next;
         }
         previous_ = state.positions;
     }
@@ -1634,9 +1652,13 @@ public:
         posed_.clear();
         for (std::size_t i = 0; i < members_.size(); ++i) {
             const auto& member = members_[i];
-            const auto& clip = moving_[i] ? member.move : member.idle;
-            const float t = static_cast<float>(std::fmod(static_cast<double>(clipTick_[i]) / 60, clip.duration));
-            const auto local = member.model.Deform(port::character::SamplePose(clip, t));
+            const bool jumping = clips_[i] == TeamClip::ForwardJump;
+            const auto& locomotion = clips_[i] == TeamClip::Move ? member.move : member.idle;
+            const auto& clip = jumping ? *member.forward_jump : locomotion;
+            const double elapsed = static_cast<double>(clipTick_[i]) / 60;
+            clipSeconds_[i] = static_cast<float>(jumping ? (std::min)(elapsed, static_cast<double>(clip.duration))
+                                                        : std::fmod(elapsed, clip.duration));
+            const auto local = member.model.Deform(port::character::SamplePose(clip, clipSeconds_[i]));
             const auto translation = RelativePosition(state, i);
             for (const auto& p : local) {
                 posed_.push_back({cosine*p[0] + sine*p[2] + translation[0], p[1] + translation[1],
@@ -1665,7 +1687,8 @@ public:
     void Describe(Report& report, const Options& options) const {
         report.teamInput = options.teamDemo ? "demo" : options.controllerSlot >= 0 ? "xinput" : "keyboard";
         report.teamMoveTicks = moveTicks_; report.teamIdleTicks = idleTicks_;
-        report.teamMoving = moving_; report.teamSamples = samples_;
+        report.teamJumpClipTicks = jumpClipTicks_; report.teamSamples = samples_;
+        report.teamClips = clips_; report.teamClipSeconds = clipSeconds_;
         report.objectContributionPixels = contributions_;
         report.groundPixels = groundPixels_;
     }
@@ -1677,8 +1700,9 @@ private:
     }
     std::array<port::team_assets::Member,3> members_;
     std::array<port::set_runtime::Vec3,3> previous_{};
-    std::array<bool,3> moving_{};
-    std::array<std::uint64_t,3> clipTick_{}, moveTicks_{}, idleTicks_{}, samples_{};
+    std::array<TeamClip,3> clips_{};
+    std::array<float,3> clipSeconds_{};
+    std::array<std::uint64_t,3> clipTick_{}, moveTicks_{}, idleTicks_{}, jumpClipTicks_{}, samples_{};
     std::vector<port::model::Position> posed_;
     std::vector<std::size_t> contributions_;
     std::optional<std::size_t> groundPixels_;
@@ -1691,7 +1715,7 @@ port::input::PadStatus TeamInput(HWND window, const Options& options, std::uint6
         if (tick < 24 || (tick >= 48 && tick < 64)) pad.stick_y = 127;
         if (tick >= 24 && tick < 48) pad.stick_x = 127;
         if (tick == 24 || tick == 48) pad.buttons = port::input::kButtonX;
-        if (!options.teamGround.empty() && tick == 6) pad.buttons |= port::input::kButtonA;
+        if (!options.teamGround.empty() && (tick == 6 || tick == 90)) pad.buttons |= port::input::kButtonA;
     } else if (GetForegroundWindow() != window) {
         pad.error = -1;
     } else if (options.controllerSlot >= 0) {

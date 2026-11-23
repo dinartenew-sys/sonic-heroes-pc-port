@@ -73,7 +73,8 @@ try {
         $ground = $r.team_ground
         if (!$r.passed -or !$r.software_renderer -or !$r.stage.shutdown_clean -or
             $r.stage.frames -ne $frames -or $ground.source_triangles -ne 2 -or
-            $ground.visible_pixels -lt 64 -or $ground.grounded.Count -ne 3 -or $ground.void_recoveries -ne 0) {
+            $ground.visible_pixels -lt 64 -or $ground.grounded.Count -ne 3 -or $ground.void_recoveries -ne 0 -or
+            ($r.team_control.jump_clip_ticks -join ',') -ne '0,0,0') {
             throw "Missing stage, terrain or contact evidence at frame $frames"
         }
         foreach ($role in 0..2) {
@@ -81,9 +82,11 @@ try {
             $floor = 10 + ($p[2] - 2960) / 8
             if ($frames -eq 8 -and $role -eq 0) {
                 if ($ground.grounded[$role] -or $null -ne $ground.ground_polygon[$role] -or
-                    $ground.jumps -ne 1 -or $ground.vertical_speed[$role] -le 0 -or $p[1] -le $floor) {
+                    $ground.jumps -ne 1 -or $ground.vertical_speed[$role] -le 0 -or $p[1] -le $floor -or
+                    $r.team_control.final_clips[$role] -ne 'move') {
                     throw 'Jump failed to leave the sloped surface'
                 }
+                $legacyAirborne = $r
             } elseif (!$ground.grounded[$role] -or $null -eq $ground.ground_polygon[$role] -or
                       [Math]::Abs($p[1] - $floor) -gt 0.01) {
                 throw "Member $role disagrees with the authored slope at frame $frames"
@@ -93,6 +96,64 @@ try {
             $r.object_contribution_pixels.Count -ne 3 -or @($r.object_contribution_pixels -lt 4).Count -gt 0)) {
             throw 'Incomplete landing or character render on the ramp'
         }
+    }
+    $jumpDir = Join-Path $scratch 'forward jump archives'
+    & $ArchiveTool --write-jump-fixtures $jumpDir $dff $anm
+    if ($LASTEXITCODE) { throw 'Could not generate the forward jump clips' }
+    $jumpOptions = @('--team-assets',$jumpDir,'--team-demo','--warp','--stage-prefix',$prefix,
+                     '--stage-team','0','--team-ground',$ramp)
+    # The short authored jump reaches its final pose at 15 ticks. The first
+    # jump changes leader in midair; a second jump exercises the power member.
+    foreach ($frames in @(8,23,24,25,107,120)) {
+        $report = Join-Path $scratch ("jump-clips-$frames.json")
+        if ((InvokeHost ($jumpOptions + @('--frames',"$frames",'--report',$report))) -ne 0) {
+            throw ("Jump playback failed: " + (Get-Content -LiteralPath $report -Raw))
+        }
+        $r = Get-Content -LiteralPath $report -Raw | ConvertFrom-Json
+        $team = $r.team_control
+        $ground = $r.team_ground
+        if (!$r.passed -or !$r.stage.shutdown_clean -or $r.stage.frames -ne $frames -or
+            $ground.visible_pixels -lt 64 -or $ground.void_recoveries -ne 0 -or
+            $r.object_contribution_pixels.Count -ne 3 -or @($r.object_contribution_pixels -lt 4).Count -gt 0 -or
+            $team.jump_clip_ticks.Count -ne 3 -or $team.final_clip_seconds.Count -ne 3) {
+            throw "Missing terrain, characters, or animation measurements at frame $frames"
+        }
+        foreach ($role in 0..2) {
+            if ($team.move_ticks[$role] + $team.idle_ticks[$role] -ne $frames -or
+                $team.sample_frames[$role] -ne $frames -or
+                (($team.final_clips[$role] -eq 'forward_jump') -eq $ground.grounded[$role])) {
+                throw "Role $role used the wrong action or movement counters at frame $frames"
+            }
+        }
+        if ($frames -eq 120) {
+            if ($ground.landings -ne 2 -or ($team.final_clips -join ',') -ne 'idle,idle,idle' -or
+                @($team.jump_clip_ticks -le 0).Count -gt 0) { throw 'All three roles must animate in the air and settle' }
+        } else {
+            if ($frames -le 24) { $role = 0; $elapsedTicks = $frames - 7 }
+            elseif ($frames -eq 25) { $role = 2; $elapsedTicks = 0 }
+            else { $role = 1; $elapsedTicks = $frames - 91 }
+            $expectedSeconds = [Math]::Min(0.25, $elapsedTicks / 60.0)
+            if ($team.leader -ne $role -or $team.final_clips[$role] -ne 'forward_jump' -or
+                $team.jump_clip_ticks[$role] -ne $elapsedTicks + 1 -or
+                [Math]::Abs($team.final_clip_seconds[$role] - $expectedSeconds) -gt 0.00001) {
+                throw "Wrong jump clip, age, or end pose at frame $frames for role $role"
+            }
+        }
+        if ($frames -eq 8 -and $r.object_contribution_pixels[0] -eq $legacyAirborne.object_contribution_pixels[0]) {
+            throw 'The authored jump and locomotion fallback produced the same Sonic pixel contribution'
+        }
+    }
+    # Remove just Tails's optional clip from the generated roster. Sonic's
+    # airborne ticks should still select his own jump before the handoff.
+    Copy-Item -LiteralPath (Join-Path $dir 'ta_anm.one') -Destination (Join-Path $jumpDir 'ta_anm.one') -Force
+    $report = Join-Path $scratch 'mixed-jump-clips.json'
+    if ((InvokeHost ($jumpOptions + @('--frames','25','--report',$report))) -ne 0) {
+        throw ("Mixed-roster playback failed: " + (Get-Content -LiteralPath $report -Raw))
+    }
+    $r = Get-Content -LiteralPath $report -Raw | ConvertFrom-Json
+    if (!$r.passed -or !$r.stage.shutdown_clean -or $r.team_control.leader -ne 2 -or $r.team_ground.grounded[2] -or
+        ($r.team_control.jump_clip_ticks -join ',') -ne '18,0,0' -or $r.team_control.final_clips[2] -ne 'move') {
+        throw 'The optional jump clip fallback must be independent for each member'
     }
     $groundHash = (Get-FileHash -LiteralPath $ramp).Hash
     $groundAlias = Join-Path $scratch 'slope-alias.json'
@@ -107,7 +168,7 @@ try {
         if ((InvokeHost ($options + @('--frames','1','--report',$alias))) -eq 0 -or
             (Get-FileHash -LiteralPath $path).Hash -ne $before) { throw "Output guard failed for $file" }
     }
-    Write-Output "Team stage passed 1/30/90 frames, two leader switches and three visible members."
+    Write-Output 'Team stage passed planar movement, sloped terrain, airborne animation handoff, endpoint hold, landing and legacy clip fallback.'
 } finally {
     $target = [IO.Path]::GetFullPath($scratch)
     if ([IO.Path]::GetDirectoryName($target) -ne $tempRoot -or

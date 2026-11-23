@@ -5,6 +5,7 @@
 
 #include <array>
 #include <filesystem>
+#include <optional>
 #include <string>
 
 namespace port::team_assets {
@@ -13,6 +14,7 @@ struct Member {
     model::CharacterModel model;
     character::Animation idle, move;
     std::filesystem::path textures;
+    std::optional<character::Animation> forward_jump;
 };
 
 // Speed, power and fly order. The caller binds the material dictionaries.

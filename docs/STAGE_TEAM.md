@@ -55,25 +55,33 @@ The stage writes all three positions into separate history rings before task
 dispatch. SET range selection looks up the newly selected leader's latest
 position. The renderer draws all three skinned characters relative to that
 leader with one shared depth buffer. Each character transitions between its
-own idle and running clips as it moves and settles.
+own idle, running and forward-jump clips as its motion and ground contact change.
 
 The formation families and switch direction codes come from the contributor
 reconstruction in `locateTable.h` and `fn_80091830.cpp`. The leader-relative
 correction in `fn_800EE4D0.cpp` uses one quarter of the displacement. The
 revision-0 constant at 0x8042E418 was checked locally. The host supplies its
 own input bindings, planar strides, per-formation spacing, immediate handoff
-and translation-tracking view. The ground-aware mode adds an authored jump. Role-specific actions and the
-gameplay camera remain open. Source identities are in
+and translation-tracking view. The ground-aware mode adds an authored jump. Role-specific actions
+and the gameplay camera remain open. Source identities are in
 [the upstream lock](../upstream.lock.json).
 
 The asset loader selects the following case-sensitive entries by name. The
 two ONE files per member contain its model and animations, respectively.
 
-| Member | Archives and textures | Model | Idle and move clips |
+| Member | Archives and textures | Model | Idle, running and forward-jump clips |
 | --- | --- | --- | --- |
-| Sonic | so_dff.one, so_anm.one, so.txd | SONIC_LOCATOR.DFF | SN_IDLE.ANM, SN_MID_RUN.ANM |
-| Knuckles | kn_dff.one, kn_anm.one, kn.txd | KNUCKLES_LOCATOR.DFF | KN_IDLE.ANM, KN_MID_RUN.ANM |
-| Tails | ta_dff.one, ta_anm.one, ta.txd | TAILS_LOCATOR.DFF | TA_IDLE.ANM, TA_MID_RUN.ANM |
+| Sonic | so_dff.one, so_anm.one, so.txd | SONIC_LOCATOR.DFF | SN_IDLE.ANM, SN_MID_RUN.ANM, SN_FW_JUMP.ANM |
+| Knuckles | kn_dff.one, kn_anm.one, kn.txd | KNUCKLES_LOCATOR.DFF | KN_IDLE.ANM, KN_MID_RUN.ANM, KN_FW_JUMP.ANM |
+| Tails | ta_dff.one, ta_anm.one, ta.txd | TAILS_LOCATOR.DFF | TA_IDLE.ANM, TA_MID_RUN.ANM, TA_FW_JUMP.ANM |
+
+The revision-0 executable references the lowercase forms of these forward-jump
+names in its animation table. The corresponding body clips in the local player
+archives each last 0.25 seconds and match their character skeleton. During
+airborne travel the Windows host plays the clip once and holds its endpoint
+until contact. The choice of when to enter and leave the pose is host-authored.
+If a member's optional jump clip is absent, that member continues using its
+idle and running clips. A malformed or ambiguous entry reports a load failure.
 
 ## Verification
 
@@ -102,3 +110,13 @@ The 90-frame Seaside Hill run uses 15,048 collision triangles. All three feet
 finish at height 5 on polygon 4123. Separate exhaustive segment queries at
 the final three positions agree within 0.001 stage units. The team jumps
 once, switches leaders twice and lands once with zero void recoveries.
+
+At checkpoint 0.29, a 120-frame run with the original Seaside Hill and Team
+Sonic files exercised two jumps and two landings. Sonic held his final jump
+pose before the first midair handoff. Tails began his own clip at time zero,
+and Knuckles jumped after the original 90-frame sequence. All three were
+grounded and idle by frame 120. The renderer reported 18, 26 and 8 jump-clip
+ticks in speed, power and flight order. The authored cases include complete,
+partial and idle/run-only rosters, corrupt and duplicate entries, and a
+track-count mismatch. The 120-frame run also passed on the RTX 5080 with all
+three characters visible and matching final floor contacts.

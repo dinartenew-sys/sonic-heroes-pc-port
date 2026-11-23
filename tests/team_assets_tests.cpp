@@ -2,11 +2,13 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -66,31 +68,58 @@ Bytes ReadFixture(const fs::path& path) {
     Check(!!file, "Could not read authored team fixture input.");
     return result;
 }
-void Archive(const fs::path& path, const std::vector<std::string>& entries, const Bytes& data) {
+using Entries = std::vector<std::pair<std::string, Bytes>>;
+void Archive(const fs::path& path, const Entries& entries) {
     Bytes names(256 * 64);
     // Non-retail IDs ensure the loader follows the names.
     constexpr std::size_t first = 8;
-    for (std::size_t i = 0; i < entries.size(); ++i)
-        std::copy(entries[i].begin(), entries[i].end(), names.data() + (first + i) * 64);
+    for (std::size_t i = 0; i < entries.size(); ++i) {
+        const auto& name = entries[i].first;
+        std::copy(name.begin(), name.end(), names.data() + (first + i) * 64);
+    }
     Bytes body, file;
     Chunk(body, 1, names);
-    const auto compressed = LiteralStream(data);
     for (std::size_t i = 0; i < entries.size(); ++i)
-        Chunk(body, static_cast<std::uint32_t>(first + i), compressed);
+        Chunk(body, static_cast<std::uint32_t>(first + i), LiteralStream(entries[i].second));
     Chunk(file, 0, body);
     Write(path, file);
 }
 
-void WriteTeam(const fs::path& dir, const Bytes& dff, const Bytes& anm) {
+void Float(Bytes& bytes, float value) {
+    std::uint32_t word;
+    std::memcpy(&word, &value, sizeof(word));
+    Word(bytes, word);
+}
+
+Bytes JumpAnimation(unsigned tracks = 2) {
+    Bytes payload, file;
+    for (auto word : {0x100u, 1u, 2 * tracks, 0u}) Word(payload, word);
+    Float(payload, .25f);
+    for (int frame = 0; frame < 2; ++frame) {
+        for (unsigned bone = 0; bone < tracks; ++bone) {
+            // The authored airborne pose lifts the root and extends the child sideways.
+            for (float value : {frame * .25f, 0.f, 0.f, 0.f, 1.f, bone ? 2.f : 0.f,
+                                bone ? 0.f : 1.f + frame, 0.f})
+                Float(payload, value);
+            Word(payload, frame ? bone * 36 : 0xffffffffu);
+        }
+    }
+    Chunk(file, 0x1b, payload);
+    return file;
+}
+
+void WriteTeam(const fs::path& dir, const Bytes& dff, const Bytes& anm, bool with_jumps) {
     fs::create_directories(dir);
     Check(fs::is_empty(dir), "Team test fixture output requires an empty directory.");
     const auto paths = port::team_assets::SonicInputPaths(dir);
     const char* models[] = {"SONIC_LOCATOR.DFF", "KNUCKLES_LOCATOR.DFF", "TAILS_LOCATOR.DFF"};
     const char* prefixes[] = {"SN", "KN", "TA"};
     for (std::size_t i = 0; i < 3; ++i) {
-        Archive(paths[3*i], {models[i]}, dff);
+        Archive(paths[3*i], {{models[i], dff}});
         const std::string prefix = prefixes[i];
-        Archive(paths[3*i + 1], {prefix + "_MID_RUN.ANM", prefix + "_IDLE.ANM"}, anm);
+        Entries clips{{prefix + "_MID_RUN.ANM", anm}, {prefix + "_IDLE.ANM", anm}};
+        if (with_jumps) clips.emplace_back(prefix + "_FW_JUMP.ANM", JumpAnimation());
+        Archive(paths[3*i + 1], clips);
         // Authored meshes are untextured. Keep a dictionary input for alias checks.
         Bytes body, dictionary;
         Chunk(body, 1, {0,0,0,0});
@@ -117,9 +146,9 @@ void RejectInvalid() {
         Check(paths.front() == directory / "so_dff.one" && paths.back() == directory / "ta.txd",
               "Team inputs must include the speed archive and fly textures.");
         Rejection(directory, "so_dff.one");
-        Archive(paths[0], {"K_SONIC_LOCATOR.DFF"}, {0,1});
+        Archive(paths[0], {{"K_SONIC_LOCATOR.DFF", {0,1}}});
         Rejection(directory, "Missing team asset: SONIC_LOCATOR.DFF");
-        Archive(paths[0], {"SONIC_LOCATOR.DFF", "SONIC_LOCATOR.DFF"}, {0,1});
+        Archive(paths[0], {{"SONIC_LOCATOR.DFF", {0,1}}, {"SONIC_LOCATOR.DFF", {0,1}}});
         Rejection(directory, "Ambiguous team asset: SONIC_LOCATOR.DFF");
     } catch (...) {
         fs::remove(directory / "so_dff.one");
@@ -130,7 +159,7 @@ void RejectInvalid() {
     fs::remove(directory);
 }
 
-void VerifyMembers(const fs::path& dir, bool originals) {
+void VerifyMembers(const fs::path& dir, bool originals, const std::array<bool, 3>& has_jump) {
     const auto members = port::team_assets::LoadSonic(dir);
     const std::array<std::size_t, 3> originalBones{57, 45, 49};
     const std::array<std::string, 3> names{"Sonic", "Knuckles", "Tails"};
@@ -144,22 +173,69 @@ void VerifyMembers(const fs::path& dir, bool originals) {
             Check(member.model.Deform(pose).size() == member.model.bind_model.vertices.size(),
                   "Team clip must deform the complete visible model.");
         }
+        Check(member.forward_jump.has_value() == has_jump[i], "Optional jump clip presence differs.");
+        if (member.forward_jump) {
+            const auto& jump = *member.forward_jump;
+            Check(jump.duration == .25f && jump.tracks.size() == member.model.BoneCount(),
+                  "Wrong forward-jump clip duration or rig.");
+            const auto first = member.model.Deform(port::character::SamplePose(jump, 0));
+            const auto mid = member.model.Deform(port::character::SamplePose(jump, jump.duration * .5f));
+            const auto run = member.model.Deform(port::character::SamplePose(member.move, jump.duration * .5f));
+            Check(mid.size() == member.model.bind_model.vertices.size() && first != mid && mid != run,
+                  "Forward jump must animate and have a distinct pose from running.");
+        }
         std::cout << member.name << ": " << member.model.BoneCount() << " bones; idle "
                   << member.idle.duration << "s, move " << member.move.duration << "s\n";
     }
+}
+
+void CheckOptionalEntries(const Bytes& dff, const Bytes& ground_clip) {
+    const auto dir = fs::temp_directory_path() / ("heroes-team-jump-" +
+        std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+    Check(fs::create_directory(dir), "Could not create private jump test directory.");
+    const auto paths = port::team_assets::SonicInputPaths(dir);
+    auto cleanup = [&] {
+        for (const auto& path : paths) fs::remove(path);
+        fs::remove(dir);
+    };
+    try {
+        WriteTeam(dir, dff, ground_clip, false);
+        Entries entries{{"TA_IDLE.ANM",ground_clip}, {"TA_MID_RUN.ANM",ground_clip},
+                        {"TA_FW_JUMP_TA.ANM",JumpAnimation(1)}};
+        Archive(paths[7], entries);
+        VerifyMembers(dir, false, {false, false, false});
+        entries.emplace_back("TA_FW_JUMP.ANM", JumpAnimation());
+        Archive(paths[7], entries);
+        VerifyMembers(dir, false, {false, false, true});
+        entries.back().second = JumpAnimation(1);
+        Archive(paths[7], entries);
+        Rejection(dir, "TA_FW_JUMP.ANM: track count differs");
+        entries.back().second = {0,1};
+        Archive(paths[7], entries);
+        Rejection(dir, "TA_FW_JUMP.ANM: ");
+        entries.emplace_back("TA_FW_JUMP.ANM", JumpAnimation());
+        Archive(paths[7], entries);
+        Rejection(dir, "Ambiguous team asset: TA_FW_JUMP.ANM");
+    } catch (...) { cleanup(); throw; }
+    cleanup();
 }
 } // namespace
 
 int wmain(int argc, wchar_t** argv) {
     try {
         RejectInvalid();
-        if (argc == 5 && std::wstring(argv[1]) == L"--write-fixtures") {
-            WriteTeam(argv[2], ReadFixture(argv[3]), ReadFixture(argv[4]));
-            VerifyMembers(argv[2], false);
+        if (argc == 5 && (std::wstring(argv[1]) == L"--write-fixtures" ||
+                          std::wstring(argv[1]) == L"--write-jump-fixtures")) {
+            const bool with_jumps = std::wstring(argv[1]) == L"--write-jump-fixtures";
+            const auto dff = ReadFixture(argv[3]);
+            const auto anm = ReadFixture(argv[4]);
+            if (with_jumps) CheckOptionalEntries(dff, anm);
+            WriteTeam(argv[2], dff, anm, with_jumps);
+            VerifyMembers(argv[2], false, {with_jumps, with_jumps, with_jumps});
         } else if (argc == 3 && std::wstring(argv[1]) == L"--check-real") {
-            VerifyMembers(argv[2], true);
+            VerifyMembers(argv[2], true, {true, true, true});
         } else if (argc != 1) {
-            throw std::runtime_error("Usage: team_assets_tests [--write-fixtures dir model.dff clip.anm | --check-real playmodel]");
+            throw std::runtime_error("Usage: team_assets_tests [--write-fixtures|--write-jump-fixtures dir model.dff clip.anm | --check-real playmodel]");
         }
         std::cout << "Team asset selection checks passed\n";
         return 0;

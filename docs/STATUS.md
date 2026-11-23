@@ -1,3 +1,16 @@
+# Checkpoint 0.29 — airborne character animations
+
+The three members of Team Sonic use their original forward-jump animations
+while airborne. The stage samples the last pose until contact and resumes
+locomotion after landing. Legacy archives containing only idle and running
+clips still work, including a roster missing just one member's jump clip.
+
+The 120-frame original Seaside Hill run completed two jumps and two landings.
+Sonic, Knuckles and Tails used their jump clips for 18, 26 and 8 ticks,
+respectively. Each final foot contact matched an exhaustive query of the stage
+mesh. The 120-frame run also passed on the RTX 5080. Win32 Release, Debug and Release AddressSanitizer each passed 53 CTest
+groups. The delivery checklist remains at 9/20.
+
 # Checkpoint 0.28 — terrain contact and jumping
 
 Team Sonic moves over Seaside Hill's collision mesh in the Win32 stage loop.

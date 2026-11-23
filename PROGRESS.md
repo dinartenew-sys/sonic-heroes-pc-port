@@ -1,16 +1,17 @@
 # Sonic Heroes Windows port progress
 
-Updated 23 November 2026. Current tested checkpoint **0.28**.
+Updated 23 November 2026. Current tested checkpoint **0.29**.
 
 **9 of 20 delivery gates verified (45%)**
 
 `█████████░░░░░░░░░░░ 45%`
 
-**Team Sonic can walk, jump and land on Seaside Hill's collision mesh.** In
-a 90-frame Windows run, Sonic took off, Tails took over in midair and the team
-landed. All three characters finished on the same floor polygon found by a
-separate exhaustive scan. You can try it with the keyboard or an Xbox
-controller using the [terrain launch command](docs/STAGE_TEAM.md#walking-and-jumping-on-seaside-hill).
+**Team Sonic can move, jump and land on Seaside Hill's terrain, with a separate
+airborne animation for each character.** In a 120-frame Windows test, Sonic
+jumped, Tails took over in midair and Knuckles performed a second jump. The
+team landed twice and finished idle. The same run passed on the RTX 5080. All three final foot positions agreed
+with a separate exhaustive check of the original stage collision mesh.
+[Try the terrain controls](docs/STAGE_TEAM.md#walking-and-jumping-on-seaside-hill).
 
 Gates 10 and 12 remain in progress. The port still needs the teams' distinct
 speed, flight and power actions, broader collision handling and game startup.
@@ -71,7 +72,7 @@ not add a delivery gate.
 | --- | --- |
 | Game runtime integration | The task foundation and first Sample2 object work; player/enemy classes and the action loop still need integration. |
 | Object loading and behavior | The stage session now owns leader history, advances the task tree and verifies authored-object retirement. Other requested object classes and gameplay behavior still need implementation. |
-| Playable teams and camera | Team Sonic has ground travel, jumps, midair handoff and two locomotion clips per member. Airborne poses, role-specific actions, the other rosters and gameplay camera remain open. |
+| Playable teams and camera | Team Sonic has ground travel, jumps, midair handoff and individual jump animations. Role-specific actions, the other rosters and the gameplay camera remain open. |
 | Gameplay collision | Foot contacts support slopes and landings. Walls, ceilings, moving platforms and collision with gameplay objects remain open. |
 | Game startup and stage flow | Menus, integrated stage loading, checkpoints, deaths, goals, results and progression are not running in this port. |
 | Other game systems | Audio, saving, cutscenes and the rest of the original runtime need host implementations and integration. |
@@ -112,7 +113,7 @@ must be explained rather than silently changing the denominator.
 
 ## Next milestones
 
-1. Connect airborne animations and role-specific actions, then verify the
+1. Implement and test role-specific actions, then verify the
    other team rosters. Connect the gameplay camera to the stage and leader.
 2. Reach a first controllable stage, then verify checkpoints, completion and
    progression.

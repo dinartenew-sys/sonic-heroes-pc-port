@@ -30,11 +30,11 @@ resources, model dumps, captured images or tool binaries.
 
 ## Current work
 
-Checkpoint 0.28 connects Team Sonic to stage terrain. See the latest entry in
+Checkpoint 0.29 connects Team Sonic's airborne animations to stage terrain. See the latest entry in
 [STATUS.md](STATUS.md), the controls in [STAGE_TEAM.md](STAGE_TEAM.md) and the
 fixed checklist in [PROGRESS.md](../PROGRESS.md). Gates 10 and 12 are in
-progress. Next, select an airborne animation and verify takeoff, handoff and
-landing with the original character archives.
+progress. Next, integrate an action from the reconstructed player code or connect the
+verified camera calculations to the running team.
 
 ## Historical notes
 
