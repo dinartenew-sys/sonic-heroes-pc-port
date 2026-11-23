@@ -1,3 +1,40 @@
+# Checkpoint 0.35: upright spring interactions
+
+The running terrain session now opts into upright, ungrouped SET springs
+(`0x0001`). Their native task creation, per-member contact, source-derived
+launch speed and cooldown, visible deformation and bounded shutdown are
+integrated with the existing team, animation, camera and body-collision paths.
+A spring interrupts dash/strike/flight, applies its temporary control lock and
+lets the existing terrain solver handle ceiling impact and landing.
+
+The host contact box, spring geometry and team-wide input lock are authored
+policies. Angled launches, group activation, original spring models, sound and
+the rest of interactive stage objects remain open. Gates 12 and 13 stay
+unchecked and the fixed checklist remains 10/20 (50%). See
+[STAGE_SPRINGS.md](STAGE_SPRINGS.md) for source attribution and reproduction.
+
+Win32 Release, Debug and Release AddressSanitizer passed all 58 CTest groups,
+including 1,474 spring checks and the four-roster D3D11 stage regression.
+The optional original-layout audit passed 4,454 checks per build: 99 spring
+placements across four Seaside Hill selections, with nine upright ungrouped
+activations and nine contact launches. Shared base placements are counted in
+each selection. Diagnostic position inputs exercise their native tasks; this
+does not claim navigation through the original level to those objects.
+
+Thirty-two additional bounded runs used original character assets on authored
+terrain and spring placements: four rosters at frames 58 and 150 in Release
+WARP, Release RTX 5080, Debug WARP and Release ASan WARP. Each run verified
+visible character contributions and clean shutdown. At frame 58 the leader had
+one launch, speed 4.5, height 35.75 and six locked ticks remaining, with visible
+spring deformation. By frame 150, all three members had contacted the spring
+once and landed with zero body-limit events or void recoveries. Captures were
+visually inspected and remain in ignored `build/spring-check/`.
+
+Eight further 270-tick runs rechecked the existing role-action sequence on
+original Seaside Hill collision for all four rosters, on Release WARP and
+RTX 5080. Final foot contacts matched exhaustive collision queries. Reports
+remain local under `build/action-clip-probe/spring-terrain-*`.
+
 # Checkpoint 0.34: static terrain body collision
 
 The stage team now uses a host-authored sphere sweep for walls and ceilings,

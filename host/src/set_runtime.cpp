@@ -92,6 +92,7 @@ std::int32_t AddAngle(std::int32_t angle) noexcept {
 
 namespace detail {
 class Sample2Task;
+class SpringTask;
 struct Binding;
 struct Record {
     std::array<std::uint8_t, set_layout::kSlotBytes> raw{};
@@ -123,6 +124,9 @@ struct State {
     tasks::TaskHandle generator_companion;
     GeneratorFrame generator_frame;
     GeneratorActivity activity;
+    std::optional<std::array<stage_spring::Motion, 3>> pending_spring_motions, spring_motions;
+    std::array<std::optional<SpringLaunch>, 3> spring_launches{};
+    std::uint64_t spring_launch_count = 0;
     std::array<bool, kMaxStageLayouts> stage_files_present{};
     std::array<Record, kSlotCount> records{};
     const std::thread::id thread = std::this_thread::get_id();
@@ -295,6 +299,8 @@ struct Binding {
     Phase phase = Phase::Pending;
     SetObject* owner = nullptr;
     Sample2Task* sample = nullptr;
+    SpringTask* spring = nullptr;
+    StageFactory factory = StageFactory::Unsupported;
     tasks::TaskHandle task;
     std::uint64_t exec_calls = 0;
 
@@ -311,6 +317,7 @@ struct Binding {
         }
         owner = nullptr;
         sample = nullptr;
+        spring = nullptr;
         phase = Phase::Released;
     }
     void Commit(tasks::TaskHandle handle) noexcept {
@@ -370,6 +377,7 @@ struct Binding {
         }
         owner = nullptr;
         sample = nullptr;
+        spring = nullptr;
         phase = Phase::Released;
         state->Revise();
     }
@@ -439,6 +447,28 @@ private:
     Vec3 position_;
     Angles angles_;
     std::optional<Vec3> observed_delta_;
+};
+
+class SpringTask final : public NativeSetTask {
+public:
+    SpringTask(std::shared_ptr<Binding> binding, stage_spring::Parameters parameters)
+        : NativeSetTask("TObjSpring/upright-host", std::move(binding)),
+          spring_({binding_->placement.position.x, binding_->placement.position.y,
+                   binding_->placement.position.z}, parameters) { binding_->spring = this; }
+    SpringSnapshot Snapshot() const noexcept { return {binding_->slot, spring_.Snapshot()}; }
+private:
+    void InRange() override {
+        auto& context = *binding_->state;
+        std::array<bool, 3> launched{};
+        for (unsigned role = 0; role < 3; ++role) launched[role] = context.spring_launches[role].has_value();
+        const auto impulses = spring_.Step(context.spring_motions, launched);
+        for (unsigned role = 0; role < 3; ++role) {
+            if (!impulses[role]) continue;
+            context.spring_launches[role] = SpringLaunch{binding_->slot, *impulses[role]};
+            ++context.spring_launch_count;
+        }
+    }
+    stage_spring::Spring spring_;
 };
 } // namespace detail
 
@@ -605,18 +635,27 @@ FactoryResult SpawnSetTask(const std::shared_ptr<detail::State>& state, tasks::T
     if ((record.conditions[0] & 1u) == 0) return {{Error::NotEligible}, {}};
     const auto placement = state->PlacementFor(record);
     if (!placement) return {placement.status, {}};
+    std::optional<stage_spring::Parameters> spring;
+    if (factory == StageFactory::Spring) {
+        if (!record.stage_origin || record.stage_origin->misc_slot == 0)
+            return {{Error::InvalidObjectParameters}, {}};
+        try { spring = stage_spring::Decode(state->stage_misc[record.stage_origin->misc_slot - 1u]); }
+        catch (...) { return {{Error::InvalidObjectParameters}, {}}; }
+    }
     if (!state->CanRevise() ||
         state->next_generation == (std::numeric_limits<std::uint64_t>::max)())
         return {{Error::RevisionExhausted}, {}};
     try {
         auto binding = std::make_shared<detail::Binding>(state, slot,
             state->next_generation + 1u, placement.value);
+        binding->factory = factory;
         ++state->next_generation;
         record.lease = binding.get();
         record.reserved = true;
-        const auto created = factory == StageFactory::System1
-            ? runtime.Spawn<detail::System1Task>(parent, binding)
-            : runtime.Spawn<detail::Sample2Task>(parent, binding);
+        tasks::SpawnResult created;
+        if (factory == StageFactory::Spring) created = runtime.Spawn<detail::SpringTask>(parent, binding, *spring);
+        else if (factory == StageFactory::System1) created = runtime.Spawn<detail::System1Task>(parent, binding);
+        else created = runtime.Spawn<detail::Sample2Task>(parent, binding);
         if (!created) {
             binding->ReleasePending();
             return {{Error::TaskFailure, created.status.error}, {}};
@@ -689,8 +728,15 @@ private:
 
         const auto id = static_cast<std::uint16_t>((record.raw[0x28] << 8) | record.raw[0x29]);
         // First matching registration in the shared modules' stageSlotB.
-        const auto factory = id == 0xfff0 ? StageFactory::System1 :
-                             id == 0xfffe ? StageFactory::Sample2 : StageFactory::Unsupported;
+        auto factory = id == 0xfff0 ? StageFactory::System1 :
+                       id == 0xfffe ? StageFactory::Sample2 : StageFactory::Unsupported;
+        if (id == 1 && state_->config.enable_springs && record.raw[0x2a] == 0) {
+            const auto placement = state_->PlacementFor(record);
+            if (!placement) return placement.status;
+            const auto& angles = placement.value.angles;
+            if ((static_cast<std::uint32_t>(angles.x) & 0xffffu) == 0 &&
+                (static_cast<std::uint32_t>(angles.z) & 0xffffu) == 0) factory = StageFactory::Spring;
+        }
         frame.requests.push_back({slot, id, factory, {}});
         ++state_->activity.requests;
         const auto before = words[0];
@@ -709,6 +755,8 @@ private:
         detail::Operation operation(*state_);
         if (!operation) throw std::logic_error(ErrorName(operation.GetStatus().error));
         ++frame.number;
+        state_->spring_motions = std::exchange(state_->pending_spring_motions, std::nullopt);
+        state_->spring_launches.fill(std::nullopt);
         frame.status = {};
         frame.visited = frame.armed = frame.restored = 0;
         frame.requests.clear();
@@ -777,6 +825,32 @@ Query<GeneratorActivity> StageSetRuntime::ObserveGenerator() const noexcept {
     result.frames = state_->generator_frame.number;
     result.status = state_->generator_frame.status;
     return {{}, result};
+}
+
+Status StageSetRuntime::SetSpringMotions(const std::array<stage_spring::Motion, 3>& motions) noexcept {
+    detail::Operation operation(*state_);
+    if (!operation) return operation.GetStatus();
+    if (!state_->config.enable_springs || !state_->generator_started) return {Error::InvalidConfig};
+    for (const auto& motion : motions)
+        if (!stage_spring::Valid(motion)) return {Error::InvalidRangeInputs};
+    if (!state_->CanRevise()) return {Error::RevisionExhausted};
+    state_->pending_spring_motions = motions;
+    state_->Revise();
+    return {};
+}
+Query<SpringFrame> StageSetRuntime::ObserveSprings() const noexcept {
+    detail::Operation operation(*state_, true);
+    if (!operation) return {operation.GetStatus(), {}};
+    try {
+        SpringFrame frame;
+        frame.launches = state_->spring_launches;
+        frame.total_launches = state_->spring_launch_count;
+        for (const auto& record : state_->records) {
+            if (record.lease && record.lease->phase == detail::Binding::Phase::Committed && record.lease->spring)
+                frame.live.push_back(record.lease->spring->Snapshot());
+        }
+        return {{}, std::move(frame)};
+    } catch (...) { return {{Error::AllocationFailure}, {}}; }
 }
 
 Query<bool> StageSetRuntime::CheckMustKill(SlotId slot) const noexcept {
@@ -919,7 +993,7 @@ Query<RecordSnapshot> StageSetRuntime::Inspect(SlotId slot) const noexcept {
     result.source_association_stale = result.source_associated && !result.task_live;
     result.binding_generation = record.last_generation;
     if (result.task_live) {
-        result.live_factory = record.lease->sample ? StageFactory::Sample2 : StageFactory::System1;
+        result.live_factory = record.lease->factory;
         result.live_exec_calls = record.lease->exec_calls;
         result.task = record.lease->task;
         if (record.lease->sample) result.sample2 = record.lease->sample->Snapshot();
@@ -956,6 +1030,7 @@ const char* ErrorName(Error error) noexcept {
     case Error::InvalidSlot: return "invalid SET slot";
     case Error::StageCapacity: return "compacted SET object or settings capacity exceeded";
     case Error::InvalidMiscIndex: return "imported SET slot refers outside its file's settings table";
+    case Error::InvalidObjectParameters: return "invalid or absent spring settings";
     case Error::InvalidRangeInputs: return "invalid range inputs";
     case Error::NonFinitePlacement: return "non-finite selected placement";
     case Error::NotEligible: return "condition bit 1 is clear";

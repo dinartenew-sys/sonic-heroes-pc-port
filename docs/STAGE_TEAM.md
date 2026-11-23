@@ -1,5 +1,9 @@
 # Story team stage controls
 
+Terrain sessions now activate supported upright SET springs. Contact launches
+the touching member, interrupts role actions and applies the spring's temporary
+control lock. See [spring behavior and the bounded demo](STAGE_SPRINGS.md).
+
 The Win32 host runs the stage SET task loop with a selected three-member team.
 Run this command from the repository root to control Team Sonic with the keyboard.
 

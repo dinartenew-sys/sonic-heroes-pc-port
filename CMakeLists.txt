@@ -232,7 +232,7 @@ target_compile_features(heroes_camera_slot PUBLIC cxx_std_17)
 add_executable(camera_slot_tests tests/camera_slot_tests.cpp)
 target_link_libraries(camera_slot_tests PRIVATE heroes_camera_slot)
 
-add_library(heroes_set_runtime STATIC host/src/set_runtime.cpp)
+add_library(heroes_set_runtime STATIC host/src/set_runtime.cpp host/src/stage_spring.cpp)
 target_include_directories(heroes_set_runtime PUBLIC host/include)
 target_compile_features(heroes_set_runtime PUBLIC cxx_std_17)
 target_link_libraries(heroes_set_runtime PUBLIC heroes_set_layouts heroes_set_communication heroes_tasks)
@@ -263,6 +263,8 @@ add_executable(stage_team_tests tests/stage_team_tests.cpp)
 target_link_libraries(stage_team_tests PRIVATE heroes_stage_runtime heroes_input)
 add_executable(stage_body_tests tests/stage_body_tests.cpp)
 target_link_libraries(stage_body_tests PRIVATE heroes_stage_runtime)
+add_executable(stage_spring_tests tests/stage_spring_tests.cpp)
+target_link_libraries(stage_spring_tests PRIVATE heroes_stage_runtime heroes_input)
 add_executable(stage_ground_tests tests/stage_ground_tests.cpp)
 target_link_libraries(stage_ground_tests PRIVATE heroes_stage_runtime)
 add_executable(stage_camera_tests tests/stage_camera_tests.cpp)
@@ -306,7 +308,7 @@ if(PORT_ASAN_ENABLED)
     COMMAND "$<${PORT_ASAN_ENABLED}:${CMAKE_COMMAND};-E;copy_if_different;${PORT_ASAN_DLL};${PORT_RUNTIME_DIR}>"
     COMMAND_EXPAND_LISTS VERBATIM)
 endif()
-foreach(PORT_TARGET heroes_math matrix_host_tests HeroesPortHost heroes_resources resource_stream_tests HeroesResourceInspect heroes_textures texture_tests HeroesTextureDecode heroes_models model_tests HeroesModelInspect heroes_scenes scene_tests image_pool_tests heroes_archives archive_tests HeroesArchive heroes_worlds world_tests native_world_tests HeroesWorldInspect heroes_set_layouts set_layout_tests HeroesSetInspect heroes_collisions HeroesCollisionInspect collision_tests heroes_collision_math collision_math_tests heroes_collision_queries collision_query_tests HeroesCollisionQuery heroes_collision_trees heroes_collision_trees_test collision_tree_tests HeroesCollisionTreeQuery heroes_input input_tests heroes_xinput xinput_mapping_tests HeroesInputInspect heroes_set_communication set_communication_tests HeroesSetCommunication heroes_preview_input preview_input_tests heroes_camera_slot camera_slot_tests heroes_task_services task_services_tests heroes_tasks task_runtime_tests HeroesTaskInspect heroes_set_runtime set_runtime_tests HeroesSetRuntime heroes_stage_runtime stage_locator_tests ${CHARACTER_TEST_TARGETS} heroes_team_assets team_assets_tests stage_team_tests stage_body_tests stage_ground_tests stage_camera_tests)
+foreach(PORT_TARGET heroes_math matrix_host_tests HeroesPortHost heroes_resources resource_stream_tests HeroesResourceInspect heroes_textures texture_tests HeroesTextureDecode heroes_models model_tests HeroesModelInspect heroes_scenes scene_tests image_pool_tests heroes_archives archive_tests HeroesArchive heroes_worlds world_tests native_world_tests HeroesWorldInspect heroes_set_layouts set_layout_tests HeroesSetInspect heroes_collisions HeroesCollisionInspect collision_tests heroes_collision_math collision_math_tests heroes_collision_queries collision_query_tests HeroesCollisionQuery heroes_collision_trees heroes_collision_trees_test collision_tree_tests HeroesCollisionTreeQuery heroes_input input_tests heroes_xinput xinput_mapping_tests HeroesInputInspect heroes_set_communication set_communication_tests HeroesSetCommunication heroes_preview_input preview_input_tests heroes_camera_slot camera_slot_tests heroes_task_services task_services_tests heroes_tasks task_runtime_tests HeroesTaskInspect heroes_set_runtime set_runtime_tests HeroesSetRuntime heroes_stage_runtime stage_locator_tests ${CHARACTER_TEST_TARGETS} heroes_team_assets team_assets_tests stage_team_tests stage_body_tests stage_spring_tests stage_ground_tests stage_camera_tests)
   target_compile_options(${PORT_TARGET} PRIVATE /W4 /WX /permissive- /fp:precise /utf-8)
   target_compile_definitions(${PORT_TARGET} PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
   if(TARGET port_asan_runtime)
@@ -339,6 +341,7 @@ add_test(NAME stage_generator_execution COMMAND set_runtime_tests --generator)
 add_test(NAME stage_locator_execution COMMAND stage_locator_tests)
 add_test(NAME stage_team_execution COMMAND stage_team_tests)
 add_test(NAME stage_body_execution COMMAND stage_body_tests)
+add_test(NAME stage_spring_execution COMMAND stage_spring_tests)
 add_test(NAME stage_camera_execution COMMAND stage_camera_tests)
 add_test(NAME stage_ground_execution COMMAND stage_ground_tests)
 add_test(NAME team_asset_selection COMMAND team_assets_tests)
@@ -360,6 +363,10 @@ add_test(NAME team_action_stage_render COMMAND "${PORT_POWERSHELL}" -NoProfile -
   -File "${CMAKE_CURRENT_SOURCE_DIR}/tests/team_actions.ps1" -HostPath "$<TARGET_FILE:HeroesPortHost>"
   -FixtureTool "$<TARGET_FILE:character_model_tests>" -ArchiveTool "$<TARGET_FILE:team_assets_tests>"
   -CollisionTool "$<TARGET_FILE:collision_tests>")
+add_test(NAME stage_spring_render COMMAND "${PORT_POWERSHELL}" -NoProfile -ExecutionPolicy Bypass
+  -File "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_springs.ps1" -HostPath "$<TARGET_FILE:HeroesPortHost>"
+  -FixtureTool "$<TARGET_FILE:character_model_tests>" -ArchiveTool "$<TARGET_FILE:team_assets_tests>"
+  -CollisionTool "$<TARGET_FILE:collision_tests>" -SpringTool "$<TARGET_FILE:stage_spring_tests>")
 add_test(NAME animated_character_stage_render COMMAND "${PORT_POWERSHELL}" -NoProfile -ExecutionPolicy Bypass
   -File "${CMAKE_CURRENT_SOURCE_DIR}/tests/character_stage.ps1"
   -HostPath "$<TARGET_FILE:HeroesPortHost>" -FixtureTool "$<TARGET_FILE:character_model_tests>")

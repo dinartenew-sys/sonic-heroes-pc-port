@@ -33,6 +33,8 @@ struct State {
     std::array<std::uint64_t, 3> action_starts{}, action_ticks{};
     std::array<std::uint64_t, 3> wall_contacts{}, ceiling_contacts{};
     std::uint64_t body_limits = 0;
+    std::array<std::uint64_t, 3> spring_launches{};
+    std::array<std::uint16_t, 3> spring_no_control{};
 };
 
 class Team {
@@ -41,6 +43,9 @@ public:
     explicit Team(stage_locator::Start locator, const stage_ground::Ground* ground = nullptr);
     // Caller supplies one normalized pad sample per 60 Hz simulation tick.
     void Step(const input::PadStatus& normalized);
+    // Task contact response: starts a vertical impulse at the current feet.
+    // Existing wall/ceiling/landing sweeps integrate it on subsequent ticks.
+    void LaunchSpring(std::size_t role, stage_spring::Launch impulse);
     const State& Snapshot() const noexcept { return state_; }
 private:
     State state_;

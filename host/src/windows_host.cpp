@@ -132,6 +132,7 @@ struct Report {
     std::array<TeamClip, 3> teamClips{};
     std::array<float, 3> teamClipSeconds{};
     std::optional<port::stage_session::SummaryData> stage;
+    std::optional<std::size_t> springPixels, springDeformedPixels;
     std::size_t coloredPixels = 0, changedPixels = 0;
     bool hasTexture = false;
     unsigned int textureWidth = 0, textureHeight = 0, textureFormat = 0;
@@ -256,6 +257,28 @@ void WriteReport(const std::filesystem::path& path, const Report& report) {
                 for (std::size_t i = 0; i < 3; ++i) out << (i ? "," : "") << formation.ceiling_contacts[i];
                 out << "],\"body_limits\":" << formation.body_limits << "},\n";
             }
+        }
+        if (s.formation.terrain_enabled) {
+            out << "  \"stage_springs\": {\"total_launches\":" << s.springs.total_launches
+                << ",\"visible_pixels\":";
+            if (report.springPixels) out << *report.springPixels; else out << "null";
+            out << ",\"deformed_pixels\":";
+            if (report.springDeformedPixels) out << *report.springDeformedPixels; else out << "null";
+            out << ",\"member_launches\":[";
+            for (unsigned i = 0; i < 3; ++i) out << (i ? "," : "") << s.formation.spring_launches[i];
+            out << "],\"no_control_ticks\":[";
+            for (unsigned i = 0; i < 3; ++i) out << (i ? "," : "") << s.formation.spring_no_control[i];
+            out << "],\"live\":[";
+            for (std::size_t i = 0; i < s.springs.live.size(); ++i) {
+                const auto& spring = s.springs.live[i];
+                const auto& v = spring.state;
+                out << (i ? ",{" : "{") << "\"slot\":" << spring.slot << ",\"position\":["
+                    << v.position[0] << ',' << v.position[1] << ',' << v.position[2]
+                    << "],\"scale_y\":" << v.scale_y << ",\"scale_xz\":" << v.scale_xz
+                    << ",\"launches\":" << v.launches << ",\"cooldown\":["
+                    << +v.cooldown[0] << ',' << +v.cooldown[1] << ',' << +v.cooldown[2] << "]}";
+            }
+            out << "]},\n";
         }
         out << "  \"stage\": {\"stage_id\":" << s.stage_id << ",\"team\":" << +s.team
             << ",\"frames\":" << s.frames << ",\"leader_history_head\":" << +s.leader_history_head
@@ -664,6 +687,56 @@ public:
               "Create stage ground shader");
     }
     void SetStageOrigin(port::set_runtime::Vec3 origin) { stageOrigin_ = origin; }
+    void SetSprings(const std::vector<port::set_runtime::SpringSnapshot>& springs, bool rest = false) {
+        if (springs.size() > port::set_runtime::kSlotCount)
+            throw std::runtime_error("Spring render count exceeds SET capacity");
+        // Authored red cap, gold base and three-turn coil. Original models and
+        // collision shapes are not inferred from these diagnostic dimensions.
+        std::vector<Vertex> vertices;
+        vertices.reserve(springs.size() * 432);
+        constexpr float tau = 6.28318530718f;
+        for (const auto& entry : springs) {
+            const auto& s = entry.state;
+            const float sy = rest ? 1 : s.scale_y, sxz = rest ? 1 : s.scale_xz;
+            const auto point = [&](float radius, float angle, float y, std::array<float, 3> color) {
+                return Vertex{{s.position[0] + radius*sxz*std::cos(angle), s.position[1] + y*sy,
+                               s.position[2] + radius*sxz*std::sin(angle)}, {color[0],color[1],color[2]}};
+            };
+            for (int cap = 0; cap < 2; ++cap) {
+                const float y = cap ? 5.f : .3f;
+                const std::array<float, 3> color = cap ? std::array<float,3>{.95f,.12f,.08f} :
+                                                        std::array<float,3>{1.f,.68f,.12f};
+                for (int i = 0; i < 24; ++i) {
+                    vertices.push_back(point(0,0,y,color));
+                    vertices.push_back(point(6,tau*i/24,y,color));
+                    vertices.push_back(point(6,tau*(i+1)/24,y,color));
+                }
+            }
+            for (int i = 0; i < 48; ++i) {
+                const float a = 3*tau*i/48, b = 3*tau*(i+1)/48;
+                const float y = .7f + 4.f*i/48, z = .7f + 4.f*(i+1)/48;
+                const std::array<float,3> color{.95f,.8f,.35f};
+                const auto p = point(4,a,y-.3f,color), q = point(4,a,y+.3f,color);
+                const auto r = point(4,b,z-.3f,color), t = point(4,b,z+.3f,color);
+                vertices.insert(vertices.end(), {p,q,r,r,q,t});
+            }
+        }
+        springVertexCount_ = static_cast<UINT>(vertices.size());
+        if (vertices.empty()) return;
+        if (springVertexCount_ > springCapacity_) {
+            springVertices_.Reset();
+            D3D11_BUFFER_DESC desc{};
+            desc.ByteWidth = springVertexCount_ * static_cast<UINT>(sizeof(Vertex));
+            desc.Usage = D3D11_USAGE_DYNAMIC; desc.BindFlags = D3D11_BIND_VERTEX_BUFFER;
+            desc.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
+            Check(device_->CreateBuffer(&desc, nullptr, &springVertices_), "Create stage spring geometry");
+            springCapacity_ = springVertexCount_;
+        }
+        D3D11_MAPPED_SUBRESOURCE mapped{};
+        Check(context_->Map(springVertices_.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped), "Map spring geometry");
+        std::memcpy(mapped.pData, vertices.data(), vertices.size()*sizeof(Vertex));
+        context_->Unmap(springVertices_.Get(), 0);
+    }
     void SetFollowCamera(const port::stage_camera::View& camera) { followCamera_ = camera; }
     void SetPreviewCamera(float pitch, float panX, float panY, float distance) {
         if (!std::isfinite(pitch) || !std::isfinite(panX) || !std::isfinite(panY) || !std::isfinite(distance))
@@ -673,7 +746,8 @@ public:
         cameraDistance_ = (std::clamp)(distance, 1.35f, 12.0f);
     }
     void DrawModel(std::int32_t angle, bool forceWhite = false,
-                   std::size_t omittedObject = (std::numeric_limits<std::size_t>::max)(), bool omitGround = false) {
+                   std::size_t omittedObject = (std::numeric_limits<std::size_t>::max)(), bool omitGround = false,
+                   bool omitSprings = false) {
         if (modelGeometry_.vertices.empty() || !modelVertexBuffer_) throw std::runtime_error("No static model is loaded");
         const auto view = ModelView(angle);
         auto& transformed = transformedModel_;
@@ -703,7 +777,8 @@ public:
         context_->RSSetViewports(1, &viewport); context_->RSSetState(rasterState_.Get());
         context_->OMSetDepthStencilState(depthState_.Get(), 0);
         context_->OMSetBlendState(modelBlendState_.Get(), nullptr, 0xffffffffu);
-        if (groundVertices_ && !omitGround) DrawGround(view);
+        if (groundVertices_ && !omitGround) DrawStageGeometry(view, groundVertices_.Get(), groundVertexCount_);
+        if (springVertexCount_ && !omitSprings) DrawStageGeometry(view, springVertices_.Get(), springVertexCount_);
         context_->IASetInputLayout(modelInputLayout_.Get());
         context_->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
         const UINT stride = sizeof(ModelVertex), offset = 0;
@@ -849,7 +924,7 @@ private:
     struct GroundView {
         float originAndScale[4], right[4], up[4], at[4], camera[4], projection[4];
     };
-    void DrawGround(const View& camera) {
+    void DrawStageGeometry(const View& camera, ID3D11Buffer* buffer, UINT count) {
         const auto& t = camera.transform;
         const auto& p = camera.projection;
         GroundView view{
@@ -862,10 +937,10 @@ private:
         context_->IASetInputLayout(inputLayout_.Get());
         context_->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
         const UINT stride = sizeof(Vertex), offset = 0;
-        const auto buffer = groundVertices_.Get(); context_->IASetVertexBuffers(0, 1, &buffer, &stride, &offset);
+        context_->IASetVertexBuffers(0, 1, &buffer, &stride, &offset);
         context_->VSSetShader(groundShader_.Get(), nullptr, 0);
         context_->PSSetShader(pixelShader_.Get(), nullptr, 0);
-        context_->Draw(groundVertexCount_, 0);
+        context_->Draw(count, 0);
     }
     struct ModelMaterialResource {
         ComPtr<ID3D11Texture2D> texture;
@@ -1021,6 +1096,8 @@ private:
     ComPtr<ID3D11Buffer> groundVertices_, groundView_;
     ComPtr<ID3D11VertexShader> groundShader_;
     UINT groundVertexCount_ = 0;
+    ComPtr<ID3D11Buffer> springVertices_;
+    UINT springVertexCount_ = 0, springCapacity_ = 0;
     port::set_runtime::Vec3 stageOrigin_{};
     std::optional<port::stage_camera::View> followCamera_;
     ComPtr<ID3D11RasterizerState> rasterState_;
@@ -1059,7 +1136,7 @@ private:
 struct Options {
     bool selfTest = false, textureSelfTest = false, modelSelfTest = false, sceneSelfTest = false, worldSelfTest = false;
     bool collisionSelfTest = false, controllerCameraSelfTest = false, warp = false;
-    bool nativeWorld = false, teamDemo = false, teamActionDemo = false, teamFollowCamera = false;
+    bool nativeWorld = false, teamDemo = false, teamActionDemo = false, teamSpringDemo = false, teamFollowCamera = false;
     int controllerSlot = -1;
     unsigned int frameLimit = 0;
     std::size_t textureIndex = 0;
@@ -1088,10 +1165,11 @@ Options ParseOptions() {
         else if (arg == L"--controller-camera-self-test") options.controllerCameraSelfTest = true;
         else if (arg == L"--native") options.nativeWorld = true;
         else if (arg == L"--warp") options.warp = true;
-        else if (arg == L"--team-demo" || arg == L"--team-action-demo") {
+        else if (arg == L"--team-demo" || arg == L"--team-action-demo" || arg == L"--team-spring-demo") {
             if (options.teamDemo) throw std::runtime_error("Duplicate team demo");
             options.teamDemo = true;
             options.teamActionDemo = arg == L"--team-action-demo";
+            options.teamSpringDemo = arg == L"--team-spring-demo";
         }
         else if (arg == L"--team-camera") {
             if (++i == args.size() || args[i] != L"follow" || options.teamFollowCamera)
@@ -1176,7 +1254,7 @@ Options ParseOptions() {
         throw std::runtime_error("Team assets require a stage team and a dedicated team view");
     if (options.teamDemo && (options.teamAssets.empty() || !options.frameLimit || options.controllerSlot >= 0))
         throw std::runtime_error("Team demo requires team assets and a bounded frame count");
-    if (options.teamActionDemo && options.teamGround.empty())
+    if ((options.teamActionDemo || options.teamSpringDemo) && options.teamGround.empty())
         throw std::runtime_error("Team action demo requires --team-ground");
     if (!options.animation.empty() && (options.model.empty() || selfTestModes))
         throw std::runtime_error("Animation requires --model and the interactive host");
@@ -1772,6 +1850,7 @@ public:
             ++samples_[i];
         }
         app.renderer.SetStageOrigin(state.positions[state.leader]);
+        app.renderer.SetSprings(stage.springs.live);
         if (stage.camera) app.renderer.SetFollowCamera(*stage.camera);
         else app.renderer.SetPreviewCamera(app.pitch, app.panX, app.panY, app.distance);
         app.renderer.SetPose(posed_);
@@ -1788,6 +1867,12 @@ public:
             app.renderer.DrawModel(yaw, false,
                                    (std::numeric_limits<std::size_t>::max)(), true);
             groundPixels_ = DifferentPixels(all, app.renderer.Readback());
+            app.renderer.DrawModel(yaw, false, (std::numeric_limits<std::size_t>::max)(), false, true);
+            springPixels_ = DifferentPixels(all, app.renderer.Readback());
+            app.renderer.SetSprings(stage.springs.live, true);
+            app.renderer.DrawModel(yaw);
+            springDeformedPixels_ = DifferentPixels(all, app.renderer.Readback());
+            app.renderer.SetSprings(stage.springs.live);
         }
         if (stage.camera) {
             // Redraw the current positions and terrain through the initial world
@@ -1801,7 +1886,7 @@ public:
     }
 
     void Describe(Report& report, const Options& options) const {
-        report.teamInput = options.teamActionDemo ? "action_demo" : options.teamDemo ? "demo" :
+        report.teamInput = options.teamSpringDemo ? "spring_demo" : options.teamActionDemo ? "action_demo" : options.teamDemo ? "demo" :
                            options.controllerSlot >= 0 ? "xinput" : "keyboard";
         report.teamMoveTicks = moveTicks_; report.teamIdleTicks = idleTicks_;
         report.teamJumpClipTicks = jumpClipTicks_; report.teamSamples = samples_;
@@ -1810,6 +1895,8 @@ public:
         report.objectContributionPixels = contributions_;
         report.groundPixels = groundPixels_;
         report.cameraChangedPixels = cameraChangedPixels_;
+        report.springPixels = springPixels_;
+        report.springDeformedPixels = springDeformedPixels_;
     }
 private:
     static port::model::Position RelativePosition(const port::stage_team::State& state, std::size_t member) {
@@ -1826,6 +1913,7 @@ private:
     std::vector<port::model::Position> posed_;
     std::vector<std::size_t> contributions_;
     std::optional<std::size_t> groundPixels_;
+    std::optional<std::size_t> springPixels_, springDeformedPixels_;
     std::optional<port::stage_camera::View> initialCamera_;
     std::optional<std::size_t> cameraChangedPixels_;
 };
@@ -1833,7 +1921,12 @@ private:
 port::input::PadStatus TeamInput(HWND window, const Options& options, std::uint64_t tick) {
     port::input::Pads raw{};
     auto& pad = raw.front();
-    if (options.teamActionDemo) {
+    if (options.teamSpringDemo) {
+        // Same normalized path as interactive controls. Dash into a nearby
+        // authored spring, then steer away after its control lock and land.
+        if (tick == 50) pad.buttons = port::input::kButtonB;
+        if (tick >= 64 && tick < 100) pad.stick_y = 127;
+    } else if (options.teamActionDemo) {
         // Give elevated starts time to land, then exercise all three roles.
         if (tick == 76 || tick == 120) pad.buttons |= port::input::kButtonY;
         if (tick == 50 || tick == 80 || (tick >= 124 && tick < 214)) pad.buttons |= port::input::kButtonB;

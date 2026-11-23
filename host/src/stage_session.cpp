@@ -66,7 +66,9 @@ std::unique_ptr<Session> Session::Open(const std::filesystem::path& prefix, std:
     }
     const auto paths = sr::StageLayoutPaths(prefix, team, 0);
     Check(paths.status, "Selecting stage layouts");
-    auto loaded = sr::StageSetRuntime::LoadStageFiles(paths.value, inputs, {}, sr::MissingLayout::EmptyLayer);
+    sr::Config config;
+    config.enable_springs = stage->ground_ != nullptr;
+    auto loaded = sr::StageSetRuntime::LoadStageFiles(paths.value, inputs, config, sr::MissingLayout::EmptyLayer);
     if (!loaded) throw std::runtime_error(std::string("Loading stage layouts: ") +
                                          sr::ErrorName(loaded.status.error) + " " + loaded.detail);
     stage->set_ = std::move(loaded.runtime);
@@ -82,8 +84,20 @@ void Session::Tick(const input::PadStatus& normalized) {
     if (summary_.shutdown_clean) throw std::logic_error("Stage frame after shutdown");
     sr::Query<std::uint8_t> history;
     if (team_) {
+        const auto before = team_->Snapshot();
         team_->Step(normalized);
         const auto& state = team_->Snapshot();
+        if (ground_) {
+            std::array<stage_spring::Motion, 3> motions;
+            for (unsigned role = 0; role < 3; ++role) {
+                const auto& p = state.positions[role];
+                // Handoffs and void recovery relocate members, not swept travel.
+                const auto& old = state.switches != before.switches || state.void_recoveries != before.void_recoveries
+                    ? p : before.positions[role];
+                motions[role] = {{old.x,old.y,old.z}, {p.x,p.y,p.z}};
+            }
+            Check(set_->SetSpringMotions(motions), "Recording spring contact motion");
+        }
         history = set_->RecordTeamPositions(0, state.leader, state.positions);
         summary_.formation = state;
         summary_.leader_position = state.positions[state.leader];
@@ -94,6 +108,14 @@ void Session::Tick(const input::PadStatus& normalized) {
     const auto run = tasks_.Run(tasks::Pass::Exec);
     Check(run.status, "Running stage tasks");
     if (!run.timing_available) throw std::runtime_error("Stage frame timing unavailable");
+    if (ground_) {
+        auto springs = set_->ObserveSprings();
+        Check(springs.status, "Reading spring contacts");
+        for (unsigned role = 0; role < 3; ++role)
+            if (springs.value.launches[role]) team_->LaunchSpring(role, springs.value.launches[role]->impulse);
+        summary_.springs = std::move(springs.value);
+        summary_.formation = team_->Snapshot();
+    }
     const auto activity = set_->ObserveGenerator();
     Check(activity.status, "Reading stage generation");
     Check(activity.value.status, "Generating stage objects");

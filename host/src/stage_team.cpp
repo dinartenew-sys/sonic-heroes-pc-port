@@ -75,6 +75,18 @@ void Team::CancelAction() noexcept {
     state_.strike_active = false;
 }
 
+void Team::LaunchSpring(std::size_t role, stage_spring::Launch impulse) {
+    if (!ground_ || role >= 3 || !std::isfinite(impulse.speed) || impulse.speed < 0 ||
+        impulse.speed > 15 || impulse.no_control_ticks > 0x7fff)
+        throw std::invalid_argument("Invalid terrain spring impulse");
+    CancelAction();
+    state_.grounded[role] = false;
+    state_.ground_polygon[role].reset();
+    state_.vertical_speed[role] = impulse.speed;
+    state_.spring_no_control[role] = impulse.no_control_ticks;
+    ++state_.spring_launches[role];
+}
+
 Team::Team(stage_locator::Start locator, const stage_ground::Ground* ground)
     : ground_(ground), start_yaw_(WrapYaw(locator.yaw)) {
     if (!std::isfinite(locator.x) || !std::isfinite(locator.y) || !std::isfinite(locator.z) ||
@@ -204,6 +216,8 @@ void Team::MoveVertical(std::size_t role, float displacement) {
 void Team::Step(const input::PadStatus& pad) {
     bool jump = false;
     bool switched = false;
+    const bool springLocked = std::any_of(state_.spring_no_control.begin(), state_.spring_no_control.end(),
+                                          [](std::uint16_t ticks) { return ticks != 0; });
     // A budget belongs to the team, so handoffs and repeated airborne presses
     // cannot refill flight. Only a fully landed formation can recharge it.
     if (ground_ && state_.action != Action::Flight &&
@@ -217,7 +231,7 @@ void Team::Step(const input::PadStatus& pad) {
             (state_.action != Action::Flight && !state_.grounded[state_.leader]) || pad.error != 0)
             CancelAction();
     }
-    if (pad.error == 0) {
+    if (pad.error == 0 && !springLocked) {
         const auto buttons = static_cast<std::uint16_t>(pad.buttons & teamButtons);
         const auto pressed = static_cast<std::uint16_t>(buttons & ~previous_buttons_);
         previous_buttons_ = buttons;
@@ -272,13 +286,14 @@ void Team::Step(const input::PadStatus& pad) {
             MovePlanar(state_.leader, step.x, step.z);
         }
     } else {
-        // A button already down on reconnect must be released before it can switch.
+        // Reconnect and spring control locks require a fresh button edge.
         previous_buttons_ = teamButtons;
     }
     state_.strike_active = state_.action == Action::PowerStrike &&
                            state_.action_tick >= 6 && state_.action_tick < 14;
     for (std::uint8_t role = 0; role < state_.positions.size(); ++role) {
         if (role == state_.leader) continue;
+        if (state_.spring_no_control[role]) continue;
         const auto target = FollowerTarget(state_, role);
         const auto& position = state_.positions[role];
         // fn_800EE4D0 turns a leader-relative slot and applies one quarter of
@@ -313,11 +328,13 @@ void Team::Step(const input::PadStatus& pad) {
             for (std::size_t role = 0; role < spawn_polygons_.size(); ++role)
                 state_.grounded[role] = spawn_polygons_[role].has_value();
             state_.vertical_speed.fill(0);
+            state_.spring_no_control.fill(0);
             CancelAction();
             state_.flight_remaining = kFlightTicks;
             ++state_.void_recoveries;
             break;
         }
     }
+    for (auto& ticks : state_.spring_no_control) if (ticks) --ticks;
 }
 } // namespace port::stage_team

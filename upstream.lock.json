@@ -72,6 +72,12 @@
     "src/rel/system_object1_object.cpp": "d46f2b6f7b11e8c22076b91d12fe828d66996a96155360f1a199095ecbacedaa",
     "src/rel/system_object1_register.cpp": "fa10cb35ab537ea0d134f3cd643df80d4b757017b48652c7d4a480363836fff1",
     "src/rel/sample1_register.cpp": "780d8fb7cf63a1d84b6ec45d89afcaa4cb97a4f487ed0e0045d7ee25e1950357",
-    "config/G9SE8P/build.sha1": "c9cb156a99067f836218dcf8fb21753f8c40b5b2dee82cc19aed4af50eb50c9c"
+    "config/G9SE8P/build.sha1": "c9cb156a99067f836218dcf8fb21753f8c40b5b2dee82cc19aed4af50eb50c9c",
+    "src/rel/spring_assets.inc": "e60183a3a561240bd3c73111d43735c7d8bec958ec9a8c7918ef8c34dc78f94a",
+    "src/rel/spring_ctor.inc": "b1bc14eb8874750701c5887b326d2fbe5385bd9dd2e166e2aba66dd38631bef1",
+    "src/rel/spring_clamp.inc": "4bb9507091f5ddc4d2ee94ae8d154153d36d94cfcb9fecb42fedbdc10437c8c7",
+    "src/rel/spring_object.inc": "2e17b8b7944fce4fab4bd5cc75cbd3ae4caa6cc7ffa4b0cf054fd7efe204ca41",
+    "src/rel/spring_runtime.inc": "6e8cf0354264fed4324ef0df8714e09635dfb50a75a9bb71ef0ec7b75838cdd0",
+    "src/game/fn_800E0CC8.cpp": "df896968197ad2073c2df393dc9a52eb804077412f9045d8a6debb7bb0430180"
   }
 }

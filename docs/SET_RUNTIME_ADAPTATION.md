@@ -1,5 +1,9 @@
 # Native SET-associated Sample2 runtime: source census and adaptation ledger
 
+This is the historical 0.18 design ledger. The later generator and stage-session
+integration completed gate 8; see `PROGRESS.md` for current gate status and
+[STAGE_SPRINGS.md](STAGE_SPRINGS.md) for the first contact-driven stage object.
+
 Source/design checkpoint: 22 November 2026, proposed milestone 0.18. Reference:
 `Jovinull/sonicheroes`, GameCube `G9SE8P`, commit
 `2bef91384a8b4bf9ad3cec57b8e8bd0f06c0c208`.

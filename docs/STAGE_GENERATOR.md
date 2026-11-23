@@ -1,5 +1,10 @@
 # Shared stage object generation on Win32
 
+The stage session now supplies team histories and drives this generator from
+its frame loop. Controlled terrain sessions additionally enable the bounded
+[upright spring task](STAGE_SPRINGS.md). The original generator comparison
+below retains its System1/Sample2 scope and is evidence for checkpoint 0.20.
+
 Checkpoint 0.20 runs the generator inside the native task tree in
 `HeroesSetRuntime`. It takes an imported SET table and one or two diagnostic
 team leaders. Each eligible System1 or Sample2 creates a real task. The report
