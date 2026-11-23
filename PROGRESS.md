@@ -1,6 +1,6 @@
 # Sonic Heroes Windows port progress
 
-Updated 23 November 2026. Current tested checkpoint: **0.24**.
+Updated 23 November 2026. Current tested checkpoint: **0.25**.
 
 **Overall stage: working foundations and static previews. The port does not
 boot into playable Sonic Heroes yet. Most gameplay integration is still ahead.**
@@ -9,22 +9,31 @@ boot into playable Sonic Heroes yet. Most gameplay integration is still ahead.**
 
 `████████░░░░░░░░░░░░ 40%`
 
-**Gate 9 in progress.** The Windows stage session now selects an action-stage
+**Gate 8 verified.** The Windows stage session selects an action-stage
 prefix and team, loads the base and team SET records, records the stage-owned
 leader history, advances the native task tree, renders through D3D11 WARP and
 checks object retirement and teardown. The authored generator creates the two
 supported diagnostic object classes during the stage frame loop. This remains a
 native diagnostic stage session, not a playable game.
 
+Checkpoint 0.25 runs the reconstructed camera-slot calculations on caller-supplied
+Windows state. It also tests two task teardown boundaries. A kill that fits the
+remaining work budget exactly retires the entire subtree. A restart that runs
+short after retiring one child leaves the next subtree intact for shutdown.
+
 The bar counts completed gates in the checklist below. Each gate counts once,
 although their size and difficulty vary greatly. It is a checklist percentage;
 the port is still at the foundations stage and does not boot into gameplay.
 
-Win32 Release, Debug and Release AddressSanitizer each pass **43 automated test
-groups**. These include 134 generator checks, 2,211 task lifecycle checks, 456
-end-to-end task diagnostic checks and the stage-host integration checks. Test
-counts are evidence for individual gates. A whole-game effort estimate or
-finish date is not reliable yet.
+Win32 Release, Debug and Release AddressSanitizer each pass **44 automated test
+groups**. These include 22 camera-slot checks, 134 generator checks,
+2,240 task lifecycle checks, 456 end-to-end task diagnostic checks and the
+stage-host integration checks. Test counts are evidence for individual gates.
+A whole-game effort estimate or finish date is not reliable yet.
+
+The task diagnostic exercised default, one-cycle and 32-cycle runs on the
+Windows performance counter. Each run freed all 29 native task allocations.
+Gate 11 still requires the running stage and players to drive the camera.
 
 Checkpoint 0.24 rebuilt the managed Win32 Release and Debug configurations and
 the isolated x86 Release AddressSanitizer configuration. All 43 groups passed
@@ -57,6 +66,7 @@ available ANM and skin observations remain design evidence only.
 | First object behavior | The generator creates System1 and Sample2 through the native task system. Both run in their creation frame and can request deferred deletion. Moving leaders, leaving range, restoring inactive slots and allocation retry have regression tests. |
 | Stage object loading | A stage prefix, team index and mode select the SET files. The loader preserves file order, compacts eligible slots and copies each referenced settings payload. Across 60 stage prefixes, 151 selections matched the original import loop. |
 | Stage task frame loop | A native 32-bit Windows stage session owns the leader history, advances task execution, activates the authored generator, renders with D3D11 WARP and validates bounded shutdown. The integration test covers two- and five-frame runs, deferred retirement and protected output paths. |
+| Camera groundwork | A bounded value-state adaptation exercises reconstructed camera-slot smoothing and target calculations. It is not wired to the stage, player state or gameplay renderer. |
 
 These are tested building blocks. Static models are not animated playable
 characters, and a level preview is not a running stage.
@@ -67,7 +77,7 @@ characters, and a level preview is not a running stage.
 | --- | --- |
 | Game runtime integration | The task foundation and first Sample2 object work; player/enemy classes and the action loop still need integration. |
 | Object loading and behavior | The stage session now owns leader history, advances the task tree and verifies authored-object retirement. Other requested object classes and gameplay behavior still need implementation. |
-| Playable teams | Player movement, formations, character animation and the gameplay camera are not integrated. |
+| Playable teams and camera | Player movement, formations, character animation and camera-slot ownership are not integrated. The camera-slot math test does not provide a gameplay camera. |
 | Gameplay collision | Data and selected queries work; full traversal, surface behavior and player/object collision response remain. |
 | Game startup and stage flow | Menus, integrated stage loading, checkpoints, deaths, goals, results and progression are not running in this port. |
 | Other game systems | Audio, saving, cutscenes and the rest of the original runtime need host implementations and integration. |
@@ -108,8 +118,9 @@ must be explained rather than silently changing the denominator.
 
 ## Next milestones
 
-1. Integrate animated characters and gameplay physics into the verified stage
-   frame loop.
+1. Verify a decoded character pose against its skin and render the deformed
+   character in the stage frame loop (Gate 9). Camera integration also needs a
+   stage and player owner for the anchor, focus and slot (Gate 11).
 2. Reach a first controllable stage, then verify checkpoints, completion and
    progression.
 3. Expand to the remaining game content and complete compatibility and release
@@ -139,3 +150,5 @@ The first SET-associated object path and its execution limits are documented in
 The stage file selection and record comparison are documented in
 [stage SET loading](docs/STAGE_SET_LOADING.md). For the automatic activation
 checks and their reproduction commands, see [stage object generation](docs/STAGE_GENERATOR.md).
+The source-backed camera math and its host-only limits are recorded in
+[camera-slot adaptation](docs/CAMERA_SLOT_ADAPTATION.md).

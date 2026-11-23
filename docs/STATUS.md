@@ -1,3 +1,33 @@
+# Checkpoint 0.25: camera-slot math groundwork
+
+Recorded 23 November 2026. Added a host value-state adaptation of the
+reconstructed `cameraSlotUpdate` routine. The caller provides camera, slot,
+anchor, focus and output values directly. Focused tests cover one-tenth
+parameter smoothing, anchor-relative eye placement, transition blending, the
+near/far look branch, distance threshold, slot timer bounds, focus smoothing,
+signed status bytes, restored camera position and atomic rejection of invalid
+numeric state.
+
+The upstream lock records the normalized SHA-256 of the update and the separate
+slot creation source at `2bef91384a8b4bf9ad3cec57b8e8bd0f06c0c208`. The host
+uses standard square root arithmetic. RenderWare bit-level equivalence, slot
+creation and stage/player ownership remain open. Gameplay-camera Gate 11 stays
+unchecked and the delivery checklist remains 8/20.
+
+The managed Win32 Release and Debug builds and isolated x86 Release
+AddressSanitizer build each passed all 44 CTest groups. The sanitizer run used
+`ASAN_OPTIONS=alloc_dealloc_mismatch=1` and emitted no diagnostics. The focused
+camera-slot test passed 22 checks in each configuration, including focus-blend
+rounding and rejection of a squared-distance overflow before publishing state.
+
+The task lifecycle suite passed 2,240 checks per configuration. The new
+regressions cover an exact eight-unit budget for deleting a three-node subtree
+and a seven-unit restart budget that retires one child before the next subtree
+exceeds the remaining budget. Shutdown releases the survivors exactly once.
+The end-to-end CLI passed 456 checks per configuration, balancing 29 allocations
+with 29 frees in each default, one-cycle and 32-cycle run. The service tests
+exercised real aligned CRT storage and Windows performance-counter sampling.
+
 # Verification checkpoint 0.24: rebuilt task gate
 
 Recorded 23 November 2026. The managed Win32 Release and Debug configurations

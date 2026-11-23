@@ -592,6 +592,55 @@ void TestLegacyKillChild() {
         f.GuardRestored("legacy budget"); Okay(f.runtime.Shutdown(), "legacy budget fault cleanup");
     }
 }
+void TestDestructionBudgetBoundaries() {
+    {
+        // Two traversal visits, then one preflight and one destruction unit per node.
+        Fixture f(64, 128, 8);
+        const auto root = f.Parent();
+        const auto parent = f.Spawn("P");
+        const auto child = f.Spawn(parent, "C");
+        const auto grandchild = f.Spawn(child, "G");
+        const auto allocated = f.services->Outstanding();
+        Okay(f.runtime.RequestKill(parent), "mark three-node subtree for exact-budget kill");
+        const auto result = f.runtime.RunChildren(root, Pass::Exec);
+        Check(result && result.work == 8 && result.callbacks == 0,
+              "exact budget completes all three destructions");
+        f.Trace("~P ~C ~G", "exact-budget destruction visits each node once");
+        Count(f.runtime, root, 0, "exact-budget kill unlinks the subtree from its root");
+        Check(!f.runtime.Inspect(parent) && !f.runtime.Inspect(child) &&
+              !f.runtime.Inspect(grandchild) && f.services->Outstanding() + 3 == allocated,
+              "all three handles retire and their storage is freed");
+        Okay(f.runtime.Shutdown(), "shutdown after exact-budget kill");
+        f.Trace("~P ~C ~G", "shutdown never repeats completed subtree destructors");
+    }
+    {
+        // Restart can afford its first child, but runs one unit short on the next subtree.
+        Fixture f(64, 128, 7);
+        const auto parent = f.Spawn("P");
+        const auto leaf = f.Spawn(parent, "Leaf");
+        const auto branch = f.Spawn(parent, "Branch");
+        const auto grandchild = f.Spawn(branch, "G");
+        const auto allocated = f.services->Outstanding();
+        Okay(f.runtime.SetSignals(parent, 2), "mark parent for restart under a limited budget");
+        const auto result = f.runtime.RunChildren(f.Parent(), Pass::Exec);
+        Reject(result.status, Error::WorkLimit, "restart faults on the second subtree reservation");
+        Check(result.work == 6 && result.callbacks == 0,
+              "failed reservation charges preflight visits and skips the parent callback");
+        f.Trace("~Leaf", "only the first child is destroyed during the restart");
+        const auto remaining = f.runtime.Inspect(parent);
+        const auto subtree = f.runtime.Inspect(branch);
+        const auto descendant = f.runtime.Inspect(grandchild);
+        Check(!f.runtime.Inspect(leaf) && remaining && remaining->first_child == branch &&
+              subtree && subtree->parent == parent && subtree->previous == branch &&
+              !subtree->next && subtree->first_child == grandchild &&
+              descendant && descendant->parent == branch,
+              "surviving subtree retains its parent, child and sibling links");
+        Check(f.services->Outstanding() + 1 == allocated, "only the first child's storage was freed");
+        f.GuardRestored("restart destruction fault");
+        Okay(f.runtime.Shutdown(), "shutdown cleans the remainder of the faulted restart");
+        f.Trace("~Leaf ~P ~Branch ~G", "shutdown completes each remaining destructor once");
+    }
+}
 void TestAdditionalMutationBoundaries() {
     for (const auto pass : std::array<Pass,2>{{Pass::Disp,Pass::TDisp}}) {
         Fixture f; Node* parent = nullptr;
@@ -792,6 +841,7 @@ int main() {
         TestRootsAndLifecycle(); TestTraversalAndLists(); TestFlagTable();
         TestMasksAndPause(); TestSourceAliveAndForeign(); TestCallbackFlagsAndAppend();
         TestCallbackGuardsAndExceptions(); TestFailuresAndLimits(); TestLegacyKillChild(); TestNativeOffsetsAndNestedLegacy(); TestAdditionalMutationBoundaries();
+        TestDestructionBudgetBoundaries();
         TestServiceFreeReentry();
         TestEndSampleFaultReporting();
     } catch (const std::exception& error) {

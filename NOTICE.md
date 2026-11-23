@@ -18,6 +18,10 @@ sources are also credited to Jovinull and contributors. docs/TASK_RUNTIME_ADAPTA
 docs/SET_RUNTIME_ADAPTATION.md and docs/STAGE_GENERATOR.md identify the source
 behavior, native changes and local reference checks.
 
+The native camera-slot update adapts the contributor-written
+`src/game/camera_slot_update.cpp` under the same MIT attribution.
+See docs/CAMERA_SLOT_ADAPTATION.md for the source and host math contracts.
+
 Host adapters, tests, build scripts and diagnostic geometry are separate port
 work. Mathematical expectations in host tests do not establish GameCube binary
 or runtime equivalence.
