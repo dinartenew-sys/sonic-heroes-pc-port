@@ -1,10 +1,24 @@
 # Sonic Heroes Windows port progress
 
-Updated 23 November 2026 after the task-gate recheck. Current tested checkpoint **0.31**.
+Updated 23 November 2026 after the role-action stage checks. Current tested checkpoint **0.33**.
 
 **10 of 20 delivery gates verified (50%)**
 
 `██████████░░░░░░░░░░ 50%`
+
+**B now performs a host-authored role action in the terrain diagnostic:** a
+short speed dash, a stationary power strike, or held flight that lifts both
+companions. Flight runs out after 90 simulation ticks and recharges when the
+whole team lands. Handoffs and lost input cancel actions. The power strike has
+a tested contact window, but damage and target reactions still need integration.
+These controls do not establish the original game's ability behavior.
+[Role controls and reproduction commands](docs/STAGE_TEAM.md#role-actions).
+
+All four teams exercised their original action and flight body clips on the
+Seaside Hill collision terrain. Dash, strike, flight and landing snapshots
+passed on WARP and the RTX 5080. Debug and AddressSanitizer also completed the
+270-tick sequence for every roster. The final foot contacts matched exhaustive
+collision queries. Bounded captures now show the final reported frame.
 
 **All four story teams can move, switch leaders, jump and land in the Seaside
 Hill terrain diagnostic.** The host loads each team's three characters, start
@@ -29,8 +43,9 @@ teardown, destruction-budget preflight, allocation rollback, stale handles,
 real aligned CRT storage, real QPC samples and balanced 29-allocation runs.
 This verification does not advance the checklist.
 
-Gate 10 still needs the teams' distinct
-speed, flight and power actions, broader collision handling and game startup.
+Gate 10 remains open. The role-action foundation needs target interactions,
+character-specific abilities and fuller formation behavior. Broader collision
+handling and game startup also remain unfinished.
 
 Checkpoint 0.25 runs the reconstructed camera-slot calculations on caller-supplied
 Windows state. It also tests two task teardown boundaries. A kill that fits the
@@ -41,9 +56,9 @@ The bar counts completed gates in the checklist below. Each gate counts once,
 although their size and difficulty vary greatly. It is a checklist percentage;
 the port is still at the foundations stage and does not boot into gameplay.
 
-Win32 Release, Debug and Release AddressSanitizer each pass **54 automated test
+Win32 Release, Debug and Release AddressSanitizer each pass **55 automated test
 groups**. These include character hierarchy, skin, animation, deformation and
-stage rendering tests, 422 team movement checks, 710 terrain checks, 56 stage-camera checks, 156 generator checks,
+stage rendering tests, 582 team movement/action checks, 710 terrain checks, 56 stage-camera checks, 156 generator checks,
 2,240 task lifecycle checks, 456 end-to-end task diagnostic checks and the
 stage-host integration checks. Test counts are evidence for individual gates.
 A whole-game effort estimate or finish date is not reliable yet.
@@ -74,6 +89,7 @@ not add a delivery gate.
 | Static level previews | Selected original Seaside Hill resources render together with textures and a movable preview camera. |
 | Animated characters | The stage host renders all twelve original story characters with their idle, movement and jump clips. Omega animates through 44 rigid mesh parts attached to its skeleton. |
 | Story team movement | Keyboard or XInput controls one leader at a time. Two teammates follow across terrain, and formation changes work in midair. All four rosters exercised the shared input path, character movement, animation and rendering in the automated demo. |
+| Role-action groundwork | B starts a speed dash, timed power strike or limited flight. All four rosters use their original body clips, with per-member fallback for missing optional clips. Power damage and character-specific abilities remain open. |
 | Collision groundwork | Collision files decode and display; a stage can use the original segment/triangle calculation to place each team member on its floor. |
 | Controllers | Real Windows controller reads and original stick/trigger normalization; optional preview controls pass automated camera/render tests. A hands-on navigation trial is still pending. |
 | Object communication | The original communication-list rebuild runs and matches an independent comparison across seven Seaside layouts. It now also joins the explicit Sample2 lifecycle diagnostic. |
@@ -89,7 +105,7 @@ not add a delivery gate.
 | --- | --- |
 | Game runtime integration | The task foundation and first Sample2 object work; player/enemy classes and the action loop still need integration. |
 | Object loading and behavior | The stage session now owns leader history, advances the task tree and verifies authored-object retirement. Other requested object classes and gameplay behavior still need implementation. |
-| Playable teams and camera | The four rosters have ground travel, jumps, handoffs and a tested follow camera. Role-specific speed, flight and power actions remain open. |
+| Playable teams and camera | The four rosters have ground travel, jumps, handoffs, a follow camera and host-authored role actions. Target reactions, character-specific abilities and fuller formation behavior remain open. |
 | Gameplay collision | Foot contacts support slopes and landings. Walls, ceilings, moving platforms and collision with gameplay objects remain open. |
 | Game startup and stage flow | Menus, integrated stage loading, checkpoints, deaths, goals, results and progression are not running in this port. |
 | Other game systems | Audio, saving, cutscenes and the rest of the original runtime need host implementations and integration. |
@@ -130,7 +146,8 @@ must be explained rather than silently changing the denominator.
 
 ## Next milestones
 
-1. Implement and test role-specific speed, flight and power actions.
+1. Add body collision and connect action contact windows to interactive targets
+   and reactions; continue the character-specific ability work.
 2. Reach a first controllable stage, then verify checkpoints, completion and
    progression.
 3. Expand to the remaining game content and complete compatibility and release

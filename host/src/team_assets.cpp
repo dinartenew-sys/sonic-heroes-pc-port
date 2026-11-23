@@ -15,29 +15,31 @@ struct AssetNames {
     const char* idle;
     const char* move;
     const char* forward_jump;
+    const char* role_action;
+    const char* flight;
 };
 
 using Roster = std::array<AssetNames, 3>;
 constexpr Roster rosters[] = {
     {{
-        {"Sonic", "so", "SONIC_LOCATOR.DFF", "SN_IDLE.ANM", "SN_MID_RUN.ANM", "SN_FW_JUMP.ANM"},
-        {"Knuckles", "kn", "KNUCKLES_LOCATOR.DFF", "KN_IDLE.ANM", "KN_MID_RUN.ANM", "KN_FW_JUMP.ANM"},
-        {"Tails", "ta", "TAILS_LOCATOR.DFF", "TA_IDLE.ANM", "TA_MID_RUN.ANM", "TA_FW_JUMP.ANM"}
+        {"Sonic", "so", "SONIC_LOCATOR.DFF", "SN_IDLE.ANM", "SN_MID_RUN.ANM", "SN_FW_JUMP.ANM", "SN_ATC_DASH.ANM", "SN_FLY_IDLE.ANM"},
+        {"Knuckles", "kn", "KNUCKLES_LOCATOR.DFF", "KN_IDLE.ANM", "KN_MID_RUN.ANM", "KN_FW_JUMP.ANM", "KN_ATC_01.ANM", "KN_FLY_IDLE.ANM"},
+        {"Tails", "ta", "TAILS_LOCATOR.DFF", "TA_IDLE.ANM", "TA_MID_RUN.ANM", "TA_FW_JUMP.ANM", "TA_FLY_UP.ANM", "TA_FLY_IDLE.ANM"}
     }},
     {{
-        {"Shadow", "sh", "SHADOW_LOCATOR.DFF", "SH_IDLE_HALF.ANM", "SH_MID_SKATE.ANM", "SH_FW_JUMP.ANM"},
-        {"Omega", "om", "OMEGA_LOCATOR.DFF", "OM_IDLE.ANM", "OM_MID_RUN.ANM", "OM_FW_JUMP.ANM"},
-        {"Rouge", "ro", "ROUGE_LOCATOR.DFF", "RO_IDLE.ANM", "RO_MID_RUN.ANM", "RO_FW_JUMP.ANM"}
+        {"Shadow", "sh", "SHADOW_LOCATOR.DFF", "SH_IDLE_HALF.ANM", "SH_MID_SKATE.ANM", "SH_FW_JUMP.ANM", "SH_ATC_DASH.ANM", "SH_FLY_IDLE.ANM"},
+        {"Omega", "om", "OMEGA_LOCATOR.DFF", "OM_IDLE.ANM", "OM_MID_RUN.ANM", "OM_FW_JUMP.ANM", "OM_ATC_A.ANM", "OM_FLY_IDLE.ANM"},
+        {"Rouge", "ro", "ROUGE_LOCATOR.DFF", "RO_IDLE.ANM", "RO_MID_RUN.ANM", "RO_FW_JUMP.ANM", "RO_FLY_UP.ANM", "RO_FLY_IDLE.ANM"}
     }},
     {{
-        {"Amy", "am", "AMY_LOCATOR.DFF", "AM_IDLE_HALF.ANM", "AM_MID_RUN.ANM", "AM_FW_JUMP.ANM"},
-        {"Big", "bi", "BIG_LOCATOR.DFF", "BI_IDLE_HALF.ANM", "BI_MID_RUN.ANM", "BI_FW_JUMP.ANM"},
-        {"Cream", "cr", "CREAM_LOCATOR.DFF", "CR_IDLE_HALF.ANM", "CR_MID_RUN.ANM", "CR_FW_JUMP.ANM"}
+        {"Amy", "am", "AMY_LOCATOR.DFF", "AM_IDLE_HALF.ANM", "AM_MID_RUN.ANM", "AM_FW_JUMP.ANM", "AM_TOP_RUN.ANM", "AM_FLY_IDLE.ANM"},
+        {"Big", "bi", "BIG_LOCATOR.DFF", "BI_IDLE_HALF.ANM", "BI_MID_RUN.ANM", "BI_FW_JUMP.ANM", "BI_ATC_BATT.ANM", "BI_FLY_IDLE.ANM"},
+        {"Cream", "cr", "CREAM_LOCATOR.DFF", "CR_IDLE_HALF.ANM", "CR_MID_RUN.ANM", "CR_FW_JUMP.ANM", "CR_FLY_UP.ANM", "CR_FLY_IDLE.ANM"}
     }},
     {{
-        {"Espio", "es", "ESPIO_LOCATOR.DFF", "ES_IDLE_HALF.ANM", "ES_MID_RUN.ANM", "ES_FW_JUMP.ANM"},
-        {"Vector", "ve", "VECTOR_LOCATOR.DFF", "VE_IDLE_HALF.ANM", "VE_MID_RUN.ANM", "VE_FW_JUMP.ANM"},
-        {"Charmy", "be", "BEE_LOCATOR.DFF", "BE_IDLE.ANM", "BE_MID_RUN.ANM", "BE_FW_JUMP.ANM"}
+        {"Espio", "es", "ESPIO_LOCATOR.DFF", "ES_IDLE_HALF.ANM", "ES_MID_RUN.ANM", "ES_FW_JUMP.ANM", "ES_TOP_RUN.ANM", "ES_FLY_IDLE.ANM"},
+        {"Vector", "ve", "VECTOR_LOCATOR.DFF", "VE_IDLE_HALF.ANM", "VE_MID_RUN.ANM", "VE_FW_JUMP.ANM", "VE_ATC_A.ANM", "VE_FLY_IDLE.ANM"},
+        {"Charmy", "be", "BEE_LOCATOR.DFF", "BE_IDLE.ANM", "BE_MID_RUN.ANM", "BE_FW_JUMP.ANM", "BE_FLY_UP.ANM", "BE_FLY_IDLE.ANM"}
     }}
 };
 
@@ -86,12 +88,17 @@ Member LoadMember(const Inputs& paths, std::size_t role, const AssetNames& sourc
     };
     auto idle = clip(source.idle);
     auto move = clip(source.move);
-    std::optional<character::Animation> forward_jump;
-    if (std::any_of(index.entries.begin(), index.entries.end(), [&](const archive::Entry& entry) {
-            return entry.name == source.forward_jump;
-        }))
-        forward_jump = clip(source.forward_jump);
-    return {source.member, std::move(model), std::move(idle), std::move(move), textures, std::move(forward_jump)};
+    auto optional = [&](const char* name) -> std::optional<character::Animation> {
+        if (std::any_of(index.entries.begin(), index.entries.end(), [&](const archive::Entry& entry) {
+                return entry.name == name;
+            })) return clip(name);
+        return std::nullopt;
+    };
+    auto forward_jump = optional(source.forward_jump);
+    auto action = optional(source.role_action);
+    auto flight = optional(source.flight);
+    return {source.member, std::move(model), std::move(idle), std::move(move), textures,
+            std::move(forward_jump), std::move(action), std::move(flight)};
 }
 } // namespace
 

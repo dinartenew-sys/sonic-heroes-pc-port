@@ -86,7 +86,7 @@ struct Fixture {
     std::size_t PositionAt(std::size_t i) const { return positions + i * PositionSize; }
 };
 
-Bytes StageRamp(bool cameraWall, bool flat = false) {
+Bytes StageRamp(bool cameraWall, bool flat = false, bool allTeams = false) {
     // At the Seaside Hill locator, y = 10 + (z - 2960) / 8 across both triangles.
     const std::uint16_t polygonCount = cameraWall ? 4 : 2, vertexCount = cameraWall ? 8 : 4;
     const std::uint32_t node = HeaderSize + (cameraWall ? 8 : 0), polygons = node + NodeSize;
@@ -103,6 +103,14 @@ Bytes StageRamp(bool cameraWall, bool flat = false) {
     Position(bytes, vertices + PositionSize, {128,flat ? 5.0f : -6.0f,2832});
     Position(bytes, vertices + 2 * PositionSize, {128,flat ? 5.0f : 26.0f,3088});
     Position(bytes, vertices + 3 * PositionSize, {-128,flat ? 5.0f : 26.0f,3088});
+    if (allTeams) {
+        Position(bytes, 16, {0,5,0});
+        F32(bytes, 28, 32768);
+        Position(bytes, vertices, {-8192,5,-16384});
+        Position(bytes, vertices + PositionSize, {8192,5,-16384});
+        Position(bytes, vertices + 2 * PositionSize, {8192,5,8192});
+        Position(bytes, vertices + 3 * PositionSize, {-8192,5,8192});
+    }
     if (cameraWall) {
         for (std::uint16_t i = 0; i < polygonCount; ++i) U16(bytes, HeaderSize + 2 * i, i);
         Polygon(bytes, polygons + 2 * PolygonSize, {4,5,6}, {0,0,1}, 0, 0);
@@ -556,13 +564,15 @@ int wmain(int argc, wchar_t* argv[])
         std::filesystem::path fixturePath;
         if (argc == 3 && (std::wstring(argv[1]) == L"--write-stage-ramp" ||
                           std::wstring(argv[1]) == L"--write-camera-wall" ||
-                          std::wstring(argv[1]) == L"--write-camera-floor")) {
+                          std::wstring(argv[1]) == L"--write-camera-floor" ||
+                          std::wstring(argv[1]) == L"--write-action-floor")) {
             const auto option = std::wstring(argv[1]);
-            PutFile(argv[2], StageRamp(option == L"--write-camera-wall", option == L"--write-camera-floor"));
+            PutFile(argv[2], StageRamp(option == L"--write-camera-wall", option == L"--write-camera-floor",
+                                     option == L"--write-action-floor"));
             return 0;
         }
         if (argc == 3 && std::wstring(argv[1]) == L"--write-fixture") fixturePath = argv[2];
-        else if (argc != 1) throw std::runtime_error("Usage: collision_tests [--write-fixture|--write-stage-ramp|--write-camera-floor|--write-camera-wall file.cl]");
+        else if (argc != 1) throw std::runtime_error("Usage: collision_tests [--write-fixture|--write-stage-ramp|--write-camera-floor|--write-camera-wall|--write-action-floor file.cl]");
         const auto fixture = SmallFixture(); const auto decoded = Read(fixture.bytes);
         TestValid(fixture, decoded); TestMalformed(fixture); TestLimits(fixture);
         TestUnsigned(); TestPreview(decoded.resource); TestFile(fixture);

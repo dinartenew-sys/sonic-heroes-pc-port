@@ -16,6 +16,8 @@ struct Member {
     character::Animation idle, move;
     std::filesystem::path textures;
     std::optional<character::Animation> forward_jump;
+    // Optional body clips for the host role action and carried flight pose.
+    std::optional<character::Animation> role_action, flight;
 };
 
 // Story teams 0..3, in speed, power and fly order. The caller binds the material dictionaries.

@@ -30,7 +30,8 @@ The story order comes from the pinned `STORYMANAGE::storyInfo` table. Each
 character uses its own local model, texture dictionary, and animation archive.
 Shadow's moving clip is `SH_MID_SKATE.ANM`. Omega's model attaches rigid
 parts to its animated skeleton. The teams share the host movement and jump
-controls. Character-specific actions and story missions remain open.
+controls. The host role actions below add B; character-specific abilities and
+story missions remain open.
 
 Add `--team-camera follow` to bind the active leader to the stage follow
 camera. The renderer uses the same stage-space eye/look view for the animated
@@ -77,6 +78,74 @@ horizontal stride in steps of at most one stage unit. A descending character
 checks the full vertical distance before landing. Wall, ceiling, moving
 platform and surface-material responses still need implementation.
 
+## Role actions
+
+With `--team-ground` enabled, press B on the keyboard or the selected XInput
+controller to use the leader's role action. These controls, speeds, durations
+and action transitions are authored Windows-host policy. They do not establish
+original controller dispatch, attack semantics or retail parity.
+
+| Leader role | B behavior | Limits at 60 Hz |
+| --- | --- | --- |
+| Speed | Dash along the current heading; a direction held on the initial press sets that heading. | Grounded start, 18 ticks, 4.5 stage units per tick. Steering and jump input are ignored during the dash. |
+| Power | Play a stationary strike through wind-up, contact and recovery. | Grounded start, 30 ticks; contact flag on zero-based ticks 6 through 13. Damage and target reactions are not connected yet. |
+| Flight | Hold B to rise and lift the companions. The companions spread sideways and approach the flyer's height. | Grounded or airborne start; 0.75 units of rise per tick and a shared allowance of 90 ticks. Release B to resume gravity. |
+
+The flight allowance recharges only once all three members are grounded. An
+airborne re-press can spend its remainder; handoffs cannot refill it. Switching
+leaders cancels an action while preserving position and vertical motion.
+Losing focus or controller input also cancels it, and B must be released before
+the next press is accepted. Dash and strike continue after releasing B; holding
+B never repeats them. A handoff wins over a simultaneous action press. B wins
+over a simultaneous jump when the action can start.
+
+Flight currently assists the entire formation using point-foot collision.
+There are no hand attachments, body sweeps or ceiling stops. The spread and
+vertical correction are diagnostic formation choices, not reconstructed
+carrying constraints. Character-specific abilities, combat and gameplay
+object reactions remain open.
+
+The stage uses these optional body clips. Each member also loads its own
+`*_FLY_IDLE.ANM` for the companion flight pose. Accessory clips with additional
+suffixes do not substitute for body clips.
+
+| Team | Speed dash clip | Power strike clip | Flight leader clip |
+| --- | --- | --- | --- |
+| Sonic | SN_ATC_DASH.ANM | KN_ATC_01.ANM | TA_FLY_UP.ANM |
+| Dark | SH_ATC_DASH.ANM | OM_ATC_A.ANM | RO_FLY_UP.ANM |
+| Rose | AM_TOP_RUN.ANM | BI_ATC_BATT.ANM | CR_FLY_UP.ANM |
+| Chaotix | ES_TOP_RUN.ANM | VE_ATC_A.ANM | BE_FLY_UP.ANM |
+
+The selected local action clips range from 0.233333 to 2.15 seconds; the
+companion clips last 0.983333 seconds. A dash or strike fits one complete clip
+cycle into its authored duration, so these are not original playback rates.
+Flight loops at the clip's recorded duration. The loader checks skeleton track
+counts, and the original-asset checks deform all twelve rigs at five phases
+of each selected clip, including its endpoint. Missing clips retain the
+member's jump or idle/run fallback without changing simulation. Malformed,
+ambiguous and incompatible optional entries produce a load error.
+
+To run the deterministic action sequence with the local original assets:
+
+```powershell
+$app = 'build/managed-win32/Release/HeroesPortHost.exe'
+$disc = 'orig/G9SE8P/disc/files'
+& $app --stage-prefix "$disc/s01" --stage-team 0 --team-assets "$disc/playmodel" --team-ground "$disc/collisions/s01.cl" --team-camera follow --team-action-demo --warp --frames 270 --report build/team-actions.json --capture build/team-actions.bmp
+```
+
+The demo waits for elevated starts to land, dashes, switches to power and
+strikes, then switches to flight and uses its full allowance before landing.
+Frames 60, 89 and 160 capture dash, strike and flight respectively. Change
+`--stage-team` to 1, 2 or 3 for the other rosters. Omit `--warp` to use hardware.
+The action demo requires terrain and a bounded frame count, and cannot be
+combined with the movement demo or a live controller selection.
+
+Reports include `team_action.name`, its zero-based `tick`, `strike_active`,
+`flight_remaining`, and start/tick counters in speed, power, flight order.
+The animation report includes `action_clip_ticks` and `carry_clip_ticks`.
+Bounded captures now contain the final reported frame. Reports, captures and
+all extracted original data remain local in ignored output paths.
+
 ## What runs
 
 The stage locator supplies the starting position, yaw and formation. On each
@@ -94,7 +163,8 @@ correction in `fn_800EE4D0.cpp` uses one quarter of the displacement. The
 revision-0 constant at 0x8042E418 was checked locally. The host supplies its
 own input bindings, planar strides, per-formation spacing, immediate handoff
 and translation-tracking view. The ground-aware mode adds an authored jump.
-Role-specific actions remain open. Source identities are in
+The role-action policy above is also host-authored; the pinned reconstruction
+does not supply a verified complete controller-to-ability dispatch. Source identities are in
 [the upstream lock](../upstream.lock.json).
 
 For Team Sonic, the asset loader selects the following case-sensitive entries.
@@ -116,6 +186,21 @@ If a member's optional jump clip is absent, that member continues using its
 idle and running clips. A malformed or ambiguous entry reports a load failure.
 
 ## Verification
+
+At checkpoint 0.33, all 55 CTest groups passed in Win32 Release, Debug and
+Release AddressSanitizer, including 582 movement/action checks. The action
+stage regression renders all four synthetic rosters at dash, strike, flight
+and landing phases. It checks clip endpoints and loops, mixed archives,
+per-member fallback and changed GPU pixels at identical world positions.
+
+All four original rosters completed the Seaside Hill action sequence on WARP
+in each build and on the RTX 5080 in Release. Additional Release snapshots
+on both renderers checked the three active phases, for 40 bounded runs in
+total. The full runs each recorded 18 dash, 30 strike and 90 flight ticks,
+two handoffs, three final contacts, a restored allowance and zero void
+recoveries. All final feet matched separate exhaustive queries across the
+15,048 original collision triangles. This is role-action groundwork; Gate 10
+remains open.
 
 At checkpoint 0.27, Win32 Release, Debug and Release AddressSanitizer each passed 52 CTest groups.
 These include 110 team-state checks, an authored archive test, SET generator

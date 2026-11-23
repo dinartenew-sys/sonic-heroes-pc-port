@@ -207,8 +207,9 @@ these images do not establish original culling/front-face behavior.
 
 `--capture <path>` writes a 32-bit top-down BMP from actual GPU readback. In cube
 self-test mode this is the second rotation; texture self-test captures the
-native-size checkerboard composite. Interactive mode captures the first frame,
-before `Present` because discard-swap-chain
+native-size checkerboard composite. Bounded previews with `--frames` capture
+the final reported frame; unbounded interactive previews capture the first.
+Readback happens before `Present` because discard-swap-chain
 contents after presentation are not guaranteed. Parent output directories are
 created as needed. Reports require `.json`, captures `.bmp`, and output aliases
 of supplied TXD/DFF/BSP resources are rejected. Captures and reports belong in ignored

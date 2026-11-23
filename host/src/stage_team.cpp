@@ -11,7 +11,7 @@ namespace {
 using set_runtime::Vec3;
 constexpr double tau = 6.2831853071795864769;
 constexpr std::uint16_t switchButtons = input::kButtonX | input::kButtonY;
-constexpr std::uint16_t teamButtons = switchButtons | input::kButtonA;
+constexpr std::uint16_t teamButtons = switchButtons | input::kButtonA | input::kButtonB;
 
 // Host point-foot movement at 60 Hz. Heights and speeds are in stage units.
 constexpr float spawnRise = 4, spawnDrop = 64, stepHeight = 2;
@@ -19,6 +19,7 @@ constexpr float elevatedSpawnDrop = 256;
 // A one-unit horizontal interval rises by at most sqrt(3) on a walkable face.
 constexpr float groundSampleSpacing = 1;
 constexpr float jumpSpeed = 3.5f, gravity = .25f, maxFallSpeed = 12;
+constexpr float dashStride = 4.5f, flightRise = .75f;
 
 // fn_80091830 maps these thirteen locator modes to three base formations.
 constexpr std::uint8_t roleForMode[] = {0, 1, 2, 2, 0, 1, 1, 0, 1, 2, 0, 1, 2};
@@ -31,6 +32,9 @@ constexpr Formation formations[] = {
     {1.00f, {-9, 9}, {-4, -4}},
     {1.20f, {-3, 3}, {-9, -18}},
 };
+// Separate the companions during assisted flight so the large power members
+// do not hide the flyer in the shared follow view. This is host spacing.
+constexpr Formation flyingFormation{1.20f, {-18, 18}, {-6, -6}};
 
 std::int32_t WrapYaw(std::int32_t yaw) noexcept {
     return static_cast<std::int32_t>(static_cast<std::uint32_t>(yaw) & 0xffffu);
@@ -45,12 +49,28 @@ Vec3 Rotate(float side, float forward, std::int32_t yaw) {
 
 Vec3 FollowerTarget(const State& state, std::uint8_t role) {
     const auto slot = (role + 2u - state.leader) % 3u;
-    const auto& formation = formations[state.leader];
+    const auto& formation = state.action == Action::Flight ? flyingFormation : formations[state.leader];
     const auto offset = Rotate(formation.side[slot], formation.forward[slot], state.yaw);
     const auto& origin = state.positions[state.leader];
     return {origin.x + offset.x, origin.y, origin.z + offset.z};
 }
 } // namespace
+
+const char* ActionName(Action action) noexcept {
+    switch (action) {
+        case Action::None: return "none";
+        case Action::SpeedDash: return "speed_dash";
+        case Action::PowerStrike: return "power_strike";
+        case Action::Flight: return "flight";
+    }
+    return "unknown";
+}
+
+void Team::CancelAction() noexcept {
+    state_.action = Action::None;
+    state_.action_tick = 0;
+    state_.strike_active = false;
+}
 
 Team::Team(stage_locator::Start locator, const stage_ground::Ground* ground)
     : ground_(ground), start_yaw_(WrapYaw(locator.yaw)) {
@@ -116,7 +136,6 @@ void Team::MovePlanar(std::size_t role, float dx, float dz) {
 }
 
 void Team::StepVertical(std::size_t role, bool jump) {
-    auto& p = state_.positions[role];
     auto& speed = state_.vertical_speed[role];
     auto& supported = state_.grounded[role];
     auto& polygon = state_.ground_polygon[role];
@@ -127,7 +146,16 @@ void Team::StepVertical(std::size_t role, bool jump) {
         supported = false;
         polygon.reset();
     }
-    speed = (std::max)(-maxFallSpeed, speed - gravity);
+    MoveVertical(role, (std::max)(-maxFallSpeed, speed - gravity));
+}
+
+void Team::MoveVertical(std::size_t role, float displacement) {
+    auto& p = state_.positions[role];
+    auto& speed = state_.vertical_speed[role];
+    auto& supported = state_.grounded[role];
+    auto& polygon = state_.ground_polygon[role];
+    const bool was_supported = supported;
+    speed = displacement;
     if (speed < 0) {
         const auto contact = ground_->Probe(p.x, p.y, p.z, 0, -speed);
         if (contact) {
@@ -135,16 +163,32 @@ void Team::StepVertical(std::size_t role, bool jump) {
             speed = 0;
             supported = true;
             polygon = contact->polygon;
-            ++state_.landings;
+            if (!was_supported) ++state_.landings;
             return;
         }
     }
     p.y += speed;
+    supported = false;
+    polygon.reset();
     ++state_.airborne_ticks;
 }
 
 void Team::Step(const input::PadStatus& pad) {
     bool jump = false;
+    bool switched = false;
+    // A budget belongs to the team, so handoffs and repeated airborne presses
+    // cannot refill flight. Only a fully landed formation can recharge it.
+    if (ground_ && state_.action != Action::Flight &&
+        std::all_of(state_.grounded.begin(), state_.grounded.end(), [](bool b) { return b; }))
+        state_.flight_remaining = kFlightTicks;
+    if (state_.action != Action::None) {
+        ++state_.action_tick;
+        if ((state_.action == Action::SpeedDash && state_.action_tick >= kDashTicks) ||
+            (state_.action == Action::PowerStrike && state_.action_tick >= kStrikeTicks) ||
+            (state_.action == Action::Flight && (!(pad.buttons & input::kButtonB) || !state_.flight_remaining)) ||
+            (state_.action != Action::Flight && !state_.grounded[state_.leader]) || pad.error != 0)
+            CancelAction();
+    }
     if (pad.error == 0) {
         const auto buttons = static_cast<std::uint16_t>(pad.buttons & teamButtons);
         const auto pressed = static_cast<std::uint16_t>(buttons & ~previous_buttons_);
@@ -162,8 +206,28 @@ void Team::Step(const input::PadStatus& pad) {
             std::swap(state_.vertical_speed[state_.leader], state_.vertical_speed[oldLeader]);
             state_.last_switch = backwards ? 6 : 7; // fn_80091830 queued form
             ++state_.switches;
+            switched = true;
+            CancelAction();
         }
-        if (pad.stick_x || pad.stick_y) {
+        const bool steering = pad.stick_x || pad.stick_y;
+        if (steering && state_.action != Action::SpeedDash && state_.action != Action::PowerStrike) {
+            const auto turn = static_cast<std::int32_t>(std::lround(std::atan2(pad.stick_x, pad.stick_y) * (65536.0 / tau)));
+            state_.yaw = WrapYaw(start_yaw_ + turn);
+        }
+        // A handoff wins over a simultaneous action press. B takes precedence
+        // over A; holding either button never queues another action.
+        if (ground_ && !switched && state_.action == Action::None && (pressed & input::kButtonB)) {
+            const auto role = state_.leader;
+            if ((role == 2 && state_.flight_remaining) || (role != 2 && state_.grounded[role])) {
+                state_.action = role == 0 ? Action::SpeedDash : role == 1 ? Action::PowerStrike : Action::Flight;
+                state_.action_tick = 0;
+                ++state_.action_starts[role];
+            }
+        }
+        if (state_.action == Action::SpeedDash) {
+            const auto step = Rotate(0, dashStride, state_.yaw);
+            MovePlanar(state_.leader, step.x, step.z);
+        } else if (steering && state_.action != Action::PowerStrike) {
             // PADClamp caps a cardinal axis at 72. Saturate the disk as a final
             // bound for callers supplying a pair outside its octagonal range.
             const float x = pad.stick_x, y = pad.stick_y;
@@ -171,13 +235,17 @@ void Team::Step(const input::PadStatus& pad) {
                                 (std::max)(72.0f, std::hypot(x, y));
             const auto step = Rotate(x * scale, y * scale, start_yaw_);
             MovePlanar(state_.leader, step.x, step.z);
-            const auto turn = static_cast<std::int32_t>(std::lround(std::atan2(x, y) * (65536.0 / tau)));
-            state_.yaw = WrapYaw(start_yaw_ + turn);
         }
     } else {
         // A button already down on reconnect must be released before it can switch.
         previous_buttons_ = teamButtons;
     }
+    if (state_.action != Action::None) {
+        jump = false;
+        ++state_.action_ticks[state_.leader];
+    }
+    state_.strike_active = state_.action == Action::PowerStrike &&
+                           state_.action_tick >= 6 && state_.action_tick < 14;
     for (std::uint8_t role = 0; role < state_.positions.size(); ++role) {
         if (role == state_.leader) continue;
         const auto target = FollowerTarget(state_, role);
@@ -187,8 +255,20 @@ void Team::Step(const input::PadStatus& pad) {
         MovePlanar(role, .25f * (target.x - position.x), .25f * (target.z - position.z));
     }
     if (ground_) {
-        for (std::size_t role = 0; role < state_.positions.size(); ++role)
-            StepVertical(role, jump && role == state_.leader);
+        if (state_.action == Action::Flight) {
+            --state_.flight_remaining;
+            MoveVertical(state_.leader, flightRise);
+            for (std::size_t role = 0; role < state_.positions.size(); ++role) {
+                if (role == state_.leader) continue;
+                // Lift both companions toward the flyer without teleporting
+                // their feet. Descending corrections still sweep for support.
+                const auto gap = state_.positions[state_.leader].y - state_.positions[role].y;
+                MoveVertical(role, std::clamp(.25f * gap, -1.5f, 1.5f));
+            }
+        } else {
+            for (std::size_t role = 0; role < state_.positions.size(); ++role)
+                StepVertical(role, jump && role == state_.leader);
+        }
         // A diagnostic stage can have open edges. Restart the formation after
         // passing beneath all possible support, retaining the observed counters.
         for (const auto& p : state_.positions) {
@@ -200,6 +280,8 @@ void Team::Step(const input::PadStatus& pad) {
             for (std::size_t role = 0; role < spawn_polygons_.size(); ++role)
                 state_.grounded[role] = spawn_polygons_[role].has_value();
             state_.vertical_speed.fill(0);
+            CancelAction();
+            state_.flight_remaining = kFlightTicks;
             ++state_.void_recoveries;
             break;
         }

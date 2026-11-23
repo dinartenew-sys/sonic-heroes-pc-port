@@ -11,6 +11,11 @@
 namespace port::stage_ground { class Ground; }
 
 namespace port::stage_team {
+// Host-authored role actions; these are not reconstructed retail dispatch.
+enum class Action { None, SpeedDash, PowerStrike, Flight };
+inline constexpr std::uint32_t kDashTicks = 18, kStrikeTicks = 30, kFlightTicks = 90;
+const char* ActionName(Action action) noexcept;
+
 struct State {
     // Role order is the locator formation vocabulary: speed, power, fly.
     std::array<set_runtime::Vec3, 3> positions{};
@@ -22,6 +27,10 @@ struct State {
     std::array<std::optional<std::uint32_t>, 3> ground_polygon{};
     std::array<float, 3> vertical_speed{};
     std::uint64_t jumps = 0, landings = 0, airborne_ticks = 0, void_recoveries = 0;
+    Action action = Action::None;
+    std::uint32_t action_tick = 0, flight_remaining = kFlightTicks;
+    bool strike_active = false; // Authored contact window; no damage consumer yet.
+    std::array<std::uint64_t, 3> action_starts{}, action_ticks{};
 };
 
 class Team {
@@ -39,6 +48,8 @@ private:
     std::uint8_t start_leader_ = 0;
     void MovePlanar(std::size_t role, float dx, float dz);
     void StepVertical(std::size_t role, bool jump);
+    void MoveVertical(std::size_t role, float speed);
+    void CancelAction() noexcept;
     std::int32_t start_yaw_ = 0;
     std::uint16_t previous_buttons_ = 0;
 };

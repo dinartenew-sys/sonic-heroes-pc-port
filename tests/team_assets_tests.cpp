@@ -92,14 +92,14 @@ void Float(Bytes& bytes, float value) {
     Word(bytes, word);
 }
 
-Bytes JumpAnimation(unsigned tracks = 2) {
+Bytes JumpAnimation(unsigned tracks = 2, float duration = .25f, float reach = 2.f) {
     Bytes payload, file;
     for (auto word : {0x100u, 1u, 2 * tracks, 0u}) Word(payload, word);
-    Float(payload, .25f);
+    Float(payload, duration);
     for (int frame = 0; frame < 2; ++frame) {
         for (unsigned bone = 0; bone < tracks; ++bone) {
             // The authored airborne pose lifts the root and extends the child sideways.
-            for (float value : {frame * .25f, 0.f, 0.f, 0.f, 1.f, bone ? 2.f : 0.f,
+            for (float value : {frame * duration, 0.f, 0.f, 0.f, 1.f, bone ? reach : 0.f,
                                 bone ? 0.f : 1.f + frame, 0.f})
                 Float(payload, value);
             Word(payload, frame ? bone * 36 : 0xffffffffu);
@@ -118,24 +118,26 @@ struct FixtureMember {
     const char* move;
     std::size_t bones;
     int jump_frames_at_60hz;
+    const char* action;
 };
 
 constexpr FixtureMember teams[4][3] = {
-    {{"Sonic","so","SONIC","SN","IDLE","MID_RUN",57,15},
-     {"Knuckles","kn","KNUCKLES","KN","IDLE","MID_RUN",45,15},
-     {"Tails","ta","TAILS","TA","IDLE","MID_RUN",49,15}},
-    {{"Shadow","sh","SHADOW","SH","IDLE_HALF","MID_SKATE",54,14},
-     {"Omega","om","OMEGA","OM","IDLE","MID_RUN",58,14},
-     {"Rouge","ro","ROUGE","RO","IDLE","MID_RUN",46,15}},
-    {{"Amy","am","AMY","AM","IDLE_HALF","MID_RUN",48,14},
-     {"Big","bi","BIG","BI","IDLE_HALF","MID_RUN",48,14},
-     {"Cream","cr","CREAM","CR","IDLE_HALF","MID_RUN",56,14}},
-    {{"Espio","es","ESPIO","ES","IDLE_HALF","MID_RUN",44,15},
-     {"Vector","ve","VECTOR","VE","IDLE_HALF","MID_RUN",51,14},
-     {"Charmy","be","BEE","BE","IDLE","MID_RUN",47,14}}
+    {{"Sonic","so","SONIC","SN","IDLE","MID_RUN",57,15,"ATC_DASH"},
+     {"Knuckles","kn","KNUCKLES","KN","IDLE","MID_RUN",45,15,"ATC_01"},
+     {"Tails","ta","TAILS","TA","IDLE","MID_RUN",49,15,"FLY_UP"}},
+    {{"Shadow","sh","SHADOW","SH","IDLE_HALF","MID_SKATE",54,14,"ATC_DASH"},
+     {"Omega","om","OMEGA","OM","IDLE","MID_RUN",58,14,"ATC_A"},
+     {"Rouge","ro","ROUGE","RO","IDLE","MID_RUN",46,15,"FLY_UP"}},
+    {{"Amy","am","AMY","AM","IDLE_HALF","MID_RUN",48,14,"TOP_RUN"},
+     {"Big","bi","BIG","BI","IDLE_HALF","MID_RUN",48,14,"ATC_BATT"},
+     {"Cream","cr","CREAM","CR","IDLE_HALF","MID_RUN",56,14,"FLY_UP"}},
+    {{"Espio","es","ESPIO","ES","IDLE_HALF","MID_RUN",44,15,"TOP_RUN"},
+     {"Vector","ve","VECTOR","VE","IDLE_HALF","MID_RUN",51,14,"ATC_A"},
+     {"Charmy","be","BEE","BE","IDLE","MID_RUN",47,14,"FLY_UP"}}
 };
 
-void WriteTeam(const fs::path& dir, std::uint8_t team, const Bytes& dff, const Bytes& anm, bool with_jumps) {
+void WriteTeam(const fs::path& dir, std::uint8_t team, const Bytes& dff, const Bytes& anm, bool with_jumps,
+               bool with_actions = false) {
     for (std::size_t i = 0; i < 3; ++i) {
         const auto& member = teams[team][i];
         const std::string base = member.archive;
@@ -144,6 +146,10 @@ void WriteTeam(const fs::path& dir, std::uint8_t team, const Bytes& dff, const B
         Archive(dir / (base + "_dff.one"), {{"K_" + model, {0,1}}, {model, dff}});
         Entries clips{{prefix + member.move + ".ANM", anm}, {prefix + member.idle + ".ANM", anm}};
         if (with_jumps) clips.emplace_back(prefix + "FW_JUMP.ANM", JumpAnimation());
+        if (with_actions) {
+            clips.emplace_back(prefix + member.action + ".ANM", JumpAnimation(2, .5f, 5.f));
+            clips.emplace_back(prefix + "FLY_IDLE.ANM", JumpAnimation(2, .5f, -3.f));
+        }
         Archive(dir / (base + "_anm.one"), clips);
         // Authored meshes are untextured. Keep a dictionary input for alias checks.
         Bytes body, dictionary;
@@ -201,7 +207,8 @@ void RejectInvalid() {
     fs::remove(directory);
 }
 
-void VerifyMembers(const fs::path& dir, bool originals, const std::array<bool, 3>& has_jump, std::uint8_t team = 0) {
+void VerifyMembers(const fs::path& dir, bool originals, const std::array<bool, 3>& has_jump, std::uint8_t team = 0,
+                   const std::array<bool, 3>& has_action = {}, const std::array<bool, 3>& has_flight = {}) {
     const auto members = port::team_assets::Load(dir, team);
     for (std::size_t i = 0; i < members.size(); ++i) {
         const auto& member = members[i];
@@ -227,8 +234,24 @@ void VerifyMembers(const fs::path& dir, bool originals, const std::array<bool, 3
             Check(mid.size() == member.model.bind_model.vertices.size() && first != mid && mid != run,
                   "Forward jump must animate and have a distinct pose from running.");
         }
+        Check(member.role_action.has_value() == has_action[i] && member.flight.has_value() == has_flight[i],
+              "Optional action and flight clip presence differs.");
+        for (const auto* optional : {&member.role_action, &member.flight}) {
+            if (!*optional) continue;
+            const auto& clip = **optional;
+            Check(clip.tracks.size() == member.model.BoneCount(), "Action clip skeleton differs.");
+            for (float phase : {0.f, .25f, .5f, .75f, 1.f}) {
+                const auto posed = member.model.Deform(port::character::SamplePose(clip, phase * clip.duration));
+                Check(posed.size() == member.model.bind_model.vertices.size(), "Action clip lost model vertices.");
+                for (const auto& p : posed) for (float axis : p)
+                    Check(std::isfinite(axis), "Action clip produced a non-finite vertex.");
+            }
+        }
         std::cout << member.name << ": " << member.model.BoneCount() << " bones; idle "
-                  << member.idle.duration << "s, move " << member.move.duration << "s\n";
+                  << member.idle.duration << "s, move " << member.move.duration << "s";
+        if (member.role_action) std::cout << ", action " << member.role_action->duration << "s";
+        if (member.flight) std::cout << ", flight " << member.flight->duration << "s";
+        std::cout << '\n';
     }
 }
 
@@ -262,6 +285,41 @@ void CheckOptionalEntries(const Bytes& dff, const Bytes& ground_clip) {
     } catch (...) { cleanup(); throw; }
     cleanup();
 }
+
+void CheckOptionalActions(const Bytes& dff, const Bytes& ground_clip) {
+    const auto dir = fs::temp_directory_path() / ("heroes-team-action-" +
+        std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+    Check(fs::create_directory(dir), "Could not create private action test directory.");
+    const auto paths = port::team_assets::InputPaths(dir, 0);
+    auto cleanup = [&] {
+        for (const auto& path : paths) fs::remove(path);
+        fs::remove(dir);
+    };
+    try {
+        WriteTeam(dir, 0, dff, ground_clip, true);
+        const Entries base{{"TA_IDLE.ANM",ground_clip}, {"TA_MID_RUN.ANM",ground_clip},
+                           {"TA_FW_JUMP.ANM",JumpAnimation()}, {"TA_FLY_UP_TA.ANM",JumpAnimation(1)}};
+        Archive(paths[7], base);
+        VerifyMembers(dir, false, {true,true,true});
+        for (bool carried : {false,true}) {
+            const char* name = carried ? "TA_FLY_IDLE.ANM" : "TA_FLY_UP.ANM";
+            auto entries = base;
+            entries.emplace_back(name, JumpAnimation(2, .5f, 5.f));
+            Archive(paths[7], entries);
+            VerifyMembers(dir, false, {true,true,true}, 0, {false,false,!carried}, {false,false,carried});
+            entries.back().second = JumpAnimation(1);
+            Archive(paths[7], entries);
+            Rejection(dir, (std::string(name) + ": track count differs").c_str());
+            entries.back().second = {0,1};
+            Archive(paths[7], entries);
+            Rejection(dir, (std::string(name) + ": ").c_str());
+            entries.emplace_back(name, JumpAnimation());
+            Archive(paths[7], entries);
+            Rejection(dir, (std::string("Ambiguous team asset: ") + name).c_str());
+        }
+    } catch (...) { cleanup(); throw; }
+    cleanup();
+}
 } // namespace
 
 int wmain(int argc, wchar_t** argv) {
@@ -269,25 +327,29 @@ int wmain(int argc, wchar_t** argv) {
         RejectInvalid();
         if (argc == 5 && (std::wstring(argv[1]) == L"--write-fixtures" ||
                           std::wstring(argv[1]) == L"--write-jump-fixtures" ||
-                          std::wstring(argv[1]) == L"--write-roster-fixtures")) {
-            const bool all_teams = std::wstring(argv[1]) == L"--write-roster-fixtures";
+                          std::wstring(argv[1]) == L"--write-roster-fixtures" ||
+                          std::wstring(argv[1]) == L"--write-action-fixtures")) {
+            const bool with_actions = std::wstring(argv[1]) == L"--write-action-fixtures";
+            const bool all_teams = with_actions || std::wstring(argv[1]) == L"--write-roster-fixtures";
             const bool with_jumps = std::wstring(argv[1]) != L"--write-fixtures";
             const auto dff = ReadFixture(argv[3]);
             const auto anm = ReadFixture(argv[4]);
             if (with_jumps && !all_teams) CheckOptionalEntries(dff, anm);
+            if (with_actions) CheckOptionalActions(dff, anm);
             fs::create_directories(argv[2]);
             Check(fs::is_empty(argv[2]), "Team test fixture output requires an empty directory.");
             for (std::uint8_t team = 0; team < (all_teams ? 4 : 1); ++team) {
-                WriteTeam(argv[2], team, dff, anm, with_jumps);
-                VerifyMembers(argv[2], false, {with_jumps, with_jumps, with_jumps}, team);
+                WriteTeam(argv[2], team, dff, anm, with_jumps, with_actions);
+                VerifyMembers(argv[2], false, {with_jumps, with_jumps, with_jumps}, team,
+                              {with_actions,with_actions,with_actions}, {with_actions,with_actions,with_actions});
             }
         } else if (argc == 3 && (std::wstring(argv[1]) == L"--check-real" ||
                                  std::wstring(argv[1]) == L"--check-real-rosters")) {
             const bool all_teams = std::wstring(argv[1]) == L"--check-real-rosters";
             for (std::uint8_t team = 0; team < (all_teams ? 4 : 1); ++team)
-                VerifyMembers(argv[2], true, {true, true, true}, team);
+                VerifyMembers(argv[2], true, {true, true, true}, team, {true,true,true}, {true,true,true});
         } else if (argc != 1) {
-            throw std::runtime_error("Usage: team_assets_tests [--write-fixtures|--write-jump-fixtures|--write-roster-fixtures dir model.dff clip.anm | --check-real|--check-real-rosters playmodel]");
+            throw std::runtime_error("Usage: team_assets_tests [--write-fixtures|--write-jump-fixtures|--write-roster-fixtures|--write-action-fixtures dir model.dff clip.anm | --check-real|--check-real-rosters playmodel]");
         }
         std::cout << "Team asset selection checks passed\n";
         return 0;

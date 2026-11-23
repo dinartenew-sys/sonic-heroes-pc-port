@@ -1,3 +1,37 @@
+# Checkpoint 0.33: host role actions in the stage loop
+
+The terrain diagnostic accepts B through the existing normalized keyboard or
+XInput path. The speed leader dashes for 18 ticks with a fixed heading. The
+power leader performs a rooted 30-tick strike with an eight-tick contact
+window. The flight leader can lift both companions for 90 ticks between full
+team landings. Flight spreads the companions to keep the small flyer visible
+beside large power members. Releasing flight, switching leaders or losing
+input ends the action without discarding airborne momentum. These are authored
+host policies, not recovered retail ability dispatch. No damage consumer is
+connected to the strike window yet.
+
+The loader validates 24 optional original action/flight body clips against the
+twelve character skeletons. Timed actions play one clip cycle; flight loops.
+Idle/run-only and mixed archives retain their independent fallbacks. Missing
+optional clips do not change simulation; malformed, duplicate and wrong-rig
+entries fail explicitly. Bounded GPU captures now record the final reported
+frame, and the render regression compares action and fallback captures at the
+same world positions.
+
+Win32 Release, Debug and Release AddressSanitizer passed all 55 CTest groups,
+including 582 team movement/action checks and the new all-roster action stage
+test. AddressSanitizer used `alloc_dealloc_mismatch=1`. Local Seaside Hill runs
+covered dash, strike, flight and landing on WARP and the RTX 5080 in Release.
+Debug and AddressSanitizer also completed the 270-tick action sequence for all
+four rosters: 40 bounded original-asset runs in total. Every full run recorded
+18 dash, 30 strike and 90 flight ticks, two handoffs, a recharged flight budget,
+three grounded members, zero void recoveries and clean stage shutdown. All
+final feet matched exhaustive queries across 15,048 original triangles.
+
+Gate 10 remains open and the fixed delivery checklist remains 10/20 (50%).
+Character-specific abilities, action targets and damage, full body collision
+and game startup still require integration. See [role controls](STAGE_TEAM.md#role-actions).
+
 # Verification checkpoint 0.32: task gate after stage-camera integration
 
 Recorded 23 November 2026. The integrated lifecycle, memory and timing gate

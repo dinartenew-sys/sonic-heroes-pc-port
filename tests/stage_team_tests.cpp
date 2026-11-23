@@ -311,6 +311,139 @@ void TerrainCases() {
     Check(!flat.Snapshot().terrain_enabled && !flat.Snapshot().jumps && flat.Snapshot().positions[0].y == 10,
           "Legacy team mode retains planar movement without a terrain sampler");
 }
+
+void ActionCases() {
+    using namespace port::stage_team;
+    constexpr auto a = port::input::kButtonA, b = port::input::kButtonB;
+    port::collision::Resource mesh;
+    Platform(mesh, -256, 256, 0);
+    const port::stage_ground::Ground ground(std::move(mesh));
+    const auto start = [](int role) { return port::stage_locator::Start{0,10,0,0,role,0,0}; };
+
+    Team dash(start(0), &ground);
+    for (unsigned tick = 0; tick < kDashTicks; ++tick) {
+        // Try to steer and jump after the initial forward action press.
+        dash.Step(tick == 0 ? Sample(0,72,b | a) : Sample(72,0,b | a));
+        const auto& s = dash.Snapshot();
+        Check(s.action == Action::SpeedDash && s.action_tick == tick && s.yaw == 0 &&
+              Near(s.positions[0], {0,0,4.5f * (tick + 1)}) && s.jumps == 0,
+              "Dash must own heading and travel for exactly its duration, with B ahead of A");
+    }
+    dash.Step(Sample(0,0,b));
+    Check(dash.Snapshot().action == Action::None && dash.Snapshot().action_starts[0] == 1 &&
+          dash.Snapshot().action_ticks[0] == 18 && dash.Snapshot().positions[0].z == 81,
+          "Held B cannot repeat a completed dash or extend its travel");
+    dash.Step({});
+    dash.Step(Sample(0,0,b));
+    Check(dash.Snapshot().action_starts[0] == 2 && dash.Snapshot().action_tick == 0,
+          "A released and repressed dash starts a new action");
+    auto lost = Sample(0,0,b); lost.error = -1;
+    const auto before = dash.Snapshot().positions[0];
+    dash.Step(lost);
+    dash.Step(Sample(0,0,b));
+    Check(dash.Snapshot().action == Action::None && Near(dash.Snapshot().positions[0], before) &&
+          dash.Snapshot().action_starts[0] == 2, "Focus loss cancels dash and requires B to rearm");
+
+    Team strike(start(1), &ground);
+    unsigned active = 0;
+    for (unsigned tick = 0; tick < kStrikeTicks; ++tick) {
+        strike.Step(Sample(0,72,b | a));
+        const auto& s = strike.Snapshot();
+        active += s.strike_active ? 1u : 0u;
+        Check(s.action == Action::PowerStrike && s.action_tick == tick && Near(s.positions[1], {}) &&
+              s.strike_active == (tick >= 6 && tick < 14) && s.jumps == 0,
+              "Power strike must remain rooted through wind-up, contact and recovery");
+    }
+    strike.Step(Sample(0,0,b));
+    Check(active == 8 && !strike.Snapshot().strike_active && strike.Snapshot().action == Action::None &&
+          strike.Snapshot().action_starts[1] == 1 && strike.Snapshot().action_ticks[1] == 30,
+          "Power contact window must end before recovery and must not repeat on hold");
+
+    for (int role : {0,1}) {
+        Team air(start(role), &ground);
+        air.Step(Sample(0,0,a));
+        air.Step(Sample(0,0,b));
+        Check(air.Snapshot().action == Action::None && air.Snapshot().action_starts[role] == 0,
+              "Dash and strike need ground support");
+    }
+    Team handoff(start(0), &ground);
+    handoff.Step(Sample(0,0,kButtonY | b));
+    handoff.Step(Sample(0,0,b));
+    Check(handoff.Snapshot().leader == 1 && handoff.Snapshot().action == Action::None &&
+          handoff.Snapshot().action_starts[1] == 0, "Handoff consumes a simultaneous B press");
+    handoff.Step({});
+    handoff.Step(Sample(0,0,b));
+    handoff.Step(Sample(0,0,kButtonX));
+    Check(handoff.Snapshot().leader == 0 && handoff.Snapshot().action == Action::None &&
+          !handoff.Snapshot().strike_active, "Handoff cancels a power strike");
+
+    Team flight(start(2), &ground);
+    for (unsigned tick = 0; tick < kFlightTicks; ++tick) {
+        flight.Step(Sample(0,0,b));
+        const auto& s = flight.Snapshot();
+        Check(s.action == Action::Flight && s.action_tick == tick && s.flight_remaining == 89 - tick &&
+              s.positions[2].y == .75f * (tick + 1) && !s.grounded[0] && !s.grounded[1] && !s.grounded[2] &&
+              !s.ground_polygon[0] && !s.ground_polygon[1] && !s.ground_polygon[2],
+              "Held flight lifts all three members and spends exactly one shared tick");
+    }
+    const auto peak = flight.Snapshot();
+    Check(peak.positions[0].y > 65 && peak.positions[1].y > 65 && peak.action_starts[2] == 1 &&
+          peak.action_ticks[2] == 90, "Both companions must travel with the flyer");
+    Check(std::abs(peak.positions[0].x + 18) < .001f && std::abs(peak.positions[1].x - 18) < .001f &&
+          std::abs(peak.positions[0].z + 6) < .001f && std::abs(peak.positions[1].z + 6) < .001f,
+          "Assisted flight must spread both companions to keep the flyer visible");
+    flight.Step(Sample(0,0,b));
+    Check(flight.Snapshot().action == Action::None && flight.Snapshot().flight_remaining == 0 &&
+          flight.Snapshot().vertical_speed[2] == .5f, "Exhaustion resumes gravity with existing momentum");
+    flight.Step({});
+    flight.Step(Sample(0,0,b));
+    Check(flight.Snapshot().action == Action::None && flight.Snapshot().action_starts[2] == 1,
+          "An airborne re-press cannot bypass an exhausted flight budget");
+    for (int tick = 0; tick < 60; ++tick) flight.Step(Sample(0,0,b));
+    const auto& landed = flight.Snapshot();
+    Check(landed.action == Action::None && landed.flight_remaining == 90 && landed.landings == 3 &&
+          landed.grounded[0] && landed.grounded[1] && landed.grounded[2] && landed.void_recoveries == 0,
+          "Flight must land each member and recharge only after the full formation lands");
+    flight.Step({});
+    flight.Step(Sample(0,0,b));
+    Check(landed.action == Action::Flight && landed.action_starts[2] == 2 && landed.flight_remaining == 89,
+          "A landed and rearmed flight can begin again");
+    flight.Step(Sample(0,0,kButtonY | b));
+    Check(landed.action == Action::None && landed.leader == 0 && landed.flight_remaining == 89 &&
+          !landed.grounded[0], "Airborne handoff cancels flight without refilling or dropping motion");
+
+    Team released(start(2), &ground);
+    released.Step(Sample(0,0,a));
+    released.Step(Sample(0,0,b));
+    Check(released.Snapshot().action == Action::Flight, "Flight can start from a jump");
+    released.Step({});
+    const auto allowance = released.Snapshot().flight_remaining;
+    Check(released.Snapshot().action == Action::None && allowance == 89,
+          "Releasing B cancels flight without a midair recharge");
+    released.Step(Sample(0,0,b));
+    Check(released.Snapshot().flight_remaining == allowance - 1 && released.Snapshot().action_tick == 0,
+          "Airborne flight resumes using the remainder of the same allowance");
+    released.Step(lost);
+    released.Step(Sample(0,0,b));
+    Check(released.Snapshot().action == Action::None && released.Snapshot().flight_remaining == 88,
+          "Disconnect stops flight and a held reconnect cannot restart it");
+
+    port::collision::Resource island;
+    Platform(island, -32, 2, 0);
+    const port::stage_ground::Ground edge(std::move(island));
+    Team falling(start(0), &edge);
+    falling.Step(Sample(0,0,b));
+    falling.Step(Sample(0,0,b));
+    Check(falling.Snapshot().action == Action::None && falling.Snapshot().action_ticks[0] == 1,
+          "A dash cancels after it loses ground support");
+    for (int tick = 0; tick < 90 && !falling.Snapshot().void_recoveries; ++tick) falling.Step({});
+    Check(falling.Snapshot().void_recoveries == 1 && falling.Snapshot().action == Action::None &&
+          falling.Snapshot().flight_remaining == 90, "Void recovery clears transient action state");
+    Team planar(start(0));
+    planar.Step(Sample(0,0,b));
+    Check(planar.Snapshot().action == Action::None && Near(planar.Snapshot().positions[0], {0,10,0}),
+          "Role actions require the terrain mode");
+}
 } // namespace
 
 int main() {
@@ -320,6 +453,7 @@ int main() {
         SwitchCases();
         TerrainCases();
         ElevatedStarts();
+        ActionCases();
         std::printf("Stage team: %d checks passed\n", checks);
         return 0;
     } catch (const std::exception& error) {

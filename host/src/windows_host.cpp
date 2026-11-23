@@ -102,12 +102,16 @@ std::string JsonString(const std::string& value) {
     return out.str() + '"';
 }
 
-enum class TeamClip { Idle, Move, ForwardJump };
+enum class TeamClip { Idle, Move, ForwardJump, SpeedDash, PowerStrike, Flight, CarriedFlight };
 const char* TeamClipName(TeamClip clip) {
     switch (clip) {
         case TeamClip::Idle: return "idle";
         case TeamClip::Move: return "move";
         case TeamClip::ForwardJump: return "forward_jump";
+        case TeamClip::SpeedDash: return "speed_dash";
+        case TeamClip::PowerStrike: return "power_strike";
+        case TeamClip::Flight: return "flight";
+        case TeamClip::CarriedFlight: return "carried_flight";
     }
     throw std::logic_error("Unknown team animation");
 }
@@ -124,6 +128,7 @@ struct Report {
     std::size_t groundTriangles = 0;
     std::optional<std::size_t> groundPixels;
     std::array<std::uint64_t, 3> teamMoveTicks{}, teamIdleTicks{}, teamJumpClipTicks{}, teamSamples{};
+    std::array<std::uint64_t, 3> teamActionClipTicks{}, teamCarryClipTicks{};
     std::array<TeamClip, 3> teamClips{};
     std::array<float, 3> teamClipSeconds{};
     std::optional<port::stage_session::SummaryData> stage;
@@ -216,11 +221,20 @@ void WriteReport(const std::filesystem::path& path, const Report& report) {
             out << "],\"move_ticks\":[" << report.teamMoveTicks[0] << ',' << report.teamMoveTicks[1] << ',' << report.teamMoveTicks[2]
                 << "],\"idle_ticks\":[" << report.teamIdleTicks[0] << ',' << report.teamIdleTicks[1] << ',' << report.teamIdleTicks[2]
                 << "],\"jump_clip_ticks\":[" << report.teamJumpClipTicks[0] << ',' << report.teamJumpClipTicks[1] << ',' << report.teamJumpClipTicks[2]
+                << "],\"action_clip_ticks\":[" << report.teamActionClipTicks[0] << ',' << report.teamActionClipTicks[1] << ',' << report.teamActionClipTicks[2]
+                << "],\"carry_clip_ticks\":[" << report.teamCarryClipTicks[0] << ',' << report.teamCarryClipTicks[1] << ',' << report.teamCarryClipTicks[2]
                 << "],\"sample_frames\":[" << report.teamSamples[0] << ',' << report.teamSamples[1] << ',' << report.teamSamples[2]
                 << "],\"final_clips\":[";
             for (std::size_t i = 0; i < 3; ++i) out << (i ? "," : "") << JsonString(TeamClipName(report.teamClips[i]));
             out << "],\"final_clip_seconds\":[" << report.teamClipSeconds[0] << ',' << report.teamClipSeconds[1]
                 << ',' << report.teamClipSeconds[2] << "]},\n";
+            out << "  \"team_action\": {\"name\":" << JsonString(port::stage_team::ActionName(formation.action))
+                << ",\"tick\":" << formation.action_tick << ",\"flight_remaining\":" << formation.flight_remaining
+                << ",\"strike_active\":" << (formation.strike_active ? "true" : "false") << ",\"starts\":[";
+            for (std::size_t i = 0; i < 3; ++i) out << (i ? "," : "") << formation.action_starts[i];
+            out << "],\"ticks\":[";
+            for (std::size_t i = 0; i < 3; ++i) out << (i ? "," : "") << formation.action_ticks[i];
+            out << "]},\n";
             if (formation.terrain_enabled) {
                 out << "  \"team_ground\": {\"source_triangles\":" << report.groundTriangles
                     << ",\"visible_pixels\":";
@@ -1041,7 +1055,7 @@ private:
 struct Options {
     bool selfTest = false, textureSelfTest = false, modelSelfTest = false, sceneSelfTest = false, worldSelfTest = false;
     bool collisionSelfTest = false, controllerCameraSelfTest = false, warp = false;
-    bool nativeWorld = false, teamDemo = false, teamFollowCamera = false;
+    bool nativeWorld = false, teamDemo = false, teamActionDemo = false, teamFollowCamera = false;
     int controllerSlot = -1;
     unsigned int frameLimit = 0;
     std::size_t textureIndex = 0;
@@ -1070,9 +1084,10 @@ Options ParseOptions() {
         else if (arg == L"--controller-camera-self-test") options.controllerCameraSelfTest = true;
         else if (arg == L"--native") options.nativeWorld = true;
         else if (arg == L"--warp") options.warp = true;
-        else if (arg == L"--team-demo") {
+        else if (arg == L"--team-demo" || arg == L"--team-action-demo") {
             if (options.teamDemo) throw std::runtime_error("Duplicate team demo");
             options.teamDemo = true;
+            options.teamActionDemo = arg == L"--team-action-demo";
         }
         else if (arg == L"--team-camera") {
             if (++i == args.size() || args[i] != L"follow" || options.teamFollowCamera)
@@ -1157,6 +1172,8 @@ Options ParseOptions() {
         throw std::runtime_error("Team assets require a stage team and a dedicated team view");
     if (options.teamDemo && (options.teamAssets.empty() || !options.frameLimit || options.controllerSlot >= 0))
         throw std::runtime_error("Team demo requires team assets and a bounded frame count");
+    if (options.teamActionDemo && options.teamGround.empty())
+        throw std::runtime_error("Team action demo requires --team-ground");
     if (!options.animation.empty() && (options.model.empty() || selfTestModes))
         throw std::runtime_error("Animation requires --model and the interactive host");
     if (options.stageTeam && (selfTestModes || !options.texture.empty() ||
@@ -1702,9 +1719,20 @@ public:
             TeamClip next = moved ? TeamClip::Move : TeamClip::Idle;
             if (state.terrain_enabled && !state.grounded[i] && members_[i].forward_jump) {
                 next = TeamClip::ForwardJump;
-                ++jumpClipTicks_[i];
             }
+            using Action = port::stage_team::Action;
+            if (i == state.leader && state.action != Action::None && members_[i].role_action) {
+                next = state.action == Action::SpeedDash ? TeamClip::SpeedDash :
+                       state.action == Action::PowerStrike ? TeamClip::PowerStrike : TeamClip::Flight;
+                ++actionClipTicks_[i];
+            } else if (i != state.leader && state.action == Action::Flight && members_[i].flight) {
+                next = TeamClip::CarriedFlight;
+                ++carryClipTicks_[i];
+            }
+            if (next == TeamClip::ForwardJump) ++jumpClipTicks_[i];
             clipTick_[i] = next != clips_[i] ? 0 : clipTick_[i] + 1;
+            if (next == TeamClip::SpeedDash || next == TeamClip::PowerStrike || next == TeamClip::Flight)
+                clipTick_[i] = state.action_tick;
             clips_[i] = next;
         }
         previous_ = state.positions;
@@ -1720,10 +1748,17 @@ public:
             const auto& member = members_[i];
             const bool jumping = clips_[i] == TeamClip::ForwardJump;
             const auto& locomotion = clips_[i] == TeamClip::Move ? member.move : member.idle;
-            const auto& clip = jumping ? *member.forward_jump : locomotion;
+            const bool dash = clips_[i] == TeamClip::SpeedDash, strike = clips_[i] == TeamClip::PowerStrike;
+            const bool action = dash || strike || clips_[i] == TeamClip::Flight;
+            const auto& clip = action ? *member.role_action : clips_[i] == TeamClip::CarriedFlight ? *member.flight :
+                               jumping ? *member.forward_jump : locomotion;
             const double elapsed = static_cast<double>(clipTick_[i]) / 60;
-            clipSeconds_[i] = static_cast<float>(jumping ? (std::min)(elapsed, static_cast<double>(clip.duration))
-                                                        : std::fmod(elapsed, clip.duration));
+            // Fit one attack cycle to its authored action duration. Flight loops;
+            // jumps retain the existing endpoint hold through landing.
+            clipSeconds_[i] = dash || strike ? clip.duration * static_cast<float>(clipTick_[i]) /
+                static_cast<float>((dash ? port::stage_team::kDashTicks : port::stage_team::kStrikeTicks) - 1) :
+                static_cast<float>(jumping ? (std::min)(elapsed, static_cast<double>(clip.duration))
+                                           : std::fmod(elapsed, clip.duration));
             const auto local = member.model.Deform(port::character::SamplePose(clip, clipSeconds_[i]));
             const auto translation = RelativePosition(state, i);
             for (const auto& p : local) {
@@ -1762,9 +1797,11 @@ public:
     }
 
     void Describe(Report& report, const Options& options) const {
-        report.teamInput = options.teamDemo ? "demo" : options.controllerSlot >= 0 ? "xinput" : "keyboard";
+        report.teamInput = options.teamActionDemo ? "action_demo" : options.teamDemo ? "demo" :
+                           options.controllerSlot >= 0 ? "xinput" : "keyboard";
         report.teamMoveTicks = moveTicks_; report.teamIdleTicks = idleTicks_;
         report.teamJumpClipTicks = jumpClipTicks_; report.teamSamples = samples_;
+        report.teamActionClipTicks = actionClipTicks_; report.teamCarryClipTicks = carryClipTicks_;
         report.teamClips = clips_; report.teamClipSeconds = clipSeconds_;
         report.objectContributionPixels = contributions_;
         report.groundPixels = groundPixels_;
@@ -1781,6 +1818,7 @@ private:
     std::array<TeamClip,3> clips_{};
     std::array<float,3> clipSeconds_{};
     std::array<std::uint64_t,3> clipTick_{}, moveTicks_{}, idleTicks_{}, jumpClipTicks_{}, samples_{};
+    std::array<std::uint64_t,3> actionClipTicks_{}, carryClipTicks_{};
     std::vector<port::model::Position> posed_;
     std::vector<std::size_t> contributions_;
     std::optional<std::size_t> groundPixels_;
@@ -1791,7 +1829,11 @@ private:
 port::input::PadStatus TeamInput(HWND window, const Options& options, std::uint64_t tick) {
     port::input::Pads raw{};
     auto& pad = raw.front();
-    if (options.teamDemo) {
+    if (options.teamActionDemo) {
+        // Give elevated starts time to land, then exercise all three roles.
+        if (tick == 76 || tick == 120) pad.buttons |= port::input::kButtonY;
+        if (tick == 50 || tick == 80 || (tick >= 124 && tick < 214)) pad.buttons |= port::input::kButtonB;
+    } else if (options.teamDemo) {
         if (tick < 24 || (tick >= 48 && tick < 64)) pad.stick_y = 127;
         if (tick >= 24 && tick < 48) pad.stick_x = 127;
         if (tick == 24 || tick == 48) pad.buttons = port::input::kButtonX;
@@ -1806,6 +1848,7 @@ port::input::PadStatus TeamInput(HWND window, const Options& options, std::uint6
         pad.stick_y = static_cast<std::int8_t>(127 * (down(VK_UP) - down(VK_DOWN)));
         if (down('X')) pad.buttons |= port::input::kButtonX;
         if (down('Y')) pad.buttons |= port::input::kButtonY;
+        if (down('B')) pad.buttons |= port::input::kButtonB;
         if (!options.teamGround.empty() && down(VK_SPACE)) pad.buttons |= port::input::kButtonA;
     }
     return port::input::Normalize(raw)[0];
@@ -2068,8 +2111,10 @@ int Interactive(HINSTANCE instance, int show, const Options& options, Report& re
             else application.renderer.Draw(angle);
             ++frames;
             // Capture before Present because discard-swap-chain contents after
-            // presentation are not guaranteed. Interactive capture is frame1.
-            if (frames == 1 && !options.capture.empty()) WriteBmp(options.capture, application.renderer.Readback());
+            // presentation are not guaranteed. Bounded runs capture the final
+            // reported frame; unbounded interactive previews capture frame one.
+            if (frames == (options.frameLimit ? options.frameLimit : 1) && !options.capture.empty())
+                WriteBmp(options.capture, application.renderer.Readback());
             application.renderer.Present();
             if (options.frameLimit && frames >= options.frameLimit) running = false;
         }
