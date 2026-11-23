@@ -31,9 +31,9 @@ The team controls use formation codes and follower arithmetic from the
 contributor-written sources listed in docs/STAGE_TEAM.md under the Jovinull
 MIT attribution above.
 
-The upright spring task adapts registration, power, per-player cooldown and
-deformation from the contributor-written spring sources under the same MIT
-attribution. docs/STAGE_SPRINGS.md distinguishes those semantics from the
+The spring task adapts registration, orientation, power, per-player cooldown and
+deformation from the contributor-written spring and player-vector sources under
+the same MIT attribution. docs/STAGE_SPRINGS.md distinguishes those semantics from the
 host's contact shape, control policy and diagnostic rendering.
 
 Host adapters, tests, build scripts and diagnostic geometry are separate port

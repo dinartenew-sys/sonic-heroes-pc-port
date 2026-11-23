@@ -152,6 +152,43 @@ std::optional<Obstruction> Ground::FirstObstruction(const collision_math::Vector
     return nearest;
 }
 
+std::optional<Support> Ground::SweepSupport(const collision_math::Vector& start,
+                                           const collision_math::Vector& end) const {
+    collision_math::Vector delta{};
+    std::size_t axis = 0;
+    for (std::size_t i = 0; i < 3; ++i) {
+        delta[i] = end[i]-start[i];
+        if (!Bounded(start[i]) || !Bounded(end[i]) || !Bounded(delta[i]))
+            throw std::invalid_argument("Invalid stage support segment.");
+        if (std::abs(delta[i]) > std::abs(delta[axis])) axis = i;
+    }
+    if (delta[axis] == 0) return std::nullopt;
+    const Bounds bounds{(std::min)(start[0],end[0]),(std::min)(start[2],end[2]),
+                        (std::max)(start[0],end[0]),(std::max)(start[2],end[2])};
+    std::optional<Support> nearest;
+    double nearest_fraction = 1;
+    ForOverlaps(bounds,[&](const Face& face) {
+        if (!face.walkable) return;
+        const auto& corners = resource_.polygons[face.id].indices;
+        const collision_math::Triangle triangle{{resource_.positions[corners[0]],
+            resource_.positions[corners[1]],resource_.positions[corners[2]]}};
+        std::array<double,3> ab{}, ac{};
+        for (unsigned i=0;i<3;++i) { ab[i]=static_cast<double>(triangle[1][i])-triangle[0][i];
+                                   ac[i]=static_cast<double>(triangle[2][i])-triangle[0][i]; }
+        const std::array<double,3> normal{ab[1]*ac[2]-ab[2]*ac[1],ab[2]*ac[0]-ab[0]*ac[2],ab[0]*ac[1]-ab[1]*ac[0]};
+        if (delta[0]*normal[0]+delta[1]*normal[1]+delta[2]*normal[2] >= 0) return;
+        const auto hit = collision_math::SegmentTriangle(start,delta,triangle);
+        if (!hit.valid_input || !hit.error.empty()) throw std::runtime_error("Stage support primitive failed.");
+        if (!hit.hit) return;
+        const double fraction = std::clamp((static_cast<double>(hit.contact[axis])-start[axis])/delta[axis],0.0,1.0);
+        if (!nearest || fraction < nearest_fraction || (fraction == nearest_fraction && face.id < nearest->polygon)) {
+            nearest_fraction = fraction;
+            nearest = Support{hit.contact,static_cast<float>(fraction),face.id};
+        }
+    });
+    return nearest;
+}
+
 std::optional<Contact> Ground::Probe(float x, float y, float z, float rise, float drop) const {
     const float top = y + rise, bottom = y - drop;
     const float delta = bottom - top;

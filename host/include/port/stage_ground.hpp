@@ -14,6 +14,11 @@ struct Obstruction {
     float fraction;
     std::uint32_t polygon;
 };
+struct Support {
+    std::array<float,3> position;
+    float fraction;
+    std::uint32_t polygon;
+};
 
 class Ground {
 public:
@@ -21,6 +26,10 @@ public:
     const collision::Resource& Resource() const noexcept { return resource_; }
     // Vertical, downward probe. Highest walkable contact wins, then lowest file ID.
     std::optional<Contact> Probe(float x, float y, float z, float rise, float drop) const;
+    // Earliest one-sided crossing of walkable support along a complete foot
+    // segment, including its endpoints. Upward/outward and tangent travel pass.
+    std::optional<Support> SweepSupport(const std::array<float,3>& start,
+                                       const std::array<float,3>& end) const;
     // Nearest two-sided segment crossing in (start, end], including triangle edges.
     // Equal contact fractions use the lowest file ID; coplanar travel is unobstructed.
     std::optional<Obstruction> FirstObstruction(const std::array<float, 3>& start,

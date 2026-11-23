@@ -40,6 +40,14 @@ slope ascent, the member retains the last supported sample rather than moving
 underneath the rising floor. Airborne downward motion still checks the complete
 foot displacement before landing.
 
+Directional spring motion uses the complete diagonal foot segment against the
+same one-sided support triangles. Its earliest support contact limits the
+body sweep, so a wall past the landing point cannot stop the member early.
+Narrow platforms can be caught even when neither endpoint is over them.
+Spring motion stops on a body impact, clears its planar impulse and resumes
+gravity on the next tick. Ordinary planar walking retains wall sliding. See
+[directional springs](STAGE_SPRINGS.md) for the source boundary and checks.
+
 A wall contact cancels a speed dash. A head impact zeroes upward velocity;
 gravity resumes on subsequent ticks. A head impact also cancels flight without
 restoring its budget. The companions receive their own collision queries.

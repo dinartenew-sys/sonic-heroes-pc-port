@@ -76,13 +76,16 @@ void Team::CancelAction() noexcept {
 }
 
 void Team::LaunchSpring(std::size_t role, stage_spring::Launch impulse) {
-    if (!ground_ || role >= 3 || !std::isfinite(impulse.speed) || impulse.speed < 0 ||
-        impulse.speed > 15 || impulse.no_control_ticks > 0x7fff)
+    const auto& v = impulse.velocity;
+    if (!ground_ || role >= 3 || !std::isfinite(v[0]) || !std::isfinite(v[1]) || !std::isfinite(v[2]) ||
+        std::hypot(v[0],v[1],v[2]) > 15.00001f || impulse.no_control_ticks > 0x7fff)
         throw std::invalid_argument("Invalid terrain spring impulse");
     CancelAction();
     state_.grounded[role] = false;
     state_.ground_polygon[role].reset();
-    state_.vertical_speed[role] = impulse.speed;
+    state_.vertical_speed[role] = v[1];
+    state_.spring_planar_velocity[role] = {v[0],0,v[2]};
+    state_.spring_airborne[role] = true;
     state_.spring_no_control[role] = impulse.no_control_ticks;
     ++state_.spring_launches[role];
 }
@@ -173,6 +176,31 @@ void Team::MovePlanar(std::size_t role, float dx, float dz) {
     }
 }
 
+void Team::StepSpring(std::size_t role) {
+    auto& p = state_.positions[role];
+    auto& planar = state_.spring_planar_velocity[role];
+    auto& speed = state_.vertical_speed[role];
+    speed = (std::max)(-maxFallSpeed,speed-gravity);
+    const Vec3 delta{planar.x,speed,planar.z};
+    const auto foot = ground_->SweepSupport({p.x,p.y,p.z},{p.x+delta.x,p.y+delta.y,p.z+delta.z});
+    const Vec3 requested = foot ? Vec3{foot->position[0]-p.x,foot->position[1]-p.y,foot->position[2]-p.z} : delta;
+    // Limit the body sweep to the earliest floor, so walls beyond a landing
+    // cannot affect the result. Spring momentum stops on impact; gravity then
+    // resumes. Ordinary walking still uses the existing sliding response.
+    const bool blocked = MoveBody(role,requested,false);
+    if (blocked) { planar = {}; speed = 0; }
+    if (foot && !blocked) {
+        p = {foot->position[0],foot->position[1],foot->position[2]};
+        planar = {}; speed = 0;
+        state_.spring_airborne[role] = false;
+        state_.grounded[role] = true;
+        state_.ground_polygon[role] = foot->polygon;
+        ++state_.landings;
+    } else {
+        ++state_.airborne_ticks;
+    }
+}
+
 void Team::StepVertical(std::size_t role, bool jump) {
     auto& speed = state_.vertical_speed[role];
     auto& supported = state_.grounded[role];
@@ -246,6 +274,8 @@ void Team::Step(const input::PadStatus& pad) {
             std::swap(state_.grounded[state_.leader], state_.grounded[oldLeader]);
             std::swap(state_.ground_polygon[state_.leader], state_.ground_polygon[oldLeader]);
             std::swap(state_.vertical_speed[state_.leader], state_.vertical_speed[oldLeader]);
+            std::swap(state_.spring_planar_velocity[state_.leader], state_.spring_planar_velocity[oldLeader]);
+            std::swap(state_.spring_airborne[state_.leader], state_.spring_airborne[oldLeader]);
             state_.last_switch = backwards ? 6 : 7; // fn_80091830 queued form
             ++state_.switches;
             switched = true;
@@ -263,6 +293,10 @@ void Team::Step(const input::PadStatus& pad) {
             if ((role == 2 && state_.flight_remaining) || (role != 2 && state_.grounded[role])) {
                 state_.action = role == 0 ? Action::SpeedDash : role == 1 ? Action::PowerStrike : Action::Flight;
                 state_.action_tick = 0;
+                if (state_.action == Action::Flight) {
+                    state_.spring_airborne.fill(false);
+                    state_.spring_planar_velocity.fill({});
+                }
                 jump = false;
                 ++state_.action_starts[role];
             }
@@ -314,8 +348,10 @@ void Team::Step(const input::PadStatus& pad) {
             }
             if (state_.ceiling_contacts[state_.leader] != ceilings) CancelAction();
         } else {
-            for (std::size_t role = 0; role < state_.positions.size(); ++role)
-                StepVertical(role, jump && role == state_.leader);
+            for (std::size_t role = 0; role < state_.positions.size(); ++role) {
+                if (state_.spring_airborne[role]) StepSpring(role);
+                else StepVertical(role, jump && role == state_.leader);
+            }
         }
         // A diagnostic stage can have open edges. Restart the formation after
         // passing beneath all possible support, retaining the observed counters.
@@ -329,6 +365,8 @@ void Team::Step(const input::PadStatus& pad) {
                 state_.grounded[role] = spawn_polygons_[role].has_value();
             state_.vertical_speed.fill(0);
             state_.spring_no_control.fill(0);
+            state_.spring_planar_velocity.fill({});
+            state_.spring_airborne.fill(false);
             CancelAction();
             state_.flight_remaining = kFlightTicks;
             ++state_.void_recoveries;

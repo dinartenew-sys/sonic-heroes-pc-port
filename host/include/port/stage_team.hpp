@@ -35,6 +35,8 @@ struct State {
     std::uint64_t body_limits = 0;
     std::array<std::uint64_t, 3> spring_launches{};
     std::array<std::uint16_t, 3> spring_no_control{};
+    std::array<set_runtime::Vec3,3> spring_planar_velocity{};
+    std::array<bool,3> spring_airborne{};
 };
 
 class Team {
@@ -43,7 +45,7 @@ public:
     explicit Team(stage_locator::Start locator, const stage_ground::Ground* ground = nullptr);
     // Caller supplies one normalized pad sample per 60 Hz simulation tick.
     void Step(const input::PadStatus& normalized);
-    // Task contact response: starts a vertical impulse at the current feet.
+    // Task contact response: starts a directional impulse at the current feet.
     // Existing wall/ceiling/landing sweeps integrate it on subsequent ticks.
     void LaunchSpring(std::size_t role, stage_spring::Launch impulse);
     const State& Snapshot() const noexcept { return state_; }
@@ -55,6 +57,7 @@ private:
     std::uint8_t start_leader_ = 0;
     void MovePlanar(std::size_t role, float dx, float dz);
     void StepVertical(std::size_t role, bool jump);
+    void StepSpring(std::size_t role);
     void MoveVertical(std::size_t role, float speed);
     void CancelAction() noexcept;
     bool MoveBody(std::size_t role, set_runtime::Vec3 delta, bool slide);

@@ -1,3 +1,45 @@
+# Checkpoint 0.36: directional spring launches
+
+Ungrouped SET springs now accept their original pitch, yaw and roll. Their
+trigger and authored cap/coil geometry share the source-derived Y/X/Z
+orientation. Contact transforms the local launch velocity along that axis;
+planar momentum persists while gravity acts. A complete diagonal foot sweep
+catches narrow platforms between frame endpoints, and the body sweep stops
+the impulse at walls or ceilings. Handoffs carry momentum with the world
+anchor, flight replaces it, and landing or void recovery clears it.
+
+The rotated trigger uses a fixed 0.00001-unit face tolerance to retain inclusive
+contact despite floating-point rotation. Tests retain 0.0001-unit near misses.
+Stage reports now preserve enough decimal digits to round-trip float positions,
+so Rose's distant placement does not hide small trajectory differences.
+The source identities and host collision/control policies are documented in
+[STAGE_SPRINGS.md](STAGE_SPRINGS.md). Group activation, original spring graphics
+and sound, dynamic collision and other interactive objects remain open.
+The fixed delivery checklist stays at 10/20 (50%).
+
+Win32 Release, Debug and Release AddressSanitizer passed all 58 CTest groups.
+The focused spring executable passed 2,295 checks per build; the optional
+original-layout audit passed 5,912. All 99 ungrouped placements across the four
+Seaside Hill selections activated and emitted their own rotated power and
+control interval. Shared base slots are counted per selection. Diagnostic
+contact inputs do not establish navigation through the original level.
+
+Sixty-four original-character runs checked pitched and sideways launches at
+frame 58 and settled teams at frame 180: four rosters in Release WARP and
+RTX 5080, Debug WARP and ASan WARP. Each report verified visible characters,
+expected motion and clean shutdown. The rising frames also verified visible
+spring deformation; every final formation had three supported members, cleared
+spring momentum and zero body-limit events or void recoveries. Release captures
+for all four rosters were visually inspected. All generated evidence remains
+local under ignored `build/angled-spring-check/`.
+
+A clean Win32 source snapshot excluding the concurrent x64 work built and
+passed eight focused runtime/team/collision tests plus the spring render test.
+Eight further 270-tick action runs used original Seaside Hill collision for
+all four rosters in Release WARP and RTX 5080. All final foot contacts agreed
+with exhaustive queries over 15,048 triangles; reports remain local under
+`build/action-clip-probe/angled-terrain-*`.
+
 # Checkpoint 0.35: upright spring interactions
 
 The running terrain session now opts into upright, ungrouped SET springs

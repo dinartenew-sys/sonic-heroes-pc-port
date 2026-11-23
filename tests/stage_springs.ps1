@@ -67,6 +67,40 @@ try {
             $end.team_ground.landings -lt $end.stage_springs.total_launches -or $end.team_action.name -ne 'none') {
             throw "Spring team $team did not move clear, land and release the control lock"
         }
+        foreach ($variant in @('angled','side')) {
+            & $SpringTool "--write-$variant-layout" ($prefix+'_PB.bin') $team
+            if ($LASTEXITCODE) { throw "Could not generate $variant spring" }
+            $rise = Run $team 58 "team-$team-$variant-rising" $floor
+            $n = if ($variant -eq 'angled') { 4 } else { 6 }
+            $axis = $rise.stage_springs.live[0].axis
+            $velocity = 6 / [Math]::Sqrt(2)
+            if ($rise.stage_springs.total_launches -ne 1 -or $rise.stage_springs.visible_pixels -lt 30 -or
+                $rise.stage_springs.deformed_pixels -lt 30 -or !$rise.stage_springs.airborne[0] -or
+                $rise.team_control.final_clips[0] -ne 'forward_jump' -or $rise.team_action.name -ne 'none' -or
+                [Math]::Abs($rise.stage.leader_position[1]-(5+$velocity*$n-.125*$n*($n+1))) -gt .01 -or
+                [Math]::Abs($rise.team_ground.vertical_speed[0]-($velocity-.25*$n)) -gt .001 -or
+                [Math]::Abs($axis[1]-1/[Math]::Sqrt(2)) -gt .00001) {
+                throw "Missing oriented launch or visible deformation: team $team $variant"
+            }
+            if ($variant -eq 'angled') {
+                if ($axis[2] -gt -.707 -or [Math]::Abs($rise.stage_springs.planar_velocity[0][1]+$velocity) -gt .001 -or
+                    [Math]::Abs($rise.stage.leader_position[2]-($rise.stage_springs.live[0].position[2]-3-$velocity*$n)) -gt .02) {
+                    throw "Pitch failed to carry forward launch momentum: team $team, position $($rise.stage.leader_position -join ',')"
+                }
+            } else {
+                if ($axis[0] -lt .707 -or [Math]::Abs($rise.stage_springs.planar_velocity[0][0]-$velocity) -gt .001 -or
+                    [Math]::Abs($rise.stage.leader_position[0]-($rise.stage_springs.live[0].position[0]+$velocity*$n)) -gt .02) {
+                    throw "Roll failed to carry sideways launch momentum: team $team, position $($rise.stage.leader_position -join ',')"
+                }
+            }
+            $end = Run $team 180 "team-$team-$variant-landed" $floor
+            if (@($end.team_ground.grounded -eq $false).Count -gt 0 -or
+                @($end.stage_springs.airborne -eq $true).Count -gt 0 -or
+                @($end.stage_springs.no_control_ticks -ne 0).Count -gt 0 -or
+                $end.stage_springs.member_launches[0] -ne 1 -or $end.team_ground.body_limits -ne 0) {
+                throw "Directional spring did not settle: team $team $variant"
+            }
+        }
     }
     & $SpringTool --write-layout ($prefix+'_PB.bin') 0
     $rest = Run 0 50 'before-contact' $floor
@@ -84,13 +118,20 @@ try {
     if ($ceiling.team_ground.ceiling_contacts[0] -lt 1 -or $ceiling.stage.leader_position[1] -gt 57.001) {
         throw 'Spring launch bypassed the body ceiling sweep'
     }
+    & $SpringTool --write-angled-layout ($prefix+'_PB.bin') 0
+    $wall = Run 0 60 'angled-wall' $room
+    if ($wall.team_ground.wall_contacts[0] -lt 1 -or
+        $wall.stage.leader_position[2] -lt 2924 -or $wall.stage.leader_position[2] -gt 2924.02 -or
+        ($wall.stage_springs.planar_velocity[0] -join ',') -ne '0,0' -or $wall.team_ground.vertical_speed[0] -gt 0) {
+        throw 'Directional spring tunneled through wall or retained blocked momentum'
+    }
     $bounded = @('--team-assets',$assets,'--warp','--stage-prefix',$prefix,'--stage-team','0','--frames','1')
     if ((InvokeHost ($bounded+@('--team-spring-demo'))) -eq 0 -or
         (InvokeHost ($bounded+@('--team-ground',$floor,'--team-spring-demo','--team-demo'))) -eq 0 -or
         (InvokeHost ($bounded+@('--team-ground',$floor,'--team-spring-demo','--team-action-demo'))) -eq 0) {
         throw 'Accepted ambiguous or incomplete spring demo options'
     }
-    Write-Output 'Four rosters passed visible spring creation, dash contact, launch, cooldown, control lock, landing, and ceiling response.'
+    Write-Output 'Four rosters passed upright, pitched and rolled springs, visible deformation, ballistic travel, landing, control locks and wall/ceiling impact.'
 } finally {
     $target = [IO.Path]::GetFullPath($scratch)
     if ([IO.Path]::GetDirectoryName($target) -ne $tempRoot -or

@@ -1,8 +1,10 @@
 # Story team stage controls
 
-Terrain sessions now activate supported upright SET springs. Contact launches
-the touching member, interrupts role actions and applies the spring's temporary
-control lock. See [spring behavior and the bounded demo](STAGE_SPRINGS.md).
+Terrain sessions now activate supported ungrouped SET springs at any orientation.
+Contact launches the touching member, interrupts role actions and applies the
+spring's temporary control lock. Planar momentum follows its axis until landing or body
+impact; handoffs carry it with the world anchor. See
+[spring behavior and the bounded demo](STAGE_SPRINGS.md).
 
 The Win32 host runs the stage SET task loop with a selected three-member team.
 Run this command from the repository root to control Team Sonic with the keyboard.
@@ -79,7 +81,9 @@ model and a spatial index over polygon bounds. Upward-facing triangles up to
 60 degrees can support a character. Short probes use the reconstructed
 one-sided segment/triangle calculation. Supported movement samples each
 horizontal stride in steps of at most one stage unit. A descending character
-checks the full vertical distance before landing. A host-authored body sphere
+checks the full vertical distance before landing. A directional spring launch
+checks the entire diagonal foot segment for support, including narrow surfaces
+between frame endpoints. A host-authored body sphere
 now sweeps walls and ceilings, slides along blockers, and stops an ascent when
 there is no headroom. Moving platforms, dynamic objects and surface-material
 responses still need implementation. See [body collision](STAGE_BODY.md).

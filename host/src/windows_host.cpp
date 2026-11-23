@@ -195,9 +195,10 @@ void WriteReport(const std::filesystem::path& path, const Report& report) {
         << "  \"frames\": " << report.frames << ",\n";
     if (report.stage) {
         const auto& s = *report.stage;
+        // Preserve sub-unit motion at distant stage positions in diagnostics.
+        const auto precision = out.precision(std::numeric_limits<float>::max_digits10);
         if (s.camera) {
             const auto& camera = *s.camera;
-            const auto precision = out.precision(std::numeric_limits<float>::max_digits10);
             out << "  \"team_camera\": {\"eye\":[" << camera.eye.x << ',' << camera.eye.y << ',' << camera.eye.z
                 << "],\"look\":[" << camera.look.x << ',' << camera.look.y << ',' << camera.look.z
                 << "],\"leader\":" << +camera.leader << ",\"ticks\":" << camera.updates
@@ -206,7 +207,6 @@ void WriteReport(const std::filesystem::path& path, const Report& report) {
             out << ",\"view_changed_pixels\":";
             if (report.cameraChangedPixels) out << *report.cameraChangedPixels; else out << "null";
             out << "},\n";
-            out.precision(precision);
         }
         if (!report.teamInput.empty()) {
             const auto& formation = s.formation;
@@ -268,12 +268,21 @@ void WriteReport(const std::filesystem::path& path, const Report& report) {
             for (unsigned i = 0; i < 3; ++i) out << (i ? "," : "") << s.formation.spring_launches[i];
             out << "],\"no_control_ticks\":[";
             for (unsigned i = 0; i < 3; ++i) out << (i ? "," : "") << s.formation.spring_no_control[i];
+            out << "],\"planar_velocity\":[";
+            for (unsigned i = 0; i < 3; ++i) {
+                const auto& v = s.formation.spring_planar_velocity[i];
+                out << (i ? ",[" : "[") << v.x << ',' << v.z << ']';
+            }
+            out << "],\"airborne\":[";
+            for (unsigned i = 0; i < 3; ++i) out << (i ? "," : "") << (s.formation.spring_airborne[i] ? "true" : "false");
             out << "],\"live\":[";
             for (std::size_t i = 0; i < s.springs.live.size(); ++i) {
                 const auto& spring = s.springs.live[i];
                 const auto& v = spring.state;
                 out << (i ? ",{" : "{") << "\"slot\":" << spring.slot << ",\"position\":["
                     << v.position[0] << ',' << v.position[1] << ',' << v.position[2]
+                    << "],\"angles\":[" << v.angles[0] << ',' << v.angles[1] << ',' << v.angles[2]
+                    << "],\"axis\":[" << v.basis[1][0] << ',' << v.basis[1][1] << ',' << v.basis[1][2]
                     << "],\"scale_y\":" << v.scale_y << ",\"scale_xz\":" << v.scale_xz
                     << ",\"launches\":" << v.launches << ",\"cooldown\":["
                     << +v.cooldown[0] << ',' << +v.cooldown[1] << ',' << +v.cooldown[2] << "]}";
@@ -289,6 +298,7 @@ void WriteReport(const std::filesystem::path& path, const Report& report) {
             << ",\"live_objects\":" << s.live_objects << ",\"shutdown_clean\":"
             << (s.shutdown_clean ? "true" : "false") << ",\"tick_elapsed_microseconds\":"
             << report.stageTickMicroseconds << "},\n";
+        out.precision(precision);
     }
     out << "  \"colored_pixels\": " << report.coloredPixels << ",\n"
         << "  \"changed_pixels\": " << report.changedPixels << ",\n"
@@ -699,8 +709,10 @@ public:
             const auto& s = entry.state;
             const float sy = rest ? 1 : s.scale_y, sxz = rest ? 1 : s.scale_xz;
             const auto point = [&](float radius, float angle, float y, std::array<float, 3> color) {
-                return Vertex{{s.position[0] + radius*sxz*std::cos(angle), s.position[1] + y*sy,
-                               s.position[2] + radius*sxz*std::sin(angle)}, {color[0],color[1],color[2]}};
+                const auto local = port::stage_spring::TransformVector(s.basis,
+                    {radius*sxz*std::cos(angle),y*sy,radius*sxz*std::sin(angle)});
+                return Vertex{{s.position[0]+local[0],s.position[1]+local[1],s.position[2]+local[2]},
+                              {color[0],color[1],color[2]}};
             };
             for (int cap = 0; cap < 2; ++cap) {
                 const float y = cap ? 5.f : .3f;

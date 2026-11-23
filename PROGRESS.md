@@ -1,25 +1,26 @@
 # Sonic Heroes Windows port progress
 
-Updated 23 November 2026 after the upright-spring stage checks. Current tested checkpoint **0.35**.
+Updated 23 November 2026 after the directional-spring stage checks. Current tested checkpoint **0.36**.
 
 **10 of 20 delivery gates verified (50%)**
 
 `██████████░░░░░░░░░░ 50%`
 
-**The team can now trigger upright springs in the terrain diagnostic.**
-Walking, falling or dashing into a supported SET spring launches the contacting
-member, interrupts the current role action and briefly locks controls. The
-spring visibly deforms; the character uses its airborne animation, stops at
-ceilings and lands through the existing terrain solver. The contact box and
-spring geometry are authored diagnostics. Angled springs, group activation,
-original spring graphics and sound remain open.
+**Springs now launch team members along their placed direction.**
+Upright, pitched and sideways springs rotate their trigger and visible geometry
+together. Contact interrupts the current action and briefly locks controls.
+The member carries the launch momentum until landing or hitting a wall or
+ceiling. The foot sweep catches narrow platforms crossed between frame
+endpoints. The contact box, geometry and control policy are authored diagnostics;
+group activation, original spring graphics and sound remain open.
 [Spring behavior and reproduction](docs/STAGE_SPRINGS.md).
 
-All four rosters passed the spring render sequence. Thirty-two additional runs
-used all twelve original characters in Release WARP/RTX 5080, Debug WARP and
-AddressSanitizer WARP. The original Seaside Hill layouts contain nine supported
-upright, ungrouped placements across the four team selections; all nine
-activated, responded to diagnostic contact and shut down cleanly in each build.
+All four rosters passed upright, pitched and sideways spring rendering checks.
+Sixty-four additional runs used all twelve original characters in Release
+WARP/RTX 5080, Debug WARP and AddressSanitizer WARP. All 99 spring placements
+across the four Seaside Hill team selections activated, emitted the selected
+placement's rotated impulse and shut down cleanly in each build. Shared base
+placements are counted per selection; this audit uses diagnostic contact inputs.
 This does not complete the interactive-objects gate, so the bar remains 50%.
 
 **The terrain diagnostic now stops bodies at walls and ceilings.** Members
@@ -81,7 +82,7 @@ the port is still at the foundations stage and does not boot into gameplay.
 
 Win32 Release, Debug and Release AddressSanitizer each pass **58 automated test
 groups**. These include character hierarchy, skin, animation, deformation and
-stage rendering tests, 1,474 spring checks, 890 team movement/action checks, 177 body-sweep checks,
+stage rendering tests, 2,295 spring checks, 890 team movement/action checks, 177 body-sweep checks,
 710 terrain checks, 56 stage-camera checks, 156 generator checks,
 2,240 task lifecycle checks, 456 end-to-end task diagnostic checks and the
 stage-host integration checks. Test counts are evidence for individual gates.
@@ -119,7 +120,7 @@ not add a delivery gate.
 | Object communication | The original communication-list rebuild runs and matches an independent comparison across seven Seaside layouts. It now also joins the explicit Sample2 lifecycle diagnostic. |
 | Task lifecycle | Native task creation, five callback passes, flags, deferred deletion and cleanup run with real Windows memory and timing services. Authored task tests pass in Release, Debug and AddressSanitizer builds; player/enemy classes and the action loop remain separate work. |
 | First object behavior | The generator creates System1 and Sample2 through the native task system. Both run in their creation frame and can request deferred deletion. Moving leaders, leaving range, restoring inactive slots and allocation retry have regression tests. |
-| Spring interactions | Upright, ungrouped springs activate from SET layouts, launch individual members and visibly deform. Source power/cooldown values join host contact and control policies; allocation failure, range reentry, ceiling response and shutdown are tested. |
+| Spring interactions | Ungrouped springs activate at any orientation, launch individual members along their axis and visibly deform. Source power/cooldown values join host contact and control policies; ballistic travel, narrow-platform landings, wall/ceiling stops and task cleanup are tested. |
 | Stage object loading | A stage prefix, team index and mode select the SET files. The loader preserves file order, compacts eligible slots and copies each referenced settings payload. Across 60 stage prefixes, 151 selections matched the original import loop. |
 | Stage task frame loop | A native 32-bit Windows stage session owns the leader history, advances task execution, activates the authored generator, renders with D3D11 WARP and validates bounded shutdown. The integration test covers two- and five-frame runs, deferred retirement and protected output paths. |
 | Camera integration | The opt-in follow mode binds camera-slot smoothing to the active leader and renders characters and collision terrain through one stage-space view. Stage-authored camera resources remain open. |
@@ -129,9 +130,9 @@ not add a delivery gate.
 | Remaining area | Current state and next requirement |
 | --- | --- |
 | Game runtime integration | The task foundation and first Sample2 object work; player/enemy classes and the action loop still need integration. |
-| Object loading and behavior | The stage session activates and runs upright springs with contact response. Angled/grouped springs, their original graphics/sound and other interactive object classes remain unfinished. |
+| Object loading and behavior | The stage session activates and runs directional springs with contact response. Group-controlled springs, their original graphics/sound and other interactive object classes remain unfinished. |
 | Playable teams and camera | The four rosters have ground travel, jumps, handoffs, a follow camera and host-authored role actions. Target reactions, character-specific abilities and fuller formation behavior remain open. |
-| Gameplay collision | Feet support slopes and landings; a common body sphere responds to static walls and ceilings, and swept foot triggers activate upright springs. Moving platforms, character-specific shapes, solid objects and surface behavior remain open. |
+| Gameplay collision | Feet support slopes and diagonal landings; a common body sphere responds to static walls and ceilings, and rotated swept foot triggers activate springs. Moving platforms, character-specific shapes, solid objects and surface behavior remain open. |
 | Game startup and stage flow | Menus, integrated stage loading, checkpoints, deaths, goals, results and progression are not running in this port. |
 | Other game systems | Audio, saving, cutscenes and the rest of the original runtime need host implementations and integration. |
 | Complete game coverage | All content, graphics/control options, performance, packaging and end-to-end compatibility testing remain after the first playable stage. |
@@ -171,9 +172,8 @@ must be explained rather than silently changing the denominator.
 
 ## Next milestones
 
-1. Extend spring launch directions and object interactions; connect action
-   contact windows to targets and reactions, then add dynamic collision and
-   continue the character-specific ability work.
+1. Connect action contact windows to targets and reactions, expand object
+   interactions, add dynamic collision and continue character-specific abilities.
 2. Reach a first controllable stage, then verify checkpoints, completion and
    progression.
 3. Expand to the remaining game content and complete compatibility and release

@@ -1,6 +1,7 @@
 #include "port/stage_spring.hpp"
 #include "port/stage_team.hpp"
 #include "port/stage_ground.hpp"
+#include "port/math_bridge.hpp"
 #include "task_runtime_test_services.hpp"
 
 #include <algorithm>
@@ -27,6 +28,69 @@ template <class F> void Reject(F f) {
     throw std::runtime_error("Invalid spring input was accepted");
 }
 bool Near(float a, float b) { return std::abs(a-b) < .0001f; }
+bool Near(ss::Point a, ss::Point b) { return Near(a[0],b[0]) && Near(a[1],b[1]) && Near(a[2],b[2]); }
+std::array<ss::Motion,3> Motions(ss::Point a, ss::Point b);
+void OrientationCases() {
+    Check(ss::TransformVector(ss::Orientation({0,0,0}),{0,10,0}) == ss::Point{0,10,0}, "Identity launch");
+    Check(ss::TransformVector(ss::Orientation({16384,0,0}),{0,10,0}) == ss::Point{0,0,10}, "X tilt launches toward +Z");
+    Check(ss::TransformVector(ss::Orientation({0,0,-16384}),{0,10,0}) == ss::Point{10,0,0}, "Negative Z tilt launches toward +X");
+    Check(ss::TransformVector(ss::Orientation({0,12345,32768}),{0,10,0}) == ss::Point{0,-10,0}, "Inverted spring launches downward");
+    for (int x : {0,8192,-16384,27123,2147483647})
+        for (int y : {0,16384,-21567})
+            for (int z : {0,8192,16384,-32768}) {
+                const ss::Angles angles{x,y,z};
+                const auto basis = ss::Orientation(angles);
+                RwMatrixTag reference{};
+                fn_80195790(&reference,&AxisY,1-fn_800D7AE4(y),fn_800D7B00(y),0);
+                fn_80195790(&reference,&AxisX,1-fn_800D7AE4(x),fn_800D7B00(x),2);
+                fn_80195790(&reference,&AxisZ,1-fn_800D7AE4(z),fn_800D7B00(z),2);
+                for (const auto p : {ss::Point{1,0,0},ss::Point{0,1,0},ss::Point{0,0,1},ss::Point{2,-3,5}}) {
+                    const auto transformed = ss::TransformVector(basis,p);
+                    const RwV3d input{p[0],p[1],p[2]}; RwV3d expected{};
+                    CalcVector(&reference,&input,&expected);
+                    Check(Near(transformed,{expected.x,expected.y,expected.z}),"Y-X-Z orientation agrees with existing matrix bridge");
+                    ss::Point restored{};
+                    for (unsigned axis=0;axis<3;++axis)
+                        for (unsigned c=0;c<3;++c) restored[axis] += static_cast<float>(transformed[c]*basis[axis][c]);
+                    Check(Near(restored,p),"Rigid spring orientation inverse and length");
+                }
+                const auto withOtherYaw = ss::Orientation({x,y+65536,z});
+                Check(withOtherYaw == basis,"Integer angles wrap without signed overflow");
+                const auto axis = ss::TransformVector(basis,{0,1,0});
+                Check(Near(axis,ss::TransformVector(ss::Orientation({x,0,z}),{0,1,0})),"Yaw spins about local up before tilt");
+                ss::Spring spring({100,200,-300},{5,0},angles);
+                auto inside = ss::TransformVector(basis,{2,4,-3});
+                for (unsigned c=0;c<3;++c) inside[c] += spring.Snapshot().position[c];
+                const auto hit = spring.Step(Motions(inside,inside));
+                Check(hit[0] && Near(hit[0]->velocity,{axis[0]*10,axis[1]*10,axis[2]*10}),
+                      "Oriented trigger and impulse use the same basis");
+                auto outside = ss::TransformVector(basis,{9,4,0});
+                for (unsigned c=0;c<3;++c) outside[c] += spring.Snapshot().position[c];
+                Check(!ss::Spring({100,200,-300},{5,0},angles).Step(Motions(outside,outside))[0],"Oriented near-miss stays outside");
+            }
+    ss::Spring side({0,0,0},{5,0},{0,0,-16384});
+    Check(side.Step(Motions({100,0,0},{-100,0,0}))[0].has_value(),"Fast sweep through horizontal spring");
+    Check(!ss::Spring({0,0,0},{5,0},{0,0,-16384}).Step(Motions({-1,0,0},{-1,0,0}))[0],
+          "Rear of horizontal spring is outside its oriented trigger");
+    const float yaw_residue = static_cast<float>(std::sin(3.14159265358979323846));
+    Check(ss::Spring({15*yaw_residue,5,2945},{1,12},{0,32768,-8192}).Step(
+              Motions({9*yaw_residue,5,2955},{12*yaw_residue,5,2952}))[0].has_value(),
+          "Sideways spring accepts a bottom-face crossing with tiny world yaw residue");
+    for (const auto angles : {ss::Angles{-8192,32768,0},ss::Angles{0,32768,-8192},ss::Angles{5217,-3214,15487}}) {
+        const auto basis = ss::Orientation(angles);
+        for (unsigned face=0;face<3;++face) for (float sign : {-1.f,1.f}) {
+            auto local=ss::Point{0,4,0};
+            local[face] += sign*(face==1?4.f:8.f);
+            const auto edge=ss::TransformVector(basis,local);
+            Check(ss::Spring({0,0,0},{},angles).Step(Motions(edge,edge))[0].has_value(),
+                  "Float-rounded rotated face retains inclusive stationary contact");
+            local[face] += sign*.0001f;
+            const auto miss=ss::TransformVector(basis,local);
+            Check(!ss::Spring({0,0,0},{},angles).Step(Motions(miss,miss))[0],
+                  "Boundary tolerance does not admit a one-ten-thousandth-unit near miss");
+        }
+    }
+}
 void Word(Bytes& b, std::size_t at, std::uint32_t v) {
     for (unsigned i = 0; i < 4; ++i) b.at(at+i) = static_cast<std::uint8_t>(v >> (24-8*i));
 }
@@ -70,7 +134,7 @@ void Pure() {
     Reject([] { ss::Spring s({0,std::numeric_limits<float>::infinity(),0},{}); });
     ss::Spring s({0,0,0},params);
     const auto hit = s.Step(Motions());
-    Check(hit[0] && !hit[1] && !hit[2] && hit[0]->speed == 10 && hit[0]->no_control_ticks == 3,
+    Check(hit[0] && !hit[1] && !hit[2] && hit[0]->velocity == ss::Point{0,10,0} && hit[0]->no_control_ticks == 3,
           "Only the contacting member gets source speed and no-control time");
     Check(s.Snapshot().cooldown[0] == 8 && s.Snapshot().launches == 1,
           "Source cooldown decrements in the launch tick");
@@ -168,9 +232,8 @@ void Lifecycle() {
     Check(fail.Frame().live.empty(),"Must-kill retires spring");
     fail.Close();
 
-    for (int mode=0;mode<5;++mode) {
+    for (int mode=1;mode<5;++mode) {
         auto b = Layout();
-        if (mode == 0) Word(b,12,0x4000); // Angled.
         if (mode == 1) b[42] = 1; // Group-controlled.
         if (mode == 2) Word(b,44,0); // Missing settings.
         if (mode == 3) Float(b,0x18000+40,std::numeric_limits<float>::quiet_NaN());
@@ -206,7 +269,7 @@ void TeamResponse() {
     port::input::PadStatus b; b.buttons=port::input::kButtonB;
     t.Step(b); Check(t.Snapshot().action == port::stage_team::Action::SpeedDash,"Start dash before spring");
     const auto z = t.Snapshot().positions[0].z;
-    t.LaunchSpring(0,{10,3});
+    t.LaunchSpring(0,{{0,10,0},3});
     Check(t.Snapshot().action == port::stage_team::Action::None && !t.Snapshot().grounded[0] &&
           t.Snapshot().vertical_speed[0] == 10 && t.Snapshot().spring_launches[0] == 1,"Spring cancels action and sets impulse");
     auto controls=b; controls.stick_y=72; controls.buttons|=port::input::kButtonY;
@@ -222,17 +285,125 @@ void TeamResponse() {
     Check(t.Snapshot().grounded[0] && t.Snapshot().positions[0].y == 0 && t.Snapshot().landings == 1 &&
           t.Snapshot().void_recoveries == 0,"Spring lands through existing foot solver");
     port::stage_team::Team ceiling({0,0,0,0,0,0,0},&room);
-    ceiling.LaunchSpring(0,{15,0});
+    ceiling.LaunchSpring(0,{{0,15,0},0});
     for (int i=0;i<40;++i) {
         ceiling.Step({});
         Check(ceiling.Snapshot().positions[0].y <= 6.001f,"Spring cannot launch through ceiling");
     }
     Check(ceiling.Snapshot().grounded[0] && ceiling.Snapshot().ceiling_contacts[0] > 0 &&
           ceiling.Snapshot().body_limits == 0,"Ceiling interrupts launch and returns to floor");
-    Reject([&] { t.LaunchSpring(3,{10,0}); });
-    Reject([&] { t.LaunchSpring(0,{16,0}); });
+    Reject([&] { t.LaunchSpring(3,{{0,10,0},0}); });
+    Reject([&] { t.LaunchSpring(0,{{0,16,0},0}); });
     port::stage_team::Team noGround({0,0,0,0,0,0,0});
-    Reject([&] { noGround.LaunchSpring(0,{10,0}); });
+    Reject([&] { noGround.LaunchSpring(0,{{0,10,0},0}); });
+}
+void AddQuad(port::collision::Resource& r, std::array<ss::Point,4> points) {
+    const auto base = static_cast<std::uint16_t>(r.positions.size());
+    for (const auto& p : points) {
+        r.positions.push_back(p);
+        for (unsigned axis=0;axis<3;++axis) {
+            r.bounds_min[axis]=(std::min)(r.bounds_min[axis],p[axis]);
+            r.bounds_max[axis]=(std::max)(r.bounds_max[axis],p[axis]);
+        }
+    }
+    for (const auto corners : {std::array<std::uint16_t,3>{0,1,2},std::array<std::uint16_t,3>{0,2,3}}) {
+        port::collision::Polygon p; p.neighbors.fill(0xffff);
+        for (int i=0;i<3;++i) p.indices[i]=base+corners[i];
+        r.polygons.push_back(p);
+    }
+    r.header.position_count=static_cast<std::uint16_t>(r.positions.size());
+    r.header.polygon_count=static_cast<std::uint16_t>(r.polygons.size());
+}
+void SupportCases() {
+    const port::stage_ground::Ground floor(Floor());
+    auto hit = floor.SweepSupport({0,10,0},{20,-10,0});
+    Check(hit && Near(hit->position,{10,0,0}) && Near(hit->fraction,.5f),"Diagonal foot intersection");
+    Check(!floor.SweepSupport({0,0,0},{20,10,0}) && !floor.SweepSupport({0,-10,0},{20,10,0}),
+          "Upward springs pass walkable floors from below");
+    Check(!floor.SweepSupport({0,0,0},{20,0,0}) && !floor.SweepSupport({0,0,0},{0,0,0}),"Tangent and stationary foot motion");
+    hit = floor.SweepSupport({0,0,0},{20,-10,0});
+    Check(hit && hit->fraction == 0 && Near(hit->position,{0,0,0}),"Downward start contact");
+    hit = floor.SweepSupport({0,10,0},{20,0,0});
+    Check(hit && hit->fraction == 1 && Near(hit->position,{20,0,0}),"Endpoint support contact");
+    port::collision::Resource narrow;
+    AddQuad(narrow,{{{2,0,-10},{2,0,10},{3,0,10},{3,0,-10}}});
+    const port::stage_ground::Ground platform(std::move(narrow));
+    hit = platform.SweepSupport({0,1,0},{5,-1,0});
+    Check(hit && Near(hit->position,{2.5f,0,0}) && !platform.Probe(5,1,0,0,2),
+          "Continuous support finds a narrow platform missed by an endpoint vertical probe");
+    auto levels=Floor();
+    AddQuad(levels,{{{-100,4,-100},{-100,4,100},{100,4,100},{100,4,-100}}});
+    AddQuad(levels,{{{-100,4,-100},{-100,4,100},{100,4,100},{100,4,-100}}});
+    const port::stage_ground::Ground stacked(std::move(levels));
+    hit=stacked.SweepSupport({-10,10,0},{10,-10,0});
+    Check(hit && Near(hit->position[1],4) && hit->polygon < 4 && hit->polygon >= 2,
+          "Nearest support wins, identical layers tie by original polygon order");
+    Reject([&] { floor.SweepSupport({0,0,0},{0,std::numeric_limits<float>::infinity(),0}); });
+}
+void DirectionalTeam() {
+    using port::stage_team::Team;
+    const port::stage_ground::Ground floor(Floor());
+    Team t({0,0,0,0,0,0,0},&floor);
+    t.LaunchSpring(0,{{3,4,0},80});
+    for (int tick=1;tick<=30;++tick) {
+        port::input::PadStatus input; input.buttons=port::input::kButtonY|port::input::kButtonB; input.stick_y=72;
+        if (tick==4) input.error=-1;
+        t.Step(input);
+        const auto& state=t.Snapshot();
+        Check(Near(state.positions[0].x,3.f*tick) && Near(state.positions[0].y,4.f*tick-.125f*tick*(tick+1)),
+              "Directional launch follows ballistic path during control lock and lost input");
+        Check(state.spring_airborne[0] && state.leader == 0 && state.spring_planar_velocity[0].x == 3,
+              "Control lock preserves launch momentum");
+    }
+    t.Step({});
+    Check(t.Snapshot().grounded[0] && Near(t.Snapshot().positions[0].x,93) && t.Snapshot().positions[0].y == 0 &&
+          !t.Snapshot().spring_airborne[0] && t.Snapshot().spring_planar_velocity[0].x == 0,
+          "Directional landing clears momentum at the contact point");
+
+    auto geometry=Floor();
+    AddQuad(geometry,{{{12,-10,-100},{12,100,-100},{12,100,100},{12,-10,100}}});
+    const port::stage_ground::Ground wall(std::move(geometry));
+    Team impacted({0,0,0,0,0,0,0},&wall);
+    impacted.LaunchSpring(0,{{10,10,0},10}); impacted.Step({});
+    auto s=impacted.Snapshot();
+    Check(s.wall_contacts[0] && s.positions[0].x < 8.001f && s.vertical_speed[0] == 0 &&
+          s.spring_planar_velocity[0].x == 0 && s.positions[0].y > 7,
+          "Oblique body sweep hits wall at the time of contact and stops impulse");
+    for (int tick=0;tick<50;++tick) impacted.Step({});
+    Check(impacted.Snapshot().grounded[0] && impacted.Snapshot().landings == 1 &&
+          impacted.Snapshot().body_limits == 0,"Wall impact resumes gravity and lands");
+
+    auto narrow=Floor();
+    for (auto& p:narrow.positions) p[1]-=100;
+    narrow.bounds_min[1]=narrow.bounds_max[1]=-100;
+    AddQuad(narrow,{{{115,0,-10},{115,0,10},{117,0,10},{117,0,-10}}});
+    const port::stage_ground::Ground plank(std::move(narrow));
+    Team crossing({0,90,0,0,0,0,0},&plank);
+    crossing.LaunchSpring(0,{{12,-8,0},20}); // |v| < 15.
+    for (int tick=0;tick<9;++tick) crossing.Step({});
+    Check(!crossing.Snapshot().grounded[0],"Airborne traversal before narrow support");
+    crossing.Step({});
+    Check(crossing.Snapshot().grounded[0] && crossing.Snapshot().positions[0].y == 0 &&
+          Near(crossing.Snapshot().positions[0].x,108.f+12.f*6.75f/10.5f) &&
+          crossing.Snapshot().ground_polygon[0].value() >= 2,
+          "Directional landing catches a two-unit plank crossed between frame endpoints");
+
+    Team handoff({0,0,0,0,0,0,0},&floor);
+    handoff.LaunchSpring(0,{{3,4,0},0});
+    port::input::PadStatus y; y.buttons=port::input::kButtonY;
+    handoff.Step(y);
+    Check(handoff.Snapshot().leader == 1 && handoff.Snapshot().spring_airborne[1] &&
+          !handoff.Snapshot().spring_airborne[0] && handoff.Snapshot().spring_planar_velocity[1].x == 3 &&
+          handoff.Snapshot().spring_planar_velocity[0].x == 0,"Handoff carries spatial momentum with the world anchor");
+    Team flight({0,0,0,0,0,0,0},&floor);
+    flight.LaunchSpring(0,{{3,4,0},0});
+    y.buttons=port::input::kButtonX; flight.Step(y);
+    y.buttons=port::input::kButtonB; flight.Step(y);
+    Check(flight.Snapshot().action == port::stage_team::Action::Flight &&
+          !flight.Snapshot().spring_airborne[2] && flight.Snapshot().spring_planar_velocity[2].x == 0,
+          "Explicit flight action replaces spring momentum after control release");
+    Reject([&] { flight.LaunchSpring(0,{{15,15,0},0}); });
+    Reject([&] { flight.LaunchSpring(0,{{0,std::numeric_limits<float>::quiet_NaN(),0},0}); });
 }
 void OriginalLayouts(const std::filesystem::path& prefix) {
     std::size_t placements = 0, supported = 0, total_launches = 0;
@@ -255,9 +426,7 @@ void OriginalLayouts(const std::filesystem::path& prefix) {
             Check(r.consumed_placement.has_value() && r.stage_misc_payload.has_value(),"Original spring has placement and settings");
             const auto parameters = ss::Decode(*r.stage_misc_payload);
             Check(parameters.power >= -5 && parameters.power <= 10,"Original power is in source editor bounds");
-            const auto a = r.consumed_placement->angles;
-            if (r.communication_id || (static_cast<std::uint32_t>(a.x)&65535) || (static_cast<std::uint32_t>(a.z)&65535))
-                continue;
+            if (r.communication_id) continue;
             supported_slots.push_back(slot);
         }
         for (const auto slot : supported_slots) {
@@ -266,15 +435,32 @@ void OriginalLayouts(const std::filesystem::path& prefix) {
             const auto p = record.consumed_placement->position;
             Okay(set.RecordPlayerPosition(0,p),"Place diagnostic history at original spring");
             const auto before = set.ObserveSprings().value.total_launches;
+            bool matched = false;
+            const auto a = record.consumed_placement->angles;
+            const auto parameters = ss::Decode(*record.stage_misc_payload);
+            RwMatrixTag reference{};
+            fn_80195790(&reference,&AxisY,1-fn_800D7AE4(a.y),fn_800D7B00(a.y),0);
+            fn_80195790(&reference,&AxisX,1-fn_800D7AE4(a.x),fn_800D7B00(a.x),2);
+            fn_80195790(&reference,&AxisZ,1-fn_800D7AE4(a.z),fn_800D7B00(a.z),2);
+            const RwV3d local{0,5+parameters.power,0}; RwV3d expected{};
+            CalcVector(&reference,&local,&expected);
             for (unsigned frame = 0; frame < 3; ++frame) {
                 Okay(set.SetSpringMotions(Motions({p.x,p.y,p.z},{p.x,p.y,p.z})),"Original spring contact input");
                 Okay(tasks.Run(tr::Pass::Exec),"Original spring task pass");
                 Okay(set.ObserveGenerator().value.status,"Original factory settings valid");
+                const auto contact = set.ObserveSprings().value.launches[0];
+                if (contact && contact->slot == slot) {
+                    Check(Near(contact->impulse.velocity,{expected.x,expected.y,expected.z}) &&
+                          contact->impulse.no_control_ticks == parameters.no_control_ticks,
+                          "Original selected spring emits its own rotated source power and control interval");
+                    matched = true;
+                }
             }
             auto r = set.Inspect(slot); Okay(r,"Original live spring inspection");
             Check(r.value.task_live && r.value.live_factory == sr::StageFactory::Spring,"Supported original placement created native spring");
             auto f = set.ObserveSprings(); Okay(f,"Observe original spring launches");
             Check(f.value.total_launches > before,"Original placement responds to contact");
+            Check(matched,"Contact belongs to the selected original spring");
             total_launches += static_cast<std::size_t>(f.value.total_launches-before);
         }
         Okay(tasks.Shutdown(),"Original spring shutdown");
@@ -284,21 +470,27 @@ void OriginalLayouts(const std::filesystem::path& prefix) {
     }
     Check(supported > 0,"Original audit must execute supported placements");
     std::cout << "Original layouts: " << placements << " spring placements, " << supported
-              << " upright ungrouped activations, " << total_launches << " contact launches\n";
+              << " ungrouped activations, " << total_launches << " contact launches\n";
 }
 } // namespace
 
 int wmain(int argc, wchar_t** argv) {
     try {
-        if ((argc == 3 || argc == 4) && std::wstring(argv[1]) == L"--write-layout") {
+        const std::wstring option = argc > 1 ? argv[1] : L"";
+        if ((argc == 3 || argc == 4) && (option == L"--write-layout" ||
+            option == L"--write-angled-layout" || option == L"--write-side-layout")) {
             const auto team = argc == 4 ? std::stoi(argv[3]) : 0;
             if (team < 0 || team > 3) throw std::invalid_argument("Team must be 0..3");
             const auto start = port::stage_locator::LookupStart(2,static_cast<std::uint8_t>(team));
             if (!start) throw std::runtime_error("Missing Seaside Hill start");
             const double yaw = start->yaw * (6.2831853071795864769/65536);
             // Fifteen units forward of the start on the authored y=5 floor.
-            Write(argv[2],Layout(1,{start->x+15*static_cast<float>(std::sin(yaw)),5,
-                                  start->z+15*static_cast<float>(std::cos(yaw))},1,12));
+            auto bytes=Layout(1,{start->x+15*static_cast<float>(std::sin(yaw)),5,
+                                 start->z+15*static_cast<float>(std::cos(yaw))},1,12);
+            Word(bytes,16,static_cast<std::uint32_t>(start->yaw));
+            if (option == L"--write-angled-layout") Word(bytes,12,static_cast<std::uint32_t>(-8192));
+            if (option == L"--write-side-layout") Word(bytes,20,static_cast<std::uint32_t>(-8192));
+            Write(argv[2],bytes);
             return 0;
         }
         if (argc == 3 && std::wstring(argv[1]) == L"--original") {
@@ -306,8 +498,8 @@ int wmain(int argc, wchar_t** argv) {
             std::cout << "Original spring audit: " << checks << " checks passed\n";
             return 0;
         }
-        if (argc != 1) throw std::invalid_argument("stage_spring_tests [--write-layout file.bin [team]|--original stage-prefix]");
-        Pure(); Lifecycle(); TeamResponse();
+        if (argc != 1) throw std::invalid_argument("stage_spring_tests [--write-layout|--write-angled-layout|--write-side-layout file.bin [team]|--original stage-prefix]");
+        Pure(); OrientationCases(); Lifecycle(); SupportCases(); TeamResponse(); DirectionalTeam();
         std::cout << "Stage spring: " << checks << " checks passed\n";
         return 0;
     } catch (const std::exception& e) { std::cerr << e.what() << '\n'; return 1; }

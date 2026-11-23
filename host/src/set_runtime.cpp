@@ -452,9 +452,12 @@ private:
 class SpringTask final : public NativeSetTask {
 public:
     SpringTask(std::shared_ptr<Binding> binding, stage_spring::Parameters parameters)
-        : NativeSetTask("TObjSpring/upright-host", std::move(binding)),
+        : NativeSetTask("TObjSpring/host", std::move(binding)),
           spring_({binding_->placement.position.x, binding_->placement.position.y,
-                   binding_->placement.position.z}, parameters) { binding_->spring = this; }
+                   binding_->placement.position.z}, parameters,
+                  {binding_->placement.angles.x,binding_->placement.angles.y,binding_->placement.angles.z}) {
+        binding_->spring = this;
+    }
     SpringSnapshot Snapshot() const noexcept { return {binding_->slot, spring_.Snapshot()}; }
 private:
     void InRange() override {
@@ -730,13 +733,7 @@ private:
         // First matching registration in the shared modules' stageSlotB.
         auto factory = id == 0xfff0 ? StageFactory::System1 :
                        id == 0xfffe ? StageFactory::Sample2 : StageFactory::Unsupported;
-        if (id == 1 && state_->config.enable_springs && record.raw[0x2a] == 0) {
-            const auto placement = state_->PlacementFor(record);
-            if (!placement) return placement.status;
-            const auto& angles = placement.value.angles;
-            if ((static_cast<std::uint32_t>(angles.x) & 0xffffu) == 0 &&
-                (static_cast<std::uint32_t>(angles.z) & 0xffffu) == 0) factory = StageFactory::Spring;
-        }
+        if (id == 1 && state_->config.enable_springs && record.raw[0x2a] == 0) factory = StageFactory::Spring;
         frame.requests.push_back({slot, id, factory, {}});
         ++state_->activity.requests;
         const auto before = words[0];

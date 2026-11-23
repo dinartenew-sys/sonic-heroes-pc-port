@@ -13,18 +13,28 @@ namespace {
 bool Finite(const Point& p) noexcept {
     return std::all_of(p.begin(), p.end(), [](float x) { return std::isfinite(x); });
 }
-bool Contact(const Motion& m, const Point& p) noexcept {
+bool Contact(const Motion& m, const State& state) noexcept {
     // Continuous segment/slab intersection, including tangency and endpoints.
     // Double differences also bound extreme but finite input coordinates.
     double enter = 0, leave = 1;
     constexpr double lower[] = {-8, 0, -8}, upper[] = {8, 8, 8};
+    // A few float ULPs at the box's eight-unit extent retain inclusive faces
+    // after rotation, including tiny sin(pi) residuals in world-space motion.
+    // Keep this fixed in local units; distant placements must not grow it.
+    constexpr double boundary_tolerance = 1e-5;
     for (unsigned axis = 0; axis < 3; ++axis) {
-        const double start = static_cast<double>(m.before[axis]) - p[axis];
-        const double delta = static_cast<double>(m.after[axis]) - m.before[axis];
+        double start = 0, delta = 0;
+        // Transpose is the inverse of this rigid orientation. Subtract in
+        // double before rotation to retain distant stage placement precision.
+        for (unsigned component = 0; component < 3; ++component) {
+            start += (static_cast<double>(m.before[component]) - state.position[component]) * state.basis[axis][component];
+            delta += (static_cast<double>(m.after[component]) - m.before[component]) * state.basis[axis][component];
+        }
+        const double low = lower[axis] - boundary_tolerance, high = upper[axis] + boundary_tolerance;
         if (delta == 0) {
-            if (start < lower[axis] || start > upper[axis]) return false;
+            if (start < low || start > high) return false;
         } else {
-            const double a = (lower[axis] - start) / delta, b = (upper[axis] - start) / delta;
+            const double a = (low - start) / delta, b = (high - start) / delta;
             enter = (std::max)(enter, (std::min)(a, b));
             leave = (std::min)(leave, (std::max)(a, b));
             if (enter > leave) return false;
@@ -33,6 +43,40 @@ bool Contact(const Motion& m, const Point& p) noexcept {
     return true;
 }
 } // namespace
+
+Basis Orientation(Angles angles) noexcept {
+    std::array<double,3> sine{}, cosine{};
+    for (unsigned axis = 0; axis < 3; ++axis) {
+        const auto angle = static_cast<std::uint32_t>(angles[axis]) & 0xffffu;
+        if ((angle & 0x3fffu) == 0) {
+            constexpr double s[] = {0,1,0,-1}, c[] = {1,0,-1,0};
+            sine[axis] = s[angle >> 14]; cosine[axis] = c[angle >> 14];
+        } else {
+            const double radians = angle * (6.2831853071795864769 / 65536);
+            sine[axis] = std::sin(radians); cosine[axis] = std::cos(radians);
+        }
+    }
+    Basis basis{};
+    for (unsigned axis = 0; axis < 3; ++axis) {
+        double x = axis == 0 ? 1.0 : 0, y = axis == 1 ? 1.0 : 0, z = axis == 2 ? 1.0 : 0;
+        // spring_runtime.inc appends Y, X, Z rotations with mode 2. Local
+        // +Y is unchanged by the first rotation: yaw spins around the spring
+        // axis, while pitch and roll set the launch direction.
+        const double yx = x*cosine[1] + z*sine[1], yz = z*cosine[1] - x*sine[1];
+        x = yx; z = yz;
+        const double xy = y*cosine[0] - z*sine[0], xz = y*sine[0] + z*cosine[0];
+        y = xy; z = xz;
+        basis[axis] = {x*cosine[2]-y*sine[2], x*sine[2]+y*cosine[2], z};
+    }
+    return basis;
+}
+Point TransformVector(const Basis& basis, Point local) noexcept {
+    Point world{};
+    for (unsigned component = 0; component < 3; ++component)
+        world[component] = static_cast<float>(local[0]*basis[0][component] + local[1]*basis[1][component] +
+                                               local[2]*basis[2][component]);
+    return world;
+}
 
 Parameters Decode(const std::array<std::uint8_t, 32>& p) {
     const std::uint32_t bits = (std::uint32_t(p[0]) << 24) | (std::uint32_t(p[1]) << 16) |
@@ -48,11 +92,13 @@ Parameters Decode(const std::array<std::uint8_t, 32>& p) {
     return {power, ticks};
 }
 bool Valid(const Motion& motion) noexcept { return Finite(motion.before) && Finite(motion.after); }
-Spring::Spring(Point position, Parameters parameters) : parameters_(parameters) {
+Spring::Spring(Point position, Parameters parameters, Angles angles) : parameters_(parameters) {
     if (!Finite(position) || !std::isfinite(parameters.power) || parameters.power < -5 ||
         parameters.power > 10 || parameters.no_control_ticks > 0x7fff)
-        throw std::invalid_argument("Invalid upright spring");
+        throw std::invalid_argument("Invalid spring");
     state_.position = position;
+    state_.angles = angles;
+    state_.basis = Orientation(angles);
 }
 std::array<std::optional<Launch>, 3> Spring::Step(
     const std::optional<std::array<Motion, 3>>& motions, const std::array<bool, 3>& already_launched) {
@@ -62,8 +108,8 @@ std::array<std::optional<Launch>, 3> Spring::Step(
     std::array<std::optional<Launch>, 3> result;
     for (unsigned role = 0; role < 3; ++role) {
         if (motions && !already_launched[role] && state_.cooldown[role] == 0 &&
-            Contact((*motions)[role], state_.position)) {
-            result[role] = Launch{5 + parameters_.power, parameters_.no_control_ticks};
+            Contact((*motions)[role], state_)) {
+            result[role] = Launch{TransformVector(state_.basis,{0,5+parameters_.power,0}), parameters_.no_control_ticks};
             state_.cooldown[role] = 9;
             phase_ = 0;
             amplitude_ = .5f;

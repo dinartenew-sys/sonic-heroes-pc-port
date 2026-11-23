@@ -78,6 +78,7 @@
     "src/rel/spring_clamp.inc": "4bb9507091f5ddc4d2ee94ae8d154153d36d94cfcb9fecb42fedbdc10437c8c7",
     "src/rel/spring_object.inc": "2e17b8b7944fce4fab4bd5cc75cbd3ae4caa6cc7ffa4b0cf054fd7efe204ca41",
     "src/rel/spring_runtime.inc": "6e8cf0354264fed4324ef0df8714e09635dfb50a75a9bb71ef0ec7b75838cdd0",
-    "src/game/fn_800E0CC8.cpp": "df896968197ad2073c2df393dc9a52eb804077412f9045d8a6debb7bb0430180"
+    "src/game/fn_800E0CC8.cpp": "df896968197ad2073c2df393dc9a52eb804077412f9045d8a6debb7bb0430180",
+    "src/game/fn_8003E9B4.cpp": "3aa31e7c9cc015800d405410055102f86e3d0eb61823c4a425b75f501fc2b59b"
   }
 }

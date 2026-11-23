@@ -264,7 +264,7 @@ target_link_libraries(stage_team_tests PRIVATE heroes_stage_runtime heroes_input
 add_executable(stage_body_tests tests/stage_body_tests.cpp)
 target_link_libraries(stage_body_tests PRIVATE heroes_stage_runtime)
 add_executable(stage_spring_tests tests/stage_spring_tests.cpp)
-target_link_libraries(stage_spring_tests PRIVATE heroes_stage_runtime heroes_input)
+target_link_libraries(stage_spring_tests PRIVATE heroes_stage_runtime heroes_input heroes_math)
 add_executable(stage_ground_tests tests/stage_ground_tests.cpp)
 target_link_libraries(stage_ground_tests PRIVATE heroes_stage_runtime)
 add_executable(stage_camera_tests tests/stage_camera_tests.cpp)
