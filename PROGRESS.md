@@ -1,6 +1,6 @@
 # Sonic Heroes Windows port progress
 
-Updated 23 November 2026. Current tested checkpoint **0.31**.
+Updated 23 November 2026 after the task-gate recheck. Current tested checkpoint **0.31**.
 
 **10 of 20 delivery gates verified (50%)**
 
@@ -19,6 +19,15 @@ through handoffs, shortens its sight line around blocking triangles and recovers
 after clearing them. Rose's blocked Seaside Hill start and a synthetic wall
 passed the obstruction check.
 [Try the terrain controls](docs/STAGE_TEAM.md#walking-and-jumping-on-seaside-hill).
+
+The lifecycle, memory and timing gate was rerun after the camera integration.
+Managed Win32 Release and Debug and the isolated x86 Release AddressSanitizer
+build each passed all 54 CTest groups. Direct task-runtime runs passed 2,240
+checks in the managed builds and 2,211 in the sanitizer build. The production
+diagnostic passed 456 CLI checks in each configuration, including depth-256
+teardown, destruction-budget preflight, allocation rollback, stale handles,
+real aligned CRT storage, real QPC samples and balanced 29-allocation runs.
+This verification does not advance the checklist.
 
 Gate 10 still needs the teams' distinct
 speed, flight and power actions, broader collision handling and game startup.
