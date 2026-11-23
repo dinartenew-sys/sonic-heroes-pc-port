@@ -17,6 +17,19 @@ The host model and renderer also remain static-only and reject skin plugin
 0x116. No animated/skinned parser or deformation path is integrated by this
 checkpoint, so the delivery checklist remains 8/20 and Gate 9 remains open.
 
+# Verification checkpoint 0.23: full task gate rerun
+
+Recorded 23 November 2026. The managed Win32 Release and Debug builds each
+passed all 43 CTest groups. The rebuilt x86 Release AddressSanitizer build also
+passed all 43 groups with `ASAN_OPTIONS=alloc_dealloc_mismatch=1`; its targets
+load `clang_rt.asan_dynamic-i386.dll` and emitted no sanitizer diagnostics.
+The focused task checks still pass 2,211 runtime checks, the Windows service
+vectors, and the 456-check diagnostic CLI with 29 native allocations, 29
+matching frees and zero outstanding storage. Teardown limits, destruction
+preflight, stale handles and protected report paths remain covered. This is a
+verification rerun only, so Gate 9 remains open and the checklist stays at
+8/20.
+
 # Verification checkpoint 0.21: task lifecycle gate recheck
 
 Recorded 23 November 2026. The full 43-group Win32 suite passed again in

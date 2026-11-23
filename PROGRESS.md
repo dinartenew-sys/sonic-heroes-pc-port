@@ -34,6 +34,12 @@ hard-cap-256 teardown, allocation rollback, stale handles, nested depth/work
 limits and protected diagnostic output checks remain covered. This recheck does
 not add a delivery gate.
 
+The latest rerun rebuilt the x86 Release AddressSanitizer tree and passed all 43
+groups with `ASAN_OPTIONS=alloc_dealloc_mismatch=1`; the sanitizer runtime loaded
+without diagnostics. Gate 9 remains unchecked because the host still has no
+verified animation decoder, skin influence/bind-matrix contract or deformation
+render path.
+
 The same checkpoint traced the Gate 9 inputs against the pinned reconstruction.
 The RenderWare animation decoder body remains unreconstructed, and the current
 host model and renderer carry no skin influences, bind matrices or animation
