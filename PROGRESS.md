@@ -23,7 +23,7 @@ passed the obstruction check.
 The lifecycle, memory and timing gate was rerun after the camera integration.
 Managed Win32 Release and Debug and the isolated x86 Release AddressSanitizer
 build each passed all 54 CTest groups. Direct task-runtime runs passed 2,240
-checks in the managed builds and 2,211 in the sanitizer build. The production
+checks in the managed and sanitizer builds. The production
 diagnostic passed 456 CLI checks in each configuration, including depth-256
 teardown, destruction-budget preflight, allocation rollback, stale handles,
 real aligned CRT storage, real QPC samples and balanced 29-allocation runs.

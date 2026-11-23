@@ -3,10 +3,10 @@
 Recorded 23 November 2026. The integrated lifecycle, memory and timing gate
 was rerun after the stage follow-camera changes. Managed Win32 Release and
 Debug, plus the isolated x86 Release AddressSanitizer build, each passed all
-54 CTest groups. The direct managed task-runtime tests passed 2,240 checks
-with zero failures. The AddressSanitizer task-runtime run passed 2,211 checks
-with zero failures. The Windows service test passed its 20 elapsed-time
-vectors, ten rejection vectors, 32 aligned CRT allocation cases, 12
+54 CTest groups. The direct task-runtime tests passed 2,240 checks in all
+three current build trees with zero failures. The Windows service test passed
+its 20 elapsed-time vectors, ten rejection vectors, 32 aligned CRT allocation
+cases, 12
 prevalidated rejection cases and real QPC sampling.
 
 The production diagnostic CLI passed 456 checks in all three configurations.
