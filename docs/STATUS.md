@@ -1,3 +1,18 @@
+# Verification checkpoint 0.21: task lifecycle gate recheck
+
+Recorded 23 November 2026. The full 43-group Win32 suite passed again in
+Release, Debug and the isolated Release AddressSanitizer build. Direct native
+task-runtime runs passed 2,211 checks with zero failures in all three
+configurations. The real service test passed its aligned CRT allocation,
+conversion and Windows QPC checks. The production task diagnostic passed its
+default, one-cycle and 32-cycle runs with 456 CLI checks, 29 native task
+allocations, 29 matching frees, zero outstanding storage and balanced teardown.
+The runtime tests cover the configured depth range through the hard cap of 256,
+atomic rejection past that cap, destruction-budget preflight, nested legacy
+depth/work limits, allocation rollback and stale handles. No delivery gate is
+advanced by this verification-only checkpoint. Gate 9 remains open for actual
+animated and skinned character integration.
+
 # Current milestone 0.20: stage-owned task frame loop
 
 Recorded 22 November 2026. The Win32 stage session selects an action-stage

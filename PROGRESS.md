@@ -1,6 +1,6 @@
 # Sonic Heroes Windows port progress
 
-Updated 22 November 2026. Current tested checkpoint: **0.20**.
+Updated 23 November 2026. Current tested checkpoint: **0.21**.
 
 **Overall stage: working foundations and static previews. The port does not
 boot into playable Sonic Heroes yet. Most gameplay integration is still ahead.**
@@ -25,6 +25,14 @@ groups**. These include 134 generator checks, 2,211 task lifecycle checks, 456
 end-to-end task diagnostic checks and the stage-host integration checks. Test
 counts are evidence for individual gates. A whole-game effort estimate or
 finish date is not reliable yet.
+
+The 23 November verification reran all 43 groups in each configuration. Direct
+task-runtime runs again passed 2,211 checks with zero failures. The production
+task diagnostic completed its 32-cycle run with 29 real native allocations and
+29 matching frees, zero outstanding storage and real Windows QPC samples. The
+hard-cap-256 teardown, allocation rollback, stale handles, nested depth/work
+limits and protected diagnostic output checks remain covered. This recheck does
+not add a delivery gate.
 
 ## What works now
 

@@ -94,6 +94,8 @@ The 456-check harness passes in main Win32 Release and Debug plus the isolated
 instrumented Release AddressSanitizer build. Direct Release and Debug scenarios
 each observe 29 allocations, 29 frees, zero outstanding/invalid native task
 frees and real 10 MHz QPC samples. The final harness reexecutes the runtime at
-all three cycle settings. The complete 43-group suite passes in Win32 Release,
-Debug and Release AddressSanitizer. Original game assets and gameplay are not
-inputs to this diagnostic.
+all three cycle settings. On 23 November 2026 the complete 43-group suite and
+the direct task-runtime checks were rerun in all three configurations. The
+runtime suite also covers the 256-level hard-cap teardown and bounded
+destruction/work failures. Original game assets and gameplay are not inputs to
+this diagnostic.
