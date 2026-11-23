@@ -28,7 +28,17 @@ whole-disc hash and all eighteen configured input hashes. Upstream stays clean,
 read-only and pinned in `upstream.lock.json`. Never commit assets, expanded
 resources, model dumps, captured images or tool binaries.
 
-Current checkpoint 0.18 integrates native SET binding and reconstructed Sample2
+## Current work
+
+Checkpoint 0.28 connects Team Sonic to stage terrain. See the latest entry in
+[STATUS.md](STATUS.md), the controls in [STAGE_TEAM.md](STAGE_TEAM.md) and the
+fixed checklist in [PROGRESS.md](../PROGRESS.md). Gates 10 and 12 are in
+progress. Next, select an airborne animation and verify takeoff, handoff and
+landing with the original character archives.
+
+## Historical notes
+
+Checkpoint 0.18 integrated native SET binding and reconstructed Sample2
 behavior with parser -> explicit factory -> native Exec -> deferred kill ->
 unbind/work cleanup -> original communication. Shared State outlives facade/task
 order safely; pending construction/publication changes no source flags/work.
@@ -53,7 +63,7 @@ history were deliberately chosen host inputs. Reports stay ignored under
 build/set-runtime-validation/. All 39 manifest entries (26upstream) rehashed;
 upstream stays clean. Progress is still 7/20=35%, gate 8 unchecked.
 
-Next concrete boundary: recover fn_80058FDC's central factory/record semantics
+The planned investigation at 0.18 was to recover fn_80058FDC's central factory/record semantics
 from complete available callers and the local verified USA DOL. Its missing
 source must not become an invented stage policy. Keep proprietary disassembly
 local ignored; publish only authored reconstruction/evidence. A bounded audit

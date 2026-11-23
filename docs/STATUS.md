@@ -1,3 +1,14 @@
+# Checkpoint 0.28 — terrain contact and jumping
+
+Team Sonic moves over Seaside Hill's collision mesh in the Win32 stage loop.
+All three builds passed 53 CTest groups, including 698 ground and 277 team
+checks. The WARP run using the local game assets draws all three characters
+and terrain, switches leaders in midair and finishes with one landing and zero
+void recoveries. All three final contacts agree with exhaustive segment queries.
+The synthetic slope regression covers climbing and descending a 56-degree
+incline, including both followers turning around. See [controls and evidence](STAGE_TEAM.md).
+Gates 10 and 12 remain open at 9/20 verified gates.
+
 # Checkpoint 0.27: three-member Team Sonic stage controls
 
 Team Sonic now loads all three members from the local player archives and

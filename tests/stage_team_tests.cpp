@@ -1,4 +1,5 @@
 #include "port/stage_team.hpp"
+#include "port/stage_ground.hpp"
 
 #include <cmath>
 #include <cstdio>
@@ -117,6 +118,133 @@ void SwitchCases() {
     team.Step(Sample(0,0,kButtonX));
     Check(team.Snapshot().leader == 2, "A fresh press after reconnect did not switch");
 }
+
+// Rectangle with optional rise along +Z. Both triangles face upward.
+void Platform(port::collision::Resource& mesh, float z0, float z1, float y, float slope = 0) {
+    const auto first = static_cast<std::uint16_t>(mesh.positions.size());
+    const float y1 = y + slope * (z1 - z0);
+    mesh.positions.insert(mesh.positions.end(), {{-64,y,z0},{-64,y1,z1},{64,y1,z1},{64,y,z0}});
+    for (const auto corners : {std::array<int,3>{0,1,2}, {0,2,3}}) {
+        port::collision::Polygon p;
+        for (int i = 0; i < 3; ++i) p.indices[i] = static_cast<std::uint16_t>(first + corners[i]);
+        p.normal = {0,1,-slope};
+        mesh.polygons.push_back(p);
+    }
+    mesh.header.position_count = static_cast<std::uint16_t>(mesh.positions.size());
+    mesh.header.polygon_count = static_cast<std::uint16_t>(mesh.polygons.size());
+    mesh.bounds_min = {-64,(std::min)(mesh.bounds_min[1], (std::min)(y,y1)), (std::min)(mesh.bounds_min[2],z0)};
+    mesh.bounds_max = {64,(std::max)(mesh.bounds_max[1], (std::max)(y,y1)), (std::max)(mesh.bounds_max[2],z1)};
+}
+
+void TerrainCases() {
+    using port::stage_ground::Ground;
+    constexpr auto a = port::input::kButtonA;
+    constexpr port::stage_locator::Start start{0,10,0,0,0,0,0};
+    port::collision::Resource slopes;
+    Platform(slopes, -32, 32, -8, .25f);
+    Platform(slopes, -32, 32, 18); // Above the spawn ceiling.
+    Ground ground(std::move(slopes));
+    Team uphill(start, &ground);
+    Check(uphill.Snapshot().terrain_enabled && uphill.Snapshot().positions[0].y == 0,
+          "Initial attachment selects the floor in the locator window");
+    for (int i = 0; i < 8; ++i) {
+        uphill.Step(Sample(0,72));
+        const auto& s = uphill.Snapshot();
+        for (std::size_t role = 0; role < 3; ++role) {
+            const auto p = s.positions[role];
+            Check(s.grounded[role] && s.ground_polygon[role] && *s.ground_polygon[role] < 2 &&
+                  std::abs(p.y - .25f * p.z) < 1e-4f, "Each member follows its own slope contact");
+        }
+    }
+    port::collision::Resource steep;
+    Platform(steep, -40, 40, -60, 1.5f); // 56 degrees, a 2.25-unit rise per Sonic stride.
+    Ground steepGround(std::move(steep));
+    Team traversing(start, &steepGround);
+    for (int tick = 0; tick < 32; ++tick) {
+        traversing.Step(Sample(0, tick < 16 ? 72 : -72));
+        const auto& state = traversing.Snapshot();
+        const auto expectedZ = 1.5f * (tick < 16 ? tick + 1 : 31 - tick);
+        Check(std::abs(state.positions[0].z - expectedZ) < 1e-4f,
+              "Leader traverses the full stride uphill and downhill");
+        for (std::size_t role = 0; role < 3; ++role) {
+            const auto p = state.positions[role];
+            Check(state.grounded[role] && state.ground_polygon[role] &&
+                  std::abs(p.y - 1.5f * p.z) < 1e-4f && state.airborne_ticks == 0,
+                  "The leader and both turning followers stay on a continuous steep slope");
+        }
+    }
+    bool rejected = false;
+    try { Team outside({0,1000,0,0,0,0,0}, &ground); }
+    catch (const std::invalid_argument&) { rejected = true; }
+    Check(rejected, "A locator without nearby support must fail explicitly");
+
+    Team jump(start, &ground);
+    jump.Step(Sample(0,0,a));
+    auto first = jump.Snapshot();
+    Check(first.jumps == 1 && !first.grounded[0] && !first.ground_polygon[0] &&
+          first.positions[0].y > 0 && first.vertical_speed[0] > 0, "A pressed on support starts the jump");
+    jump.Step(Sample(0,0,a | kButtonX));
+    const auto& handoff = jump.Snapshot();
+    Check(handoff.leader == 2 && !handoff.grounded[2] && handoff.positions[2].y > first.positions[0].y &&
+          handoff.vertical_speed[2] > 0 && handoff.grounded[0] && handoff.jumps == 1,
+          "Airborne handoff preserves rising motion and moves the contact with its position");
+    for (int i = 0; i < 50; ++i) jump.Step(Sample(0,0,a));
+    const auto& end = jump.Snapshot();
+    Check(end.grounded[2] && end.positions[2].y == 18 && end.ground_polygon[2] &&
+          *end.ground_polygon[2] >= 2 && end.vertical_speed[2] == 0 &&
+          end.jumps == 1 && end.landings == 1 && end.airborne_ticks > 2,
+          "Jump passes upward through one-sided deck and lands there once despite a held button");
+    auto disconnected = Sample(0,0,a);
+    disconnected.error = -1;
+    jump.Step(disconnected);
+    jump.Step(Sample(0,0,a));
+    Check(end.jumps == 1, "Held jump on reconnection must rearm first");
+    jump.Step({});
+    jump.Step(Sample(0,0,a));
+    Check(end.jumps == 2 && !end.grounded[2], "A new press initiates another jump");
+
+    port::collision::Resource steps;
+    Platform(steps, -32, 2, 0);
+    Platform(steps, 2, 100, -9);
+    Ground lower(std::move(steps));
+    Team ledge(start, &lower);
+    for (int i = 0; i < 3; ++i) ledge.Step(Sample(0,72));
+    Check(!ledge.Snapshot().grounded[0] && !ledge.Snapshot().ground_polygon[0] &&
+          ledge.Snapshot().positions[0].y < 0 && ledge.Snapshot().positions[0].y > -9,
+          "Leaving the upper ledge falls across the gap without snapping to the lower platform");
+    for (int i = 0; i < 24; ++i) ledge.Step({});
+    Check(ledge.Snapshot().grounded[0] && std::abs(ledge.Snapshot().positions[0].y + 9) < 1e-4f,
+          "Descending sweep lands at the lower platform without tunnelling");
+
+    port::collision::Resource highStep;
+    Platform(highStep, -32, 2, 0);
+    Platform(highStep, 2, 32, 3);
+    Ground high(std::move(highStep));
+    Team below(start, &high);
+    below.Step(Sample(0,72));
+    below.Step(Sample(0,72));
+    Check(!below.Snapshot().grounded[0] && !below.Snapshot().ground_polygon[0] &&
+          below.Snapshot().positions[0].y < 0,
+          "Losing the lower platform cannot snap the foot up onto an isolated high deck");
+
+    port::collision::Resource island;
+    Platform(island, -32, 2, 0);
+    Ground edge(std::move(island));
+    Team falling(start, &edge);
+    const auto spawn = falling.Snapshot();
+    for (int i = 0; i < 100 && !falling.Snapshot().void_recoveries; ++i) falling.Step(Sample(0,72));
+    const auto& recovered = falling.Snapshot();
+    Check(recovered.void_recoveries == 1 && recovered.leader == spawn.leader && recovered.airborne_ticks > 0,
+          "Falling below the collision map restores the spawn formation");
+    for (std::size_t role = 0; role < 3; ++role)
+        Check(Near(recovered.positions[role], spawn.positions[role]) && recovered.grounded[role] &&
+              recovered.ground_polygon[role] == spawn.ground_polygon[role] && recovered.vertical_speed[role] == 0,
+              "Void recovery restores all three verified contacts");
+    Team flat(start);
+    flat.Step(Sample(0,0,a));
+    Check(!flat.Snapshot().terrain_enabled && !flat.Snapshot().jumps && flat.Snapshot().positions[0].y == 10,
+          "Legacy team mode retains planar movement without a terrain sampler");
+}
 } // namespace
 
 int main() {
@@ -124,6 +252,7 @@ int main() {
         LocatorCases();
         MovementCases();
         SwitchCases();
+        TerrainCases();
         std::printf("Stage team: %d checks passed\n", checks);
         return 0;
     } catch (const std::exception& error) {

@@ -43,6 +43,7 @@
 #include "port/resource_stream.hpp"
 #include "port/scene.hpp"
 #include "port/stage_session.hpp"
+#include "port/stage_ground.hpp"
 #include "port/texture.hpp"
 #include "port/world.hpp"
 #include "port/native_world.hpp"
@@ -109,6 +110,8 @@ struct Report {
     unsigned int frames = 0;
     std::uint64_t stageTickMicroseconds = 0;
     std::string teamInput;
+    std::size_t groundTriangles = 0;
+    std::optional<std::size_t> groundPixels;
     std::array<std::uint64_t, 3> teamMoveTicks{}, teamIdleTicks{}, teamSamples{};
     std::array<bool, 3> teamMoving{};
     std::optional<port::stage_session::SummaryData> stage;
@@ -191,6 +194,23 @@ void WriteReport(const std::filesystem::path& path, const Report& report) {
                 << "],\"final_clips\":[";
             for (std::size_t i = 0; i < 3; ++i) out << (i ? "," : "") << (report.teamMoving[i] ? "\"move\"" : "\"idle\"");
             out << "]},\n";
+            if (formation.terrain_enabled) {
+                out << "  \"team_ground\": {\"source_triangles\":" << report.groundTriangles
+                    << ",\"visible_pixels\":";
+                if (report.groundPixels) out << *report.groundPixels; else out << "null";
+                out << ",\"grounded\":[";
+                for (std::size_t i = 0; i < 3; ++i)
+                    out << (i ? "," : "") << (formation.grounded[i] ? "true" : "false");
+                out << "],\"ground_polygon\":[";
+                for (std::size_t i = 0; i < 3; ++i) {
+                    if (i) out << ',';
+                    if (formation.ground_polygon[i]) out << *formation.ground_polygon[i]; else out << "null";
+                }
+                out << "],\"vertical_speed\":[" << formation.vertical_speed[0] << ',' << formation.vertical_speed[1]
+                    << ',' << formation.vertical_speed[2] << "],\"jumps\":" << formation.jumps
+                    << ",\"landings\":" << formation.landings << ",\"airborne_ticks\":" << formation.airborne_ticks
+                    << ",\"void_recoveries\":" << formation.void_recoveries << "},\n";
+            }
         }
         out << "  \"stage\": {\"stage_id\":" << s.stage_id << ",\"team\":" << +s.team
             << ",\"frames\":" << s.frames << ",\"leader_history_head\":" << +s.leader_history_head
@@ -548,6 +568,54 @@ public:
         if (positions.size() != modelPositions_.size()) throw std::runtime_error("Pose and render vertex counts differ");
         for (std::size_t i = 0; i < positions.size(); ++i) modelPositions_[i] = NormalizePosition(positions[i]);
     }
+    void SetGround(const port::collision::Resource& ground) {
+        if (ground.polygons.empty() || ground.polygons.size() > 65535)
+            throw std::runtime_error("Ground polygon count exceeds the renderer limits");
+        std::vector<Vertex> vertices;
+        vertices.reserve(3 * ground.polygons.size());
+        for (const auto& polygon : ground.polygons) {
+            // Shade the collision faces by orientation and group to reveal slope and edges.
+            const float light = .45f + .4f * std::clamp(polygon.normal[1], 0.f, 1.f);
+            const float groupTint = static_cast<float>(polygon.group % 5) * .025f;
+            for (const auto index : polygon.indices) {
+                const auto& p = ground.positions.at(index);
+                vertices.push_back({{p[0],p[1],p[2]}, {light*.45f,light*(.62f+groupTint),light*.46f}});
+            }
+        }
+        groundVertexCount_ = static_cast<UINT>(vertices.size());
+        D3D11_BUFFER_DESC desc{};
+        desc.ByteWidth = groundVertexCount_ * static_cast<UINT>(sizeof(Vertex));
+        desc.Usage = D3D11_USAGE_IMMUTABLE; desc.BindFlags = D3D11_BIND_VERTEX_BUFFER;
+        D3D11_SUBRESOURCE_DATA data{}; data.pSysMem = vertices.data();
+        Check(device_->CreateBuffer(&desc, &data, &groundVertices_), "Upload stage collision mesh");
+        desc.ByteWidth = sizeof(GroundView); desc.Usage = D3D11_USAGE_DEFAULT; desc.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+        Check(device_->CreateBuffer(&desc, nullptr, &groundView_), "Create stage ground view constants");
+        const char shader[] = R"(
+            cbuffer View : register(b0) {
+                float4 originAndScale, right, up, at, camera, projection;
+            };
+            struct V { float3 position : POSITION; float3 color : COLOR; };
+            struct P { float4 position : SV_POSITION; float4 color : COLOR; };
+            P main(V v) {
+                float3 local = (v.position - originAndScale.xyz) * originAndScale.w;
+                float3 p = local.x * right.xyz + local.y * up.xyz + local.z * at.xyz + camera.xyz;
+                P o;
+                o.position = float4(p.x * projection.x, p.y * projection.y,
+                                    p.z * projection.z + projection.w, p.z);
+                o.color = float4(v.color,1);
+                return o;
+            })";
+        ComPtr<ID3DBlob> code, errors;
+        const HRESULT hr = D3DCompile(shader, sizeof(shader)-1, "team_ground", nullptr, nullptr, "main", "vs_4_0",
+                                      D3DCOMPILE_ENABLE_STRICTNESS, 0, &code, &errors);
+        if (FAILED(hr) && errors)
+            throw std::runtime_error(std::string("Stage ground shader: ") +
+                std::string(static_cast<const char*>(errors->GetBufferPointer()), errors->GetBufferSize()));
+        Check(hr, "Compile stage ground shader");
+        Check(device_->CreateVertexShader(code->GetBufferPointer(), code->GetBufferSize(), nullptr, &groundShader_),
+              "Create stage ground shader");
+    }
+    void SetGroundOrigin(port::set_runtime::Vec3 origin) { groundOrigin_ = origin; }
     void SetPreviewCamera(float pitch, float panX, float panY, float distance) {
         if (!std::isfinite(pitch) || !std::isfinite(panX) || !std::isfinite(panY) || !std::isfinite(distance))
             throw std::runtime_error("Invalid preview camera");
@@ -556,7 +624,7 @@ public:
         cameraDistance_ = (std::clamp)(distance, 1.35f, 12.0f);
     }
     void DrawModel(std::int32_t angle, bool forceWhite = false,
-                   std::size_t omittedObject = (std::numeric_limits<std::size_t>::max)()) {
+                   std::size_t omittedObject = (std::numeric_limits<std::size_t>::max)(), bool omitGround = false) {
         if (modelGeometry_.vertices.empty() || !modelVertexBuffer_) throw std::runtime_error("No static model is loaded");
         RwMatrixTag transform = {};
         UnitMatrix(&transform); RotateY(&transform, angle); RotateX(&transform, static_cast<std::int32_t>(cameraPitch_));
@@ -590,6 +658,7 @@ public:
         context_->RSSetViewports(1, &viewport); context_->RSSetState(rasterState_.Get());
         context_->OMSetDepthStencilState(depthState_.Get(), 0);
         context_->OMSetBlendState(modelBlendState_.Get(), nullptr, 0xffffffffu);
+        if (groundVertices_ && !omitGround) DrawGround(transform, aspect, nearPlane, farPlane);
         context_->IASetInputLayout(modelInputLayout_.Get());
         context_->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
         const UINT stride = sizeof(ModelVertex), offset = 0;
@@ -690,6 +759,28 @@ public:
         return report;
     }
 private:
+    struct GroundView {
+        float originAndScale[4], right[4], up[4], at[4], camera[4], projection[4];
+    };
+    void DrawGround(const RwMatrixTag& t, float aspect, float nearPlane, float farPlane) {
+        const float depthScale = farPlane / (farPlane - nearPlane);
+        GroundView view{
+            {static_cast<float>(groundOrigin_.x + modelCenter_[0]), static_cast<float>(groundOrigin_.y + modelCenter_[1]),
+             static_cast<float>(groundOrigin_.z + modelCenter_[2]), static_cast<float>(1.0 / modelRadius_)},
+            {t.right.x,t.right.y,t.right.z,0}, {t.up.x,t.up.y,t.up.z,0}, {t.at.x,t.at.y,t.at.z,0},
+            {t.pos.x + cameraPanX_,t.pos.y + cameraPanY_,t.pos.z + cameraDistance_,0},
+            {2.15f/aspect,2.15f,depthScale,-nearPlane*depthScale}
+        };
+        context_->UpdateSubresource(groundView_.Get(), 0, nullptr, &view, 0, 0);
+        const auto constants = groundView_.Get(); context_->VSSetConstantBuffers(0, 1, &constants);
+        context_->IASetInputLayout(inputLayout_.Get());
+        context_->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+        const UINT stride = sizeof(Vertex), offset = 0;
+        const auto buffer = groundVertices_.Get(); context_->IASetVertexBuffers(0, 1, &buffer, &stride, &offset);
+        context_->VSSetShader(groundShader_.Get(), nullptr, 0);
+        context_->PSSetShader(pixelShader_.Get(), nullptr, 0);
+        context_->Draw(groundVertexCount_, 0);
+    }
     struct ModelMaterialResource {
         ComPtr<ID3D11Texture2D> texture;
         ComPtr<ID3D11ShaderResourceView> view;
@@ -841,6 +932,10 @@ private:
     ComPtr<ID3D11SamplerState> textureSampler_;
     ComPtr<ID3D11InputLayout> inputLayout_;
     ComPtr<ID3D11Buffer> vertexBuffer_, indexBuffer_;
+    ComPtr<ID3D11Buffer> groundVertices_, groundView_;
+    ComPtr<ID3D11VertexShader> groundShader_;
+    UINT groundVertexCount_ = 0;
+    port::set_runtime::Vec3 groundOrigin_{};
     ComPtr<ID3D11RasterizerState> rasterState_;
     ComPtr<ID3D11DepthStencilState> depthState_;
     ComPtr<ID3D11DepthStencilState> textureDepthState_;
@@ -881,7 +976,7 @@ struct Options {
     int controllerSlot = -1;
     unsigned int frameLimit = 0;
     std::size_t textureIndex = 0;
-    std::filesystem::path stagePrefix, teamAssets;
+    std::filesystem::path stagePrefix, teamAssets, teamGround;
     std::optional<std::uint8_t> stageTeam;
     std::filesystem::path report, capture, texture, model, modelTextures, animation, scene, world, worldTextures, collision;
 };
@@ -914,6 +1009,11 @@ Options ParseOptions() {
             if (++i == args.size() || args[i].empty() || !options.teamAssets.empty())
                 throw std::runtime_error("Choose one playmodel directory");
             options.teamAssets = args[i];
+        }
+        else if (arg == L"--team-ground") {
+            if (++i == args.size() || args[i].empty() || !options.teamGround.empty())
+                throw std::runtime_error("Choose one stage ground collision resource");
+            options.teamGround = args[i];
         }
         else if (arg == L"--stage-prefix" || arg == L"--stage-team") {
             if (++i == args.size() || args[i].empty()) throw std::runtime_error("A stage option value is missing");
@@ -975,6 +1075,8 @@ Options ParseOptions() {
         static_cast<unsigned int>(options.controllerCameraSelfTest);
     if (options.stageTeam.has_value() != !options.stagePrefix.empty())
         throw std::runtime_error("Stage mode requires both --stage-prefix and --stage-team");
+    if (!options.teamGround.empty() && options.teamAssets.empty())
+        throw std::runtime_error("--team-ground requires --team-assets");
     if (!options.teamAssets.empty() && (options.stageTeam != 0 || explicitModes || selfTestModes))
         throw std::runtime_error("Team assets require a Team Sonic stage and a dedicated team view");
     if (options.teamDemo && (options.teamAssets.empty() || !options.frameLimit || options.controllerSlot >= 0))
@@ -1012,7 +1114,7 @@ Options ParseOptions() {
     if (!options.capture.empty() && options.capture.extension() != L".bmp")
         throw std::runtime_error("Capture must use a .bmp extension");
     std::vector<std::filesystem::path> inputs = {options.texture, options.model, options.modelTextures, options.animation,
-        options.scene, options.world, options.worldTextures, options.collision};
+        options.scene, options.world, options.worldTextures, options.collision, options.teamGround};
     if (!options.teamAssets.empty()) {
         const auto teamPaths = port::team_assets::SonicInputPaths(options.teamAssets);
         inputs.insert(inputs.end(), teamPaths.begin(), teamPaths.end());
@@ -1543,6 +1645,7 @@ public:
             ++samples_[i];
         }
         app.renderer.SetPose(posed_);
+        app.renderer.SetGroundOrigin(state.positions[state.leader]);
         DrawPreviewCamera(app);
         if (!verify) return;
         const auto all = app.renderer.Readback();
@@ -1550,6 +1653,11 @@ public:
             app.renderer.DrawModel(static_cast<std::int32_t>(app.yaw), false, i);
             const auto omitted = app.renderer.Readback();
             contributions_.push_back(DifferentPixels(all, omitted));
+        }
+        if (state.terrain_enabled) {
+            app.renderer.DrawModel(static_cast<std::int32_t>(app.yaw), false,
+                                   (std::numeric_limits<std::size_t>::max)(), true);
+            groundPixels_ = DifferentPixels(all, app.renderer.Readback());
         }
         DrawPreviewCamera(app);
     }
@@ -1559,6 +1667,7 @@ public:
         report.teamMoveTicks = moveTicks_; report.teamIdleTicks = idleTicks_;
         report.teamMoving = moving_; report.teamSamples = samples_;
         report.objectContributionPixels = contributions_;
+        report.groundPixels = groundPixels_;
     }
 private:
     static port::model::Position RelativePosition(const port::stage_team::State& state, std::size_t member) {
@@ -1572,6 +1681,7 @@ private:
     std::array<std::uint64_t,3> clipTick_{}, moveTicks_{}, idleTicks_{}, samples_{};
     std::vector<port::model::Position> posed_;
     std::vector<std::size_t> contributions_;
+    std::optional<std::size_t> groundPixels_;
 };
 
 port::input::PadStatus TeamInput(HWND window, const Options& options, std::uint64_t tick) {
@@ -1581,6 +1691,7 @@ port::input::PadStatus TeamInput(HWND window, const Options& options, std::uint6
         if (tick < 24 || (tick >= 48 && tick < 64)) pad.stick_y = 127;
         if (tick >= 24 && tick < 48) pad.stick_x = 127;
         if (tick == 24 || tick == 48) pad.buttons = port::input::kButtonX;
+        if (!options.teamGround.empty() && tick == 6) pad.buttons |= port::input::kButtonA;
     } else if (GetForegroundWindow() != window) {
         pad.error = -1;
     } else if (options.controllerSlot >= 0) {
@@ -1591,6 +1702,7 @@ port::input::PadStatus TeamInput(HWND window, const Options& options, std::uint6
         pad.stick_y = static_cast<std::int8_t>(127 * (down(VK_UP) - down(VK_DOWN)));
         if (down('X')) pad.buttons |= port::input::kButtonX;
         if (down('Y')) pad.buttons |= port::input::kButtonY;
+        if (!options.teamGround.empty() && down(VK_SPACE)) pad.buttons |= port::input::kButtonA;
     }
     return port::input::Normalize(raw)[0];
 }
@@ -1761,13 +1873,15 @@ int Interactive(HINSTANCE instance, int show, const Options& options, Report& re
     bool stageCloseAttempted = false;
     std::uint64_t stageTickMicroseconds = 0;
     try {
-        if (options.stageTeam) stage = port::stage_session::Session::Open(options.stagePrefix, *options.stageTeam, team.has_value());
+        if (options.stageTeam)
+            stage = port::stage_session::Session::Open(options.stagePrefix, *options.stageTeam, team.has_value(), options.teamGround);
         if (team) model = team->Bind(stage->Summary().formation);
         RECT client = {};
         if (!GetClientRect(window, &client)) throw std::runtime_error("Reading host window size failed");
         application.renderer.Initialize(window, static_cast<unsigned int>(client.right), static_cast<unsigned int>(client.bottom), options.warp);
         if (textureMode) application.renderer.SetTexture(texture.pixels);
         if (modelMode) application.renderer.SetModel(model);
+        if (stage && stage->Ground()) application.renderer.SetGround(stage->Ground()->Resource());
         port::math::Initialize();
         ShowWindow(window, show);
         const auto start = std::chrono::steady_clock::now();
@@ -1868,6 +1982,7 @@ int Interactive(HINSTANCE instance, int show, const Options& options, Report& re
         if (modelMode) DescribeModel(report, model, application.renderer);
         if (playback) playback->Describe(report);
         if (team) team->Describe(report, options);
+        if (stage && stage->Ground()) report.groundTriangles = stage->Ground()->Resource().polygons.size();
         report.passed = frames != 0;
         if (!report.passed) throw std::runtime_error("Host closed before any frame was rendered");
         report.checks.push_back(modelMode ?

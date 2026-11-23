@@ -1,6 +1,7 @@
 #pragma once
 
 #include "port/set_runtime.hpp"
+#include "port/stage_ground.hpp"
 #include "port/stage_team.hpp"
 
 #include <cstdint>
@@ -23,13 +24,16 @@ struct SummaryData {
 class Session final {
 public:
     static std::unique_ptr<Session> Open(const std::filesystem::path& prefix, std::uint8_t team,
-                                         bool control_team = false);
+                                         bool control_team = false,
+                                         const std::filesystem::path& ground_path = {});
     void Tick(const input::PadStatus& normalized = {});
     void Close();
     const SummaryData& Summary() const noexcept { return summary_; }
+    const stage_ground::Ground* Ground() const noexcept { return ground_.get(); }
 private:
     Session() = default;
     SummaryData summary_;
+    std::unique_ptr<stage_ground::Ground> ground_;
     std::optional<stage_team::Team> team_;
     std::unique_ptr<set_runtime::StageSetRuntime> set_;
     tasks::TaskRuntime tasks_; // Destroy tasks before their stage.

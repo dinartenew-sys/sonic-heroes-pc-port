@@ -3,8 +3,8 @@
 This is a separate, early native Windows port project based on the public
 [Jovinull/sonicheroes](https://github.com/Jovinull/sonicheroes) reconstruction.
 The 32-bit Windows host runs a diagnostic stage task loop. Its Team Sonic mode
-draws three animated characters and accepts input for planar movement and
-formation changes. Game startup, menus and full character actions remain open.
+draws three animated characters and accepts input for movement, formation
+changes and jumping on a supplied stage collision mesh. Game startup, menus and full character actions remain open.
 
 **[Progress status: what works, what is left, and the next milestone](PROGRESS.md)**
 

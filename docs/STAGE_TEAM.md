@@ -20,6 +20,32 @@ For the deterministic 90-tick check, add `--team-demo --warp --frames 90
 and releases the stick. The report includes stage-space coordinates, selected
 leader, per-member animation samples and visible pixel contributions.
 
+## Walking and jumping on Seaside Hill
+
+Supply the collision mesh to place all three characters on the stage floor.
+From the repository root, this command starts the terrain diagnostic:
+
+```powershell
+$app = 'build/managed-win32/Release/HeroesPortHost.exe'
+$disc = 'orig/G9SE8P/disc/files'
+& $app --stage-prefix "$disc/s01" --stage-team 0 --team-assets "$disc/playmodel" --team-ground "$disc/collisions/s01.cl"
+```
+
+Press Space on the keyboard or A on the selected controller to jump. X and Y
+can hand the lead to another character in midair. The new leader inherits the
+motion at that position. The followers each query the floor under their own
+feet. Leaving the terrain entirely restores the diagnostic's starting
+formation. Checkpoints and lives are still open.
+
+The shaded surface is the level's collision mesh. Ground and characters share
+the depth buffer. The optional terrain mode uses a host-authored point-foot
+model and a spatial index over polygon bounds. Upward-facing triangles up to
+60 degrees can support a character. Short probes use the reconstructed
+one-sided segment/triangle calculation. Supported movement samples each
+horizontal stride in steps of at most one stage unit. A descending character
+checks the full vertical distance before landing. Wall, ceiling, moving
+platform and surface-material responses still need implementation.
+
 ## What runs
 
 The stage locator supplies the starting position, yaw and formation. On each
@@ -36,8 +62,8 @@ reconstruction in `locateTable.h` and `fn_80091830.cpp`. The leader-relative
 correction in `fn_800EE4D0.cpp` uses one quarter of the displacement. The
 revision-0 constant at 0x8042E418 was checked locally. The host supplies its
 own input bindings, planar strides, per-formation spacing, immediate handoff
-and translation-tracking view. Special action states, collisions, vertical
-travel and gameplay camera behavior remain open. Source identities are in
+and translation-tracking view. The ground-aware mode adds an authored jump. Role-specific actions and the
+gameplay camera remain open. Source identities are in
 [the upstream lock](../upstream.lock.json).
 
 The asset loader selects the following case-sensitive entries by name. The
@@ -51,7 +77,7 @@ two ONE files per member contain its model and animations, respectively.
 
 ## Verification
 
-Win32 Release, Debug and Release AddressSanitizer each passed 52 CTest groups.
+At checkpoint 0.27, Win32 Release, Debug and Release AddressSanitizer each passed 52 CTest groups.
 These include 110 team-state checks, an authored archive test, SET generator
 checks that switch the active leader across a wrapped history ring, and WARP
 runs of 1, 30 and 90 frames using generated assets. The sanitizer run enabled
@@ -62,5 +88,17 @@ three configurations finished at (-28.8, 20, 2908) with Knuckles leading,
 90 samples per member and clean shutdown. Omitting each member separately
 from the final draw changed 8,162 pixels for Sonic, 9,693 for Knuckles and
 5,133 for Tails. The renderer showed the team against the diagnostic
-background. A hands-on controller trial and running on visible level terrain
-remain pending.
+background in this planar test. A hands-on controller trial remains pending.
+
+At checkpoint 0.28 the authored terrain suite exercises slope traversal,
+walking off an edge, landing on a lower platform, one-sided decks, input
+rearming, midair handoff and void recovery. An exhaustive scan checks the
+spatial index against the original primitive on synthetic triangles. The
+bounded render test compares one frame with and without the terrain and with
+each member omitted. An interactive early exit reports a null pixel count
+when this comparison has not run.
+
+The 90-frame Seaside Hill run uses 15,048 collision triangles. All three feet
+finish at height 5 on polygon 4123. Separate exhaustive segment queries at
+the final three positions agree within 0.001 stage units. The team jumps
+once, switches leaders twice and lands once with zero void recoveries.

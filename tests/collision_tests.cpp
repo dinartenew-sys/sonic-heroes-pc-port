@@ -86,6 +86,25 @@ struct Fixture {
     std::size_t PositionAt(std::size_t i) const { return positions + i * PositionSize; }
 };
 
+Bytes StageRamp() {
+    // At the Seaside Hill locator, y = 10 + (z - 2960) / 8 across both triangles.
+    constexpr std::uint32_t node = HeaderSize, polygons = node + NodeSize;
+    constexpr std::uint32_t vertices = polygons + 2 * PolygonSize;
+    Bytes bytes(vertices + 4 * PositionSize, 0);
+    Header(bytes, node, polygons, vertices, 1, 2, 4);
+    Position(bytes, 16, {0,10,2960});
+    F32(bytes, 28, 256);
+    U16(bytes, node + 14, 2);
+    U32(bytes, node + 16, 1u << 16);
+    Polygon(bytes, polygons, {0,2,1}, {0,1,-.125f}, 0, 0);
+    Polygon(bytes, polygons + PolygonSize, {0,3,2}, {0,1,-.125f}, 0, 0);
+    Position(bytes, vertices, {-128,-6,2832});
+    Position(bytes, vertices + PositionSize, {128,-6,2832});
+    Position(bytes, vertices + 2 * PositionSize, {128,26,3088});
+    Position(bytes, vertices + 3 * PositionSize, {-128,26,3088});
+    return bytes;
+}
+
 Fixture SmallFixture(bool secondLevel = false)
 {
     // Three perpendicular quads: a floor, rear wall and side wall. This gives
@@ -525,6 +544,10 @@ int wmain(int argc, wchar_t* argv[])
 {
     try {
         std::filesystem::path fixturePath;
+        if (argc == 3 && std::wstring(argv[1]) == L"--write-stage-ramp") {
+            PutFile(argv[2], StageRamp());
+            return 0;
+        }
         if (argc == 3 && std::wstring(argv[1]) == L"--write-fixture") fixturePath = argv[2];
         else if (argc != 1) throw std::runtime_error("Usage: collision_tests [--write-fixture file.cl]");
         const auto fixture = SmallFixture(); const auto decoded = Read(fixture.bytes);

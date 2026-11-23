@@ -1,4 +1,5 @@
 #include "port/stage_team.hpp"
+#include "port/stage_ground.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -10,6 +11,13 @@ namespace {
 using set_runtime::Vec3;
 constexpr double tau = 6.2831853071795864769;
 constexpr std::uint16_t switchButtons = input::kButtonX | input::kButtonY;
+constexpr std::uint16_t teamButtons = switchButtons | input::kButtonA;
+
+// Host point-foot movement at 60 Hz. Heights and speeds are in stage units.
+constexpr float spawnRise = 4, spawnDrop = 64, stepHeight = 2;
+// A one-unit horizontal interval rises by at most sqrt(3) on a walkable face.
+constexpr float groundSampleSpacing = 1;
+constexpr float jumpSpeed = 3.5f, gravity = .25f, maxFallSpeed = 12;
 
 // fn_80091830 maps these thirteen locator modes to three base formations.
 constexpr std::uint8_t roleForMode[] = {0, 1, 2, 2, 0, 1, 1, 0, 1, 2, 0, 1, 2};
@@ -43,7 +51,8 @@ Vec3 FollowerTarget(const State& state, std::uint8_t role) {
 }
 } // namespace
 
-Team::Team(stage_locator::Start locator) : start_yaw_(WrapYaw(locator.yaw)) {
+Team::Team(stage_locator::Start locator, const stage_ground::Ground* ground)
+    : ground_(ground), start_yaw_(WrapYaw(locator.yaw)) {
     if (!std::isfinite(locator.x) || !std::isfinite(locator.y) || !std::isfinite(locator.z) ||
         locator.formation < 0 || locator.formation >= 13)
         throw std::invalid_argument("Invalid team start locator");
@@ -53,19 +62,90 @@ Team::Team(stage_locator::Start locator) : start_yaw_(WrapYaw(locator.yaw)) {
     for (std::uint8_t role = 0; role < state_.positions.size(); ++role) {
         if (role != state_.leader) state_.positions[role] = FollowerTarget(state_, role);
     }
+    if (ground_) {
+        state_.terrain_enabled = true;
+        for (std::size_t role = 0; role < state_.positions.size(); ++role) {
+            auto& p = state_.positions[role];
+            const auto contact = ground_->Probe(p.x, p.y, p.z, spawnRise, spawnDrop);
+            if (!contact) throw std::invalid_argument("Team start has no walkable surface within the spawn window");
+            p.y = contact->y;
+            state_.grounded[role] = true;
+            state_.ground_polygon[role] = contact->polygon;
+        }
+        spawn_positions_ = state_.positions;
+        spawn_polygons_ = state_.ground_polygon;
+        start_leader_ = state_.leader;
+    }
+}
+
+void Team::MovePlanar(std::size_t role, float dx, float dz) {
+    auto& p = state_.positions[role];
+    if (state_.grounded[role]) {
+        // Use the same contact window for a short stride and a long follower
+        // correction. Each accepted contact becomes the next probe's height.
+        const auto samples = static_cast<unsigned>(std::ceil(std::hypot(dx, dz) / groundSampleSpacing));
+        for (unsigned sample = 1; sample <= samples; ++sample) {
+            const float fraction = static_cast<float>(sample) / static_cast<float>(samples);
+            const auto contact = ground_->Probe(p.x + dx * fraction, p.y, p.z + dz * fraction,
+                                                stepHeight, stepHeight);
+            if (!contact) {
+                state_.grounded[role] = false;
+                state_.ground_polygon[role].reset();
+                break;
+            }
+            p.y = contact->y;
+            state_.ground_polygon[role] = contact->polygon;
+        }
+    }
+    p.x += dx;
+    p.z += dz;
+}
+
+void Team::StepVertical(std::size_t role, bool jump) {
+    auto& p = state_.positions[role];
+    auto& speed = state_.vertical_speed[role];
+    auto& supported = state_.grounded[role];
+    auto& polygon = state_.ground_polygon[role];
+    if (supported) {
+        if (!jump) return;
+        speed = jumpSpeed;
+        ++state_.jumps;
+        supported = false;
+        polygon.reset();
+    }
+    speed = (std::max)(-maxFallSpeed, speed - gravity);
+    if (speed < 0) {
+        const auto contact = ground_->Probe(p.x, p.y, p.z, 0, -speed);
+        if (contact) {
+            p.y = contact->y;
+            speed = 0;
+            supported = true;
+            polygon = contact->polygon;
+            ++state_.landings;
+            return;
+        }
+    }
+    p.y += speed;
+    ++state_.airborne_ticks;
 }
 
 void Team::Step(const input::PadStatus& pad) {
+    bool jump = false;
     if (pad.error == 0) {
-        const auto buttons = static_cast<std::uint16_t>(pad.buttons & switchButtons);
+        const auto buttons = static_cast<std::uint16_t>(pad.buttons & teamButtons);
         const auto pressed = static_cast<std::uint16_t>(buttons & ~previous_buttons_);
         previous_buttons_ = buttons;
-        if (pressed && (buttons == input::kButtonX || buttons == input::kButtonY)) {
+        jump = (pressed & input::kButtonA) != 0;
+        const auto switching = buttons & switchButtons;
+        if ((pressed & switchButtons) && (switching == input::kButtonX || switching == input::kButtonY)) {
             const auto oldLeader = state_.leader;
-            const bool backwards = buttons == input::kButtonX;
+            const bool backwards = switching == input::kButtonX;
             state_.leader = static_cast<std::uint8_t>((oldLeader + (backwards ? 2 : 1)) % 3);
             // Preserve the team's world anchor when handing over control.
             std::swap(state_.positions[state_.leader], state_.positions[oldLeader]);
+            std::swap(state_.grounded[state_.leader], state_.grounded[oldLeader]);
+            std::swap(state_.ground_polygon[state_.leader], state_.ground_polygon[oldLeader]);
+            std::swap(state_.vertical_speed[state_.leader], state_.vertical_speed[oldLeader]);
             state_.last_switch = backwards ? 6 : 7; // fn_80091830 queued form
             ++state_.switches;
         }
@@ -76,24 +156,38 @@ void Team::Step(const input::PadStatus& pad) {
             const float scale = formations[state_.leader].stride /
                                 (std::max)(72.0f, std::hypot(x, y));
             const auto step = Rotate(x * scale, y * scale, start_yaw_);
-            auto& leader = state_.positions[state_.leader];
-            leader.x += step.x;
-            leader.z += step.z;
+            MovePlanar(state_.leader, step.x, step.z);
             const auto turn = static_cast<std::int32_t>(std::lround(std::atan2(x, y) * (65536.0 / tau)));
             state_.yaw = WrapYaw(start_yaw_ + turn);
         }
     } else {
         // A button already down on reconnect must be released before it can switch.
-        previous_buttons_ = switchButtons;
+        previous_buttons_ = teamButtons;
     }
     for (std::uint8_t role = 0; role < state_.positions.size(); ++role) {
         if (role == state_.leader) continue;
         const auto target = FollowerTarget(state_, role);
-        auto& position = state_.positions[role];
+        const auto& position = state_.positions[role];
         // fn_800EE4D0 turns a leader-relative slot and applies one quarter of
         // the gap as velocity. This host tick integrates the planar step.
-        position.x += .25f * (target.x - position.x);
-        position.z += .25f * (target.z - position.z);
+        MovePlanar(role, .25f * (target.x - position.x), .25f * (target.z - position.z));
+    }
+    if (ground_) {
+        for (std::size_t role = 0; role < state_.positions.size(); ++role)
+            StepVertical(role, jump && role == state_.leader);
+        // A diagnostic stage can have open edges. Restart the formation after
+        // passing beneath all possible support, retaining the observed counters.
+        for (const auto& p : state_.positions) {
+            if (p.y >= ground_->Resource().bounds_min[1] - spawnDrop) continue;
+            state_.leader = start_leader_;
+            state_.yaw = start_yaw_;
+            state_.positions = spawn_positions_;
+            state_.ground_polygon = spawn_polygons_;
+            state_.grounded.fill(true);
+            state_.vertical_speed.fill(0);
+            ++state_.void_recoveries;
+            break;
+        }
     }
 }
 } // namespace port::stage_team

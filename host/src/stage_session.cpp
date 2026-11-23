@@ -29,8 +29,10 @@ void Check(tasks::Status status, const char* action) {
 } // namespace
 
 std::unique_ptr<Session> Session::Open(const std::filesystem::path& prefix, std::uint8_t team,
-                                       bool control_team) {
+                                       bool control_team, const std::filesystem::path& ground_path) {
     if (control_team && team != 0) throw std::invalid_argument("Team control currently requires Team Sonic");
+    if (!ground_path.empty() && !control_team)
+        throw std::invalid_argument("Stage ground requires a controlled team");
     const auto id = ActionStageId(prefix);
     const auto start = stage_locator::LookupStart(id, team);
     if (!start) throw std::invalid_argument("Missing start locator for this stage and team");
@@ -41,9 +43,15 @@ std::unique_ptr<Session> Session::Open(const std::filesystem::path& prefix, std:
     stage->summary_.leader_position = {start->x, start->y, start->z};
     sr::RangeInputs inputs;
     if (control_team) {
-        stage->team_.emplace(*start);
+        if (!ground_path.empty()) {
+            auto decoded = collision::ReadFile(ground_path);
+            if (!decoded.ok) throw std::runtime_error("Loading stage ground: " + decoded.error);
+            stage->ground_ = std::make_unique<stage_ground::Ground>(std::move(decoded.resource));
+        }
+        stage->team_.emplace(*start, stage->ground_.get());
         const auto& state = stage->team_->Snapshot();
         stage->summary_.formation = state;
+        stage->summary_.leader_position = state.positions[state.leader];
         inputs.teams[0] = {state.leader, {0, 1, 2}};
         for (std::size_t role = 0; role < state.positions.size(); ++role)
             inputs.history[role][0] = state.positions[role];
