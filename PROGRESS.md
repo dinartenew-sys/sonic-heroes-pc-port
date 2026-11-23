@@ -1,10 +1,17 @@
 # Sonic Heroes Windows port progress
 
-Updated 23 November 2026 after the role-action stage checks. Current tested checkpoint **0.33**.
+Updated 23 November 2026 after the body-collision stage checks. Current tested checkpoint **0.34**.
 
 **10 of 20 delivery gates verified (50%)**
 
 `██████████░░░░░░░░░░ 50%`
+
+**The terrain diagnostic now stops bodies at walls and ceilings.** Members
+slide along walls, a wall stops a dash, and a head impact ends a jump's rise or
+held flight. A low ceiling over a slope keeps the last supported position.
+Each member uses the same host-authored sphere; this is static terrain
+collision groundwork. Moving platforms and gameplay-object collision remain
+open. [Body collision and verification](docs/STAGE_BODY.md).
 
 **B now performs a host-authored role action in the terrain diagnostic:** a
 short speed dash, a stationary power strike, or held flight that lifts both
@@ -56,9 +63,10 @@ The bar counts completed gates in the checklist below. Each gate counts once,
 although their size and difficulty vary greatly. It is a checklist percentage;
 the port is still at the foundations stage and does not boot into gameplay.
 
-Win32 Release, Debug and Release AddressSanitizer each pass **55 automated test
+Win32 Release, Debug and Release AddressSanitizer each pass **56 automated test
 groups**. These include character hierarchy, skin, animation, deformation and
-stage rendering tests, 582 team movement/action checks, 710 terrain checks, 56 stage-camera checks, 156 generator checks,
+stage rendering tests, 890 team movement/action checks, 177 body-sweep checks,
+710 terrain checks, 56 stage-camera checks, 156 generator checks,
 2,240 task lifecycle checks, 456 end-to-end task diagnostic checks and the
 stage-host integration checks. Test counts are evidence for individual gates.
 A whole-game effort estimate or finish date is not reliable yet.
@@ -90,7 +98,7 @@ not add a delivery gate.
 | Animated characters | The stage host renders all twelve original story characters with their idle, movement and jump clips. Omega animates through 44 rigid mesh parts attached to its skeleton. |
 | Story team movement | Keyboard or XInput controls one leader at a time. Two teammates follow across terrain, and formation changes work in midair. All four rosters exercised the shared input path, character movement, animation and rendering in the automated demo. |
 | Role-action groundwork | B starts a speed dash, timed power strike or limited flight. All four rosters use their original body clips, with per-member fallback for missing optional clips. Power damage and character-specific abilities remain open. |
-| Collision groundwork | Collision files decode and display; a stage can use the original segment/triangle calculation to place each team member on its floor. |
+| Collision groundwork | Original foot queries place each member on its floor. A host sphere sweep handles static wall sliding and ceiling stops, including dash and flight interruption. |
 | Controllers | Real Windows controller reads and original stick/trigger normalization; optional preview controls pass automated camera/render tests. A hands-on navigation trial is still pending. |
 | Object communication | The original communication-list rebuild runs and matches an independent comparison across seven Seaside layouts. It now also joins the explicit Sample2 lifecycle diagnostic. |
 | Task lifecycle | Native task creation, five callback passes, flags, deferred deletion and cleanup run with real Windows memory and timing services. Authored task tests pass in Release, Debug and AddressSanitizer builds; player/enemy classes and the action loop remain separate work. |
@@ -106,7 +114,7 @@ not add a delivery gate.
 | Game runtime integration | The task foundation and first Sample2 object work; player/enemy classes and the action loop still need integration. |
 | Object loading and behavior | The stage session now owns leader history, advances the task tree and verifies authored-object retirement. Other requested object classes and gameplay behavior still need implementation. |
 | Playable teams and camera | The four rosters have ground travel, jumps, handoffs, a follow camera and host-authored role actions. Target reactions, character-specific abilities and fuller formation behavior remain open. |
-| Gameplay collision | Foot contacts support slopes and landings. Walls, ceilings, moving platforms and collision with gameplay objects remain open. |
+| Gameplay collision | Feet support slopes and landings; a common body sphere responds to static walls and ceilings. Moving platforms, character-specific shapes, surface behavior and gameplay-object collision remain open. |
 | Game startup and stage flow | Menus, integrated stage loading, checkpoints, deaths, goals, results and progression are not running in this port. |
 | Other game systems | Audio, saving, cutscenes and the rest of the original runtime need host implementations and integration. |
 | Complete game coverage | All content, graphics/control options, performance, packaging and end-to-end compatibility testing remain after the first playable stage. |
@@ -146,8 +154,8 @@ must be explained rather than silently changing the denominator.
 
 ## Next milestones
 
-1. Add body collision and connect action contact windows to interactive targets
-   and reactions; continue the character-specific ability work.
+1. Connect action contact windows to interactive targets and reactions; add
+   dynamic collision and continue the character-specific ability work.
 2. Reach a first controllable stage, then verify checkpoints, completion and
    progression.
 3. Expand to the remaining game content and complete compatibility and release

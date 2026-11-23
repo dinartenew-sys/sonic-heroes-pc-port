@@ -331,7 +331,7 @@ void ActionCases() {
     }
     dash.Step(Sample(0,0,b));
     Check(dash.Snapshot().action == Action::None && dash.Snapshot().action_starts[0] == 1 &&
-          dash.Snapshot().action_ticks[0] == 18 && dash.Snapshot().positions[0].z == 81,
+          dash.Snapshot().action_ticks[0] == 18 && std::abs(dash.Snapshot().positions[0].z - 81) < .0001f,
           "Held B cannot repeat a completed dash or extend its travel");
     dash.Step({});
     dash.Step(Sample(0,0,b));
@@ -444,6 +444,88 @@ void ActionCases() {
     Check(planar.Snapshot().action == Action::None && Near(planar.Snapshot().positions[0], {0,10,0}),
           "Role actions require the terrain mode");
 }
+
+void BodyCases() {
+    using namespace port::stage_team;
+    using port::stage_ground::Ground;
+    constexpr auto a = port::input::kButtonA, b = port::input::kButtonB;
+    constexpr port::stage_locator::Start start{0,10,0,0,0,0,0};
+    auto wall = [](port::collision::Resource& r, float z) {
+        const auto index = static_cast<std::uint16_t>(r.positions.size());
+        r.positions.insert(r.positions.end(), {{-64,-20,z},{64,-20,z},{64,80,z},{-64,80,z}});
+        for (const auto corners : {std::array<int,3>{0,1,2}, {0,2,3}}) {
+            port::collision::Polygon p;
+            p.neighbors.fill(0xffff);
+            for (int i = 0; i < 3; ++i) p.indices[i] = static_cast<std::uint16_t>(index+corners[i]);
+            r.polygons.push_back(p);
+        }
+        r.header.position_count = static_cast<std::uint16_t>(r.positions.size());
+        r.header.polygon_count = static_cast<std::uint16_t>(r.polygons.size());
+    };
+    auto roof = [](port::collision::Resource& r, float y) {
+        const auto first = r.polygons.size();
+        Platform(r,-100,100,y);
+        for (auto i = first; i < r.polygons.size(); ++i) std::swap(r.polygons[i].indices[1],r.polygons[i].indices[2]);
+    };
+    port::collision::Resource room;
+    Platform(room,-100,100,0);
+    wall(room,18);
+    Ground walls(std::move(room));
+    Team dash(start,&walls);
+    for (int tick = 0; tick < 10; ++tick) dash.Step(Sample(0,0,b));
+    const auto& d = dash.Snapshot();
+    Check(d.action == Action::None && d.wall_contacts[0] > 0 && d.positions[0].z <= 14 && d.positions[0].z > 13.9f &&
+          d.grounded[0] && d.body_limits == 0, "Dash must stop a body radius before the wall and cancel");
+    Team interrupted(start,&walls);
+    for (int tick = 0; tick < 4; ++tick) interrupted.Step(Sample(0,0, tick == 3 ? a : b));
+    Check(interrupted.Snapshot().action_ticks[0] == 4 && interrupted.Snapshot().jumps == 0,
+          "Wall impact counts the last dash tick without accepting its simultaneous jump");
+    for (int tick = 0; tick < 40; ++tick) {
+        dash.Step(Sample(36,36));
+        for (const auto& p : d.positions) Check(p.z <= 14.001f, "Leader and followers must remain on the wall's near side");
+    }
+    Check(d.positions[0].x > 25 && d.body_limits == 0, "Diagonal input must slide along the wall");
+    const float stopped = d.positions[0].z;
+    dash.Step(Sample(0,-72));
+    Check(d.positions[0].z < stopped-1.4f, "Retreat from a wall must respond immediately");
+
+    port::collision::Resource low;
+    Platform(low,-100,100,0); roof(low,14);
+    Ground ceiling(std::move(low));
+    Team jump(start,&ceiling);
+    bool hit = false;
+    for (int tick = 0; tick < 45; ++tick) {
+        jump.Step(Sample(0,0,a));
+        const auto& s = jump.Snapshot();
+        Check(s.positions[0].y <= 6.001f, "Jump head cannot pass through the ceiling");
+        if (s.ceiling_contacts[0] && !hit) {
+            Check(s.vertical_speed[0] == 0 && !s.grounded[0], "Head impact must zero upward velocity");
+            hit = true;
+        }
+    }
+    Check(hit && jump.Snapshot().grounded[0] && jump.Snapshot().landings == 1 && jump.Snapshot().jumps == 1,
+          "Ceiling jump must resume gravity and land without retriggering");
+    auto flyStart = start; flyStart.formation = 2;
+    Team fly(flyStart,&ceiling);
+    for (int tick = 0; tick < 45; ++tick) {
+        fly.Step(Sample(0,0,b));
+        for (const auto& p : fly.Snapshot().positions)
+            Check(p.y <= 6.001f, "Flight and carried companions cannot pass through the ceiling");
+    }
+    const auto& f = fly.Snapshot();
+    Check(f.ceiling_contacts[2] > 0 && f.action_starts[2] == 1 && f.action_ticks[2] < 90 &&
+          f.action == Action::None && f.flight_remaining == 90 && f.landings == 3 && f.body_limits == 0,
+          "Ceiling must cancel flight, let all members land and require a new press");
+    port::collision::Resource ramp;
+    Platform(ramp,-40,40,-10,.25f); roof(ramp,14);
+    Ground tunnel(std::move(ramp));
+    Team climbing(start,&tunnel);
+    for (int tick = 0; tick < 30; ++tick) climbing.Step(Sample(0,72));
+    const auto& c = climbing.Snapshot();
+    Check(c.grounded[0] && c.ceiling_contacts[0] > 0 && c.positions[0].y <= 6 &&
+          std::abs(c.positions[0].y-.25f*c.positions[0].z) < .001f && c.body_limits == 0,
+          "A blocked slope ascent must keep the last supported position instead of entering the floor");
+}
 } // namespace
 
 int main() {
@@ -454,6 +536,7 @@ int main() {
         TerrainCases();
         ElevatedStarts();
         ActionCases();
+        BodyCases();
         std::printf("Stage team: %d checks passed\n", checks);
         return 0;
     } catch (const std::exception& error) {

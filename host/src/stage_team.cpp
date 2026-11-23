@@ -1,5 +1,6 @@
 #include "port/stage_team.hpp"
 #include "port/stage_ground.hpp"
+#include "port/stage_body.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -13,8 +14,10 @@ constexpr double tau = 6.2831853071795864769;
 constexpr std::uint16_t switchButtons = input::kButtonX | input::kButtonY;
 constexpr std::uint16_t teamButtons = switchButtons | input::kButtonA | input::kButtonB;
 
-// Host point-foot movement at 60 Hz. Heights and speeds are in stage units.
+// Host movement at 60 Hz. Point feet own support, a four-unit body sphere
+// owns walls and ceilings. This is not a recovered player collision shape.
 constexpr float spawnRise = 4, spawnDrop = 64, stepHeight = 2;
+constexpr float bodyRadius = 4;
 constexpr float elevatedSpawnDrop = 256;
 // A one-unit horizontal interval rises by at most sqrt(3) on a walkable face.
 constexpr float groundSampleSpacing = 1;
@@ -112,27 +115,50 @@ Team::Team(stage_locator::Start locator, const stage_ground::Ground* ground)
     }
 }
 
+bool Team::MoveBody(std::size_t role, Vec3 delta, bool slide) {
+    auto& p = state_.positions[role];
+    const auto moved = stage_body::Move(*ground_, {p.x,p.y+bodyRadius,p.z}, {delta.x,delta.y,delta.z}, bodyRadius, slide);
+    p = {moved.center[0], moved.center[1]-bodyRadius, moved.center[2]};
+    state_.wall_contacts[role] += moved.wall ? 1 : 0;
+    state_.ceiling_contacts[role] += moved.ceiling ? 1 : 0;
+    state_.body_limits += moved.limited ? 1 : 0;
+    return moved.contacts != 0;
+}
+
 void Team::MovePlanar(std::size_t role, float dx, float dz) {
     auto& p = state_.positions[role];
-    if (state_.grounded[role]) {
-        // Use the same contact window for a short stride and a long follower
-        // correction. Each accepted contact becomes the next probe's height.
-        const auto samples = static_cast<unsigned>(std::ceil(std::hypot(dx, dz) / groundSampleSpacing));
-        for (unsigned sample = 1; sample <= samples; ++sample) {
-            const float fraction = static_cast<float>(sample) / static_cast<float>(samples);
-            const auto contact = ground_->Probe(p.x + dx * fraction, p.y, p.z + dz * fraction,
-                                                stepHeight, stepHeight);
-            if (!contact) {
-                state_.grounded[role] = false;
-                state_.ground_polygon[role].reset();
-                break;
+    if (!ground_) { p.x += dx; p.z += dz; return; }
+    const auto samples = static_cast<unsigned>(std::ceil(std::hypot(dx, dz) / groundSampleSpacing));
+    const auto origin = p;
+    float correctionX = 0, correctionZ = 0;
+    for (unsigned sample = 0; sample < samples; ++sample) {
+        const auto before = p;
+        // Small support samples retain slope following. Each planar movement
+        // itself uses a continuous body sweep, including long airborne steps.
+        // Anchor subdivisions to the complete stride, avoiding accumulated
+        // float rounding at distant stage coordinates. Retain blocked/slide
+        // displacement as an offset so later samples do not try to catch up.
+        const float fraction = static_cast<float>(sample+1)/samples;
+        const float targetX = origin.x+dx*fraction+correctionX, targetZ = origin.z+dz*fraction+correctionZ;
+        MoveBody(role, {targetX-p.x,0,targetZ-p.z}, true);
+        correctionX += p.x-targetX;
+        correctionZ += p.z-targetZ;
+        if (!state_.grounded[role]) continue;
+        const auto contact = ground_->Probe(p.x, p.y, p.z, stepHeight, stepHeight);
+        if (contact) {
+            MoveBody(role, {0,contact->y-p.y,0}, false);
+            if (std::abs(p.y-contact->y) < .0001f) {
+                state_.ground_polygon[role] = contact->polygon;
+                continue;
             }
-            p.y = contact->y;
-            state_.ground_polygon[role] = contact->polygon;
+            // No room to step onto this floor. Keep the last supported sample
+            // rather than placing the feet underneath the rising surface.
+            p = before;
+            return;
         }
+        state_.grounded[role] = false;
+        state_.ground_polygon[role].reset();
     }
-    p.x += dx;
-    p.z += dz;
 }
 
 void Team::StepVertical(std::size_t role, bool jump) {
@@ -156,18 +182,20 @@ void Team::MoveVertical(std::size_t role, float displacement) {
     auto& polygon = state_.ground_polygon[role];
     const bool was_supported = supported;
     speed = displacement;
+    const auto foot = speed < 0 ? ground_->Probe(p.x, p.y, p.z, 0, -speed) : std::nullopt;
+    const auto requested = foot ? foot->y-p.y : speed;
+    const bool blocked = MoveBody(role, {0,requested,0}, false);
+    if (blocked) speed = 0;
     if (speed < 0) {
-        const auto contact = ground_->Probe(p.x, p.y, p.z, 0, -speed);
-        if (contact) {
-            p.y = contact->y;
+        if (foot) {
+            p.y = foot->y;
             speed = 0;
             supported = true;
-            polygon = contact->polygon;
+            polygon = foot->polygon;
             if (!was_supported) ++state_.landings;
             return;
         }
     }
-    p.y += speed;
     supported = false;
     polygon.reset();
     ++state_.airborne_ticks;
@@ -221,12 +249,19 @@ void Team::Step(const input::PadStatus& pad) {
             if ((role == 2 && state_.flight_remaining) || (role != 2 && state_.grounded[role])) {
                 state_.action = role == 0 ? Action::SpeedDash : role == 1 ? Action::PowerStrike : Action::Flight;
                 state_.action_tick = 0;
+                jump = false;
                 ++state_.action_starts[role];
             }
         }
+        if (state_.action != Action::None) {
+            jump = false;
+            ++state_.action_ticks[state_.leader];
+        }
         if (state_.action == Action::SpeedDash) {
             const auto step = Rotate(0, dashStride, state_.yaw);
+            const auto contacts = state_.wall_contacts[state_.leader];
             MovePlanar(state_.leader, step.x, step.z);
+            if (state_.wall_contacts[state_.leader] != contacts) CancelAction();
         } else if (steering && state_.action != Action::PowerStrike) {
             // PADClamp caps a cardinal axis at 72. Saturate the disk as a final
             // bound for callers supplying a pair outside its octagonal range.
@@ -239,10 +274,6 @@ void Team::Step(const input::PadStatus& pad) {
     } else {
         // A button already down on reconnect must be released before it can switch.
         previous_buttons_ = teamButtons;
-    }
-    if (state_.action != Action::None) {
-        jump = false;
-        ++state_.action_ticks[state_.leader];
     }
     state_.strike_active = state_.action == Action::PowerStrike &&
                            state_.action_tick >= 6 && state_.action_tick < 14;
@@ -257,6 +288,7 @@ void Team::Step(const input::PadStatus& pad) {
     if (ground_) {
         if (state_.action == Action::Flight) {
             --state_.flight_remaining;
+            const auto ceilings = state_.ceiling_contacts[state_.leader];
             MoveVertical(state_.leader, flightRise);
             for (std::size_t role = 0; role < state_.positions.size(); ++role) {
                 if (role == state_.leader) continue;
@@ -265,6 +297,7 @@ void Team::Step(const input::PadStatus& pad) {
                 const auto gap = state_.positions[state_.leader].y - state_.positions[role].y;
                 MoveVertical(role, std::clamp(.25f * gap, -1.5f, 1.5f));
             }
+            if (state_.ceiling_contacts[state_.leader] != ceilings) CancelAction();
         } else {
             for (std::size_t role = 0; role < state_.positions.size(); ++role)
                 StepVertical(role, jump && role == state_.leader);

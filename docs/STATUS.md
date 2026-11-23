@@ -1,3 +1,32 @@
+# Checkpoint 0.34: static terrain body collision
+
+The stage team now uses a host-authored sphere sweep for walls and ceilings,
+with continuous face, edge and vertex contact and bounded overlap correction.
+Planar movement slides along blockers. A wall cancels a dash, a head impact
+zeroes rising speed and ends flight, and a low ceiling over a slope preserves
+the last supported position. Point feet retain their original one-sided
+support queries. The common radius-four sphere is diagnostic host policy;
+original player collision shapes and surface behavior remain unverified.
+
+Release, Debug and Release AddressSanitizer passed all 56 CTest groups, including
+177 sphere-sweep and 890 team-state checks. The end-to-end D3D11 room regression
+stops a dash at its wall, interrupts flight at its ceiling, and verifies three
+landings, budget recharge and clean task shutdown. The local Seaside Hill
+geometry passed 19,070 individual face sweeps in each build. Forty bounded
+original-asset runs rechecked all four rosters on WARP and the RTX 5080; final
+foot positions matched independent exhaustive collision queries.
+
+Two earlier sanitizer runs timed out in the existing input diagnostic CLI;
+an isolated recheck passed. Its test harness now retains and disposes the
+process handle and includes the arguments and stderr in a timeout failure.
+The subsequent complete sanitizer run passed 56/56 with
+`ASAN_OPTIONS=alloc_dealloc_mismatch=1`. Input mapping code did not change.
+
+Gate 12 remains open for dynamic/object collision, surface responses and fuller
+player shapes. The fixed checklist stays at 10/20 (50%). See
+[the body collision contract](STAGE_BODY.md) for source boundaries, reproduction
+and remaining limits.
+
 # Checkpoint 0.33: host role actions in the stage loop
 
 The terrain diagnostic accepts B through the existing normalized keyboard or

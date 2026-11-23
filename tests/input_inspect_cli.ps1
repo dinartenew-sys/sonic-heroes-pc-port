@@ -14,8 +14,16 @@ function Check([bool]$Condition,[string]$Message){if(-not $Condition){throw $Mes
 function Quote([string]$Value){return '"'+$Value+'"'}
 function InvokeInspect([string[]]$Arguments){
     $process=Start-Process -FilePath $InspectorPath -ArgumentList $Arguments -WindowStyle Hidden -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
-    if(-not $process.WaitForExit(10000)){$process.Kill();throw 'Bounded input diagnostic did not finish promptly.'}
-    return $process.ExitCode
+    try {
+        # Hold the process handle before waiting, as the stage harnesses do.
+        # Fast diagnostic exits must still leave a valid exit-code observation.
+        $null=$process.Handle
+        if(-not $process.WaitForExit(10000)){
+            $process.Kill(); $process.WaitForExit()
+            throw ('Bounded input diagnostic timed out: '+($Arguments -join ' ')+'; stderr: '+[IO.File]::ReadAllText($stderr))
+        }
+        return $process.ExitCode
+    } finally { $process.Dispose() }
 }
 function IsEmptyFailurePad($Pad,[int]$Error){
     return $Pad.error -eq $Error -and $Pad.buttons -eq 0 -and $Pad.stick_x -eq 0 -and $Pad.stick_y -eq 0 -and $Pad.substick_x -eq 0 -and $Pad.substick_y -eq 0 -and $Pad.trigger_left -eq 0 -and $Pad.trigger_right -eq 0 -and $Pad.analog_a -eq 0 -and $Pad.analog_b -eq 0 -and $Pad.reserved -eq 0

@@ -250,7 +250,11 @@ void WriteReport(const std::filesystem::path& path, const Report& report) {
                 out << "],\"vertical_speed\":[" << formation.vertical_speed[0] << ',' << formation.vertical_speed[1]
                     << ',' << formation.vertical_speed[2] << "],\"jumps\":" << formation.jumps
                     << ",\"landings\":" << formation.landings << ",\"airborne_ticks\":" << formation.airborne_ticks
-                    << ",\"void_recoveries\":" << formation.void_recoveries << "},\n";
+                    << ",\"void_recoveries\":" << formation.void_recoveries << ",\"wall_contacts\":[";
+                for (std::size_t i = 0; i < 3; ++i) out << (i ? "," : "") << formation.wall_contacts[i];
+                out << "],\"ceiling_contacts\":[";
+                for (std::size_t i = 0; i < 3; ++i) out << (i ? "," : "") << formation.ceiling_contacts[i];
+                out << "],\"body_limits\":" << formation.body_limits << "},\n";
             }
         }
         out << "  \"stage\": {\"stage_id\":" << s.stage_id << ",\"team\":" << +s.team

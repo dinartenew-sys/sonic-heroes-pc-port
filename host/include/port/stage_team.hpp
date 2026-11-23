@@ -31,6 +31,8 @@ struct State {
     std::uint32_t action_tick = 0, flight_remaining = kFlightTicks;
     bool strike_active = false; // Authored contact window; no damage consumer yet.
     std::array<std::uint64_t, 3> action_starts{}, action_ticks{};
+    std::array<std::uint64_t, 3> wall_contacts{}, ceiling_contacts{};
+    std::uint64_t body_limits = 0;
 };
 
 class Team {
@@ -50,6 +52,7 @@ private:
     void StepVertical(std::size_t role, bool jump);
     void MoveVertical(std::size_t role, float speed);
     void CancelAction() noexcept;
+    bool MoveBody(std::size_t role, set_runtime::Vec3 delta, bool slide);
     std::int32_t start_yaw_ = 0;
     std::uint16_t previous_buttons_ = 0;
 };

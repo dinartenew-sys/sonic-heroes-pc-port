@@ -86,17 +86,17 @@ struct Fixture {
     std::size_t PositionAt(std::size_t i) const { return positions + i * PositionSize; }
 };
 
-Bytes StageRamp(bool cameraWall, bool flat = false, bool allTeams = false) {
+Bytes StageRamp(bool cameraWall, bool flat = false, bool allTeams = false, bool bodyRoom = false) {
     // At the Seaside Hill locator, y = 10 + (z - 2960) / 8 across both triangles.
-    const std::uint16_t polygonCount = cameraWall ? 4 : 2, vertexCount = cameraWall ? 8 : 4;
-    const std::uint32_t node = HeaderSize + (cameraWall ? 8 : 0), polygons = node + NodeSize;
+    const std::uint16_t polygonCount = bodyRoom ? 6 : cameraWall ? 4 : 2, vertexCount = bodyRoom ? 12 : cameraWall ? 8 : 4;
+    const std::uint32_t node = HeaderSize + (cameraWall || bodyRoom ? polygonCount*2 : 0), polygons = node + NodeSize;
     const std::uint32_t vertices = polygons + polygonCount * PolygonSize;
     Bytes bytes(vertices + vertexCount * PositionSize, 0);
     Header(bytes, node, polygons, vertices, 1, polygonCount, vertexCount);
     Position(bytes, 16, {0,10,2960});
     F32(bytes, 28, 256);
     U16(bytes, node + 14, polygonCount);
-    U32(bytes, node + 16, cameraWall ? HeaderSize : 1u << 16);
+    U32(bytes, node + 16, cameraWall || bodyRoom ? HeaderSize : 1u << 16);
     Polygon(bytes, polygons, {0,2,1}, {0,1,-.125f}, 0, 0);
     Polygon(bytes, polygons + PolygonSize, {0,3,2}, {0,1,-.125f}, 0, 0);
     Position(bytes, vertices, {-128,flat ? 5.0f : -6.0f,2832});
@@ -111,14 +111,23 @@ Bytes StageRamp(bool cameraWall, bool flat = false, bool allTeams = false) {
         Position(bytes, vertices + 2 * PositionSize, {8192,5,8192});
         Position(bytes, vertices + 3 * PositionSize, {-8192,5,8192});
     }
-    if (cameraWall) {
+    if (cameraWall || bodyRoom) {
         for (std::uint16_t i = 0; i < polygonCount; ++i) U16(bytes, HeaderSize + 2 * i, i);
         Polygon(bytes, polygons + 2 * PolygonSize, {4,5,6}, {0,0,1}, 0, 0);
         Polygon(bytes, polygons + 3 * PolygonSize, {4,6,7}, {0,0,1}, 0, 0);
-        Position(bytes, vertices + 4 * PositionSize, {-100,0,3015});
-        Position(bytes, vertices + 5 * PositionSize, {100,0,3015});
-        Position(bytes, vertices + 6 * PositionSize, {100,90,3015});
-        Position(bytes, vertices + 7 * PositionSize, {-100,90,3015});
+        const float z = bodyRoom ? 2920.f : 3015.f;
+        Position(bytes, vertices + 4 * PositionSize, {-100,0,z});
+        Position(bytes, vertices + 5 * PositionSize, {100,0,z});
+        Position(bytes, vertices + 6 * PositionSize, {100,90,z});
+        Position(bytes, vertices + 7 * PositionSize, {-100,90,z});
+    }
+    if (bodyRoom) {
+        Polygon(bytes, polygons + 4 * PolygonSize, {8,9,10}, {0,-1,0}, 0, 0);
+        Polygon(bytes, polygons + 5 * PolygonSize, {8,10,11}, {0,-1,0}, 0, 0);
+        Position(bytes, vertices + 8 * PositionSize, {-128,65,2832});
+        Position(bytes, vertices + 9 * PositionSize, {128,65,2832});
+        Position(bytes, vertices + 10 * PositionSize, {128,65,3088});
+        Position(bytes, vertices + 11 * PositionSize, {-128,65,3088});
     }
     return bytes;
 }
@@ -565,10 +574,12 @@ int wmain(int argc, wchar_t* argv[])
         if (argc == 3 && (std::wstring(argv[1]) == L"--write-stage-ramp" ||
                           std::wstring(argv[1]) == L"--write-camera-wall" ||
                           std::wstring(argv[1]) == L"--write-camera-floor" ||
-                          std::wstring(argv[1]) == L"--write-action-floor")) {
+                          std::wstring(argv[1]) == L"--write-action-floor" ||
+                          std::wstring(argv[1]) == L"--write-body-room")) {
             const auto option = std::wstring(argv[1]);
-            PutFile(argv[2], StageRamp(option == L"--write-camera-wall", option == L"--write-camera-floor",
-                                     option == L"--write-action-floor"));
+            PutFile(argv[2], StageRamp(option == L"--write-camera-wall",
+                                     option == L"--write-camera-floor" || option == L"--write-body-room",
+                                     option == L"--write-action-floor", option == L"--write-body-room"));
             return 0;
         }
         if (argc == 3 && std::wstring(argv[1]) == L"--write-fixture") fixturePath = argv[2];

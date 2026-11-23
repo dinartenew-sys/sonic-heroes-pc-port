@@ -24,7 +24,7 @@ function Run([string[]]$Options, [int]$Frames, [string]$Name) {
     if (!$r.passed -or !$r.software_renderer -or !$r.stage.shutdown_clean -or
         $r.stage.frames -ne $Frames -or $r.team_control.input_mode -ne 'action_demo' -or
         $r.team_camera.ticks -ne $Frames -or $r.team_ground.void_recoveries -ne 0 -or
-        $r.team_ground.visible_pixels -lt 64 -or $r.object_contribution_pixels.Count -ne 3 -or
+        $r.team_ground.visible_pixels -lt 64 -or $r.team_ground.body_limits -ne 0 -or $r.object_contribution_pixels.Count -ne 3 -or
         @($r.object_contribution_pixels -lt 4).Count -gt 0 -or
         @($r.team_control.sample_frames -ne $Frames).Count -gt 0 -or
         ($r.team_control.member_positions[$r.team_control.leader] -join ',') -ne ($r.stage.leader_position -join ',')) {
@@ -101,6 +101,23 @@ try {
                 throw 'Timed actions must reach their endpoint and flight must loop at its clip duration'
             }
         }
+    }
+    # A room wall interrupts the dash; its ceiling ends flight before exhaustion.
+    # The same session, input, task and renderer path must settle cleanly afterward.
+    $room = Join-Path $scratch 'body-room.cl'
+    & $CollisionTool --write-body-room $room
+    if ($LASTEXITCODE) { throw 'Could not generate body collision room' }
+    $roomOptions = @('--team-assets',$assets,'--team-action-demo','--warp','--stage-prefix',$prefix,
+                     '--stage-team','0','--team-ground',$room,'--team-camera','follow')
+    $stopped = Run $roomOptions 60 'wall-stopped'
+    $settled = Run $roomOptions 270 'ceiling-landed'
+    if ($stopped.team_action.name -ne 'none' -or $stopped.team_ground.wall_contacts[0] -lt 1 -or
+        $stopped.stage.leader_position[2] -lt 2924 -or $stopped.stage.leader_position[2] -gt 2924.02 -or
+        $settled.team_ground.ceiling_contacts[2] -lt 1 -or $settled.team_ground.landings -ne 3 -or
+        $settled.team_action.ticks[2] -ge 90 -or $settled.team_action.flight_remaining -ne 90 -or
+        @($settled.team_ground.grounded -eq $false).Count -gt 0 -or
+        ($settled.team_action.starts -join ',') -ne '1,1,1') {
+        throw 'Stage body failed to stop dash/flight and settle after wall and ceiling contacts'
     }
     # Missing clips change presentation, never the simulation or input behavior.
     $fallback = @('--team-assets',$legacy,'--team-action-demo','--warp','--stage-prefix',$prefix,

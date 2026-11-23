@@ -75,8 +75,10 @@ model and a spatial index over polygon bounds. Upward-facing triangles up to
 60 degrees can support a character. Short probes use the reconstructed
 one-sided segment/triangle calculation. Supported movement samples each
 horizontal stride in steps of at most one stage unit. A descending character
-checks the full vertical distance before landing. Wall, ceiling, moving
-platform and surface-material responses still need implementation.
+checks the full vertical distance before landing. A host-authored body sphere
+now sweeps walls and ceilings, slides along blockers, and stops an ascent when
+there is no headroom. Moving platforms, dynamic objects and surface-material
+responses still need implementation. See [body collision](STAGE_BODY.md).
 
 ## Role actions
 
@@ -99,8 +101,9 @@ the next press is accepted. Dash and strike continue after releasing B; holding
 B never repeats them. A handoff wins over a simultaneous action press. B wins
 over a simultaneous jump when the action can start.
 
-Flight currently assists the entire formation using point-foot collision.
-There are no hand attachments, body sweeps or ceiling stops. The spread and
+Flight currently assists the entire formation using point-foot support and
+the shared body sweep. A head impact cancels flight; each companion also checks
+its own body. There are no hand attachments. The spread and
 vertical correction are diagnostic formation choices, not reconstructed
 carrying constraints. Character-specific abilities, combat and gameplay
 object reactions remain open.
@@ -186,6 +189,12 @@ If a member's optional jump clip is absent, that member continues using its
 idle and running clips. A malformed or ambiguous entry reports a load failure.
 
 ## Verification
+
+At checkpoint 0.34, all 56 CTest groups pass in Release, Debug and AddressSanitizer.
+The body and team suites cover 177 and 890 checks respectively. The D3D11 room
+case stops the dash at a wall and ends flight at a ceiling, then verifies landing
+and recharge. The original four-team action runs and exhaustive final contact
+checks still pass. [Detailed body verification](STAGE_BODY.md#verification-and-limits).
 
 At checkpoint 0.33, all 55 CTest groups passed in Win32 Release, Debug and
 Release AddressSanitizer, including 582 movement/action checks. The action
