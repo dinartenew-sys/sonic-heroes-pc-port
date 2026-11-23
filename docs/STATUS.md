@@ -1,3 +1,25 @@
+# Verification checkpoint 0.24: rebuilt task gate
+
+Recorded 23 November 2026. The managed Win32 Release and Debug configurations
+and the isolated x86 Release AddressSanitizer configuration were rebuilt from
+the current source. Each passed all 43 CTest groups. The sanitizer run used
+`ASAN_OPTIONS=alloc_dealloc_mismatch=1` and emitted no diagnostics.
+
+Direct task-runtime tests passed 2,211 checks in each configuration. Windows
+service tests passed 20 elapsed-time success vectors, ten rejection vectors,
+32 aligned CRT allocation/read/write/free cases, 12 prevalidated rejection
+cases and real Windows QPC sampling. The end-to-end task diagnostic CLI passed
+456 checks in each configuration, including default, one-cycle and 32-cycle
+runs with 29 native task allocations, 29 matching frees and zero outstanding
+task storage. Teardown coverage includes the depth-256 limit, destruction-work
+preflight, bounded traversal, allocation rollback, nested depth/work limits and
+stale handles.
+
+This is a verification checkpoint, so the delivery checklist remains 8/20 and
+Gate 9 remains open. The pinned animation decoder body is absent, available
+source does not establish the serialized ANM key-frame layout, and the host
+model/renderer remain static-only with skin plugin `0x116` rejected.
+
 # Verification checkpoint 0.22: task diagnostic and Gate 9 input audit
 
 Recorded 23 November 2026. Release, Debug and the isolated Release

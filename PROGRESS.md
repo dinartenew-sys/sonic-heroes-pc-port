@@ -1,6 +1,6 @@
 # Sonic Heroes Windows port progress
 
-Updated 23 November 2026. Current tested checkpoint: **0.22**.
+Updated 23 November 2026. Current tested checkpoint: **0.24**.
 
 **Overall stage: working foundations and static previews. The port does not
 boot into playable Sonic Heroes yet. Most gameplay integration is still ahead.**
@@ -26,26 +26,22 @@ end-to-end task diagnostic checks and the stage-host integration checks. Test
 counts are evidence for individual gates. A whole-game effort estimate or
 finish date is not reliable yet.
 
-The 23 November verification reran all 43 groups in each configuration. Direct
-task-runtime runs again passed 2,211 checks with zero failures. The production
-task diagnostic completed its 32-cycle run with 29 real native allocations and
-29 matching frees, zero outstanding storage and real Windows QPC samples. The
-hard-cap-256 teardown, allocation rollback, stale handles, nested depth/work
-limits and protected diagnostic output checks remain covered. This recheck does
+Checkpoint 0.24 rebuilt the managed Win32 Release and Debug configurations and
+the isolated x86 Release AddressSanitizer configuration. All 43 groups passed
+in each build with `ASAN_OPTIONS=alloc_dealloc_mismatch=1` for the sanitizer
+run. Direct task-runtime tests passed 2,211 checks per configuration. Windows
+service tests passed the elapsed-time vectors, aligned CRT allocation cases
+and real QPC checks. The end-to-end task diagnostic CLI passed 456 checks per
+configuration, including default, one-cycle and 32-cycle runs with 29 native
+allocations, 29 matching frees and zero outstanding task storage. Teardown
+coverage includes the 256-depth cap, destruction-budget preflight, allocation
+rollback, stale handles and nested depth/work limits. This verification does
 not add a delivery gate.
 
-The latest rerun rebuilt the x86 Release AddressSanitizer tree and passed all 43
-groups with `ASAN_OPTIONS=alloc_dealloc_mismatch=1`; the sanitizer runtime loaded
-without diagnostics. Gate 9 remains unchecked because the host still has no
-verified animation decoder, skin influence/bind-matrix contract or deformation
-render path.
-
-The same checkpoint traced the Gate 9 inputs against the pinned reconstruction.
-The RenderWare animation decoder body remains unreconstructed, and the current
-host model and renderer carry no skin influences, bind matrices or animation
-pose. The available ANM and skin observations therefore remain design evidence
-only. Gate 9 stays unchecked until a bounded parser, deformation contract and
-stage render path are integrated and verified.
+Gate 9 remains unchecked. The pinned RenderWare animation decoder body is
+unreconstructed, and the host model and renderer have no verified animation
+decoder, skin influence/bind-matrix contract or deformation render path. The
+available ANM and skin observations remain design evidence only.
 
 ## What works now
 
