@@ -1,3 +1,22 @@
+# Verification checkpoint 0.22: task diagnostic and Gate 9 input audit
+
+Recorded 23 November 2026. Release, Debug and the isolated Release
+AddressSanitizer Win32 builds each passed all 43 CTest groups. The direct task
+runtime and service checks passed, and the production task diagnostic passed
+its default, one-cycle and 32-cycle CLI harness with 456 checks, 29 native
+task allocations, 29 matching frees, zero outstanding storage and real QPC
+samples. Existing teardown coverage still includes the 256-depth cap,
+destruction-budget preflight, nested depth/work limits, allocation rollback and
+stale handles.
+
+The Gate 9 source audit found that the pinned reconstruction leaves the
+`fn_8020C398` animation decoder body unreconstructed. The documented 0x18-byte
+animation header and type-0x15 0x1C-byte key-frame registration establish
+allocation and callback contracts, but not the individual ANM record fields.
+The host model and renderer also remain static-only and reject skin plugin
+0x116. No animated/skinned parser or deformation path is integrated by this
+checkpoint, so the delivery checklist remains 8/20 and Gate 9 remains open.
+
 # Verification checkpoint 0.21: task lifecycle gate recheck
 
 Recorded 23 November 2026. The full 43-group Win32 suite passed again in

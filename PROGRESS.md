@@ -1,6 +1,6 @@
 # Sonic Heroes Windows port progress
 
-Updated 23 November 2026. Current tested checkpoint: **0.21**.
+Updated 23 November 2026. Current tested checkpoint: **0.22**.
 
 **Overall stage: working foundations and static previews. The port does not
 boot into playable Sonic Heroes yet. Most gameplay integration is still ahead.**
@@ -33,6 +33,13 @@ task diagnostic completed its 32-cycle run with 29 real native allocations and
 hard-cap-256 teardown, allocation rollback, stale handles, nested depth/work
 limits and protected diagnostic output checks remain covered. This recheck does
 not add a delivery gate.
+
+The same checkpoint traced the Gate 9 inputs against the pinned reconstruction.
+The RenderWare animation decoder body remains unreconstructed, and the current
+host model and renderer carry no skin influences, bind matrices or animation
+pose. The available ANM and skin observations therefore remain design evidence
+only. Gate 9 stays unchecked until a bounded parser, deformation contract and
+stage render path are integrated and verified.
 
 ## What works now
 
