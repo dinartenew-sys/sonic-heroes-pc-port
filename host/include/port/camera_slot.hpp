@@ -11,7 +11,7 @@ struct Vec3 {
 };
 
 // Explicit host values for the inputs and state consumed by cameraSlotUpdate.
-// They carry no original pointer layout and are not connected to stage players.
+// The stage follow camera supplies these values from its active leader.
 struct Anchor {
     Vec3 target;
 };

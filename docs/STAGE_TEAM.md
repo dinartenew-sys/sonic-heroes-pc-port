@@ -32,6 +32,13 @@ Shadow's moving clip is `SH_MID_SKATE.ANM`. Omega's model attaches rigid
 parts to its animated skeleton. The teams share the host movement and jump
 controls. Character-specific actions and story missions remain open.
 
+Add `--team-camera follow` to bind the active leader to the stage follow
+camera. The renderer uses the same stage-space eye/look view for the animated
+characters and collision terrain. The report includes `team_camera.eye`,
+`team_camera.look`, `team_camera.ticks` and an optional blocking polygon. This
+is a host-authored follow rig. The original stage camera resource remains
+undecoded.
+
 For the deterministic 90-tick check, add `--team-demo --warp --frames 90
 --report build/team-demo.json`. The demo moves forward, turns, switches twice
 and releases the stick. The report includes stage-space coordinates, selected
@@ -86,8 +93,8 @@ reconstruction in `locateTable.h` and `fn_80091830.cpp`. The leader-relative
 correction in `fn_800EE4D0.cpp` uses one quarter of the displacement. The
 revision-0 constant at 0x8042E418 was checked locally. The host supplies its
 own input bindings, planar strides, per-formation spacing, immediate handoff
-and translation-tracking view. The ground-aware mode adds an authored jump. Role-specific actions
-and the gameplay camera remain open. Source identities are in
+and translation-tracking view. The ground-aware mode adds an authored jump.
+Role-specific actions remain open. Source identities are in
 [the upstream lock](../upstream.lock.json).
 
 For Team Sonic, the asset loader selects the following case-sensitive entries.
@@ -146,10 +153,11 @@ partial and idle/run-only rosters, corrupt and duplicate entries, and a
 track-count mismatch. The 120-frame run also passed on the RTX 5080 with all
 three characters visible and matching final floor contacts.
 
-At checkpoint 0.30, all four teams completed the 120-frame Seaside Hill run on
+At checkpoint 0.31, all four teams completed the 120-frame Seaside Hill run on
 WARP in Win32 Release, Debug and Release AddressSanitizer, and on an RTX 5080 in
 Release. The three grounded teams jumped and landed twice. Chaotix reached
 polygon 3005 at height 30 on frame 42, then performed the second scripted jump.
-All final contacts matched separate exhaustive segment queries. To exercise the
-same sequence, choose a team in the terrain command above and append
+All final contacts matched separate exhaustive segment queries. The follow
+camera also passed the original Rose sight-line obstruction and a synthetic
+wall. To exercise the same sequence, choose a team in the terrain command above and append
 `--team-demo --warp --frames 120 --report build/team-terrain.json`.

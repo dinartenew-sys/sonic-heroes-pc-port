@@ -114,6 +114,44 @@ std::vector<std::uint32_t> Ground::Candidates(float x0, float z0, float x1, floa
     return ids;
 }
 
+std::optional<Obstruction> Ground::FirstObstruction(const collision_math::Vector& start,
+                                                    const collision_math::Vector& end) const {
+    collision_math::Vector delta{};
+    std::size_t axis = 0;
+    for (std::size_t i = 0; i < delta.size(); ++i) {
+        delta[i] = end[i] - start[i];
+        if (!Bounded(start[i]) || !Bounded(end[i]) || !Bounded(delta[i]))
+            throw std::invalid_argument("Invalid stage camera sight segment.");
+        if (std::fabs(delta[i]) > std::fabs(delta[axis])) axis = i;
+    }
+    if (delta[axis] == 0) return std::nullopt;
+    const Bounds bounds{(std::min)(start[0], end[0]), (std::min)(start[2], end[2]),
+                        (std::max)(start[0], end[0]), (std::max)(start[2], end[2])};
+    std::optional<Obstruction> nearest;
+    double nearestFraction = 1;
+    ForOverlaps(bounds, [&](const Face& face) {
+        const auto& indices = resource_.polygons[face.id].indices;
+        collision_math::Triangle triangle{{resource_.positions[indices[0]],
+            resource_.positions[indices[1]], resource_.positions[indices[2]]}};
+        auto hit = collision_math::SegmentTriangle(start, delta, triangle);
+        if (!hit.hit) {
+            std::swap(triangle[1], triangle[2]);
+            hit = collision_math::SegmentTriangle(start, delta, triangle);
+        }
+        if (!hit.hit) return;
+        // Recover distance on the dominant axis of the segment. The primitive
+        // rounds its contact to float, including a contact exactly at the end.
+        const double fraction = (static_cast<double>(hit.contact[axis]) - start[axis]) / delta[axis];
+        if (fraction <= 0) return;
+        const double bounded = (std::min)(fraction, 1.0);
+        if (!nearest || bounded < nearestFraction || (bounded == nearestFraction && face.id < nearest->polygon)) {
+            nearestFraction = bounded;
+            nearest = Obstruction{static_cast<float>(bounded), face.id};
+        }
+    });
+    return nearest;
+}
+
 std::optional<Contact> Ground::Probe(float x, float y, float z, float rise, float drop) const {
     const float top = y + rise, bottom = y - drop;
     const float delta = bottom - top;

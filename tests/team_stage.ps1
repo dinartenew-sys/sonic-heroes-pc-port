@@ -24,6 +24,7 @@ function TestPlanarRoster([string[]]$Options, [int]$TeamId, [string]$Names, [int
         $r = Get-Content -LiteralPath $report -Raw | ConvertFrom-Json
         $team = $r.team_control
         if (!$r.passed -or !$r.software_renderer -or !$r.stage.shutdown_clean -or
+            $r.PSObject.Properties.Name -ccontains 'team_camera' -or
             $r.frames -ne $frames -or $r.stage.frames -ne $frames -or
             $r.stage.leader_history_head -ne $frames -or $team.input_mode -ne 'demo' -or
             $r.stage.team -ne $TeamId -or $r.stage.imported_slots -ne ($TeamId + 1) -or
@@ -64,6 +65,46 @@ function TestInputAlias([string[]]$Options, [string]$Path) {
     New-Item -ItemType HardLink -Path $alias -Target $Path | Out-Null
     if ((InvokeHost ($Options + @('--frames','1','--report',$alias))) -eq 0 -or
         (Get-FileHash -LiteralPath $Path).Hash -ne $before) { throw "Output guard failed for $Path" }
+}
+function TestFollowCamera([string[]]$Options) {
+    # The demo starts south, turns west at tick 25, and eventually faces south again.
+    # The follow eye can rotate at most 1/32 turn each tick through a handoff.
+    foreach ($frames in @(8,25,32,120)) {
+        $report = Join-Path $scratch "follow-$frames.json"
+        if ((InvokeHost ($Options + @('--team-camera','follow','--frames',"$frames",'--report',$report))) -ne 0) {
+            throw ("Follow camera failed at frame $frames. " + (Get-Content -LiteralPath $report -Raw))
+        }
+        $r = Get-Content -LiteralPath $report -Raw | ConvertFrom-Json
+        $camera = $r.team_camera
+        $role = if ($frames -eq 8) { 0 } elseif ($frames -lt 120) { 2 } else { 1 }
+        if (!$r.passed -or !$r.software_renderer -or !$r.stage.shutdown_clean -or
+            $r.frames -ne $frames -or $r.stage.frames -ne $frames -or $camera.ticks -ne $frames -or
+            $camera.leader -ne $role -or $r.team_control.leader -ne $role -or
+            $camera.eye.Count -ne 3 -or $camera.look.Count -ne 3 -or $camera.view_changed_pixels -lt 64 -or
+            $r.team_ground.visible_pixels -lt 64 -or $r.object_contribution_pixels.Count -ne 3 -or
+            @($r.object_contribution_pixels -lt 4).Count -gt 0) {
+            throw "Missing follow camera, terrain or character render evidence at frame $frames"
+        }
+        $position = $r.team_control.member_positions[$role]
+        $turnTicks = if ($frames -eq 25) { 1 } elseif ($frames -eq 32) { 8 } else { 0 }
+        $angle = [Math]::PI + $turnTicks * [Math]::PI / 16
+        $expectedEye = @(($position[0] - 72 * [Math]::Sin($angle)), ($position[1] + 46),
+                         ($position[2] - 72 * [Math]::Cos($angle)))
+        foreach ($axis in 0..2) {
+            if ([Math]::Abs($camera.eye[$axis] - $expectedEye[$axis]) -gt 0.03) {
+                throw "Follow eye lost the moving leader or heading at frame $frames, axis $axis"
+            }
+        }
+        if ([Math]::Abs($camera.look[1] - $position[1] - 6) -gt 0.03 -or
+            [Math]::Abs($camera.look[0] - $position[0]) -gt 2.43 -or
+            [Math]::Abs($camera.look[2] - $position[2]) -gt 2.43) {
+            throw "Follow look point lost the leader at frame $frames"
+        }
+        if ($turnTicks -eq 0 -and ([Math]::Abs($camera.look[0] - $position[0]) -gt 0.03 -or
+            [Math]::Abs($camera.look[2] - $position[2] + 2.4) -gt 0.03)) {
+            throw "Straight travel or resting camera lost its forward look at frame $frames"
+        }
+    }
 }
 try {
     $dir = Join-Path $scratch 'team archives'
@@ -148,6 +189,43 @@ try {
     if ($LASTEXITCODE) { throw 'Could not generate the forward jump clips' }
     $jumpOptions = @('--team-assets',$jumpDir,'--team-demo','--warp','--stage-prefix',$prefix,
                      '--stage-team','0','--team-ground',$ramp)
+    $cameraFloor = Join-Path $scratch 'camera-floor.cl'
+    & $CollisionTool --write-camera-floor $cameraFloor
+    if ($LASTEXITCODE) { throw 'Could not generate the follow-camera floor fixture' }
+    $cameraOptions = @('--team-assets',$jumpDir,'--team-demo','--warp','--stage-prefix',$prefix,
+                       '--stage-team','0','--team-ground',$cameraFloor)
+    TestFollowCamera $cameraOptions
+    $wall = Join-Path $scratch 'camera-wall.cl'
+    & $CollisionTool --write-camera-wall $wall
+    if ($LASTEXITCODE) { throw 'Could not generate the camera wall fixture' }
+    foreach ($frames in @(1, 32)) {
+        $report = Join-Path $scratch "wall-$frames.json"
+        if ((InvokeHost ($options + @('--team-camera','follow','--team-ground',$wall,
+                                       '--frames',"$frames",'--report',$report))) -ne 0) {
+            throw ("Camera wall run failed. " + (Get-Content -LiteralPath $report -Raw))
+        }
+        $r = Get-Content -LiteralPath $report -Raw | ConvertFrom-Json
+        $camera = $r.team_camera
+        if (!$r.passed -or !$r.stage.shutdown_clean -or $camera.ticks -ne $frames -or
+            $r.team_ground.source_triangles -ne 4 -or $r.team_ground.visible_pixels -lt 64 -or
+            $r.object_contribution_pixels.Count -ne 3 -or @($r.object_contribution_pixels -lt 4).Count -gt 0) {
+            throw "Missing team or terrain behind the camera wall on frame $frames"
+        }
+        if ($frames -eq 1 -and ($camera.obstruction_polygon -notin @(2,3) -or $camera.eye[2] -ge 3015)) {
+            throw 'Camera did not move to the team side of the blocking wall'
+        }
+        if ($frames -eq 32 -and $null -ne $camera.obstruction_polygon) {
+            throw 'Camera still reports an obstruction after the team turned away from the wall'
+        }
+    }
+    $boundedTeam = $jumpOptions + @('--frames','1')
+    $stageOnly = @('--stage-prefix',$prefix,'--stage-team','0','--warp','--frames','1')
+    if ((InvokeHost ($stageOnly + @('--team-camera','follow'))) -eq 0 -or
+        (InvokeHost ($boundedTeam + @('--team-camera','follow','--team-camera','follow'))) -eq 0 -or
+        (InvokeHost ($boundedTeam + @('--team-camera','orbit'))) -eq 0 -or
+        (InvokeHost ($boundedTeam + @('--team-camera'))) -eq 0) {
+        throw 'Accepted a follow camera without a roster, a duplicate option, or an invalid camera value'
+    }
     # The short authored jump reaches its final pose at 15 ticks. The first
     # jump changes leader in midair; a second jump exercises the power member.
     foreach ($frames in @(8,23,24,25,107,120)) {

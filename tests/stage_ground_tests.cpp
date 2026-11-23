@@ -76,6 +76,34 @@ void Surfaces() {
     Reject([&]{ g.Probe(1,1.e10f,3,1.e10f,0); });
     Reject([&]{ g.Candidates(1,0,0,2); });
 }
+void CameraObstructions() {
+    Resource r;
+    // Save the far wall first. Both sides of the nearer wall must block.
+    Add(r,{8,-2,-2},{8,2,-2},{8,-2,2});
+    Add(r,{4,-2,-2},{4,-2,2},{4,2,-2});
+    Add(r,{4,-2,-2},{4,2,-2},{4,-2,2});
+    Add(r,{-1,-2,-2},{-1,2,-2},{-1,-2,2});
+    Add(r,{2,-1,-1},{2,-1,-1},{2,-1,-1});
+    Add(r,{0,3,0},{4,3,0},{0,3,4}); // downward-facing ceiling
+    const Ground ground(std::move(r));
+    const auto near = ground.FirstObstruction({0,-1,-1},{10,-1,-1});
+    Check(near && near->polygon == 1 && near->fraction == .4f, "Nearest two-sided wall and lowest tie ID");
+    const auto reverse = ground.FirstObstruction({10,-1,-1},{0,-1,-1});
+    Check(reverse && reverse->polygon == 0 && reverse->fraction == .2f, "Nearest wall when viewed from behind");
+    const auto edge = ground.FirstObstruction({0,0,0},{4,0,0});
+    Check(edge && edge->polygon == 1 && edge->fraction == 1, "Segment end on a shared triangle edge");
+    const auto fromWall = ground.FirstObstruction({4,-1,-1},{9,-1,-1});
+    Check(fromWall && fromWall->polygon == 0 && fromWall->fraction == .8f, "Skip start face, find next blocker");
+    Check(!ground.FirstObstruction({4,-1,-1},{4,0,-1}), "Coplanar travel is clear");
+    Check(!ground.FirstObstruction({0,-1,-1},{3,-1,-1}), "Behind, beyond, and degenerate walls are clear");
+    Check(!ground.FirstObstruction({0,1,1},{10,1,1}), "Outside triangle inside bounds is clear");
+    Check(!ground.FirstObstruction({4,0,0},{4,0,0}), "Zero-length sight segment");
+    const auto ceiling = ground.FirstObstruction({1,0,1},{1,6,1});
+    Check(ceiling && ceiling->polygon == 5 && ceiling->fraction == .5f, "Ceiling obstructs rising camera");
+    Check(!ground.Probe(1,4,1,0,3), "Two-sided ceiling does not support feet");
+    Reject([&]{ ground.FirstObstruction({0,0,0},{0,std::numeric_limits<float>::quiet_NaN(),0}); });
+    Reject([&]{ ground.FirstObstruction({-1.e10f,0,0},{1.e10f,0,0}); });
+}
 void ExhaustiveComparison() {
     Resource r;
     for (int row = 0; row < 6; ++row)
@@ -110,6 +138,7 @@ void ExhaustiveComparison() {
 int main() {
     try {
         Surfaces();
+        CameraObstructions();
         ExhaustiveComparison();
         std::cout << "Stage ground: " << checks << " checks passed\n";
         return 0;

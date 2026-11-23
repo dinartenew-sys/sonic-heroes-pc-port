@@ -29,7 +29,10 @@ void Check(tasks::Status status, const char* action) {
 } // namespace
 
 std::unique_ptr<Session> Session::Open(const std::filesystem::path& prefix, std::uint8_t team,
-                                       bool control_team, const std::filesystem::path& ground_path) {
+                                       bool control_team, const std::filesystem::path& ground_path,
+                                       bool follow_camera) {
+    if (follow_camera && !control_team)
+        throw std::invalid_argument("Stage follow camera requires a controlled team");
     if (!ground_path.empty() && !control_team)
         throw std::invalid_argument("Stage ground requires a controlled team");
     const auto id = ActionStageId(prefix);
@@ -49,6 +52,10 @@ std::unique_ptr<Session> Session::Open(const std::filesystem::path& prefix, std:
         }
         stage->team_.emplace(*start, stage->ground_.get());
         const auto& state = stage->team_->Snapshot();
+        if (follow_camera) {
+            stage->camera_.emplace(state, stage->ground_.get());
+            stage->summary_.camera = stage->camera_->Snapshot();
+        }
         stage->summary_.formation = state;
         stage->summary_.leader_position = state.positions[state.leader];
         inputs.teams[0] = {state.leader, {0, 1, 2}};
@@ -97,6 +104,10 @@ void Session::Tick(const input::PadStatus& normalized) {
     summary_.retirements = activity.value.retirements;
     summary_.object_execs = activity.value.object_execs;
     summary_.live_objects = activity.value.live_objects;
+    if (camera_) {
+        camera_->Step(summary_.formation);
+        summary_.camera = camera_->Snapshot();
+    }
 }
 
 void Session::Close() {

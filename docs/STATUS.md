@@ -1,3 +1,23 @@
+# Checkpoint 0.31: story teams with a stage follow camera
+
+The opt-in follow camera binds the reconstructed camera-slot update to the
+active leader after each completed stage tick. The host uses one stage-space
+left-handed view for all animated characters and collision terrain. Its
+authored rig follows the team heading, turns through handoffs, and reports its
+stage-space eye, look point and update count.
+
+The camera checks cover heading wrap, leader handoff, falling and landing,
+finite-state rejection, camera-slot smoothing and a blocked sight line. A
+bounded collision query returns the nearest wall or ceiling triangle. The
+camera moves two stage units before the blocker and recovers at four units per
+tick after clearing. Rose's original Seaside Hill start and a synthetic wall
+both retain visible terrain and all three characters. Release, Debug and
+AddressSanitizer passed all 54 CTest groups. The Release WARP and RTX 5080
+120-frame runs for all four teams passed with clean shutdown, three visible
+members and a nonzero frozen-camera comparison. The checklist is now 10/20.
+Role-specific actions, stage-authored camera resources and broader collision
+responses remain open.
+
 # Checkpoint 0.30: four story teams on Seaside Hill
 
 The Win32 stage host selects the three character archives, start locator and

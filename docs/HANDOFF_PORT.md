@@ -30,12 +30,12 @@ resources, model dumps, captured images or tool binaries.
 
 ## Current work
 
-Checkpoint 0.30 runs all four story rosters on Seaside Hill's terrain, including
-Chaotix's elevated start and Omega's rigid skeleton attachments. See the latest
-entry in [STATUS.md](STATUS.md) and the controls in [STAGE_TEAM.md](STAGE_TEAM.md).
-The [fixed checklist](../PROGRESS.md) has 9 of 20 gates verified. Next, connect
-the camera-slot update to the active leader and verify that characters and
-terrain use the same view through movement, handoff and landing.
+Checkpoint 0.31 connects an opt-in stage follow camera to the active leader.
+It uses one stage-space view for characters and terrain, reports sight-line
+obstructions and recovers after a wall clears. See the latest entry in
+[STATUS.md](STATUS.md) and the controls in [STAGE_TEAM.md](STAGE_TEAM.md).
+The [fixed checklist](../PROGRESS.md) has 10 of 20 gates verified. Next,
+implement role-specific speed, flight and power actions.
 
 ## Historical notes
 

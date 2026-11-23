@@ -1,10 +1,10 @@
 # Sonic Heroes Windows port progress
 
-Updated 23 November 2026. Current tested checkpoint **0.30**.
+Updated 23 November 2026. Current tested checkpoint **0.31**.
 
-**9 of 20 delivery gates verified (45%)**
+**10 of 20 delivery gates verified (50%)**
 
-`█████████░░░░░░░░░░░ 45%`
+`██████████░░░░░░░░░░ 50%`
 
 **All four story teams can move, switch leaders, jump and land in the Seaside
 Hill terrain diagnostic.** The host loads each team's three characters, start
@@ -12,9 +12,15 @@ position and object layout. Team Chaotix starts 220 units above the floor and
 lands after 42 simulation ticks. Each team completed 120 frames on the Windows
 software renderer and the RTX 5080. All twelve characters' final foot positions
 agreed with an exhaustive scan of the original stage collision mesh.
+
+The opt-in follow camera now binds the camera-slot update to the active leader.
+It drives one stage-space view for characters and collision terrain, turns
+through handoffs, shortens its sight line around blocking triangles and recovers
+after clearing them. Rose's blocked Seaside Hill start and a synthetic wall
+passed the obstruction check.
 [Try the terrain controls](docs/STAGE_TEAM.md#walking-and-jumping-on-seaside-hill).
 
-Gates 10 and 12 remain in progress. The port still needs the teams' distinct
+Gate 10 still needs the teams' distinct
 speed, flight and power actions, broader collision handling and game startup.
 
 Checkpoint 0.25 runs the reconstructed camera-slot calculations on caller-supplied
@@ -26,16 +32,17 @@ The bar counts completed gates in the checklist below. Each gate counts once,
 although their size and difficulty vary greatly. It is a checklist percentage;
 the port is still at the foundations stage and does not boot into gameplay.
 
-Win32 Release, Debug and Release AddressSanitizer each pass **53 automated test
+Win32 Release, Debug and Release AddressSanitizer each pass **54 automated test
 groups**. These include character hierarchy, skin, animation, deformation and
-stage rendering tests, 422 team movement checks, 698 terrain checks, 22 camera-slot checks, 156 generator checks,
+stage rendering tests, 422 team movement checks, 710 terrain checks, 56 stage-camera checks, 156 generator checks,
 2,240 task lifecycle checks, 456 end-to-end task diagnostic checks and the
 stage-host integration checks. Test counts are evidence for individual gates.
 A whole-game effort estimate or finish date is not reliable yet.
 
 The task diagnostic exercised default, one-cycle and 32-cycle runs on the
 Windows performance counter. Each run freed all 29 native task allocations.
-Gate 11 still requires the running stage and players to drive the camera.
+The stage follow camera is host-authored. The original stage camera resource
+remains undecoded.
 
 Checkpoint 0.24 rebuilt the managed Win32 Release and Debug configurations and
 the isolated x86 Release AddressSanitizer configuration. All 43 groups passed
@@ -65,7 +72,7 @@ not add a delivery gate.
 | First object behavior | The generator creates System1 and Sample2 through the native task system. Both run in their creation frame and can request deferred deletion. Moving leaders, leaving range, restoring inactive slots and allocation retry have regression tests. |
 | Stage object loading | A stage prefix, team index and mode select the SET files. The loader preserves file order, compacts eligible slots and copies each referenced settings payload. Across 60 stage prefixes, 151 selections matched the original import loop. |
 | Stage task frame loop | A native 32-bit Windows stage session owns the leader history, advances task execution, activates the authored generator, renders with D3D11 WARP and validates bounded shutdown. The integration test covers two- and five-frame runs, deferred retirement and protected output paths. |
-| Camera groundwork | A bounded value-state adaptation exercises reconstructed camera-slot smoothing and target calculations. It is not wired to the stage, player state or gameplay renderer. |
+| Camera integration | The opt-in follow mode binds camera-slot smoothing to the active leader and renders characters and collision terrain through one stage-space view. Stage-authored camera resources remain open. |
 
 ## What is left
 
@@ -73,7 +80,7 @@ not add a delivery gate.
 | --- | --- |
 | Game runtime integration | The task foundation and first Sample2 object work; player/enemy classes and the action loop still need integration. |
 | Object loading and behavior | The stage session now owns leader history, advances the task tree and verifies authored-object retirement. Other requested object classes and gameplay behavior still need implementation. |
-| Playable teams and camera | All four rosters have ground travel, jumps, handoffs and individual jump animations. Speed, flight and power actions and the gameplay camera remain open. |
+| Playable teams and camera | The four rosters have ground travel, jumps, handoffs and a tested follow camera. Role-specific speed, flight and power actions remain open. |
 | Gameplay collision | Foot contacts support slopes and landings. Walls, ceilings, moving platforms and collision with gameplay objects remain open. |
 | Game startup and stage flow | Menus, integrated stage loading, checkpoints, deaths, goals, results and progression are not running in this port. |
 | Other game systems | Audio, saving, cutscenes and the rest of the original runtime need host implementations and integration. |
@@ -97,7 +104,7 @@ Only integrated, verified gates are checked. Partial work stays unchecked.
 - [x] 8. Object activation and creation in running stages.
 - [x] 9. Animated and skinned characters.
 - [ ] 10. Playable teams, formations and movement.
-- [ ] 11. Gameplay camera.
+- [x] 11. Gameplay camera.
 - [ ] 12. Player/object collision response and surface behavior.
 - [ ] 13. Interactive stage objects and gimmicks.
 - [ ] 14. Enemies and combat.
@@ -114,8 +121,7 @@ must be explained rather than silently changing the denominator.
 
 ## Next milestones
 
-1. Connect the gameplay camera to the stage and active leader. Implement and
-   test role-specific speed, flight and power actions.
+1. Implement and test role-specific speed, flight and power actions.
 2. Reach a first controllable stage, then verify checkpoints, completion and
    progression.
 3. Expand to the remaining game content and complete compatibility and release

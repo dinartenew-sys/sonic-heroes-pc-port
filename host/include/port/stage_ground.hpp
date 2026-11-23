@@ -10,12 +10,21 @@ struct Contact {
     std::uint32_t polygon;
 };
 
+struct Obstruction {
+    float fraction;
+    std::uint32_t polygon;
+};
+
 class Ground {
 public:
     explicit Ground(collision::Resource resource);
     const collision::Resource& Resource() const noexcept { return resource_; }
     // Vertical, downward probe. Highest walkable contact wins, then lowest file ID.
     std::optional<Contact> Probe(float x, float y, float z, float rise, float drop) const;
+    // Nearest two-sided segment crossing in (start, end], including triangle edges.
+    // Equal contact fractions use the lowest file ID; coplanar travel is unobstructed.
+    std::optional<Obstruction> FirstObstruction(const std::array<float, 3>& start,
+                                                const std::array<float, 3>& end) const;
     // All polygon bounding boxes overlapping this closed X/Z rectangle, in file order.
     std::vector<std::uint32_t> Candidates(float min_x, float min_z, float max_x, float max_z) const;
 private:

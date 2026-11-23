@@ -6,6 +6,9 @@ The 32-bit Windows host runs a diagnostic stage task loop with any of the four
 story teams. It draws the selected team's three animated characters and accepts
 input for movement, formation changes and jumping on a supplied stage collision
 mesh. Game startup, menus and role-specific actions remain open.
+The opt-in `--team-camera follow` mode binds a host follow view to the active
+leader and renders the terrain and characters through the same stage-space
+camera.
 
 **[Progress status: what works, what is left, and the next milestone](PROGRESS.md)**
 

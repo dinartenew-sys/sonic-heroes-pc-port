@@ -120,6 +120,7 @@ struct Report {
     unsigned int frames = 0;
     std::uint64_t stageTickMicroseconds = 0;
     std::string teamInput;
+    std::optional<std::size_t> cameraChangedPixels;
     std::size_t groundTriangles = 0;
     std::optional<std::size_t> groundPixels;
     std::array<std::uint64_t, 3> teamMoveTicks{}, teamIdleTicks{}, teamJumpClipTicks{}, teamSamples{};
@@ -188,6 +189,19 @@ void WriteReport(const std::filesystem::path& path, const Report& report) {
         << "  \"frames\": " << report.frames << ",\n";
     if (report.stage) {
         const auto& s = *report.stage;
+        if (s.camera) {
+            const auto& camera = *s.camera;
+            const auto precision = out.precision(std::numeric_limits<float>::max_digits10);
+            out << "  \"team_camera\": {\"eye\":[" << camera.eye.x << ',' << camera.eye.y << ',' << camera.eye.z
+                << "],\"look\":[" << camera.look.x << ',' << camera.look.y << ',' << camera.look.z
+                << "],\"leader\":" << +camera.leader << ",\"ticks\":" << camera.updates
+                << ",\"obstruction_polygon\":";
+            if (camera.obstruction_polygon) out << *camera.obstruction_polygon; else out << "null";
+            out << ",\"view_changed_pixels\":";
+            if (report.cameraChangedPixels) out << *report.cameraChangedPixels; else out << "null";
+            out << "},\n";
+            out.precision(precision);
+        }
         if (!report.teamInput.empty()) {
             const auto& formation = s.formation;
             out << "  \"team_control\": {\"input_mode\":" << JsonString(report.teamInput)
@@ -579,7 +593,10 @@ public:
     std::size_t UniqueModelTextureUploads() const noexcept { return modelUniqueTextureUploads_; }
     void SetPose(const std::vector<port::model::Position>& positions) {
         if (positions.size() != modelPositions_.size()) throw std::runtime_error("Pose and render vertex counts differ");
-        for (std::size_t i = 0; i < positions.size(); ++i) modelPositions_[i] = NormalizePosition(positions[i]);
+        for (std::size_t i = 0; i < positions.size(); ++i) {
+            const auto& p = positions[i];
+            modelPositions_[i] = followCamera_ ? RwV3d{p[0],p[1],p[2]} : NormalizePosition(p);
+        }
     }
     void SetGround(const port::collision::Resource& ground) {
         if (ground.polygons.empty() || ground.polygons.size() > 65535)
@@ -628,7 +645,8 @@ public:
         Check(device_->CreateVertexShader(code->GetBufferPointer(), code->GetBufferSize(), nullptr, &groundShader_),
               "Create stage ground shader");
     }
-    void SetGroundOrigin(port::set_runtime::Vec3 origin) { groundOrigin_ = origin; }
+    void SetStageOrigin(port::set_runtime::Vec3 origin) { stageOrigin_ = origin; }
+    void SetFollowCamera(const port::stage_camera::View& camera) { followCamera_ = camera; }
     void SetPreviewCamera(float pitch, float panX, float panY, float distance) {
         if (!std::isfinite(pitch) || !std::isfinite(panX) || !std::isfinite(panY) || !std::isfinite(distance))
             throw std::runtime_error("Invalid preview camera");
@@ -639,20 +657,16 @@ public:
     void DrawModel(std::int32_t angle, bool forceWhite = false,
                    std::size_t omittedObject = (std::numeric_limits<std::size_t>::max)(), bool omitGround = false) {
         if (modelGeometry_.vertices.empty() || !modelVertexBuffer_) throw std::runtime_error("No static model is loaded");
-        RwMatrixTag transform = {};
-        UnitMatrix(&transform); RotateY(&transform, angle); RotateX(&transform, static_cast<std::int32_t>(cameraPitch_));
+        const auto view = ModelView(angle);
         auto& transformed = transformedModel_;
-        CalcPoints(&transform, modelPositions_.data(), transformed.data(), static_cast<u32>(transformed.size()));
+        CalcPoints(&view.transform, modelPositions_.data(), transformed.data(), static_cast<u32>(transformed.size()));
         auto& vertices = projectedModel_;
-        const float aspect = static_cast<float>(width_) / static_cast<float>(height_);
-        constexpr float nearPlane = .1f, farPlane = 10.0f;
         for (std::size_t index = 0; index < transformed.size(); ++index) {
             const auto& p = transformed[index];
-            const float z = p.z + cameraDistance_;
             auto& vertex = vertices[index];
-            vertex.clip[0] = (p.x + cameraPanX_) * 2.15f / aspect; vertex.clip[1] = (p.y + cameraPanY_) * 2.15f;
-            vertex.clip[2] = farPlane / (farPlane - nearPlane) * z - farPlane * nearPlane / (farPlane - nearPlane);
-            vertex.clip[3] = z;
+            vertex.clip[0] = p.x * view.projection[0]; vertex.clip[1] = p.y * view.projection[1];
+            vertex.clip[2] = p.z * view.projection[2] + view.projection[3];
+            vertex.clip[3] = p.z;
             // The GPU clips animated triangles that cross the camera's near plane.
             for (const float component : vertex.clip)
                 if (!std::isfinite(component)) throw std::runtime_error("Model camera produced invalid clip coordinates");
@@ -671,7 +685,7 @@ public:
         context_->RSSetViewports(1, &viewport); context_->RSSetState(rasterState_.Get());
         context_->OMSetDepthStencilState(depthState_.Get(), 0);
         context_->OMSetBlendState(modelBlendState_.Get(), nullptr, 0xffffffffu);
-        if (groundVertices_ && !omitGround) DrawGround(transform, aspect, nearPlane, farPlane);
+        if (groundVertices_ && !omitGround) DrawGround(view);
         context_->IASetInputLayout(modelInputLayout_.Get());
         context_->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
         const UINT stride = sizeof(ModelVertex), offset = 0;
@@ -692,9 +706,9 @@ public:
             float tint[4];
             for (std::size_t channel = 0; channel < 4; ++channel) tint[channel] = source.color[channel] / 255.0f;
             context_->UpdateSubresource(modelTintBuffer_.Get(), 0, nullptr, tint, 0, 0);
-            const auto view = forceWhite ? modelWhiteView_.Get() : material.view.Get();
+            const auto textureView = forceWhite ? modelWhiteView_.Get() : material.view.Get();
             const auto sampler = material.sampler.Get();
-            context_->PSSetShaderResources(0,1,&view); context_->PSSetSamplers(0,1,&sampler);
+            context_->PSSetShaderResources(0,1,&textureView); context_->PSSetSamplers(0,1,&sampler);
             context_->DrawIndexed(mesh.index_count, mesh.first_index, 0);
         }
     }
@@ -772,17 +786,58 @@ public:
         return report;
     }
 private:
+    struct View {
+        RwMatrixTag transform{};
+        RwV3d origin{};
+        float scale = 1;
+        std::array<float,4> projection{};
+    };
+    View ModelView(std::int32_t angle) const {
+        View view;
+        auto& m = view.transform;
+        UnitMatrix(&m);
+        float nearPlane = .1f, farPlane = 10.f, focal = 2.15f;
+        if (followCamera_) {
+            // Characters are already relative to the leader. Subtract that same
+            // world origin from terrain before applying the left-handed view.
+            view.origin = {stageOrigin_.x, stageOrigin_.y, stageOrigin_.z};
+            const auto& eye = followCamera_->eye;
+            const auto& look = followCamera_->look;
+            const RwV3d d{look.x - eye.x, look.y - eye.y, look.z - eye.z};
+            const float length = std::hypot(d.x, d.y, d.z), horizontal = std::hypot(d.x, d.z);
+            if (!(horizontal > .0001f) || !std::isfinite(length))
+                throw std::runtime_error("Stage camera requires a finite forward direction and horizontal heading");
+            const RwV3d forward{d.x/length, d.y/length, d.z/length};
+            const RwV3d right{d.z/horizontal, 0, -d.x/horizontal};
+            const RwV3d up{forward.y*right.z, forward.z*right.x-forward.x*right.z, -forward.y*right.x};
+            m.right = {right.x,up.x,forward.x}; m.up = {right.y,up.y,forward.y}; m.at = {right.z,up.z,forward.z};
+            const RwV3d offset{view.origin.x-eye.x, view.origin.y-eye.y, view.origin.z-eye.z};
+            const auto dot = [&](RwV3d axis) { return axis.x*offset.x + axis.y*offset.y + axis.z*offset.z; };
+            m.pos = {dot(right), dot(up), dot(forward)};
+            nearPlane = .5f; farPlane = 4096.f; focal = 2.14450692f; // cot(50 degrees / 2)
+        } else {
+            RotateY(&m, angle); RotateX(&m, static_cast<std::int32_t>(cameraPitch_));
+            m.pos = {cameraPanX_,cameraPanY_,cameraDistance_};
+            view.origin = {static_cast<float>(stageOrigin_.x + modelCenter_[0]),
+                           static_cast<float>(stageOrigin_.y + modelCenter_[1]),
+                           static_cast<float>(stageOrigin_.z + modelCenter_[2])};
+            view.scale = static_cast<float>(1.0 / modelRadius_);
+        }
+        const float aspect = static_cast<float>(width_) / static_cast<float>(height_);
+        const float depth = farPlane / (farPlane - nearPlane);
+        view.projection = {focal/aspect, focal, depth, -nearPlane * depth};
+        return view;
+    }
     struct GroundView {
         float originAndScale[4], right[4], up[4], at[4], camera[4], projection[4];
     };
-    void DrawGround(const RwMatrixTag& t, float aspect, float nearPlane, float farPlane) {
-        const float depthScale = farPlane / (farPlane - nearPlane);
+    void DrawGround(const View& camera) {
+        const auto& t = camera.transform;
+        const auto& p = camera.projection;
         GroundView view{
-            {static_cast<float>(groundOrigin_.x + modelCenter_[0]), static_cast<float>(groundOrigin_.y + modelCenter_[1]),
-             static_cast<float>(groundOrigin_.z + modelCenter_[2]), static_cast<float>(1.0 / modelRadius_)},
+            {camera.origin.x,camera.origin.y,camera.origin.z,camera.scale},
             {t.right.x,t.right.y,t.right.z,0}, {t.up.x,t.up.y,t.up.z,0}, {t.at.x,t.at.y,t.at.z,0},
-            {t.pos.x + cameraPanX_,t.pos.y + cameraPanY_,t.pos.z + cameraDistance_,0},
-            {2.15f/aspect,2.15f,depthScale,-nearPlane*depthScale}
+            {t.pos.x,t.pos.y,t.pos.z,0}, {p[0],p[1],p[2],p[3]}
         };
         context_->UpdateSubresource(groundView_.Get(), 0, nullptr, &view, 0, 0);
         const auto constants = groundView_.Get(); context_->VSSetConstantBuffers(0, 1, &constants);
@@ -948,7 +1003,8 @@ private:
     ComPtr<ID3D11Buffer> groundVertices_, groundView_;
     ComPtr<ID3D11VertexShader> groundShader_;
     UINT groundVertexCount_ = 0;
-    port::set_runtime::Vec3 groundOrigin_{};
+    port::set_runtime::Vec3 stageOrigin_{};
+    std::optional<port::stage_camera::View> followCamera_;
     ComPtr<ID3D11RasterizerState> rasterState_;
     ComPtr<ID3D11DepthStencilState> depthState_;
     ComPtr<ID3D11DepthStencilState> textureDepthState_;
@@ -985,7 +1041,7 @@ private:
 struct Options {
     bool selfTest = false, textureSelfTest = false, modelSelfTest = false, sceneSelfTest = false, worldSelfTest = false;
     bool collisionSelfTest = false, controllerCameraSelfTest = false, warp = false;
-    bool nativeWorld = false, teamDemo = false;
+    bool nativeWorld = false, teamDemo = false, teamFollowCamera = false;
     int controllerSlot = -1;
     unsigned int frameLimit = 0;
     std::size_t textureIndex = 0;
@@ -1017,6 +1073,11 @@ Options ParseOptions() {
         else if (arg == L"--team-demo") {
             if (options.teamDemo) throw std::runtime_error("Duplicate team demo");
             options.teamDemo = true;
+        }
+        else if (arg == L"--team-camera") {
+            if (++i == args.size() || args[i] != L"follow" || options.teamFollowCamera)
+                throw std::runtime_error("Choose --team-camera follow once");
+            options.teamFollowCamera = true;
         }
         else if (arg == L"--team-assets") {
             if (++i == args.size() || args[i].empty() || !options.teamAssets.empty())
@@ -1090,6 +1151,8 @@ Options ParseOptions() {
         throw std::runtime_error("Stage mode requires both --stage-prefix and --stage-team");
     if (!options.teamGround.empty() && options.teamAssets.empty())
         throw std::runtime_error("--team-ground requires --team-assets");
+    if (options.teamFollowCamera && options.teamAssets.empty())
+        throw std::runtime_error("--team-camera follow requires --team-assets");
     if (!options.teamAssets.empty() && (!options.stageTeam || explicitModes || selfTestModes))
         throw std::runtime_error("Team assets require a stage team and a dedicated team view");
     if (options.teamDemo && (options.teamAssets.empty() || !options.frameLimit || options.controllerSlot >= 0))
@@ -1607,7 +1670,9 @@ class TeamPlayback {
 public:
     TeamPlayback(const std::filesystem::path& dir, std::uint8_t team) : members_(port::team_assets::Load(dir, team)) {}
 
-    LoadedModel Bind(const port::stage_team::State& initial) {
+    LoadedModel Bind(const port::stage_session::SummaryData& stage) {
+        const auto& initial = stage.formation;
+        initialCamera_ = stage.camera;
         LoadedModel model;
         model.geometry.bounds_min.fill((std::numeric_limits<float>::max)());
         model.geometry.bounds_max.fill(-(std::numeric_limits<float>::max)());
@@ -1645,7 +1710,8 @@ public:
         previous_ = state.positions;
     }
 
-    void Draw(Application& app, const port::stage_team::State& state, bool verify) {
+    void Draw(Application& app, const port::stage_session::SummaryData& stage, bool verify) {
+        const auto& state = stage.formation;
         constexpr double radians = 6.2831853071795864769 / 65536.0;
         const float sine = static_cast<float>(std::sin(state.yaw * radians));
         const float cosine = static_cast<float>(std::cos(state.yaw * radians));
@@ -1666,22 +1732,33 @@ public:
             }
             ++samples_[i];
         }
+        app.renderer.SetStageOrigin(state.positions[state.leader]);
+        if (stage.camera) app.renderer.SetFollowCamera(*stage.camera);
+        else app.renderer.SetPreviewCamera(app.pitch, app.panX, app.panY, app.distance);
         app.renderer.SetPose(posed_);
-        app.renderer.SetGroundOrigin(state.positions[state.leader]);
-        DrawPreviewCamera(app);
+        const auto yaw = static_cast<std::int32_t>(app.yaw);
+        app.renderer.DrawModel(yaw);
         if (!verify) return;
         const auto all = app.renderer.Readback();
         for (std::size_t i = 0; i < members_.size(); ++i) {
-            app.renderer.DrawModel(static_cast<std::int32_t>(app.yaw), false, i);
+            app.renderer.DrawModel(yaw, false, i);
             const auto omitted = app.renderer.Readback();
             contributions_.push_back(DifferentPixels(all, omitted));
         }
         if (state.terrain_enabled) {
-            app.renderer.DrawModel(static_cast<std::int32_t>(app.yaw), false,
+            app.renderer.DrawModel(yaw, false,
                                    (std::numeric_limits<std::size_t>::max)(), true);
             groundPixels_ = DifferentPixels(all, app.renderer.Readback());
         }
-        DrawPreviewCamera(app);
+        if (stage.camera) {
+            // Redraw the current positions and terrain through the initial world
+            // camera so animation and movement cannot account for this difference.
+            app.renderer.SetFollowCamera(initialCamera_.value());
+            app.renderer.DrawModel(0);
+            cameraChangedPixels_ = DifferentPixels(all, app.renderer.Readback());
+            app.renderer.SetFollowCamera(*stage.camera);
+        }
+        app.renderer.DrawModel(yaw);
     }
 
     void Describe(Report& report, const Options& options) const {
@@ -1691,6 +1768,7 @@ public:
         report.teamClips = clips_; report.teamClipSeconds = clipSeconds_;
         report.objectContributionPixels = contributions_;
         report.groundPixels = groundPixels_;
+        report.cameraChangedPixels = cameraChangedPixels_;
     }
 private:
     static port::model::Position RelativePosition(const port::stage_team::State& state, std::size_t member) {
@@ -1706,6 +1784,8 @@ private:
     std::vector<port::model::Position> posed_;
     std::vector<std::size_t> contributions_;
     std::optional<std::size_t> groundPixels_;
+    std::optional<port::stage_camera::View> initialCamera_;
+    std::optional<std::size_t> cameraChangedPixels_;
 };
 
 port::input::PadStatus TeamInput(HWND window, const Options& options, std::uint64_t tick) {
@@ -1898,8 +1978,9 @@ int Interactive(HINSTANCE instance, int show, const Options& options, Report& re
     std::uint64_t stageTickMicroseconds = 0;
     try {
         if (options.stageTeam)
-            stage = port::stage_session::Session::Open(options.stagePrefix, *options.stageTeam, team.has_value(), options.teamGround);
-        if (team) model = team->Bind(stage->Summary().formation);
+            stage = port::stage_session::Session::Open(options.stagePrefix, *options.stageTeam, team.has_value(),
+                                                       options.teamGround, options.teamFollowCamera);
+        if (team) model = team->Bind(stage->Summary());
         RECT client = {};
         if (!GetClientRect(window, &client)) throw std::runtime_error("Reading host window size failed");
         application.renderer.Initialize(window, static_cast<unsigned int>(client.right), static_cast<unsigned int>(client.bottom), options.warp);
@@ -1946,7 +2027,7 @@ int Interactive(HINSTANCE instance, int show, const Options& options, Report& re
             const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now()-start).count();
             const auto angle = static_cast<std::int32_t>(std::fmod(seconds*9000.0,65536.0));
             if (team) {
-                team->Draw(application, stage->Summary().formation,
+                team->Draw(application, stage->Summary(),
                            options.frameLimit && frames + 1 == options.frameLimit);
             } else if (modelMode) {
                 const auto now = std::chrono::steady_clock::now();

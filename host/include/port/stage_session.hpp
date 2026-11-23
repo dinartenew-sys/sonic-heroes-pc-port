@@ -1,12 +1,14 @@
 #pragma once
 
 #include "port/set_runtime.hpp"
+#include "port/stage_camera.hpp"
 #include "port/stage_ground.hpp"
 #include "port/stage_team.hpp"
 
 #include <cstdint>
 #include <filesystem>
 #include <memory>
+#include <optional>
 
 namespace port::stage_session {
 struct SummaryData {
@@ -14,6 +16,7 @@ struct SummaryData {
     std::uint8_t team = 0, leader_history_head = 0;
     set_runtime::Vec3 leader_position;
     stage_team::State formation{};
+    std::optional<stage_camera::View> camera;
     std::uint64_t frames = 0, requests = 0, creations = 0, retirements = 0, object_execs = 0;
     std::size_t imported_slots = 0, live_objects = 0; // Live after the last frame, before shutdown.
     bool shutdown_clean = false;
@@ -25,7 +28,8 @@ class Session final {
 public:
     static std::unique_ptr<Session> Open(const std::filesystem::path& prefix, std::uint8_t team,
                                          bool control_team = false,
-                                         const std::filesystem::path& ground_path = {});
+                                         const std::filesystem::path& ground_path = {},
+                                         bool follow_camera = false);
     void Tick(const input::PadStatus& normalized = {});
     void Close();
     const SummaryData& Summary() const noexcept { return summary_; }
@@ -35,6 +39,7 @@ private:
     SummaryData summary_;
     std::unique_ptr<stage_ground::Ground> ground_;
     std::optional<stage_team::Team> team_;
+    std::optional<stage_camera::Follow> camera_;
     std::unique_ptr<set_runtime::StageSetRuntime> set_;
     tasks::TaskRuntime tasks_; // Destroy tasks before their stage.
 };

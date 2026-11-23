@@ -7,9 +7,9 @@ in the slot table and initialization of the timer to 30. The caller supplies
 an existing slot to the Windows update.
 
 The host API takes camera state, slot state, anchor, focus and output by
-reference. Its caller provides the values that the reconstruction reads through
-GameCube pointers and a global index. Stage and player ownership are pending.
-The static preview camera continues to use `preview_input`.
+reference. The opt-in `stage_camera::Follow` binding supplies those values from
+the active stage-team leader after each simulation tick. The static preview
+camera continues to use `preview_input`.
 
 The update preserves the reconstructed calculations for one-tenth smoothing of
 three camera values, anchor-relative eye placement, optional vertical offset,
@@ -23,9 +23,10 @@ distance or result rejects the call before it changes caller state.
 
 The vector normalization and length operations use host `std::sqrt`. The
 reconstruction calls table-based RenderWare helpers, so the host behavior is a
-semantic adaptation and does not establish bit-level math parity. The source
-does not establish stage/player ownership for this path, and this component
-does not change the gameplay camera gate.
+semantic adaptation and does not establish bit-level math parity. The follow
+rig's distance, height, turn rate and obstruction clearance are host-authored.
+The original stage camera resources remain undecoded and retail camera parity
+is unverified.
 
 The source files are pinned by `upstream.lock.json` at commit
 `2bef91384a8b4bf9ad3cec57b8e8bd0f06c0c208`. The focused Win32 test
