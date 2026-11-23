@@ -22,6 +22,11 @@ The native camera-slot update adapts the contributor-written
 `src/game/camera_slot_update.cpp` under the same MIT attribution.
 See docs/CAMERA_SLOT_ADAPTATION.md for the source and host math contracts.
 
+The character hierarchy traversal follows the contributor-written
+`fn_8013EFA0.cpp` under the same MIT attribution. The port's character stream
+readers and pose calculations also refer to aap/librw, copyright 2014 aap
+(MIT). The source identities and license are in docs/CHARACTER_ANIMATION.md.
+
 Host adapters, tests, build scripts and diagnostic geometry are separate port
 work. Mathematical expectations in host tests do not establish GameCube binary
 or runtime equivalence.

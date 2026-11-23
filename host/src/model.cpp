@@ -1,4 +1,7 @@
 #include "port/model.hpp"
+#include "port/character_model.hpp"
+#include "port/character_hierarchy.hpp"
+#include "port/character_skin.hpp"
 #include "port/resource_stream.hpp"
 
 #include <algorithm>
@@ -11,13 +14,25 @@
 #include <utility>
 
 namespace port::model {
+struct CharacterRig {
+    struct Part {
+        std::vector<Position> positions;
+        std::shared_ptr<const character::Skin> skin;
+        std::uint32_t frame;
+    };
+    character::Hierarchy hierarchy;
+    std::vector<PoseMatrix> local;
+    std::vector<std::int32_t> parents, frame_bones;
+    std::vector<std::uint32_t> frame_order;
+    std::vector<Part> parts;
+};
 namespace {
 struct View { const std::uint8_t* data; std::size_t size; };
 struct Chunk { std::uint32_t type, version; View body; };
 using Matrix = std::array<float, 12>; // basis rows right/up/at, then translation
 struct Frame { Matrix local{}, world{}; std::int32_t parent = -1; };
 struct Triangle { std::array<std::uint32_t, 3> vertices; std::uint32_t material; };
-struct Geometry { std::vector<Vertex> vertices; std::vector<Triangle> triangles; std::vector<Material> materials; bool has_uv = false; };
+struct Geometry { std::vector<Vertex> vertices; std::vector<Triangle> triangles; std::vector<Material> materials; bool has_uv = false; std::shared_ptr<const character::Skin> skin; };
 struct Atomic { std::uint32_t frame, geometry, flags; };
 
 [[noreturn]] void Fail(const char* message) { throw std::runtime_error(message); }
@@ -111,7 +126,7 @@ std::array<float, 3> Transform(const std::array<float, 3>& point, const Matrix& 
     }
     return result;
 }
-std::vector<Frame> Frames(const Chunk& container, Limits limits)
+std::vector<Frame> Frames(const Chunk& container, Limits limits, CharacterRig* rig)
 {
     const auto chunks = Children(container.body, limits);
     Allowed(chunks, {1, 3});
@@ -128,6 +143,26 @@ std::vector<Frame> Frames(const Chunk& container, Limits limits)
         if (frame.parent < -1 || (frame.parent >= 0 && static_cast<std::size_t>(frame.parent) >= frames.size())) Fail("Model frame parent is outside the frame list.");
     }
     reader.Finish();
+    if (rig) {
+        if (chunks.front().type != 1) Fail("Character frame extensions must follow the frame list.");
+        std::vector<character::FrameTag> tags(count);
+        for (std::size_t i = 0; i < frames.size(); ++i) {
+            rig->parents.push_back(frames[i].parent);
+            rig->local.push_back(frames[i].local);
+            const auto& ext = chunks[i + 1].body;
+            if (!ext.size) continue;
+            bool tagged = false;
+            for (const auto& plugin : Children(ext, limits)) if (plugin.type == 0x11e) {
+                if (tagged) Fail("Duplicate character frame hierarchy tag.");
+                tags[i] = character::ParseFrameTag(plugin.body.data, plugin.body.size);
+                tagged = true;
+            }
+        }
+        rig->hierarchy = character::ResolveHierarchy(rig->parents, tags);
+        rig->frame_bones.assign(count, -1);
+        for (std::size_t bone = 0; bone < rig->hierarchy.frames.size(); ++bone)
+            rig->frame_bones[rig->hierarchy.frames[bone]] = static_cast<std::int32_t>(bone);
+    }
     std::vector<std::uint8_t> state(count, 0);
     for (std::size_t initial = 0; initial < frames.size(); ++initial) {
         if (state[initial] == 2) continue;
@@ -144,6 +179,7 @@ std::vector<Frame> Frames(const Chunk& container, Limits limits)
             auto& frame = frames[*item];
             frame.world = frame.parent == -1 ? frame.local : Product(frame.local, frames[static_cast<std::size_t>(frame.parent)].world);
             state[*item] = 2;
+            if (rig) rig->frame_order.push_back(static_cast<std::uint32_t>(*item));
         }
     }
     return frames;
@@ -203,7 +239,7 @@ std::vector<Material> Materials(const Chunk& container, Limits limits)
     if (next != newMaterials.size()) Fail("Model material list has extra material chunks.");
     return result;
 }
-Geometry ReadGeometry(const Chunk& container, Limits limits)
+Geometry ReadGeometry(const Chunk& container, Limits limits, const CharacterRig* rig)
 {
     const auto chunks = Children(container.body, limits);
     Allowed(chunks, {1, 8, 3});
@@ -246,11 +282,18 @@ Geometry ReadGeometry(const Chunk& container, Limits limits)
     for (const auto& material : geometry.materials) if (!material.texture_name.empty() && !geometry.has_uv) Fail("Model textured geometry has no UV set.");
     for (const auto& extension : chunks) if (extension.type == 3 && extension.body.size != 0) {
         const auto plugins = Children(extension.body, limits);
-        for (const auto& plugin : plugins) if (plugin.type == 0x116) Fail("Skinned model geometry is not implemented.");
+        for (const auto& plugin : plugins) if (plugin.type == 0x116) {
+            if (!rig) Fail("Skinned geometry requires a character animation.");
+            if (geometry.skin) Fail("Character geometry has duplicate skins.");
+            geometry.skin = std::make_shared<character::Skin>(
+                character::ParseSkin(plugin.body.data, plugin.body.size, vertexCount));
+            if (geometry.skin->inverse_bind.size() != rig->hierarchy.frames.size())
+                Fail("Character skin and skeleton bone counts differ.");
+        }
     }
     return geometry;
 }
-Model Decode(View input, Limits limits)
+Model DecodeClump(View input, Limits limits, CharacterRig* rig)
 {
     if (limits.max_vertices == 0 || limits.max_triangles == 0 || limits.max_materials == 0 || limits.max_atomics == 0)
         Fail("Model limits must be nonzero.");
@@ -263,7 +306,7 @@ Model Decode(View input, Limits limits)
     if (header.view.size == 12) { if (header.Word() != 0 || header.Word() != 0) Fail("Model clump lights/cameras are not implemented."); }
     header.Finish();
     if (atomicCount == 0 || atomicCount > limits.max_atomics || atomicCount > 65536) Fail("Model atomic count exceeds the supported range.");
-    const auto frames = Frames(One(clump, 0xe), limits);
+    const auto frames = Frames(One(clump, 0xe), limits, rig);
     const auto geometryChunks = Children(One(clump, 0x1a).body, limits);
     Allowed(geometryChunks, {1, 0xf});
     Reader geometryHeader{One(geometryChunks, 1).body};
@@ -273,7 +316,7 @@ Model Decode(View input, Limits limits)
     std::size_t vertices = 0, triangles = 0, materials = 0;
     for (const auto& chunk : geometryChunks) if (chunk.type == 0xf) {
         if (geometries.size() >= geometryCount) Fail("Model has extra geometry chunks.");
-        auto geometry = ReadGeometry(chunk, limits);
+        auto geometry = ReadGeometry(chunk, limits, rig);
         if (geometry.vertices.size() > limits.max_vertices - vertices || geometry.triangles.size() > limits.max_triangles - triangles ||
             geometry.materials.size() > limits.max_materials - materials) Fail("Model aggregate geometry counts exceed their limits.");
         vertices += geometry.vertices.size(); triangles += geometry.triangles.size(); materials += geometry.materials.size();
@@ -302,6 +345,12 @@ Model Decode(View input, Limits limits)
             geometry.materials.size() > limits.max_materials - result.materials.size()) Fail("Model instance expansion exceeds its output budget.");
         const auto baseVertex = static_cast<std::uint32_t>(result.vertices.size());
         const auto baseMaterial = static_cast<std::uint32_t>(result.materials.size());
+        if (rig) {
+            CharacterRig::Part part{{}, geometry.skin, atomic.frame};
+            part.positions.reserve(geometry.vertices.size());
+            for (const auto& vertex : geometry.vertices) part.positions.push_back(vertex.position);
+            rig->parts.push_back(std::move(part));
+        }
         for (const auto& source : geometry.vertices) {
             auto vertex = source; vertex.position = Transform(vertex.position, frames[atomic.frame].world);
             if (!hasBounds) { result.bounds_min = result.bounds_max = vertex.position; hasBounds = true; }
@@ -329,21 +378,84 @@ DecodeResult DecodeDffMemory(const std::uint8_t* bytes, std::size_t size, Limits
 {
     try {
         if (!bytes || size == 0 || size > limits.max_file_bytes) return {false, {}, "Model input is empty or exceeds its byte limit."};
-        return {true, Decode({bytes, size}, limits), {}};
+        return {true, DecodeClump({bytes, size}, limits, nullptr), {}};
     } catch (const std::exception& error) { return {false, {}, error.what()}; }
 }
-DecodeResult DecodeDffFile(const std::filesystem::path& path, Limits limits)
+static std::vector<std::uint8_t> ReadDffFile(const std::filesystem::path& path, Limits limits)
 {
     std::error_code error;
     const auto size = std::filesystem::file_size(path, error);
     if (error || size == 0 || size > limits.max_file_bytes || size > (std::numeric_limits<std::size_t>::max)())
-        return {false, {}, "Model file is absent, empty or exceeds its byte limit."};
+        Fail("Model file is absent, empty or exceeds its byte limit.");
     std::ifstream file(path, std::ios::binary);
-    if (!file) return {false, {}, "Model file could not be opened."};
+    if (!file) Fail("Model file could not be opened.");
     std::vector<std::uint8_t> bytes(static_cast<std::size_t>(size));
     file.read(reinterpret_cast<char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
     if (!file || file.gcount() != static_cast<std::streamsize>(bytes.size()) || file.peek() != std::char_traits<char>::eof())
-        return {false, {}, "Model file changed or could not be read completely."};
-    return DecodeDffMemory(bytes.data(), bytes.size(), limits);
+        Fail("Model file changed or could not be read completely.");
+    return bytes;
+}
+DecodeResult DecodeDffFile(const std::filesystem::path& path, Limits limits)
+{
+    try {
+        const auto bytes = ReadDffFile(path, limits);
+        return DecodeDffMemory(bytes.data(), bytes.size(), limits);
+    } catch (const std::exception& error) { return {false, {}, error.what()}; }
+}
+
+CharacterModel CharacterModel::Decode(const std::uint8_t* bytes, std::size_t size, Limits limits)
+{
+    if (!bytes || !size || size > limits.max_file_bytes) Fail("Invalid character DFF byte count.");
+    auto rig = std::make_shared<CharacterRig>();
+    CharacterModel character(rig);
+    character.bind_model = DecodeClump({bytes, size}, limits, rig.get());
+    if (std::none_of(rig->parts.begin(), rig->parts.end(), [](const auto& part) { return !!part.skin; }))
+        Fail("Character has no visible skinned geometry.");
+    return character;
+}
+CharacterModel CharacterModel::Load(const std::filesystem::path& path, Limits limits)
+{
+    const auto bytes = ReadDffFile(path, limits);
+    return Decode(bytes.data(), bytes.size(), limits);
+}
+std::size_t CharacterModel::BoneCount() const { return rig_->hierarchy.frames.size(); }
+
+std::vector<Position> CharacterModel::Deform(const std::vector<PoseMatrix>& pose) const
+{
+    if (pose.size() != BoneCount()) Fail("Animation track count differs from character bone count.");
+    const auto& rig = *rig_;
+    std::vector<PoseMatrix> world(rig.local.size());
+    for (const auto frame : rig.frame_order) {
+        auto parent = rig.parents[frame];
+        const auto bone = rig.frame_bones[frame];
+        const auto& local = bone < 0 ? rig.local[frame] : pose[bone];
+        if (bone >= 0 && rig.hierarchy.parents[bone] >= 0)
+            parent = static_cast<std::int32_t>(rig.hierarchy.frames[rig.hierarchy.parents[bone]]);
+        world[frame] = parent < 0 ? local : Product(local, world[parent]);
+    }
+    std::vector<Position> result;
+    for (const auto& part : rig.parts) {
+        if (!part.skin) {
+            for (const auto& point : part.positions) result.push_back(Transform(point, world[part.frame]));
+            continue;
+        }
+        const auto& skin = *part.skin;
+        std::vector<PoseMatrix> matrices(BoneCount());
+        for (std::size_t bone = 0; bone < matrices.size(); ++bone)
+            matrices[bone] = Product(skin.inverse_bind[bone], world[rig.hierarchy.frames[bone]]);
+        for (std::size_t vertex = 0; vertex < part.positions.size(); ++vertex) {
+            const auto& influence = skin.influences[vertex];
+            Position blended{};
+            for (std::size_t lane = 0; lane < influence.weights.size(); ++lane) {
+                const auto weight = influence.weights[lane];
+                if (weight == 0) continue;
+                const auto point = Transform(part.positions[vertex], matrices[influence.bones[lane]]);
+                for (std::size_t axis = 0; axis < 3; ++axis) blended[axis] += weight * point[axis];
+            }
+            for (const auto value : blended) if (!std::isfinite(value)) Fail("Character skin blend overflowed.");
+            result.push_back(blended);
+        }
+    }
+    return result;
 }
 } // namespace port::model

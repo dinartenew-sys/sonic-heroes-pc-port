@@ -1,20 +1,19 @@
 # Sonic Heroes Windows port progress
 
-Updated 23 November 2026. Current tested checkpoint: **0.25**.
+Updated 23 November 2026. Current tested checkpoint: **0.26**.
 
-**Overall stage: working foundations and static previews. The port does not
-boot into playable Sonic Heroes yet. Most gameplay integration is still ahead.**
+**Overall stage: animated character rendering and a working stage task loop.
+Playable team movement and game startup are still ahead.**
 
-**Verified delivery gates: 8 of 20 — 40%**
+**Verified delivery gates: 9 of 20 (45%)**
 
-`████████░░░░░░░░░░░░ 40%`
+`█████████░░░░░░░░░░░ 45%`
 
-**Gate 8 verified.** The Windows stage session selects an action-stage
-prefix and team, loads the base and team SET records, records the stage-owned
-leader history, advances the native task tree, renders through D3D11 WARP and
-checks object retirement and teardown. The authored generator creates the two
-supported diagnostic object classes during the stage frame loop. This remains a
-native diagnostic stage session, not a playable game.
+**Gate 9 verified.** Sonic, Tails and Knuckles each rendered for 31 frames
+with their own skeleton, skin, animation and textures in the Seaside Hill task
+loop. The host sampled the clip and deformed the visible mesh each frame.
+With a fixed camera, the first and last poses produced visibly different
+framebuffers for all three. Each run displayed one explicitly selected character.
 
 Checkpoint 0.25 runs the reconstructed camera-slot calculations on caller-supplied
 Windows state. It also tests two task teardown boundaries. A kill that fits the
@@ -25,8 +24,9 @@ The bar counts completed gates in the checklist below. Each gate counts once,
 although their size and difficulty vary greatly. It is a checklist percentage;
 the port is still at the foundations stage and does not boot into gameplay.
 
-Win32 Release, Debug and Release AddressSanitizer each pass **44 automated test
-groups**. These include 22 camera-slot checks, 134 generator checks,
+Win32 Release, Debug and Release AddressSanitizer each pass **49 automated test
+groups**. These include character hierarchy, skin, animation, deformation and
+stage rendering tests, plus 22 camera-slot checks, 134 generator checks,
 2,240 task lifecycle checks, 456 end-to-end task diagnostic checks and the
 stage-host integration checks. Test counts are evidence for individual gates.
 A whole-game effort estimate or finish date is not reliable yet.
@@ -47,11 +47,6 @@ coverage includes the 256-depth cap, destruction-budget preflight, allocation
 rollback, stale handles and nested depth/work limits. This verification does
 not add a delivery gate.
 
-Gate 9 remains unchecked. The pinned RenderWare animation decoder body is
-unreconstructed, and the host model and renderer have no verified animation
-decoder, skin influence/bind-matrix contract or deformation render path. The
-available ANM and skin observations remain design evidence only.
-
 ## What works now
 
 | Area | Verified progress |
@@ -59,6 +54,7 @@ available ANM and skin observations remain design evidence only.
 | Windows graphics | Native 32-bit Windows host and Direct3D 11 rendering; software and RTX 5080 rendering have been exercised. |
 | Original files | Bounded archive extraction and readers for supported textures, static models, world geometry and object layouts. |
 | Static level previews | Selected original Seaside Hill resources render together with textures and a movable preview camera. |
+| Animated characters | A type-1 animation drives a character skeleton, weighted mesh and rigid attachments. Original Sonic, Tails and Knuckles assets each passed a textured D3D11 WARP stage-loop run. |
 | Collision groundwork | Collision files decode and display; original segment/triangle arithmetic and point-to-cell lookup run on Windows. |
 | Controllers | Real Windows controller reads and original stick/trigger normalization; optional preview controls pass automated camera/render tests. A hands-on navigation trial is still pending. |
 | Object communication | The original communication-list rebuild runs and matches an independent comparison across seven Seaside layouts. It now also joins the explicit Sample2 lifecycle diagnostic. |
@@ -68,16 +64,13 @@ available ANM and skin observations remain design evidence only.
 | Stage task frame loop | A native 32-bit Windows stage session owns the leader history, advances task execution, activates the authored generator, renders with D3D11 WARP and validates bounded shutdown. The integration test covers two- and five-frame runs, deferred retirement and protected output paths. |
 | Camera groundwork | A bounded value-state adaptation exercises reconstructed camera-slot smoothing and target calculations. It is not wired to the stage, player state or gameplay renderer. |
 
-These are tested building blocks. Static models are not animated playable
-characters, and a level preview is not a running stage.
-
 ## What is left
 
 | Remaining area | Current state and next requirement |
 | --- | --- |
 | Game runtime integration | The task foundation and first Sample2 object work; player/enemy classes and the action loop still need integration. |
 | Object loading and behavior | The stage session now owns leader history, advances the task tree and verifies authored-object retirement. Other requested object classes and gameplay behavior still need implementation. |
-| Playable teams and camera | Player movement, formations, character animation and camera-slot ownership are not integrated. The camera-slot math test does not provide a gameplay camera. |
+| Playable teams and camera | The stage still needs team membership, playable movement and formations, action-driven clip selection, and player-owned camera state. |
 | Gameplay collision | Data and selected queries work; full traversal, surface behavior and player/object collision response remain. |
 | Game startup and stage flow | Menus, integrated stage loading, checkpoints, deaths, goals, results and progression are not running in this port. |
 | Other game systems | Audio, saving, cutscenes and the rest of the original runtime need host implementations and integration. |
@@ -99,7 +92,7 @@ Only integrated, verified gates are checked. Partial work stays unchecked.
 - [x] 6. Original object communication-list rebuilding.
 - [x] 7. Native task lifecycle, allocation and timing boundary.
 - [x] 8. Object activation and creation in running stages.
-- [ ] 9. Animated and skinned characters.
+- [x] 9. Animated and skinned characters.
 - [ ] 10. Playable teams, formations and movement.
 - [ ] 11. Gameplay camera.
 - [ ] 12. Player/object collision response and surface behavior.
@@ -118,9 +111,9 @@ must be explained rather than silently changing the denominator.
 
 ## Next milestones
 
-1. Verify a decoded character pose against its skin and render the deformed
-   character in the stage frame loop (Gate 9). Camera integration also needs a
-   stage and player owner for the anchor, focus and slot (Gate 11).
+1. Give the stage a controllable team, drive the leader from normalized input
+   and connect team formations and movement to the displayed characters (Gate 10).
+   The gameplay camera also needs a stage and player owner (Gate 11).
 2. Reach a first controllable stage, then verify checkpoints, completion and
    progression.
 3. Expand to the remaining game content and complete compatibility and release

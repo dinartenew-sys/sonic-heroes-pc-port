@@ -2,7 +2,8 @@
 
 This is a separate, early native Windows port project based on the public
 [Jovinull/sonicheroes](https://github.com/Jovinull/sonicheroes) reconstruction.
-It does **not** boot Sonic Heroes, display its menus or run a stage yet.
+The 32-bit Windows host runs a diagnostic stage task loop and renders original
+animated, textured characters. Game startup, menus and playable teams remain open.
 
 **[Progress status: what works, what is left, and the next milestone](PROGRESS.md)**
 
@@ -14,6 +15,9 @@ The third milestone decodes selected native texture payloads and displays them
 through DX11. The fourth loads supported static DFF models, their frame
 transforms and named materials, then draws them with their actual textures.
 Game assets and original binaries stay local and are not included in this repository.
+
+For character playback, tested asset combinations and the bounded stage run,
+see [character animation](docs/CHARACTER_ANIMATION.md).
 
 ## Separation from current co-op work
 

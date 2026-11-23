@@ -36,6 +36,8 @@
 #include "port/math_bridge.hpp"
 #include "port/image_pool.hpp"
 #include "port/model.hpp"
+#include "port/character_model.hpp"
+#include "port/character_animation.hpp"
 #include "port/collision.hpp"
 #include "port/resource_stream.hpp"
 #include "port/scene.hpp"
@@ -116,6 +118,10 @@ struct Report {
     std::size_t texturedMaterials = 0, textureEffectPixels = 0, verifiedTextureBytes = 0;
     std::size_t uniqueTextureUploads = 0, textureBindings = 0;
     unsigned int modelFrames = 0, modelGeometries = 0, modelAtomics = 0;
+    std::size_t animationBones = 0, animationTracks = 0, animationMovedVertices = 0;
+    unsigned int animationSampledFrames = 0;
+    float animationDuration = 0, animationFinalSeconds = 0;
+    std::size_t animationChangedPixels = 0, animationPixelsCompared = 0;
     std::vector<std::string> modelTextureNames;
     bool hasScene = false;
     std::size_t sceneObjects = 0;
@@ -145,7 +151,9 @@ void WriteReport(const std::filesystem::path& path, const Report& report) {
     MakeParent(path);
     std::ofstream out(path, std::ios::binary);
     if (!out) throw std::runtime_error("Opening JSON report failed");
-    out << "{\n  \"milestone\": " << JsonString(report.stage ?
+    out << "{\n  \"milestone\": " << JsonString(report.animationSampledFrames ?
+            (report.stage ? "Animated skinned character in the native stage task frame loop" :
+                            "Animated skinned character in the Windows D3D11 preview") : report.stage ?
             "Native stage task frames using the team start locator and SET generator" : report.hasCollision ?
             "Static collision triangle diagnostic in D3D11; no original collision behavior or gameplay" : report.hasWorld ?
             "Static GameCube BSP world-chunk geometry and textured D3D11 display; no level boot" : report.hasScene ?
@@ -186,6 +194,14 @@ void WriteReport(const std::filesystem::path& path, const Report& report) {
         << "  \"model_frames\": " << report.modelFrames << ",\n"
         << "  \"model_geometries\": " << report.modelGeometries << ",\n"
         << "  \"model_atomics\": " << report.modelAtomics << ",\n"
+        << "  \"animation_bones\": " << report.animationBones << ",\n"
+        << "  \"animation_tracks\": " << report.animationTracks << ",\n"
+        << "  \"animation_sampled_frames\": " << report.animationSampledFrames << ",\n"
+        << "  \"animation_duration_seconds\": " << report.animationDuration << ",\n"
+        << "  \"animation_final_seconds\": " << report.animationFinalSeconds << ",\n"
+        << "  \"animation_moved_vertices\": " << report.animationMovedVertices << ",\n"
+        << "  \"animation_changed_pixels\": " << report.animationChangedPixels << ",\n"
+        << "  \"animation_pixels_compared\": " << report.animationPixelsCompared << ",\n"
         << "  \"textured_materials\": " << report.texturedMaterials << ",\n"
         << "  \"texture_effect_pixels\": " << report.textureEffectPixels << ",\n"
         << "  \"verified_texture_bytes\": " << report.verifiedTextureBytes << ",\n"
@@ -434,26 +450,23 @@ public:
         modelGeometry_ = geometry;
         modelObjectRanges_ = source.objectRanges;
         modelPositions_.resize(geometry.vertices.size());
-        double center[3] = {}, radiusSquared = 0;
+        double radiusSquared = 0;
         for (std::size_t axis = 0; axis < 3; ++axis)
-            center[axis] = (static_cast<double>(geometry.bounds_min[axis]) + geometry.bounds_max[axis]) * .5;
+            modelCenter_[axis] = (static_cast<double>(geometry.bounds_min[axis]) + geometry.bounds_max[axis]) * .5;
         for (const auto& vertex : geometry.vertices) {
             double squared = 0;
             for (std::size_t axis = 0; axis < 3; ++axis) {
-                const double delta = static_cast<double>(vertex.position[axis]) - center[axis];
+                const double delta = static_cast<double>(vertex.position[axis]) - modelCenter_[axis];
                 squared += delta * delta;
             }
             radiusSquared = (std::max)(radiusSquared, squared);
         }
-        const double radius = std::sqrt(radiusSquared);
-        if (!std::isfinite(radius) || radius <= 1e-12) throw std::runtime_error("Model has empty or invalid bounds");
-        for (std::size_t index = 0; index < geometry.vertices.size(); ++index) {
-            const auto& p = geometry.vertices[index].position;
-            modelPositions_[index] = {
-                static_cast<float>((static_cast<double>(p[0]) - center[0]) / radius),
-                static_cast<float>((static_cast<double>(p[1]) - center[1]) / radius),
-                static_cast<float>((static_cast<double>(p[2]) - center[2]) / radius)};
-        }
+        modelRadius_ = std::sqrt(radiusSquared);
+        if (!std::isfinite(modelRadius_) || modelRadius_ <= 1e-12) throw std::runtime_error("Model has empty or invalid bounds");
+        for (std::size_t index = 0; index < geometry.vertices.size(); ++index)
+            modelPositions_[index] = NormalizePosition(geometry.vertices[index].position);
+        transformedModel_.resize(geometry.vertices.size());
+        projectedModel_.resize(geometry.vertices.size());
         D3D11_BUFFER_DESC vertices = {};
         vertices.ByteWidth = static_cast<UINT>(geometry.vertices.size() * sizeof(ModelVertex));
         vertices.Usage = D3D11_USAGE_DYNAMIC; vertices.BindFlags = D3D11_BIND_VERTEX_BUFFER;
@@ -508,6 +521,10 @@ public:
     }
     std::size_t VerifiedModelTextureBytes() const noexcept { return modelVerifiedTextureBytes_; }
     std::size_t UniqueModelTextureUploads() const noexcept { return modelUniqueTextureUploads_; }
+    void SetPose(const std::vector<port::model::Position>& positions) {
+        if (positions.size() != modelPositions_.size()) throw std::runtime_error("Pose and render vertex counts differ");
+        for (std::size_t i = 0; i < positions.size(); ++i) modelPositions_[i] = NormalizePosition(positions[i]);
+    }
     void SetPreviewCamera(float pitch, float panX, float panY, float distance) {
         if (!std::isfinite(pitch) || !std::isfinite(panX) || !std::isfinite(panY) || !std::isfinite(distance))
             throw std::runtime_error("Invalid preview camera");
@@ -520,20 +537,21 @@ public:
         if (modelGeometry_.vertices.empty() || !modelVertexBuffer_) throw std::runtime_error("No static model is loaded");
         RwMatrixTag transform = {};
         UnitMatrix(&transform); RotateY(&transform, angle); RotateX(&transform, static_cast<std::int32_t>(cameraPitch_));
-        std::vector<RwV3d> transformed(modelPositions_.size());
+        auto& transformed = transformedModel_;
         CalcPoints(&transform, modelPositions_.data(), transformed.data(), static_cast<u32>(transformed.size()));
-        std::vector<ModelVertex> vertices(transformed.size());
+        auto& vertices = projectedModel_;
         const float aspect = static_cast<float>(width_) / static_cast<float>(height_);
         constexpr float nearPlane = .1f, farPlane = 10.0f;
         for (std::size_t index = 0; index < transformed.size(); ++index) {
             const auto& p = transformed[index];
             const float z = p.z + cameraDistance_;
-            if (!std::isfinite(p.x) || !std::isfinite(p.y) || !std::isfinite(z) || z <= nearPlane)
-                throw std::runtime_error("Model camera produced invalid clip coordinates");
             auto& vertex = vertices[index];
             vertex.clip[0] = (p.x + cameraPanX_) * 2.15f / aspect; vertex.clip[1] = (p.y + cameraPanY_) * 2.15f;
             vertex.clip[2] = farPlane / (farPlane - nearPlane) * z - farPlane * nearPlane / (farPlane - nearPlane);
             vertex.clip[3] = z;
+            // The GPU clips animated triangles that cross the camera's near plane.
+            for (const float component : vertex.clip)
+                if (!std::isfinite(component)) throw std::runtime_error("Model camera produced invalid clip coordinates");
             std::copy(modelGeometry_.vertices[index].uv.begin(), modelGeometry_.vertices[index].uv.end(), vertex.uv);
             std::copy(modelGeometry_.vertices[index].color.begin(), modelGeometry_.vertices[index].color.end(), vertex.color);
         }
@@ -811,7 +829,16 @@ private:
     ComPtr<ID3D11Texture2D> modelWhiteTexture_;
     ComPtr<ID3D11ShaderResourceView> modelWhiteView_;
     port::model::Model modelGeometry_;
+    std::array<double, 3> modelCenter_{};
+    double modelRadius_ = 1;
+    RwV3d NormalizePosition(const port::model::Position& p) const {
+        return {static_cast<float>((p[0] - modelCenter_[0]) / modelRadius_),
+                static_cast<float>((p[1] - modelCenter_[1]) / modelRadius_),
+                static_cast<float>((p[2] - modelCenter_[2]) / modelRadius_)};
+    }
     std::vector<RwV3d> modelPositions_;
+    std::vector<RwV3d> transformedModel_;
+    std::vector<ModelVertex> projectedModel_;
     std::vector<ModelMaterialResource> modelMaterials_;
     std::vector<LoadedModel::ObjectRange> modelObjectRanges_;
     std::size_t modelVerifiedTextureBytes_ = 0;
@@ -833,7 +860,7 @@ struct Options {
     std::size_t textureIndex = 0;
     std::filesystem::path stagePrefix;
     std::optional<std::uint8_t> stageTeam;
-    std::filesystem::path report, capture, texture, model, modelTextures, scene, world, worldTextures, collision;
+    std::filesystem::path report, capture, texture, model, modelTextures, animation, scene, world, worldTextures, collision;
 };
 Options ParseOptions() {
     int count = 0;
@@ -868,7 +895,7 @@ Options ParseOptions() {
             }
         }
         else if (arg == L"--report" || arg == L"--capture" || arg == L"--frames" ||
-                 arg == L"--texture" || arg == L"--texture-index" || arg == L"--model" || arg == L"--model-textures" ||
+                 arg == L"--texture" || arg == L"--texture-index" || arg == L"--model" || arg == L"--model-textures" || arg == L"--animation" ||
                  arg == L"--scene" || arg == L"--world" || arg == L"--world-textures" || arg == L"--collision" || arg == L"--controller") {
             if (++i == args.size()) throw std::runtime_error("An option value is missing");
             if (arg == L"--report") options.report = args[i];
@@ -876,6 +903,10 @@ Options ParseOptions() {
             else if (arg == L"--texture") options.texture = args[i];
             else if (arg == L"--model") options.model = args[i];
             else if (arg == L"--model-textures") options.modelTextures = args[i];
+            else if (arg == L"--animation") {
+                if (!options.animation.empty() || args[i].empty()) throw std::runtime_error("Choose one nonempty animation path");
+                options.animation = args[i];
+            }
             else if (arg == L"--scene") options.scene = args[i];
             else if (arg == L"--world") options.world = args[i];
             else if (arg == L"--world-textures") options.worldTextures = args[i];
@@ -912,8 +943,11 @@ Options ParseOptions() {
         static_cast<unsigned int>(options.controllerCameraSelfTest);
     if (options.stageTeam.has_value() != !options.stagePrefix.empty())
         throw std::runtime_error("Stage mode requires both --stage-prefix and --stage-team");
-    if (options.stageTeam && (selfTestModes || !options.texture.empty() || !options.model.empty() || !options.collision.empty()))
-        throw std::runtime_error("Stage mode supports an optional world or scene in the interactive host");
+    if (!options.animation.empty() && (options.model.empty() || selfTestModes))
+        throw std::runtime_error("Animation requires --model and the interactive host");
+    if (options.stageTeam && (selfTestModes || !options.texture.empty() ||
+        (!options.model.empty() && options.animation.empty()) || !options.collision.empty()))
+        throw std::runtime_error("Stage mode supports an optional world, scene or animated character");
     if (explicitModes > 1 || selfTestModes > 1 || (options.selfTest && explicitModes != 0) ||
         (options.textureSelfTest && (!options.model.empty() || !options.scene.empty() || !options.world.empty() || !options.collision.empty())) ||
         (options.modelSelfTest && (!options.texture.empty() || !options.scene.empty() || !options.world.empty() || !options.collision.empty())) ||
@@ -941,7 +975,7 @@ Options ParseOptions() {
         throw std::runtime_error("Report must use a .json extension");
     if (!options.capture.empty() && options.capture.extension() != L".bmp")
         throw std::runtime_error("Capture must use a .bmp extension");
-    std::vector<std::filesystem::path> inputs = {options.texture, options.model, options.modelTextures,
+    std::vector<std::filesystem::path> inputs = {options.texture, options.model, options.modelTextures, options.animation,
         options.scene, options.world, options.worldTextures, options.collision};
     if (options.stageTeam) {
         const auto paths = port::set_runtime::StageLayoutPaths(options.stagePrefix, options.stageTeam, 0);
@@ -1356,6 +1390,59 @@ void DrawPreviewCamera(Application& application) {
     application.renderer.SetPreviewCamera(application.pitch, application.panX, application.panY, application.distance);
     application.renderer.DrawModel(static_cast<std::int32_t>(application.yaw));
 }
+
+struct CharacterPlayback {
+    port::model::CharacterModel rig;
+    port::character::Animation animation;
+    std::vector<port::model::Position> firstPositions, positions;
+    unsigned int sampledFrames = 0;
+    float seconds = 0;
+    std::size_t changedPixels = 0, comparedPixels = 0, coloredPixels = 0;
+
+    explicit CharacterPlayback(const Options& options) :
+        rig(port::model::CharacterModel::Load(options.model)),
+        animation(port::character::LoadAnimation(options.animation)) {
+        if (rig.BoneCount() != animation.tracks.size())
+            throw std::runtime_error("Animation track count differs from character bone count");
+    }
+
+    void Sample(unsigned int frame, double playbackSeconds) {
+        seconds = static_cast<float>(std::fmod(playbackSeconds, static_cast<double>(animation.duration)));
+        positions = rig.Deform(port::character::SamplePose(animation, seconds));
+        if (frame == 0) firstPositions = positions;
+        ++sampledFrames;
+    }
+
+    void CompareFinalPixels(const Pixels& first, const Pixels& last) {
+        if (first.width != last.width || first.height != last.height || first.rgba.size() != last.rgba.size())
+            throw std::runtime_error("Animation render comparison dimensions changed");
+        comparedPixels = last.rgba.size() / 4;
+        for (std::size_t i = 0; i < last.rgba.size(); i += 4) {
+            bool changed = false, colored = false;
+            for (std::size_t c = 0; c < 3; ++c) {
+                const int color = last.rgba[i + c];
+                changed |= std::abs(color - first.rgba[i + c]) > 3;
+                colored |= std::abs(color - static_cast<int>(kBackground[c] * 255.0f + .5f)) > 3;
+            }
+            if (changed) ++changedPixels;
+            if (colored) ++coloredPixels;
+        }
+    }
+
+    void Describe(Report& report) const {
+        report.animationBones = rig.BoneCount();
+        report.animationTracks = animation.tracks.size();
+        report.animationSampledFrames = sampledFrames;
+        report.animationDuration = animation.duration;
+        report.animationFinalSeconds = seconds;
+        for (std::size_t i = 0; i < positions.size(); ++i)
+            if (positions[i] != firstPositions[i]) ++report.animationMovedVertices;
+        report.animationChangedPixels = changedPixels;
+        report.animationPixelsCompared = comparedPixels;
+        report.changedPixels = changedPixels;
+        report.coloredPixels = coloredPixels;
+    }
+};
 LRESULT CALLBACK WindowProcedure(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
     Application* application = reinterpret_cast<Application*>(GetWindowLongPtrW(window, GWLP_USERDATA));
     if (message == WM_NCCREATE) {
@@ -1479,13 +1566,19 @@ int ControllerCameraSelfTest(const Options& options, Report& report) {
 int Interactive(HINSTANCE instance, int show, const Options& options, Report& report) {
     LoadedTexture texture;
     LoadedModel model;
+    std::optional<CharacterPlayback> playback;
     const bool textureMode = !options.texture.empty();
     const bool sceneMode = !options.scene.empty();
     const bool worldMode = !options.world.empty();
     const bool collisionMode = !options.collision.empty();
     const bool modelMode = !options.model.empty() || sceneMode || worldMode || collisionMode;
     if (textureMode) texture = LoadTexture(options);
-    if (modelMode) model = collisionMode ? LoadCollision(options) : worldMode ? LoadWorld(options) : sceneMode ? LoadScene(options) : LoadModel(options);
+    if (!options.animation.empty()) {
+        playback.emplace(options);
+        model = BindModelTextures(playback->rig.bind_model, options.modelTextures);
+    } else if (modelMode) {
+        model = collisionMode ? LoadCollision(options) : worldMode ? LoadWorld(options) : sceneMode ? LoadScene(options) : LoadModel(options);
+    }
     const wchar_t* className = L"HeroesPCPortBootstrap";
     WNDCLASSEXW windowClass = {};
     windowClass.cbSize = sizeof(windowClass); windowClass.hInstance = instance;
@@ -1495,13 +1588,14 @@ int Interactive(HINSTANCE instance, int show, const Options& options, Report& re
     if (!RegisterClassExW(&windowClass) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS)
         throw std::runtime_error("Registering host window failed");
     Application application;
-    application.navigable = modelMode; application.autoRotate = !sceneMode && !worldMode && !collisionMode;
+    application.navigable = modelMode; application.autoRotate = !sceneMode && !worldMode && !collisionMode && !playback;
     RECT bounds = {0,0,960,640};
     if (!AdjustWindowRectEx(&bounds, WS_OVERLAPPEDWINDOW, FALSE, 0)) throw std::runtime_error("Sizing host window failed");
     HWND window = CreateWindowExW(0, className, options.stageTeam ? L"Heroes PC Port - stage task loop" :
         collisionMode ? L"Heroes PC Port - collision diagnostic (arrows orbit, WASD pan, Q/E zoom)" :
         worldMode ? L"Heroes PC Port - world chunk preview (arrows orbit, WASD pan, Q/E zoom)" :
         sceneMode ? L"Heroes PC Port - scene preview (arrows orbit, WASD pan, Q/E zoom)" :
+        playback ? L"Heroes PC Port - animated character" :
         modelMode ? L"Heroes PC Port - static model preview" : textureMode ?
         L"Heroes PC Port - texture preview" : L"Heroes PC Port - early Windows graphics test",
         WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, bounds.right-bounds.left, bounds.bottom-bounds.top,
@@ -1556,7 +1650,24 @@ int Interactive(HINSTANCE instance, int show, const Options& options, Report& re
                 }
                 if (application.autoRotate) application.yaw += static_cast<float>(elapsed * 9000.0);
                 application.yaw = std::fmod(application.yaw, 65536.0f);
-                DrawPreviewCamera(application);
+                if (playback) {
+                    const double playbackSeconds = options.frameLimit ? static_cast<double>(frames) / 60.0 : seconds;
+                    playback->Sample(frames, playbackSeconds);
+                    const bool compare = options.frameLimit && frames + 1 == options.frameLimit;
+                    Pixels first;
+                    if (compare) {
+                        // Redraw time zero at the final view so navigation or a resize
+                        // cannot be mistaken for animation in the readback.
+                        application.renderer.SetPose(playback->firstPositions);
+                        DrawPreviewCamera(application);
+                        first = application.renderer.Readback();
+                    }
+                    application.renderer.SetPose(playback->positions);
+                    DrawPreviewCamera(application);
+                    if (compare) playback->CompareFinalPixels(first, application.renderer.Readback());
+                } else {
+                    DrawPreviewCamera(application);
+                }
             }
             else if (textureMode) application.renderer.DrawTexture();
             else application.renderer.Draw(angle);
@@ -1579,12 +1690,14 @@ int Interactive(HINSTANCE instance, int show, const Options& options, Report& re
         }
         if (textureMode) DescribeTexture(report, texture);
         if (modelMode) DescribeModel(report, model, application.renderer);
+        if (playback) playback->Describe(report);
         report.passed = frames != 0;
         if (!report.passed) throw std::runtime_error("Host closed before any frame was rendered");
         report.checks.push_back(modelMode ?
             (collisionMode ? "Displayed all stored collision polygons with diagnostic colors, white fallback, depth and keyboard orbit/pan/zoom; no original collision behavior or gameplay" :
             worldMode ? "Displayed decoded world chunk with named textures, shared depth and host preview camera" :
             sceneMode ? "Displayed authored multiobject scene with source-relative placement, depth and keyboard orbit/pan/zoom" :
+            playback ? "Sampled the character animation, deformed the skinned vertices and drew the posed mesh through D3D11" :
             "Displayed decoded static model with named material textures, depth and host preview camera") : textureMode ?
             "Displayed decoded game texture on a point-sampled quad over a checkerboard; aspect ratio preserved" :
             "Rendered reconstructed matrix transforms through the native Windows D3D11 host");
@@ -1620,7 +1733,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
         commandLine.find(L"--scene-self-test") != std::wstring::npos || commandLine.find(L"--world-self-test") != std::wstring::npos ||
         commandLine.find(L"--collision-self-test") != std::wstring::npos ||
         commandLine.find(L"--controller-camera-self-test") != std::wstring::npos ||
-        (commandLine.find(L"--stage-") != std::wstring::npos && commandLine.find(L"--frames") != std::wstring::npos);
+        ((commandLine.find(L"--stage-") != std::wstring::npos || commandLine.find(L"--animation") != std::wstring::npos)
+          && commandLine.find(L"--frames") != std::wstring::npos);
     try {
         options = ParseOptions();
         report.hasCollision = !options.collision.empty();

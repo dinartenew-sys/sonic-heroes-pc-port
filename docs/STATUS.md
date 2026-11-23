@@ -1,3 +1,16 @@
+# Checkpoint 0.26: animated and skinned characters
+
+The Win32 D3D11 host samples type-1 ANM tracks, resolves HAnim frame IDs and
+deforms standard DFF skins every frame. The authored two-bone test checks a
+moving pivot, a mixed-weight vertex and a rigid accessory. In a stage run the
+same renderer advances alongside the native SET task loop. Each original Team
+Sonic member completed a separate textured, 31-frame Seaside Hill run in
+Release, Debug and Release AddressSanitizer. All three configurations passed
+49 CTest groups. The fixed checklist advances to 9/20 (45%).
+
+Input, scope, source identities and readback results are recorded in
+[character animation](CHARACTER_ANIMATION.md). Playable team control is next.
+
 # Checkpoint 0.25: camera-slot math groundwork
 
 Recorded 23 November 2026. Added a host value-state adaptation of the
