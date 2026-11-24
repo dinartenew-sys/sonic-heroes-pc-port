@@ -52,7 +52,6 @@ extern "C" {
 
 namespace port::input {
 namespace {
-static_assert(sizeof(void*) == 4, "First native input target is Win32");
 static_assert(sizeof(original::s8) == 1 && sizeof(original::u8) == 1 && sizeof(original::u16) == 2);
 static_assert(std::numeric_limits<original::s8>::min() == -128 && std::numeric_limits<original::s8>::max() == 127);
 static_assert(std::is_standard_layout_v<PadStatus> && std::is_trivially_copyable_v<PadStatus>);

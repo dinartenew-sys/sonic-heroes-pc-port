@@ -20,18 +20,21 @@ function InvokeHost([string[]]$Arguments) {
         return $p.ExitCode
     } finally { $p.Dispose() }
 }
-function Run([int]$Team, [int]$Frames, [int]$Collected) {
+function Run([int]$Team, [int]$Frames, [int]$Collected, [switch]$ActionTarget) {
     $name = "team-$Team-frame-$Frames"
     $report = Join-Path $scratch ($name + '.json')
-    $argsForHost = @('--team-assets',$assets,'--team-ring-demo','--stage-prefix',$prefix,
+    $demo = if ($ActionTarget) { '--team-action-demo' } else { '--team-ring-demo' }
+    $inputMode = if ($ActionTarget) { 'action_demo' } else { 'ring_demo' }
+    $argsForHost = @('--team-assets',$assets,$demo,'--stage-prefix',$prefix,
         '--stage-team',"$Team",'--team-ground',$floor,'--team-camera','follow',
         '--frames',"$Frames",'--report',$report,'--capture',(Join-Path $scratch ($name+'.bmp')))
     if (!$Hardware) { $argsForHost += '--warp' }
+    if ($ActionTarget) { $argsForHost += '--team-target' }
     if ((InvokeHost $argsForHost) -ne 0) { throw (Get-Content -LiteralPath $report -Raw) }
     $r = Get-Content -LiteralPath $report -Raw | ConvertFrom-Json
     if (!$r.passed -or !$r.stage.shutdown_clean -or $r.stage.frames -ne $Frames -or
         $r.stage.imported_slots -ne 1 -or $r.stage.creations -ne 1 -or
-        $r.team_control.input_mode -ne 'ring_demo' -or $r.team_ground.void_recoveries -ne 0 -or
+        $r.team_control.input_mode -ne $inputMode -or $r.team_ground.void_recoveries -ne 0 -or
         $r.stage_rings.count -ne $Collected -or $r.stage_rings.collected -ne $Collected -or
         $r.stage_rings.live.Count -ne (3-$Collected) -or $r.stage_rings.hud_pixels -lt 1000 -or
         ($r.stage_rings.member_collected -join ',') -ne "$Collected,0,0") {
@@ -40,6 +43,9 @@ function Run([int]$Team, [int]$Frames, [int]$Collected) {
     if ($Collected -lt 3 -and $r.stage_rings.visible_pixels -lt 10) { throw "Rings were not visible: $name" }
     if ($Collected -eq 3 -and ($r.stage_rings.visible_pixels -ne 0 -or $r.stage.live_objects -ne 0 -or $r.stage.retirements -ne 1)) {
         throw "Collected group was not retired: $name"
+    }
+    if ($ActionTarget -and (!$r.stage_target.broken -or $r.stage_target.hit_frame -ne 87 -or $r.stage_target.visible_pixels -ne 0)) {
+        throw "Rings and power target failed to coexist: $name"
     }
     # Read the actual final capture. A visible background alone cannot prove a
     # count: sample every cell of its three displayed 5x7 digits independently.
@@ -80,6 +86,7 @@ try {
         $null = Run $team 49 0
         $null = Run $team 58 2
         $null = Run $team 76 3
+        $null = Run $team 90 3 -ActionTarget
     }
     $bounded = @('--team-assets',$assets,'--stage-prefix',$prefix,'--stage-team','0','--frames','1','--warp')
     if ((InvokeHost ($bounded+@('--team-ring-demo'))) -eq 0 -or

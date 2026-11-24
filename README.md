@@ -2,7 +2,7 @@
 
 This is a separate, early native Windows port project based on the public
 [Jovinull/sonicheroes](https://github.com/Jovinull/sonicheroes) reconstruction.
-The 32-bit Windows host runs a diagnostic stage task loop with any of the four
+The Windows host runs a diagnostic stage task loop with any of the four
 story teams. It draws the selected team's three animated characters and accepts
 input for movement, formation changes and jumping on a supplied stage collision
 mesh. Game startup, menus and role-specific actions remain open.
@@ -37,8 +37,9 @@ launch or replace the user's installed co-op executable.
 ## Build
 
 Windows, Visual Studio 2022 C++ Build Tools, Windows SDK and CMake are required.
-The first target is Win32, preserving 32-bit contracts while gameplay portability
-is assessed. A 64-bit game target has not been implemented.
+Win32 is the default architecture. Select x64 to build the same diagnostics
+with 64-bit native pointers. Both architectures read the original GameCube
+resource formats using their serialized field widths.
 
 The build script defaults to one worker with MSBuild node reuse disabled, which
 also works in the current managed environment. `-Jobs 0` enables automatic
@@ -47,11 +48,13 @@ parallelism; `-BuildDirectory <path>` selects a separate output directory.
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/fetch-upstream.ps1
 powershell -ExecutionPolicy Bypass -File scripts/build-windows.ps1
+powershell -ExecutionPolicy Bypass -File scripts/build-windows.ps1 -Architecture x64
 ```
 
-Run `build/win32/Release/HeroesPortHost.exe` for the diagnostic graphics window.
-The build script also runs matrix execution and an offscreen D3D11 render/readback
-check. Reports and images remain in the ignored build directory.
+Each build command runs the same CTest suite, including the offscreen D3D11
+render and readback checks. Launch `build/win32/Release/HeroesPortHost.exe` or
+`build/x64/Release/HeroesPortHost.exe` to open that architecture's diagnostic
+graphics window. Reports and images remain in the ignored build directory.
 
 The first milestone passed 54 math checks and the render/readback check. A
 separate 120-frame run also rendered through the local RTX 5080. See

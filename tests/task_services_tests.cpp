@@ -177,7 +177,6 @@ void TestRealWindowsClock(port::tasks::Services& services) {
 } // namespace
 
 int main() {
-    static_assert(sizeof(void*) == 4, "This test proves the initial Win32 host target.");
     TestConversion();
     const auto services = port::tasks::MakeHostServices();
     Check(services != nullptr, "production host services are constructed");

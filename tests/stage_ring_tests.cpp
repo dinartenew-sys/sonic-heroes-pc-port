@@ -82,6 +82,8 @@ void Contacts() {
     Check(hit({0,1000,0},{0,-1000,0}) == 1,"High-speed fall");
     Check(hit({-20,8,0},{20,8,0}) == 1,"Tangent contact");
     Check(hit({-20,8.001f,0},{20,8.001f,0}) == 0,"Near-miss sweep");
+    Check(hit({-100000000,8.001f,0},{100000000,8.001f,0}) == 0,"Long near-miss cannot disappear in quadratic cancellation");
+    Check(hit({-100000000,0,0},{100000000,0,0}) == 1,"Long crossing still collects");
     Check(hit({8,0,0},{8,0,0}) == 1 && hit({8.001f,0,0},{8.001f,0,0}) == 0,"Stationary inclusive surface");
     Check(hit({-20,0,0},{-8,0,0}) == 1 && hit({-20,0,0},{-8.001f,0,0}) == 0,"Endpoint contact");
     Check(hit({-20,0,0},{-30,0,0}) == 0,"Moving away");

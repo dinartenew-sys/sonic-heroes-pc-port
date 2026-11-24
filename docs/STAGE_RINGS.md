@@ -76,12 +76,17 @@ differ from the local original routine, which this host follows.
 
 ## Verification and reproduction
 
-`stage_ring_tests` exercises 661 checks including simultaneous contacts, high
-speed crossings, tangency/near misses, count saturation, indices 31/32/63/64/126,
+`stage_ring_tests` exercises 663 checks including simultaneous contacts, high
+speed crossings, long-segment numerical cancellation, tangency/near misses, count saturation, indices 31/32/63/64/126,
 partial unload/re-entry, explicit reset, allocation retry and clean retirement.
 `stage_ring_render` drives all four rosters through zero, partial and complete
 collection. Object-omission readbacks prove remaining geometry; actual capture
 pixels prove the label and displayed digits, including a depth-overlay regression.
+A joint sequence collects the three rings, switches to the power leader and
+breaks the diagnostic target on frame 87. The integration passed all 60 CTest
+groups in Win32 Release, Debug and Release AddressSanitizer and x64 Release.
+Sixteen original-character WARP captures are byte-identical between the two
+Release architectures; the ring captures also passed on the RTX 5080.
 
 The local original-layout audit executes 15,374 checks: 279 ungrouped placements
 and 1,077 substances collected exactly once across four Seaside Hill selections.

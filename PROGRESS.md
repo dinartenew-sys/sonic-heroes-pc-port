@@ -1,6 +1,6 @@
 # Sonic Heroes Windows port progress
 
-Updated 23 November 2026 after the stationary-ring pickup checks. Current tested checkpoint **0.38**.
+Updated 24 November 2026 after integrating ring pickups with the x64 host and power-strike target. Current tested checkpoint **0.38**.
 
 **10 of 20 delivery gates verified (50%)**
 
@@ -15,13 +15,39 @@ authored diagnostics. Gated/moving rings, original effects, ring loss, score,
 extra lives and checkpoint restoration remain open.
 [Ring behavior and reproduction](docs/STAGE_RINGS.md).
 
-Win32 Release, Debug and Release AddressSanitizer each passed all 60 CTest
-groups, including 661 focused ring checks. Each build collected all 1,077
+Win32 Release, Debug and Release AddressSanitizer and x64 Release each passed
+all 60 CTest groups, including 663 focused ring checks. Each build collected all 1,077
 substances in 279 ungrouped original Seaside Hill placements in a 15,374-check
 audit using diagnostic contacts. Two activator-controlled placements remain
 excluded. Bounded original scalar-code comparisons, with modeled matrix calls,
 also passed for 3,081 synthetic/original ring positions. These checks do not
 establish retail runtime parity or complete the interactive-objects gate.
+
+All twelve original characters passed ring disappearance and visible counter
+checks on WARP and the RTX 5080. Sixteen combined ring/target WARP captures
+are byte-identical between Win32 and x64 Release. The original-layout audit
+also passed in all four configurations. [Local evidence](build/ring-check/).
+
+**The power leader can break a target in the Windows terrain diagnostic.**
+Enable `--team-target`, approach the orange cube, face it and press B as the
+power leader. A strike within reach removes the cube on contact. A miss or
+an intervening wall leaves it intact. All four rosters broke the target on
+frame 87 of the generated action demo and it stayed broken through frame 270.
+Checkpoint 0.37 passed all 58 then-current groups in Win32 and x64 Release.
+Gate 13 remains open for
+original stage objects and their behavior.
+[Target controls and checks](docs/STAGE_TEAM.md#breakable-target).
+
+**The Windows terrain diagnostic now runs as a native 64-bit executable.**
+Win32 and x64 Release each passed all 58 CTest groups. With Team Sonic's
+original character assets, the Seaside Hill collision mesh and one generated
+spring placement, both builds produced byte-identical Direct3D 11 WARP captures
+at frames 52, 58 and 150. Six frames after launch the leader had risen from
+Y=5 to Y=35.75. By frame 150 all three members had launched once and landed.
+The x64 AddressSanitizer build also passed 6,456 checks across springs,
+collision-tree lookup, SET communication and textures.
+The build script defaults to Win32 and accepts `-Architecture x64`.
+[Build instructions](README.md#build).
 
 **Springs now launch team members along their placed direction.**
 Upright, pitched and sideways springs rotate their trigger and visible geometry
@@ -50,8 +76,8 @@ remain open. [Body collision and verification](docs/STAGE_BODY.md).
 **B now performs a host-authored role action in the terrain diagnostic:** a
 short speed dash, a stationary power strike, or held flight that lifts both
 companions. Flight runs out after 90 simulation ticks and recharges when the
-whole team lands. Handoffs and lost input cancel actions. The power strike has
-a tested contact window, but damage and target reactions still need integration.
+whole team lands. Handoffs and lost input cancel actions. The power strike
+breaks the diagnostic cube during its contact window. Enemy damage remains open.
 These controls do not establish the original game's ability behavior.
 [Role controls and reproduction commands](docs/STAGE_TEAM.md#role-actions).
 
@@ -84,7 +110,7 @@ teardown, destruction-budget preflight, allocation rollback, stale handles,
 real aligned CRT storage, real QPC samples and balanced 29-allocation runs.
 This verification does not advance the checklist.
 
-Gate 10 remains open. The role-action foundation needs target interactions,
+Gate 10 remains open. The role-action foundation needs enemy interactions,
 character-specific abilities and fuller formation behavior. Broader collision
 handling and game startup also remain unfinished.
 
@@ -97,9 +123,9 @@ The bar counts completed gates in the checklist below. Each gate counts once,
 although their size and difficulty vary greatly. It is a checklist percentage;
 the port is still at the foundations stage and does not boot into gameplay.
 
-Win32 Release, Debug and Release AddressSanitizer each pass **60 automated test
-groups**. These include character hierarchy, skin, animation, deformation and
-stage rendering tests, 661 ring checks, 2,295 spring checks, 890 team movement/action checks, 177 body-sweep checks,
+Win32 Release, Debug and Release AddressSanitizer and x64 Release each pass
+**60 automated test groups**. These include character hierarchy, skin, animation, deformation and
+stage rendering tests, 663 ring checks, 2,295 spring checks, 926 team movement/action checks, 177 body-sweep checks,
 710 terrain checks, 56 stage-camera checks, 156 generator checks,
 2,240 task lifecycle checks, 456 end-to-end task diagnostic checks and the
 stage-host integration checks. Test counts are evidence for individual gates.
@@ -131,7 +157,7 @@ not add a delivery gate.
 | Static level previews | Selected original Seaside Hill resources render together with textures and a movable preview camera. |
 | Animated characters | The stage host renders all twelve original story characters with their idle, movement and jump clips. Omega animates through 44 rigid mesh parts attached to its skeleton. |
 | Story team movement | Keyboard or XInput controls one leader at a time. Two teammates follow across terrain, and formation changes work in midair. All four rosters exercised the shared input path, character movement, animation and rendering in the automated demo. |
-| Role-action groundwork | B starts a speed dash, timed power strike or limited flight. All four rosters use their original body clips, with per-member fallback for missing optional clips. Power damage and character-specific abilities remain open. |
+| Role-action groundwork | B starts a speed dash, timed power strike or limited flight. All four rosters use their original body clips, with per-member fallback for missing optional clips. The power strike can break one host-authored target. Enemy damage and character-specific abilities remain open. |
 | Collision groundwork | Original foot queries place each member on its floor. A host sphere sweep handles static wall sliding and ceiling stops, including dash and flight interruption. |
 | Controllers | Real Windows controller reads and original stick/trigger normalization; optional preview controls pass automated camera/render tests. A hands-on navigation trial is still pending. |
 | Object communication | The original communication-list rebuild runs and matches an independent comparison across seven Seaside layouts. It now also joins the explicit Sample2 lifecycle diagnostic. |
@@ -149,7 +175,7 @@ not add a delivery gate.
 | --- | --- |
 | Game runtime integration | The task foundation and first Sample2 object work; player/enemy classes and the action loop still need integration. |
 | Object loading and behavior | The stage session runs directional springs and stationary ring pickups. Group-controlled springs/rings, moving rings, original graphics/sound and other interactive object classes remain unfinished. |
-| Playable teams and camera | The four rosters have ground travel, jumps, handoffs, a follow camera and host-authored role actions. Target reactions, character-specific abilities and fuller formation behavior remain open. |
+| Playable teams and camera | The four rosters have ground travel, jumps, handoffs, a follow camera and host-authored role actions. Enemy reactions, character-specific abilities and fuller formation behavior remain open. |
 | Gameplay collision | Feet support slopes and diagonal landings; a common body sphere responds to static walls and ceilings, and rotated swept foot triggers activate springs. Moving platforms, character-specific shapes, solid objects and surface behavior remain open. |
 | Game startup and stage flow | Menus, integrated stage loading, checkpoints, deaths, goals, results and progression are not running in this port. |
 | Other game systems | Audio, saving, cutscenes and the rest of the original runtime need host implementations and integration. |
@@ -190,8 +216,8 @@ must be explained rather than silently changing the denominator.
 
 ## Next milestones
 
-1. Connect action contact windows to targets and reactions, expand object
-   interactions, add dynamic collision and continue character-specific abilities.
+1. Connect a stage-layout object to a power-strike reaction, then expand
+   dynamic collision and character-specific abilities.
 2. Reach a first controllable stage, then verify checkpoints, completion and
    progression.
 3. Expand to the remaining game content and complete compatibility and release

@@ -37,17 +37,20 @@ unique C symbols, `port_set_communication_original_rebuild` and
 `port_set_communication_native_records`; the scalar-header guard/macros are
 restored afterward. No warning suppression or source modification is needed.
 
-The original external declaration requires a C array of exactly 2,048 typed
-records. The bridge defines that exact native array, not a `std::array`,
-replacement pointer, per-instance pointer redirect, arbitrary address or view
-of big-endian serialized storage. Its 131,072 bytes are actual owned native
-state. A local, zero-initialized native generator supplies all 256 head and tail
-pointers for each call.
+The bridge owns the C array of 2,048 typed records declared by the source.
+Each call uses a local, zero-initialized native generator with 256 head
+pointers and 256 tail pointers. All links use the host pointer width.
 
-Static assertions require Win32, exact scalar widths, standard layouts,
-record size/alignment `0x40/4`, condition offset `0x18`, communication ID
-`0x2a`, previous/next pointers `0x34/0x38`, generator size `0x830`, head/tail
-arrays at `0x30/0x430`, and all array extents.
+Both builds check scalar widths, standard layouts, array extents, the condition
+offset `0x18` and the communication ID offset `0x2a`. The checked in-memory
+sizes and offsets for the pointer-bearing fields are given in bytes.
+
+| Native layout | Win32 | x64 |
+| --- | ---: | ---: |
+| Record size / alignment | `0x40 / 4` | `0x50 / 8` |
+| Previous / next link offsets | `0x34 / 0x38` | `0x38 / 0x40` |
+| Generator size | `0x830` | `0x1030` |
+| Generator head / tail array offsets | `0x30 / 0x430` | `0x30 / 0x830` |
 
 ## Public contract and original policy
 

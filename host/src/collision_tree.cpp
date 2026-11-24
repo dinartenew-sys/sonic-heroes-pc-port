@@ -14,8 +14,8 @@
 #error Define PORT_OCTREE_SOURCE as the pinned upstream src/game/octree.cpp path
 #endif
 
-// Compile the complete unchanged source. Scope its header guards, types.h
-// macros, and allocator symbol; no Windows/CRT header enters this scope.
+// x64 adjusts the pinned unit's four layout checks in the build directory.
+// Its functions use native typed records on both architectures.
 #pragma push_macro("GAME_OCTREE_H")
 #pragma push_macro("TYPES_H")
 #pragma push_macro("NULL")
@@ -47,14 +47,12 @@ namespace port::collision_tree::original {
 
 namespace port::collision_tree {
 namespace {
-static_assert(sizeof(void*) == 4 && sizeof(original::OCTREE) == 0x18c);
-static_assert(sizeof(original::ONODE) == 0x20 && sizeof(original::OCTREE_FILE_HEADER) == 0x28);
 static_assert(sizeof(original::POLYDATA) == 0x20 && sizeof(original::RwV3d) == 12);
-static_assert(sizeof(original::ColliPolyLinearListNode) == 0x30);
-static_assert(offsetof(original::ONODE, polyIndex) == 0x10 && offsetof(original::ONODE, depth) == 0x18);
-static_assert(offsetof(original::OctreeAllocator, allocate) == 0x134 &&
-              offsetof(original::OctreeAllocator, release) == 0x138 &&
-              offsetof(original::OctreeAllocator, allocateZeroed) == 0x140);
+static_assert(offsetof(original::ONODE, polyIndex) == 0x10);
+static_assert(offsetof(original::ONODE, depth) == 0x14 + sizeof(original::ONODE::polyIndex));
+static_assert(offsetof(original::OctreeAllocator, allocate) == (sizeof(void*) == 4 ? 0x134 : 0x138));
+static_assert(offsetof(original::OctreeAllocator, release) == (sizeof(void*) == 4 ? 0x138 : 0x140));
+static_assert(offsetof(original::OctreeAllocator, allocateZeroed) == (sizeof(void*) == 4 ? 0x140 : 0x150));
 static_assert(sizeof(original::u16) == 2 && sizeof(original::u32) == 4 &&
               std::numeric_limits<float>::is_iec559 && std::numeric_limits<float>::digits == 24);
 
@@ -184,10 +182,10 @@ ReadResult Tree::Build(collision::ReadResult&& parsed) {
             std::copy(source.neighbors.begin(), source.neighbors.end(), target.neighborNo);
             target.numPoly = source.reference_count; target.nx = source.grid_x; target.nz = source.grid_z; target.depth = source.depth;
             std::copy(source.reserved.begin(), source.reserved.end(), target.dummy);
-            if (source.reference_count < 3) {
-                // The original 32-bit pointer word is deliberately numeric for inline IDs.
-                target.polyIndex = reinterpret_cast<original::u16*>(static_cast<std::uintptr_t>(source.raw_reference_word));
-            } else {
+            // Inline IDs live in the parsed 32-bit word. Only external lists
+            // have an address, into storage reserved before building the nodes.
+            target.polyIndex = nullptr;
+            if (source.reference_count >= 3) {
                 const auto start = impl->references.size();
                 impl->references.insert(impl->references.end(), source.references.begin(), source.references.end());
                 target.polyIndex = impl->references.data() + start;
@@ -220,10 +218,8 @@ LookupResult Tree::LocateNode(const std::array<float, 3>& point) const {
         if (!node) return {false, {}, {}, "Original octree lookup returned no node."};
         LookupResult result;
         result.node = impl_->metadata[static_cast<std::size_t>(node - impl_->nodes.data())];
-        result.node.references.clear();
-        for (original::u16 i = 0; i < node->numPoly; ++i) {
-            const auto word = reinterpret_cast<std::uintptr_t>(node->polyIndex);
-            result.node.references.push_back(node->numPoly < 3 ? static_cast<original::u16>((word >> (16u * i)) & 0x7fffu) : node->polyIndex[i]);
+        if (node->numPoly >= 3) {
+            result.node.references.assign(node->polyIndex, node->polyIndex + node->numPoly);
         }
         original::RwV3d center{0, input.y, 0};
         impl_->native->GetCenterPosition(node, &center);

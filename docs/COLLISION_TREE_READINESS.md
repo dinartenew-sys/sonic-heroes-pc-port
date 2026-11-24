@@ -10,12 +10,13 @@ physics. Retail numerical/runtime parity remains unverified.
 ## Source boundary and identity
 
 The reference is `Jovinull/sonicheroes` commit
-`2bef91384a8b4bf9ad3cec57b8e8bd0f06c0c208`. The bridge textually compiles the
-complete unchanged `src/game/octree.cpp` into the private implementation
-namespace `port::collision_tree::original`. Scoped preprocessor changes restore
-the source's header guards and `types.h` macros, and rename only its allocator
-global to `port_collision_tree_host_allocator`. No original source text is
-rewritten; no SDK substitute, warning suppression or fake game service is required.
+`2bef91384a8b4bf9ad3cec57b8e8bd0f06c0c208`. The Win32 bridge compiles the
+pinned `src/game/octree.cpp` directly. For x64, CMake checks the pinned
+source hash, then generates a build-directory copy with four updated layout
+size checks. Both builds compile the same original function bodies in the
+private namespace `port::collision_tree::original`. The bridge scopes the
+header guards and `types.h` macros and renames the allocator global to
+`port_collision_tree_host_allocator`.
 
 SHA-256 identities after CRLF-to-LF normalization:
 
@@ -25,12 +26,18 @@ SHA-256 identities after CRLF-to-LF normalization:
 | `include/game/octree.h` | `f5778f9ff66eade151d1e0616df5c08fa19a35d3ea14d29415a70167a4548663` |
 | `include/types.h` | `f4550b373f541bbffb88db060b64e5a0a40ecca79e5090dddff4e3a665febbb9` |
 
-The bridge requires `PORT_OCTREE_SOURCE` to identify that pinned source path.
-Integration must retain the existing upstream commit, clean-tree and normalized
-source-hash checks. Native static assertions require Win32 pointer width,
-`OCTREE=0x18c`, `ONODE=0x20`, `OCTREE_FILE_HEADER=0x28`, `POLYDATA=0x20`,
-`ColliPolyLinearListNode=0x30`, the pointer/depth field offsets, and the three
-allocator callback offsets. IEEE binary32 and 16/32-bit scalar sizes are checked.
+`PORT_OCTREE_SOURCE` selects the source for the build architecture. The
+translation unit checks these sizes in bytes for native, in-memory objects.
+
+| Type | Win32 | x64 |
+| --- | ---: | ---: |
+| `OCTREE` | `0x18c` | `0x1c0` |
+| `ONODE` | `0x20` | `0x28` |
+| `OCTREE_FILE_HEADER` | `0x28` | `0x38` |
+| `ColliPolyLinearListNode` | `0x30` | `0x38` |
+
+The bridge also checks `POLYDATA` size `0x20`, native pointer/depth and
+allocator callback offsets, IEEE binary32 and 16/32-bit scalar widths.
 
 ## Checked public contract
 
@@ -57,24 +64,22 @@ uses X/Z only, takes the positive half on `>=` split ties, and does not reject
 outside-root points. Those policies are preserved. Its `GetCenterPosition`
 writes X/Z only; host-created output initializes Y to the input point's Y.
 The source's uninitialized `rootMinPos.y` is never read. The returned node is a
-value snapshot with serialized metadata and polygon reference IDs. The IDs are
-read from the reconstructed native record: counts one/two use the encoded
-pointer word and 15-bit masks, while counts three or more read owned native-endian
-`u16` lists without masking. No native address escapes the API.
+value snapshot with serialized metadata and polygon reference IDs. On both
+architectures, one or two inline IDs come from the node metadata, where the
+parser has decoded each 15-bit ID from the 32-bit file word. For three or more
+IDs the lookup reads the owned native-endian `u16` list at full width.
 
-The original constructor's `totalMemory` keeps its file-size metadata; it is not
-a measurement of host allocations. The original root-mask type punning is
-retained unchanged under the selected MSVC x86 `/fp:precise` contract. This is
-source execution on this compiler, not a portable-aliasing or GameCube arithmetic
-equivalence claim.
+The original constructor's `totalMemory` keeps its file-size metadata. Both
+architectures compile the original root-mask type punning with MSVC
+`/fp:precise`. GameCube arithmetic equivalence remains unverified.
 
 ## Native ownership and failure handling
 
 The implementation owns native node, polygon and vertex vectors plus a reserved
 flat external-reference vector. Its exact reference-occurrence reserve prevents
-pointer invalidation as lists are appended. Inline pointer words are never
-dereferenced. Arrays live at stable addresses within a heap-owned implementation;
-moving a `Tree` transfers that implementation.
+pointer invalidation as lists are appended. Nodes with inline IDs have a
+null native list pointer. Arrays live at stable addresses within a heap-owned
+implementation, and moving a `Tree` transfers that implementation.
 
 The packed native header is a genuine `malloc` allocation with an explicitly
 constructed header object. All three source allocator callbacks are real,

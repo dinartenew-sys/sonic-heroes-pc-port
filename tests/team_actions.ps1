@@ -49,13 +49,17 @@ try {
     if ($LASTEXITCODE) { throw 'Could not generate action terrain' }
     [IO.File]::WriteAllBytes(($prefix + '_PB.bin'), [byte[]]::new(0x18000))
     foreach ($id in 0..3) {
-        $options = @('--team-assets',$assets,'--team-action-demo','--warp','--stage-prefix',$prefix,
+        $options = @('--team-assets',$assets,'--team-action-demo','--team-target','--warp','--stage-prefix',$prefix,
                      '--stage-team',"$id",'--team-ground',$floor,'--team-camera','follow')
         $start = Run $options 50 "team-$id-start"
         $dash = Run $options 60 "team-$id-dash"
         $strike = Run $options 89 "team-$id-strike"
         $fly = Run ($options + @('--capture',(Join-Path $scratch "team-$id-flight.bmp"))) 160 "team-$id-flight"
         $end = Run $options 270 "team-$id-landed"
+        if ($dash.stage_target.broken -or $dash.stage_target.hit_frame -ne 0 -or
+            !$strike.stage_target.broken -or $strike.stage_target.hit_frame -ne 87 -or
+            $strike.stage_target.visible_pixels -ne 0 -or !$end.stage_target.broken -or
+            $end.stage_target.hit_frame -ne 87) { throw "Target reaction failed for team $id" }
         if ($dash.team_action.name -ne 'speed_dash' -or $dash.team_action.tick -ne 9 -or
             $dash.team_control.final_clips[0] -ne 'speed_dash' -or
             ($dash.team_action.starts -join ',') -ne '1,0,0' -or
@@ -89,6 +93,12 @@ try {
             throw 'Actions did not finish, land, and recharge'
         }
         if ($id -eq 0) {
+            $windup = Run $options 86 'before-target-contact'
+            $hit = Run $options 87 'first-target-contact'
+            if ($windup.team_action.strike_active -or $windup.stage_target.broken -or
+                $windup.stage_target.visible_pixels -lt 30 -or !$hit.team_action.strike_active -or
+                !$hit.stage_target.broken -or $hit.stage_target.hit_frame -ne 87 -or
+                $hit.stage_target.visible_pixels -ne 0) { throw 'Target must disappear on first strike contact' }
             $reference = $fly
             $actionOptions = $options
             $dashEnd = Run $options 68 'dash-endpoint'
@@ -110,6 +120,10 @@ try {
     $roomOptions = @('--team-assets',$assets,'--team-action-demo','--warp','--stage-prefix',$prefix,
                      '--stage-team','0','--team-ground',$room,'--team-camera','follow')
     $stopped = Run $roomOptions 60 'wall-stopped'
+    $miss = Run ($roomOptions + @('--team-target')) 89 'wall-stops-target-approach'
+    if (!$miss.team_action.strike_active -or $miss.stage_target.broken -or $miss.stage_target.hit_frame -ne 0) {
+        throw 'A power strike outside target reach must miss'
+    }
     $settled = Run $roomOptions 270 'ceiling-landed'
     if ($stopped.team_action.name -ne 'none' -or $stopped.team_ground.wall_contacts[0] -lt 1 -or
         $stopped.stage.leader_position[2] -lt 2924 -or $stopped.stage.leader_position[2] -gt 2924.02 -or
@@ -123,6 +137,7 @@ try {
     $fallback = @('--team-assets',$legacy,'--team-action-demo','--warp','--stage-prefix',$prefix,
                   '--stage-team','0','--team-ground',$floor,'--team-camera','follow')
     $without = Run ($fallback + @('--capture',(Join-Path $scratch 'fallback.bmp'))) 160 'fallback'
+    if ($without.PSObject.Properties['stage_target']) { throw 'Default stage unexpectedly spawned a diagnostic target' }
     if (($without.team_action.ticks -join ',') -ne ($reference.team_action.ticks -join ',') -or
         ($without.team_control.action_clip_ticks -join ',') -ne '0,0,0' -or
         ($without.team_control.carry_clip_ticks -join ',') -ne '0,0,0' -or

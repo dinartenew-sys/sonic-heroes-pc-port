@@ -345,11 +345,25 @@ void ActionCases() {
           dash.Snapshot().action_starts[0] == 2, "Focus loss cancels dash and requires B to rearm");
 
     Team strike(start(1), &ground);
+    BreakableTarget target{{0,3,6}};
     unsigned active = 0;
     for (unsigned tick = 0; tick < kStrikeTicks; ++tick) {
         strike.Step(Sample(0,72,b | a));
         const auto& s = strike.Snapshot();
         active += s.strike_active ? 1u : 0u;
+        target.ApplyStrike(s, ground, tick + 1);
+        Check(target.broken == (tick >= 6) && target.hit_frame == (tick < 6 ? 0u : 7u),
+              "Power strike breaks a target once on its first active frame");
+        if (tick == 6) {
+            for (const auto point : {std::array<float,3>{0,3,-6}, {0,3,11.1f}, {0,8.1f,6}, {5.1f,3,6}}) {
+                BreakableTarget miss{point};
+                miss.ApplyStrike(s, ground, tick + 1);
+                Check(!miss.broken && !miss.hit_frame, "Out-of-reach cube must survive");
+            }
+            BreakableTarget tangent{{5,3,6}};
+            tangent.ApplyStrike(s, ground, tick + 1);
+            Check(tangent.broken, "Exact tangency against cube side must register");
+        }
         Check(s.action == Action::PowerStrike && s.action_tick == tick && Near(s.positions[1], {}) &&
               s.strike_active == (tick >= 6 && tick < 14) && s.jumps == 0,
               "Power strike must remain rooted through wind-up, contact and recovery");
@@ -471,6 +485,13 @@ void BodyCases() {
     Platform(room,-100,100,0);
     wall(room,18);
     Ground walls(std::move(room));
+    BreakableTarget shielded{{0,3,20}};
+    Team striker({0,0,14,0,1,0,0}, &walls);
+    for (unsigned tick = 0; tick <= 6; ++tick) {
+        striker.Step(Sample(0,0,b));
+        shielded.ApplyStrike(striker.Snapshot(), walls, tick + 1);
+    }
+    Check(striker.Snapshot().strike_active && !shielded.broken, "Terrain wall must block target contact");
     Team dash(start,&walls);
     for (int tick = 0; tick < 10; ++tick) dash.Step(Sample(0,0,b));
     const auto& d = dash.Snapshot();

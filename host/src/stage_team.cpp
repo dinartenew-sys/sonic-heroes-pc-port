@@ -23,6 +23,7 @@ constexpr float elevatedSpawnDrop = 256;
 constexpr float groundSampleSpacing = 1;
 constexpr float jumpSpeed = 3.5f, gravity = .25f, maxFallSpeed = 12;
 constexpr float dashStride = 4.5f, flightRise = .75f;
+constexpr float strikeReach = 6.0f;
 
 // fn_80091830 maps these thirteen locator modes to three base formations.
 constexpr std::uint8_t roleForMode[] = {0, 1, 2, 2, 0, 1, 1, 0, 1, 2, 0, 1, 2};
@@ -67,6 +68,35 @@ const char* ActionName(Action action) noexcept {
         case Action::Flight: return "flight";
     }
     return "unknown";
+}
+
+BreakableTarget Team::PlaceStrikeTarget() const {
+    if (!ground_) throw std::invalid_argument("Strike target requires terrain");
+    const auto offset = Rotate(0, dashStride * kDashTicks + strikeReach, start_yaw_);
+    const auto& start = spawn_positions_[start_leader_];
+    const auto x = start.x + offset.x, z = start.z + offset.z;
+    const auto floor = ground_->Probe(x, start.y, z, spawnDrop, elevatedSpawnDrop);
+    if (!floor) throw std::invalid_argument("No terrain under the diagnostic strike target placement");
+    return {{x, floor->y + kTargetHalfExtent, z}};
+}
+
+void BreakableTarget::ApplyStrike(const State& team, const stage_ground::Ground& ground, std::uint64_t frame) {
+    if (broken || !team.strike_active) return;
+    const auto& feet = team.positions[team.leader];
+    const auto forward = Rotate(0, strikeReach, team.yaw);
+    const std::array<float,3> origin{feet.x, feet.y + kTargetHalfExtent, feet.z};
+    const std::array<float,3> fist{origin[0]+forward.x, origin[1], origin[2]+forward.z};
+    std::array<float,3> contact{};
+    float distance_squared = 0;
+    for (std::size_t i = 0; i < contact.size(); ++i) {
+        contact[i] = std::clamp(fist[i], position[i] - kTargetHalfExtent, position[i] + kTargetHalfExtent);
+        const float delta = contact[i] - fist[i];
+        distance_squared += delta * delta;
+    }
+    constexpr float strike_radius = 2.0f;
+    if (distance_squared > strike_radius * strike_radius || ground.FirstObstruction(origin, contact)) return;
+    broken = true;
+    hit_frame = frame;
 }
 
 void Team::CancelAction() noexcept {

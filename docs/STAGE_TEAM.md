@@ -98,7 +98,7 @@ original controller dispatch, attack semantics or retail parity.
 | Leader role | B behavior | Limits at 60 Hz |
 | --- | --- | --- |
 | Speed | Dash along the current heading; a direction held on the initial press sets that heading. | Grounded start, 18 ticks, 4.5 stage units per tick. Steering and jump input are ignored during the dash. |
-| Power | Play a stationary strike through wind-up, contact and recovery. | Grounded start, 30 ticks; contact flag on zero-based ticks 6 through 13. Damage and target reactions are not connected yet. |
+| Power | Play a stationary strike through wind-up, contact and recovery. | Grounded start, 30 ticks. On zero-based ticks 6 through 13 the strike can break the optional diagnostic target. |
 | Flight | Hold B to rise and lift the companions. The companions spread sideways and approach the flyer's height. | Grounded or airborne start; 0.75 units of rise per tick and a shared allowance of 90 ticks. Release B to resume gravity. |
 
 The flight allowance recharges only once all three members are grounded. An
@@ -150,6 +150,27 @@ Frames 60, 89 and 160 capture dash, strike and flight respectively. Change
 `--stage-team` to 1, 2 or 3 for the other rosters. Omit `--warp` to use hardware.
 The action demo requires terrain and a bounded frame count, and cannot be
 combined with the movement demo or a live controller selection.
+
+### Breakable target
+
+Add `--team-target` to the terrain command to place an orange cube 87 stage
+units ahead of the team's start, on the sampled floor. For manual control,
+approach the cube, switch to the power leader, face it and press B. The cube
+disappears on the first successful hit and stays broken until the session ends.
+The same option works with `--team-action-demo`.
+
+The cube is six units wide. During the strike's contact window a two-unit
+sphere centered six units in front of the leader and three units above their
+feet must touch the cube. Terrain between the leader and the contact point
+blocks the hit. These dimensions and the reaction belong to the host diagnostic.
+Original breakable objects and enemy damage remain open.
+
+The optional `stage_target` report contains the cube's center, `broken` and
+the one-based `hit_frame` (zero while intact). In bounded runs, `visible_pixels`
+counts final-frame pixels changed by omitting the cube. The WARP action test
+uses generated assets for all four rosters. Each breaks the target at frame 87
+and retains that hit through frame 270. The Team Sonic test also checks that
+the target is visible at frame 86 and disappears on frame 87.
 
 Reports include `team_action.name`, its zero-based `tick`, `strike_active`,
 `flight_remaining`, and start/tick counters in speed, power, flight order.

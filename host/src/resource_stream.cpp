@@ -12,9 +12,10 @@
 #include "game/rw_stream_chunk.h"
 #pragma pop_macro("NULL")
 
-#if !defined(_WIN32) || !defined(_M_IX86)
-#error This first stream adapter requires little-endian Win32/x86.
+#if !defined(_WIN32) || !(defined(_M_IX86) || defined(_M_X64))
+#error The stream adapter requires a little-endian Windows x86 or x64 target.
 #endif
+static_assert(sizeof(u32) == 4, "RenderWare chunk headers contain 32-bit words");
 
 // Host-only opaque stream. The unchanged header units use read/skip functions,
 // not retail RwStream fields; this deliberately does not pretend to be its ABI.
@@ -102,7 +103,7 @@ u32 fn_80197D70(RwStream* stream, u32 length)
 }
 
 // RenderWare header words are serialized little-endian. Retail's unconditional
-// byte swap is appropriate on GameCube; Win32/x86 already has the required order.
+// byte swap is appropriate on GameCube; Windows x86 and x64 have the required order.
 void* fn_80193270(void* memory, unsigned int) { return memory; }
 
 // Metadata inspection needs a local error sink, not a running RenderWare engine.

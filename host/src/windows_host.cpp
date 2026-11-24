@@ -134,6 +134,7 @@ struct Report {
     std::optional<port::stage_session::SummaryData> stage;
     std::optional<std::size_t> springPixels, springDeformedPixels;
     std::optional<std::size_t> ringPixels, ringHudPixels;
+    std::optional<std::size_t> targetPixels;
     std::size_t coloredPixels = 0, changedPixels = 0;
     bool hasTexture = false;
     unsigned int textureWidth = 0, textureHeight = 0, textureFormat = 0;
@@ -258,6 +259,14 @@ void WriteReport(const std::filesystem::path& path, const Report& report) {
                 for (std::size_t i = 0; i < 3; ++i) out << (i ? "," : "") << formation.ceiling_contacts[i];
                 out << "],\"body_limits\":" << formation.body_limits << "},\n";
             }
+        }
+        if (s.target) {
+            const auto& t = *s.target;
+            out << "  \"stage_target\": {\"position\":[" << t.position[0] << ',' << t.position[1] << ',' << t.position[2]
+                << "],\"broken\":" << (t.broken ? "true" : "false") << ",\"hit_frame\":" << t.hit_frame
+                << ",\"visible_pixels\":";
+            if (report.targetPixels) out << *report.targetPixels; else out << "null";
+            out << "},\n";
         }
         if (s.formation.terrain_enabled) {
             out << "  \"stage_rings\": {\"count\":" << s.rings.counter.rings
@@ -736,6 +745,38 @@ public:
         }
         UploadDiagnostic(vertices,ringVertices_,ringVertexCount_,ringCapacity_);
     }
+    void SetBreakableTarget(const port::stage_team::BreakableTarget& target) {
+        if (target.broken) {
+            targetVertices_.Reset();
+            return;
+        }
+        if (targetVertices_) return; // One stationary target for this stage session.
+        constexpr unsigned faces[][4] = {{0,2,3,1}, {4,5,7,6}, {0,4,6,2},
+                                          {1,3,7,5}, {0,1,5,4}, {2,6,7,3}};
+        constexpr float shade[] = {.76f,.88f,.64f,.70f,.55f,1.f};
+        std::array<Vertex,36> vertices{};
+        unsigned next = 0;
+        for (unsigned face = 0; face < 6; ++face) {
+            for (const unsigned index : {0u,1u,2u,0u,2u,3u}) {
+                const unsigned corner = faces[face][index];
+                Vertex& vertex = vertices[next++];
+                for (unsigned axis = 0; axis < 3; ++axis) {
+                    const float sign = (corner & (1u << axis)) ? 1.f : -1.f;
+                    vertex.position[axis] = target.position[axis] + sign * port::stage_team::kTargetHalfExtent;
+                }
+                vertex.color[0] = shade[face];
+                vertex.color[1] = .55f * shade[face];
+                vertex.color[2] = .10f * shade[face];
+            }
+        }
+        D3D11_BUFFER_DESC desc{};
+        desc.ByteWidth = static_cast<UINT>(sizeof(vertices));
+        desc.Usage = D3D11_USAGE_IMMUTABLE;
+        desc.BindFlags = D3D11_BIND_VERTEX_BUFFER;
+        D3D11_SUBRESOURCE_DATA data{};
+        data.pSysMem = vertices.data();
+        Check(device_->CreateBuffer(&desc, &data, &targetVertices_), "Upload breakable stage target");
+    }
     void SetSprings(const std::vector<port::set_runtime::SpringSnapshot>& springs, bool rest = false) {
         if (springs.size() > port::set_runtime::kSlotCount)
             throw std::runtime_error("Spring render count exceeds SET capacity");
@@ -796,7 +837,7 @@ public:
         cameraPanX_ = (std::clamp)(panX, -5.0f, 5.0f); cameraPanY_ = (std::clamp)(panY, -5.0f, 5.0f);
         cameraDistance_ = (std::clamp)(distance, 1.35f, 12.0f);
     }
-    enum class OmitStage { Nothing, Ground, Springs, Rings, RingHud };
+    enum class OmitStage { Nothing, Ground, Springs, Rings, RingHud, Target };
     void DrawModel(std::int32_t angle, bool forceWhite = false,
                    std::size_t omittedObject = (std::numeric_limits<std::size_t>::max)(),
                    OmitStage omit = OmitStage::Nothing) {
@@ -832,6 +873,7 @@ public:
         if (groundVertices_ && omit != OmitStage::Ground) DrawStageGeometry(view, groundVertices_.Get(), groundVertexCount_);
         if (springVertexCount_ && omit != OmitStage::Springs) DrawStageGeometry(view, springVertices_.Get(), springVertexCount_);
         if (ringVertexCount_ && omit != OmitStage::Rings) DrawStageGeometry(view, ringVertices_.Get(), ringVertexCount_);
+        if (targetVertices_ && omit != OmitStage::Target) DrawStageGeometry(view, targetVertices_.Get(), 36);
         context_->IASetInputLayout(modelInputLayout_.Get());
         context_->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
         const UINT stride = sizeof(ModelVertex), offset = 0;
@@ -1213,6 +1255,7 @@ private:
     ComPtr<ID3D11VertexShader> groundShader_;
     UINT groundVertexCount_ = 0;
     ComPtr<ID3D11Buffer> springVertices_;
+    ComPtr<ID3D11Buffer> targetVertices_;
     UINT springVertexCount_ = 0, springCapacity_ = 0;
     ComPtr<ID3D11Buffer> ringVertices_, ringHudVertices_;
     ComPtr<ID3D11VertexShader> ringHudShader_;
@@ -1259,6 +1302,7 @@ struct Options {
     bool collisionSelfTest = false, controllerCameraSelfTest = false, warp = false;
     bool nativeWorld = false, teamDemo = false, teamActionDemo = false, teamSpringDemo = false, teamFollowCamera = false;
     bool teamRingDemo = false;
+    bool teamTarget = false;
     int controllerSlot = -1;
     unsigned int frameLimit = 0;
     std::size_t textureIndex = 0;
@@ -1293,6 +1337,10 @@ Options ParseOptions() {
             options.teamActionDemo = arg == L"--team-action-demo";
             options.teamSpringDemo = arg == L"--team-spring-demo";
             options.teamRingDemo = arg == L"--team-ring-demo";
+        }
+        else if (arg == L"--team-target") {
+            if (options.teamTarget) throw std::runtime_error("Choose --team-target once");
+            options.teamTarget = true;
         }
         else if (arg == L"--team-camera") {
             if (++i == args.size() || args[i] != L"follow" || options.teamFollowCamera)
@@ -1371,6 +1419,8 @@ Options ParseOptions() {
         throw std::runtime_error("Stage mode requires both --stage-prefix and --stage-team");
     if (!options.teamGround.empty() && options.teamAssets.empty())
         throw std::runtime_error("--team-ground requires --team-assets");
+    if (options.teamTarget && options.teamGround.empty())
+        throw std::runtime_error("--team-target requires --team-ground and --team-assets");
     if (options.teamFollowCamera && options.teamAssets.empty())
         throw std::runtime_error("--team-camera follow requires --team-assets");
     if (!options.teamAssets.empty() && (!options.stageTeam || explicitModes || selfTestModes))
@@ -1975,6 +2025,7 @@ public:
         app.renderer.SetStageOrigin(state.positions[state.leader]);
         app.renderer.SetSprings(stage.springs.live);
         if (state.terrain_enabled) app.renderer.SetRings(stage.rings,stage.frames);
+        if (stage.target) app.renderer.SetBreakableTarget(*stage.target);
         if (stage.camera) app.renderer.SetFollowCamera(*stage.camera);
         else app.renderer.SetPreviewCamera(app.pitch, app.panX, app.panY, app.distance);
         app.renderer.SetPose(posed_);
@@ -1997,6 +2048,10 @@ public:
             ringPixels_ = DifferentPixels(all, app.renderer.Readback());
             app.renderer.DrawModel(yaw, false, allObjects, Renderer::OmitStage::RingHud);
             ringHudPixels_ = DifferentPixels(all, app.renderer.Readback());
+            if (stage.target) {
+                app.renderer.DrawModel(yaw, false, allObjects, Renderer::OmitStage::Target);
+                targetPixels_ = DifferentPixels(all, app.renderer.Readback());
+            }
             app.renderer.SetSprings(stage.springs.live, true);
             app.renderer.DrawModel(yaw);
             springDeformedPixels_ = DifferentPixels(all, app.renderer.Readback());
@@ -2026,6 +2081,7 @@ public:
         report.springPixels = springPixels_;
         report.springDeformedPixels = springDeformedPixels_;
         report.ringPixels = ringPixels_; report.ringHudPixels = ringHudPixels_;
+        report.targetPixels = targetPixels_;
     }
 private:
     static port::model::Position RelativePosition(const port::stage_team::State& state, std::size_t member) {
@@ -2044,6 +2100,7 @@ private:
     std::optional<std::size_t> groundPixels_;
     std::optional<std::size_t> springPixels_, springDeformedPixels_;
     std::optional<std::size_t> ringPixels_, ringHudPixels_;
+    std::optional<std::size_t> targetPixels_;
     std::optional<port::stage_camera::View> initialCamera_;
     std::optional<std::size_t> cameraChangedPixels_;
 };
@@ -2251,7 +2308,7 @@ int Interactive(HINSTANCE instance, int show, const Options& options, Report& re
     try {
         if (options.stageTeam)
             stage = port::stage_session::Session::Open(options.stagePrefix, *options.stageTeam, team.has_value(),
-                                                       options.teamGround, options.teamFollowCamera);
+                                                       options.teamGround, options.teamFollowCamera, options.teamTarget);
         if (team) model = team->Bind(stage->Summary());
         RECT client = {};
         if (!GetClientRect(window, &client)) throw std::runtime_error("Reading host window size failed");

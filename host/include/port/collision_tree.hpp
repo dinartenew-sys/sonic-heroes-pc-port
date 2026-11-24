@@ -18,7 +18,7 @@ struct LookupResult {
 };
 struct ReadResult;
 
-// Win32 native ownership and original X/Z point-to-leaf lookup only.
+// Windows native ownership and original X/Z point-to-leaf lookup only.
 // No line/sphere traversal, response, registration, or retail parity claim.
 class Tree final {
 public:

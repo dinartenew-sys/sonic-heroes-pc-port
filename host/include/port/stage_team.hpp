@@ -29,7 +29,7 @@ struct State {
     std::uint64_t jumps = 0, landings = 0, airborne_ticks = 0, void_recoveries = 0;
     Action action = Action::None;
     std::uint32_t action_tick = 0, flight_remaining = kFlightTicks;
-    bool strike_active = false; // Authored contact window; no damage consumer yet.
+    bool strike_active = false;
     std::array<std::uint64_t, 3> action_starts{}, action_ticks{};
     std::array<std::uint64_t, 3> wall_contacts{}, ceiling_contacts{};
     std::uint64_t body_limits = 0;
@@ -37,6 +37,15 @@ struct State {
     std::array<std::uint16_t, 3> spring_no_control{};
     std::array<set_runtime::Vec3,3> spring_planar_velocity{};
     std::array<bool,3> spring_airborne{};
+};
+
+inline constexpr float kTargetHalfExtent = 3.0f;
+struct BreakableTarget {
+    std::array<float,3> position{};
+    bool broken = false;
+    std::uint64_t hit_frame = 0;
+
+    void ApplyStrike(const State& team, const stage_ground::Ground& ground, std::uint64_t frame);
 };
 
 class Team {
@@ -48,6 +57,7 @@ public:
     // Task contact response: starts a directional impulse at the current feet.
     // Existing wall/ceiling/landing sweeps integrate it on subsequent ticks.
     void LaunchSpring(std::size_t role, stage_spring::Launch impulse);
+    BreakableTarget PlaceStrikeTarget() const;
     const State& Snapshot() const noexcept { return state_; }
 private:
     State state_;

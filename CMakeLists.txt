@@ -4,8 +4,8 @@ project(HeroesPCPortBootstrap VERSION 0.20.0 LANGUAGES CXX)
 if(NOT WIN32 OR NOT MSVC)
   message(FATAL_ERROR "This first host target requires Windows with MSVC.")
 endif()
-if(NOT CMAKE_SIZEOF_VOID_P EQUAL 4)
-  message(FATAL_ERROR "Use -A Win32 for this first host target; x64 gameplay ABI is not ported.")
+if(NOT CMAKE_CXX_COMPILER_ARCHITECTURE_ID MATCHES "^(X86|x64)$")
+  message(FATAL_ERROR "Select Win32 or x64 for the Windows host.")
 endif()
 
 find_package(Git REQUIRED)
@@ -138,12 +138,34 @@ target_link_options(collision_query_tests PRIVATE "$<$<CONFIG:Debug>:/OPT:NOREF>
 add_executable(HeroesCollisionQuery host/src/collision_query_main.cpp)
 target_link_libraries(HeroesCollisionQuery PRIVATE heroes_collision_queries)
 
+set(PORT_OCTREE_SOURCE "${PORT_UPSTREAM_DIR}/src/game/octree.cpp")
+if(CMAKE_SIZEOF_VOID_P EQUAL 8)
+  # The bridge expands decoded nodes into native pointers. Only its four
+  # in-memory layout checks differ from the pinned 32-bit translation unit.
+  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+    "${PORT_OCTREE_SOURCE}" "${CMAKE_CURRENT_SOURCE_DIR}/upstream.lock.json")
+  file(READ "${PORT_OCTREE_SOURCE}" PORT_OCTREE_TEXT)
+  set(PORT_OCTREE_TYPES OCTREE ONODE OCTREE_FILE_HEADER ColliPolyLinearListNode)
+  set(PORT_OCTREE_GC_SIZES 0x18c 0x20 0x28 0x30)
+  set(PORT_OCTREE_X64_SIZES 0x1c0 0x28 0x38 0x38)
+  foreach(type gc_size x64_size IN ZIP_LISTS PORT_OCTREE_TYPES PORT_OCTREE_GC_SIZES PORT_OCTREE_X64_SIZES)
+    set(comparison "sizeof(${type}) == ${gc_size}")
+    string(FIND "${PORT_OCTREE_TEXT}" "${comparison}" position)
+    if(position EQUAL -1)
+      message(FATAL_ERROR "Missing pinned octree layout check: ${comparison}")
+    endif()
+    string(REPLACE "${comparison}" "sizeof(${type}) == ${x64_size}" PORT_OCTREE_TEXT "${PORT_OCTREE_TEXT}")
+  endforeach()
+  set(PORT_OCTREE_SOURCE "${CMAKE_CURRENT_BINARY_DIR}/generated/octree.cpp")
+  file(GENERATE OUTPUT "${PORT_OCTREE_SOURCE}" CONTENT "${PORT_OCTREE_TEXT}")
+endif()
+
 add_library(heroes_collision_trees STATIC host/src/collision_tree.cpp)
 add_library(heroes_collision_trees_test STATIC host/src/collision_tree.cpp)
 foreach(PORT_TREE_TARGET heroes_collision_trees heroes_collision_trees_test)
   target_include_directories(${PORT_TREE_TARGET} PUBLIC host/include PRIVATE "${PORT_UPSTREAM_DIR}/include")
   target_compile_features(${PORT_TREE_TARGET} PUBLIC cxx_std_17)
-  target_compile_definitions(${PORT_TREE_TARGET} PRIVATE PORT_OCTREE_SOURCE="${PORT_UPSTREAM_DIR}/src/game/octree.cpp")
+  target_compile_definitions(${PORT_TREE_TARGET} PRIVATE PORT_OCTREE_SOURCE="${PORT_OCTREE_SOURCE}")
   target_link_libraries(${PORT_TREE_TARGET} PUBLIC heroes_collisions)
 endforeach()
 target_compile_definitions(heroes_collision_trees_test PRIVATE PORT_COLLISION_TREE_TESTING)
@@ -295,12 +317,19 @@ endif()
 
 if(PORT_ASAN_ENABLED)
   get_filename_component(PORT_COMPILER_DIR "${CMAKE_CXX_COMPILER}" DIRECTORY)
+  if(CMAKE_SIZEOF_VOID_P EQUAL 8)
+    set(PORT_ASAN_ARCH x86_64)
+    set(PORT_CLANG_TARGET x86_64-pc-windows-msvc)
+  else()
+    set(PORT_ASAN_ARCH i386)
+    set(PORT_CLANG_TARGET i686-pc-windows-msvc)
+  endif()
   if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
-    execute_process(COMMAND "${CMAKE_CXX_COMPILER}" --target=i686-pc-windows-msvc --print-runtime-dir
+    execute_process(COMMAND "${CMAKE_CXX_COMPILER}" --target=${PORT_CLANG_TARGET} --print-runtime-dir
       OUTPUT_VARIABLE PORT_CLANG_RUNTIME_DIR OUTPUT_STRIP_TRAILING_WHITESPACE
       COMMAND_ERROR_IS_FATAL ANY)
   endif()
-  find_file(PORT_ASAN_DLL NAMES clang_rt.asan_dynamic-i386.dll
+  find_file(PORT_ASAN_DLL NAMES clang_rt.asan_dynamic-${PORT_ASAN_ARCH}.dll
     PATHS "${PORT_CLANG_RUNTIME_DIR}" "${PORT_COMPILER_DIR}" NO_DEFAULT_PATH NO_CACHE REQUIRED)
 
   # All executables share a runtime directory. Stage once, including for single-target builds.

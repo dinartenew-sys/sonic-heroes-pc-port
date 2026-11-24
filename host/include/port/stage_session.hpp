@@ -19,6 +19,7 @@ struct SummaryData {
     std::optional<stage_camera::View> camera;
     set_runtime::SpringFrame springs;
     set_runtime::RingFrame rings;
+    std::optional<stage_team::BreakableTarget> target;
     std::uint64_t frames = 0, requests = 0, creations = 0, retirements = 0, object_execs = 0;
     std::size_t imported_slots = 0, live_objects = 0; // Live after the last frame, before shutdown.
     bool shutdown_clean = false;
@@ -31,7 +32,7 @@ public:
     static std::unique_ptr<Session> Open(const std::filesystem::path& prefix, std::uint8_t team,
                                          bool control_team = false,
                                          const std::filesystem::path& ground_path = {},
-                                         bool follow_camera = false);
+                                         bool follow_camera = false, bool diagnostic_target = false);
     void Tick(const input::PadStatus& normalized = {});
     void Close();
     const SummaryData& Summary() const noexcept { return summary_; }

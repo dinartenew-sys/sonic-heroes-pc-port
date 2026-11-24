@@ -49,12 +49,18 @@ extern "C" { SetObject80059434 port_set_communication_native_records[0x800]{}; }
 } // namespace original
 namespace {
 using NativeEntry = original::SetObject80059434;
-static_assert(sizeof(void*) == 4 && sizeof(original::u32) == 4 && sizeof(original::u8) == 1);
-static_assert(std::is_standard_layout_v<NativeEntry> && sizeof(NativeEntry) == 0x40 && alignof(NativeEntry) == 4);
+using NativeGenerator = original::SetGen80059434;
+static_assert(sizeof(original::u32) == 4 && sizeof(original::u8) == 1);
+static_assert(std::is_standard_layout_v<NativeEntry> && std::is_standard_layout_v<NativeGenerator>);
+static_assert(alignof(NativeEntry) == alignof(NativeEntry*));
 static_assert(offsetof(NativeEntry, flags) == 0x18 && offsetof(NativeEntry, communicateId) == 0x2a);
-static_assert(offsetof(NativeEntry, prev) == 0x34 && offsetof(NativeEntry, next) == 0x38);
-static_assert(std::is_standard_layout_v<original::SetGen80059434> && sizeof(original::SetGen80059434) == 0x830);
-static_assert(offsetof(original::SetGen80059434, heads) == 0x30 && offsetof(original::SetGen80059434, tails) == 0x430);
+// The live arena uses native links. File records are decoded before entering it.
+static_assert(sizeof(NativeEntry) == (sizeof(void*) == 4 ? 0x40 : 0x50));
+static_assert(offsetof(NativeEntry, prev) == (sizeof(void*) == 4 ? 0x34 : 0x38));
+static_assert(offsetof(NativeEntry, next) == offsetof(NativeEntry, prev) + sizeof(NativeEntry*));
+static_assert(offsetof(NativeGenerator, heads) == 0x30);
+static_assert(offsetof(NativeGenerator, tails) == 0x30 + sizeof(NativeGenerator::heads));
+static_assert(sizeof(NativeGenerator) == offsetof(NativeGenerator, tails) + sizeof(NativeGenerator::tails));
 static_assert(std::extent_v<decltype(original::port_set_communication_native_records)> == kEntryCount);
 static_assert(std::extent_v<decltype(original::SetGen80059434::heads)> == 256 &&
               std::extent_v<decltype(original::SetGen80059434::tails)> == 256);

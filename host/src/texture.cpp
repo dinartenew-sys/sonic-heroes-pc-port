@@ -133,7 +133,7 @@ DecodeResult DecodeNative(const std::uint8_t* bytes, std::size_t size, Limits li
     if (paletted) {
         if ((gx != 8 && gx != 9) || (gx == 8 && depth != 4) || (gx == 9 && depth != 8) || paletteFormat > 2)
             return Failure("Unsupported or inconsistent native palette format.");
-        paletteBytes = static_cast<std::size_t>(1u << depth) * 2;
+        paletteBytes = (std::size_t{1} << depth) * 2;
     } else if (gx == 8 || gx == 9) return Failure("Paletted GX pixels have no native palette.");
     const std::size_t structSize = structure.payload_size;
     if (paletteBytes > structSize - 108) return Failure("Native texture palette exceeds the struct.");

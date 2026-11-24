@@ -64,7 +64,8 @@ Each record has a 16-bit button word; signed-byte main X/Y and substick X/Y;
 byte left/right triggers and analog A/B; signed-byte error; and one reserved
 byte. The wrapper asserts size 12, alignment two, every field offset, exact
 scalar widths, and standard/trivially-copyable layouts for both the public
-record and original `PADStatus`. It also requires the selected Win32 target.
+record and original `PADStatus`. Neither record contains pointers, so the
+same layout checks apply to Win32 and x64.
 
 The wrapper copies every field into a local array of four actual original
 native records, invokes the unchanged function once, then copies every field

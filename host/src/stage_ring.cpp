@@ -23,18 +23,25 @@ void Validate(Parameters p) {
 std::optional<double> Contact(const Motion& motion, Point ring) noexcept {
     // Authored pickup sphere: radius 8 around the member's foot + (0,4,0).
     // Solve entry along the resolved movement segment, including tangency.
-    double a = 0, b = 0, c = -64;
+    double a = 0, b = 0, c = 0;
+    std::array<double,3> start{}, delta{};
     for (unsigned axis = 0; axis < 3; ++axis) {
-        const double start = double(motion.before[axis]) + (axis == 1 ? 4 : 0) - ring[axis];
-        const double delta = double(motion.after[axis]) - motion.before[axis];
-        a += delta*delta; b += start*delta; c += start*start;
+        start[axis] = double(motion.before[axis]) + (axis == 1 ? 4 : 0) - ring[axis];
+        delta[axis] = double(motion.after[axis]) - motion.before[axis];
+        a += delta[axis]*delta[axis]; b += start[axis]*delta[axis]; c += start[axis]*start[axis];
     }
-    if (c <= 0) return 0;
+    if (c <= 64) return 0;
     if (a == 0 || b >= 0) return std::nullopt;
-    const double discriminant = b*b - a*c;
-    if (discriminant < 0) return std::nullopt;
-    // Stable quadratic form avoids subtracting nearly equal values on entry.
-    const double entry = c / (-b + std::sqrt(discriminant));
+    // Compute perpendicular distance directly; b*b-a*c loses small near misses
+    // for long segments. Then recover the sphere's entry on that same line.
+    const double closest = -b/a;
+    double distance = 0;
+    for (unsigned axis=0;axis<3;++axis) {
+        const double residual = std::fma(closest,delta[axis],start[axis]);
+        distance += residual*residual;
+    }
+    if (distance > 64) return std::nullopt;
+    const double entry = (std::max)(0.0, closest - std::sqrt((64-distance)/a));
     return entry <= 1 ? std::optional<double>(entry) : std::nullopt;
 }
 } // namespace

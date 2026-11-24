@@ -30,11 +30,13 @@ void Check(tasks::Status status, const char* action) {
 
 std::unique_ptr<Session> Session::Open(const std::filesystem::path& prefix, std::uint8_t team,
                                        bool control_team, const std::filesystem::path& ground_path,
-                                       bool follow_camera) {
+                                       bool follow_camera, bool diagnostic_target) {
     if (follow_camera && !control_team)
         throw std::invalid_argument("Stage follow camera requires a controlled team");
     if (!ground_path.empty() && !control_team)
         throw std::invalid_argument("Stage ground requires a controlled team");
+    if (diagnostic_target && ground_path.empty())
+        throw std::invalid_argument("Strike target requires a controlled terrain stage");
     const auto id = ActionStageId(prefix);
     const auto start = stage_locator::LookupStart(id, team);
     if (!start) throw std::invalid_argument("Missing start locator for this stage and team");
@@ -51,6 +53,7 @@ std::unique_ptr<Session> Session::Open(const std::filesystem::path& prefix, std:
             stage->ground_ = std::make_unique<stage_ground::Ground>(std::move(decoded.resource));
         }
         stage->team_.emplace(*start, stage->ground_.get());
+        if (diagnostic_target) stage->summary_.target = stage->team_->PlaceStrikeTarget();
         const auto& state = stage->team_->Snapshot();
         if (follow_camera) {
             stage->camera_.emplace(state, stage->ground_.get());
@@ -126,6 +129,7 @@ void Session::Tick(const input::PadStatus& normalized) {
     Check(activity.value.status, "Generating stage objects");
     summary_.leader_history_head = history.value;
     summary_.frames = activity.value.frames;
+    if (summary_.target) summary_.target->ApplyStrike(summary_.formation, *ground_, summary_.frames);
     summary_.requests = activity.value.requests;
     summary_.creations = activity.value.creations;
     summary_.retirements = activity.value.retirements;
