@@ -5,6 +5,7 @@
 #include "port/task_runtime.hpp"
 #include "port/stage_spring.hpp"
 #include "port/stage_ring.hpp"
+#include "port/stage_switch.hpp"
 
 #include <array>
 #include <cstddef>
@@ -44,7 +45,7 @@ struct SourceGuards {
     bool generator_available = true;
     bool set_buffer_available = true;
 };
-enum class StageFactory { Unsupported, System1, Sample2, Spring, Ring };
+enum class StageFactory { Unsupported, System1, Sample2, Spring, Ring, Switch };
 struct GeneratorEvent {
     SlotId slot = 0;
     std::uint16_t object_id = 0;
@@ -60,6 +61,7 @@ struct Config {
     SourceGuards source_guards;
     bool enable_springs = false; // Controlled terrain sessions opt in.
     bool enable_rings = false;
+    bool enable_switches = false;
 };
 enum class Error {
     None, ParseFailure, InvalidConfig, InvalidSlot, InvalidRangeInputs,
@@ -122,6 +124,9 @@ struct RingFrame {
     stage_ring::Counter counter;
     std::vector<RingSnapshot> live; // Only uncollected substances of active tasks.
 };
+struct GroupState { bool all_set = false, all_active = false, none_active = true; };
+struct SwitchSnapshot { SlotId slot = 0; std::uint8_t group = 0; stage_switch::State state; };
+struct SwitchFrame { std::vector<SwitchSnapshot> live; }; // Includes hidden reference switches.
 struct StageOrigin {
     std::size_t layout_index = 0; // Position in the ordered input file list.
     SlotId file_slot = 0;
@@ -235,6 +240,11 @@ public:
     Query<SpringFrame> ObserveSprings() const noexcept;
     Status SetRingMotions(const std::array<stage_ring::Motion, 3>& motions) noexcept;
     Query<RingFrame> ObserveRings() const noexcept;
+    Status SetSwitchMotions(const std::array<stage_switch::Motion, 3>& motions) noexcept;
+    Query<SwitchFrame> ObserveSwitches() const noexcept;
+    // Eligible SET records, including unloaded switches' retained work. Kinds
+    // 5, 6, 7 and 0x1104 participate; a nonempty group with no switches passes.
+    Query<GroupState> ObserveGroup(std::uint8_t id) const noexcept;
 
     Query<bool> CheckMustKill(SlotId slot) const noexcept;
     Query<bool> CheckRangeOut(SlotId slot) const noexcept;

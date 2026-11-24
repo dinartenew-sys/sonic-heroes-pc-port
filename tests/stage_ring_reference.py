@@ -19,7 +19,7 @@ def require(ok, message):
         raise ValueError(message)
 
 
-def compare(args):
+def load_machine(args):
     import unicorn as uc
     from unicorn import ppc_const as reg
     require(uc.__version__ == "2.1.4", "Expected Unicorn 2.1.4")
@@ -63,6 +63,12 @@ def compare(args):
                 else:
                     upper = (value+(0x8000 if kind == 6 else 0)) >> 16
                     m.mem_write(dest, struct.pack(">H", (value if kind == 4 else upper) & 0xffff))
+
+    return m, base, uc, reg
+
+
+def compare(args):
+    m, base, uc, reg = load_machine(args)
 
     def read_floats(address, count):
         return struct.unpack(f">{count}f", m.mem_read(address, count*4))

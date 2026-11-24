@@ -1,3 +1,35 @@
+# Checkpoint 0.39: team-operated switches and group activation
+
+Native SET ID 5 tasks now preserve alternate/touch/once/interlock state and
+publish it in task order. Group queries recognize switch IDs 5, 6, 7 and 0x1104,
+including retained work for unloaded records. Reference switches, grouped rings
+and grouped springs wait hidden for the appropriate query. Springs can launch
+on activation; ring contacts begin on the next Exec. All three members use
+swept diagnostic foot contacts, and authored plates visibly show switch state.
+
+Win32 Release, Debug, Release ASan and x64 Release passed all 62 CTest groups.
+Focused checks cover 497 switch/group cases, 669 ring cases and 2,297 spring
+cases. Per configuration, 16,656 checks exercise 336 original switch placements
+in isolation; 16,448 checks collect 1,085 rings in all 281 Seaside placements.
+The two ID-100 ring groups pass AllSet because their eligible records contain
+no switches. The local scalar comparison matches 288 native switch vectors
+against original code with modeled collision/draw services, plus 73 original
+group-query cases. The ring comparison also passes all 1,085 original positions.
+
+All twelve original characters completed the new visible-switch, unlock,
+pickup and spring-launch sequence on WARP and RTX 5080. Twenty Release WARP
+captures are byte-identical between Win32 and x64. Debug required a clean
+rebuild after a corrupt intermediate archive. Evidence remains ignored under
+`build/switch-check/`; original data and captures are not committed.
+
+This is partial coordination/movement evidence for gate 10 and interactive
+object work for gate 13. Neither gate is complete; the fixed checklist remains
+10/20 (50%). The next unchecked gate is 10: fuller companion traversal,
+formations and character-specific controls still need integration and checks.
+Original switch presentation, sound, moving-parent attachment and the complete
+gameplay collision/ability dispatch are not supplied by this diagnostic.
+See [the exact component boundaries](STAGE_SWITCHES.md).
+
 # Checkpoint 0.36: directional spring launches
 
 Ungrouped SET springs now accept their original pitch, yaw and roll. Their

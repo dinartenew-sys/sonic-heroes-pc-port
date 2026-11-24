@@ -72,6 +72,7 @@ std::unique_ptr<Session> Session::Open(const std::filesystem::path& prefix, std:
     sr::Config config;
     config.enable_springs = stage->ground_ != nullptr;
     config.enable_rings = stage->ground_ != nullptr;
+    config.enable_switches = stage->ground_ != nullptr;
     auto loaded = sr::StageSetRuntime::LoadStageFiles(paths.value, inputs, config, sr::MissingLayout::EmptyLayer);
     if (!loaded) throw std::runtime_error(std::string("Loading stage layouts: ") +
                                          sr::ErrorName(loaded.status.error) + " " + loaded.detail);
@@ -102,6 +103,7 @@ void Session::Tick(const input::PadStatus& normalized) {
             }
             Check(set_->SetSpringMotions(motions), "Recording spring contact motion");
             Check(set_->SetRingMotions(motions), "Recording ring contact motion");
+            Check(set_->SetSwitchMotions(motions), "Recording switch contact motion");
         }
         history = set_->RecordTeamPositions(0, state.leader, state.positions);
         summary_.formation = state;
@@ -122,6 +124,9 @@ void Session::Tick(const input::PadStatus& normalized) {
         auto rings = set_->ObserveRings();
         Check(rings.status, "Reading ring pickups");
         summary_.rings = std::move(rings.value);
+        auto switches = set_->ObserveSwitches();
+        Check(switches.status, "Reading stage switches");
+        summary_.switches = std::move(switches.value);
         summary_.formation = team_->Snapshot();
     }
     const auto activity = set_->ObserveGenerator();

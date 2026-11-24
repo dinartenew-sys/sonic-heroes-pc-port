@@ -19,6 +19,7 @@ struct SummaryData {
     std::optional<stage_camera::View> camera;
     set_runtime::SpringFrame springs;
     set_runtime::RingFrame rings;
+    set_runtime::SwitchFrame switches;
     std::optional<stage_team::BreakableTarget> target;
     std::uint64_t frames = 0, requests = 0, creations = 0, retirements = 0, object_execs = 0;
     std::size_t imported_slots = 0, live_objects = 0; // Live after the last frame, before shutdown.

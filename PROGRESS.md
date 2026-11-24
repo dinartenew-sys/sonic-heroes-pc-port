@@ -1,25 +1,58 @@
 # Sonic Heroes Windows port progress
 
-Updated 24 November 2026 after integrating ring pickups with the x64 host and power-strike target. Current tested checkpoint **0.38**.
+Updated 24 November 2026 after verifying team-operated switches and group activation. Current tested checkpoint **0.39**.
 
 **10 of 20 delivery gates verified (50%)**
 
 `██████████░░░░░░░░░░ 50%`
 
+**Team members now operate switches that reveal rings and springs.**
+The Windows terrain diagnostic supports alternate, touch, once and interlock
+SET switches. Their state survives unloading. Three-member contact tests cover
+ordered interlocks; grouped springs launch on activation, while rings start
+collecting on the following task update. Visible red/amber/green plates and
+foot-contact volumes are authored diagnostics. Original switch models, sound,
+moving-parent attachment and other switch classes remain open.
+[Switch behavior, limits and reproduction](docs/STAGE_SWITCHES.md).
+
+Win32 Release, Debug and Release AddressSanitizer and x64 Release each passed
+**62/62 CTest groups**. Focused runs pass **497 switch/group checks**, 669 ring
+checks and 2,297 spring checks. All 336 original ID-5 switch placements passed
+16,656 isolated transform/settings/contact/restoration checks per configuration.
+The Seaside Hill audit now collects all **1,085 rings in 281 placements**, with
+16,448 checks per build, including both previously excluded ID-100 groups.
+Original scalar switch comparisons passed 288 state vectors with modeled
+collision/draw services; 73 original group-query cases also passed.
+
+All twelve original characters completed the switch/unlock/pickup/launch
+sequence on WARP in all four configurations and on the RTX 5080: 100 runs.
+Twenty WARP captures are byte-identical
+between Win32 and x64 Release. The Debug suite passed after rebuilding a corrupt
+intermediate library cleanly. [Local evidence](build/switch-check/).
+These checks establish the diagnostic components described above, not retail
+runtime parity or complete stage navigation.
+
+**The next unchecked gate is 10: playable teams, formations and movement.**
+It remains open for fuller companion traversal/formation behavior,
+character-specific controls and their interactions. This checkpoint adds
+contact/coordination evidence and partial gate-13 behavior; it completes no
+whole delivery gate. The checklist count and bar therefore remain **10/20, 50%**.
+
 **Team members now collect stationary rings in the Windows terrain diagnostic.**
-Ungrouped single, line, circle and arc placements create visible spinning rings.
+Single, line, circle and arc placements create visible spinning rings; groups
+now wait for their switch condition.
 Contact removes each ring once and updates the visible team counter up to 999.
 Partial collection survives task unloading and re-entry; exhausted placements
 retire cleanly. The contact sphere, ring geometry and counter graphics are
-authored diagnostics. Gated/moving rings, original effects, ring loss, score,
+authored diagnostics. Moving rings, original effects, ring loss, score,
 extra lives and checkpoint restoration remain open.
 [Ring behavior and reproduction](docs/STAGE_RINGS.md).
 
-Win32 Release, Debug and Release AddressSanitizer and x64 Release each passed
-all 60 CTest groups, including 663 focused ring checks. Each build collected all 1,077
+Checkpoint 0.38 passed all 60 then-current CTest groups in Win32 Release, Debug,
+Release AddressSanitizer and x64 Release, including 663 focused ring checks. Each build collected all 1,077
 substances in 279 ungrouped original Seaside Hill placements in a 15,374-check
-audit using diagnostic contacts. Two activator-controlled placements remain
-excluded. Bounded original scalar-code comparisons, with modeled matrix calls,
+audit using diagnostic contacts. Two activator-controlled placements were excluded at that checkpoint and
+are covered by checkpoint 0.39. Bounded original scalar-code comparisons, with modeled matrix calls,
 also passed for 3,081 synthetic/original ring positions. These checks do not
 establish retail runtime parity or complete the interactive-objects gate.
 
@@ -55,7 +88,7 @@ together. Contact interrupts the current action and briefly locks controls.
 The member carries the launch momentum until landing or hitting a wall or
 ceiling. The foot sweep catches narrow platforms crossed between frame
 endpoints. The contact box, geometry and control policy are authored diagnostics;
-group activation, original spring graphics and sound remain open.
+original spring graphics and sound remain open; group activation now runs.
 [Spring behavior and reproduction](docs/STAGE_SPRINGS.md).
 
 All four rosters passed upright, pitched and sideways spring rendering checks.
@@ -124,8 +157,9 @@ although their size and difficulty vary greatly. It is a checklist percentage;
 the port is still at the foundations stage and does not boot into gameplay.
 
 Win32 Release, Debug and Release AddressSanitizer and x64 Release each pass
-**60 automated test groups**. These include character hierarchy, skin, animation, deformation and
-stage rendering tests, 663 ring checks, 2,295 spring checks, 926 team movement/action checks, 177 body-sweep checks,
+**62 automated test groups**. These include character hierarchy, skin, animation, deformation and
+stage rendering tests, 497 switch/group checks, 669 ring checks, 2,297 spring checks,
+926 team movement/action checks, 177 body-sweep checks,
 710 terrain checks, 56 stage-camera checks, 156 generator checks,
 2,240 task lifecycle checks, 456 end-to-end task diagnostic checks and the
 stage-host integration checks. Test counts are evidence for individual gates.
@@ -163,8 +197,9 @@ not add a delivery gate.
 | Object communication | The original communication-list rebuild runs and matches an independent comparison across seven Seaside layouts. It now also joins the explicit Sample2 lifecycle diagnostic. |
 | Task lifecycle | Native task creation, five callback passes, flags, deferred deletion and cleanup run with real Windows memory and timing services. Authored task tests pass in Release, Debug and AddressSanitizer builds; player/enemy classes and the action loop remain separate work. |
 | First object behavior | The generator creates System1 and Sample2 through the native task system. Both run in their creation frame and can request deferred deletion. Moving leaders, leaving range, restoring inactive slots and allocation retry have regression tests. |
-| Spring interactions | Ungrouped springs activate at any orientation, launch individual members along their axis and visibly deform. Source power/cooldown values join host contact and control policies; ballistic travel, narrow-platform landings, wall/ceiling stops and task cleanup are tested. |
-| Ring pickups | Ungrouped stationary rings use their serialized arrangements, disappear on collection and update a visible team count capped at 999. Collection bits survive range unloading; exhausted tasks retire and free their work. |
+| Spring interactions | Springs wait for their group when present, activate at any orientation, launch individual members along their axis and visibly deform. Source power/cooldown values join host contact and control policies; ballistic travel, narrow-platform landings, wall/ceiling stops and task cleanup are tested. |
+| Ring pickups | Stationary rings wait for their group when present, use their serialized arrangements, disappear on collection and update a visible team count capped at 999. Collection bits survive range unloading; exhausted tasks retire and free their work. |
+| Switch interactions | All three members can operate alternate, touch, once and interlock plates. Ordered group queries include unloaded placement work; references and grouped ring/spring activation are tested. Contact and graphics are authored. |
 | Stage object loading | A stage prefix, team index and mode select the SET files. The loader preserves file order, compacts eligible slots and copies each referenced settings payload. Across 60 stage prefixes, 151 selections matched the original import loop. |
 | Stage task frame loop | A native 32-bit Windows stage session owns the leader history, advances task execution, activates the authored generator, renders with D3D11 WARP and validates bounded shutdown. The integration test covers two- and five-frame runs, deferred retirement and protected output paths. |
 | Camera integration | The opt-in follow mode binds camera-slot smoothing to the active leader and renders characters and collision terrain through one stage-space view. Stage-authored camera resources remain open. |
@@ -174,7 +209,7 @@ not add a delivery gate.
 | Remaining area | Current state and next requirement |
 | --- | --- |
 | Game runtime integration | The task foundation and first Sample2 object work; player/enemy classes and the action loop still need integration. |
-| Object loading and behavior | The stage session runs directional springs and stationary ring pickups. Group-controlled springs/rings, moving rings, original graphics/sound and other interactive object classes remain unfinished. |
+| Object loading and behavior | The stage session runs switches, grouped directional springs and stationary ring pickups. Moving rings/parents, original graphics/sound and other interactive object classes remain unfinished. |
 | Playable teams and camera | The four rosters have ground travel, jumps, handoffs, a follow camera and host-authored role actions. Enemy reactions, character-specific abilities and fuller formation behavior remain open. |
 | Gameplay collision | Feet support slopes and diagonal landings; a common body sphere responds to static walls and ceilings, and rotated swept foot triggers activate springs. Moving platforms, character-specific shapes, solid objects and surface behavior remain open. |
 | Game startup and stage flow | Menus, integrated stage loading, checkpoints, deaths, goals, results and progression are not running in this port. |
@@ -216,10 +251,11 @@ must be explained rather than silently changing the denominator.
 
 ## Next milestones
 
-1. Connect a stage-layout object to a power-strike reaction, then expand
-   dynamic collision and character-specific abilities.
-2. Reach a first controllable stage, then verify checkpoints, completion and
-   progression.
+1. Finish gate 10: exercise all three members through terrain routes with
+   turns, jumps and obstacles; expand companion traversal, formations and
+   character-specific ability dispatch with verified host execution/rendering.
+2. Integrate the remaining collision/object/combat dependencies, then game
+   startup, checkpoints, completion and progression.
 3. Expand to the remaining game content and complete compatibility and release
    testing.
 

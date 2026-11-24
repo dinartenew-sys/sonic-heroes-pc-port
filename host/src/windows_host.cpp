@@ -133,6 +133,7 @@ struct Report {
     std::array<float, 3> teamClipSeconds{};
     std::optional<port::stage_session::SummaryData> stage;
     std::optional<std::size_t> springPixels, springDeformedPixels;
+    std::optional<std::size_t> switchPixels;
     std::optional<std::size_t> ringPixels, ringHudPixels;
     std::optional<std::size_t> targetPixels;
     std::size_t coloredPixels = 0, changedPixels = 0;
@@ -269,6 +270,18 @@ void WriteReport(const std::filesystem::path& path, const Report& report) {
             out << "},\n";
         }
         if (s.formation.terrain_enabled) {
+            out << "  \"stage_switches\": {\"visible_pixels\":";
+            if (report.switchPixels) out << *report.switchPixels; else out << "null";
+            out << ",\"live\":[";
+            for (std::size_t i=0;i<s.switches.live.size();++i) {
+                const auto& entry=s.switches.live[i]; const auto& v=entry.state;
+                out << (i?",{":"{") << "\"slot\":" << entry.slot << ",\"group\":" << unsigned(entry.group)
+                    << ",\"type\":" << v.parameters.type << ",\"state\":" << v.logic.state
+                    << ",\"pressed\":" << (v.logic.pressed?"true":"false")
+                    << ",\"visible\":" << (v.visible?"true":"false") << ",\"transitions\":" << v.transitions
+                    << ",\"position\":[" << v.position[0] << ',' << v.position[1] << ',' << v.position[2] << "]}";
+            }
+            out << "]},\n";
             out << "  \"stage_rings\": {\"count\":" << s.rings.counter.rings
                 << ",\"collected\":" << s.rings.counter.collected << ",\"member_collected\":[";
             for (unsigned i = 0; i < 3; ++i) out << (i ? "," : "") << s.rings.counter.members[i];
@@ -745,6 +758,31 @@ public:
         }
         UploadDiagnostic(vertices,ringVertices_,ringVertexCount_,ringCapacity_);
     }
+    void SetSwitches(const port::set_runtime::SwitchFrame& frame) {
+        if (frame.live.size()>port::set_runtime::kSlotCount) throw std::runtime_error("Switch geometry exceeds SET capacity");
+        std::vector<Vertex> vertices;
+        vertices.reserve(frame.live.size()*72);
+        constexpr unsigned faces[][4]={{0,2,3,1},{4,5,7,6},{0,4,6,2},{1,3,7,5},{0,1,5,4},{2,6,7,3}};
+        for (const auto& entry:frame.live) {
+            const auto& s=entry.state;
+            if (!s.visible) continue;
+            for (unsigned plate=0;plate<2;++plate) {
+                const float radius=plate?6.f:8.f;
+                const float low=plate?.4f:0.f, high=plate?(s.logic.state?1.f:2.5f):.4f;
+                const std::array<float,3> color=!plate?std::array<float,3>{.25f,.28f,.33f}:
+                    s.logic.state==2?std::array<float,3>{.1f,.95f,.25f}:
+                    s.logic.state==1?std::array<float,3>{1.f,.75f,.1f}:std::array<float,3>{.9f,.12f,.15f};
+                for (unsigned face=0;face<6;++face) for(unsigned index:{0u,1u,2u,0u,2u,3u}) {
+                    const auto c=faces[face][index];
+                    auto p=port::stage_spring::TransformVector(s.basis,{(c&1)?radius:-radius,(c&2)?high:low,(c&4)?radius:-radius});
+                    const float shade=.65f+.35f*static_cast<float>(face)/5;
+                    vertices.push_back({{s.position[0]+p[0],s.position[1]+p[1],s.position[2]+p[2]},
+                        {color[0]*shade,color[1]*shade,color[2]*shade}});
+                }
+            }
+        }
+        UploadDiagnostic(vertices,switchVertices_,switchVertexCount_,switchCapacity_);
+    }
     void SetBreakableTarget(const port::stage_team::BreakableTarget& target) {
         if (target.broken) {
             targetVertices_.Reset();
@@ -837,7 +875,7 @@ public:
         cameraPanX_ = (std::clamp)(panX, -5.0f, 5.0f); cameraPanY_ = (std::clamp)(panY, -5.0f, 5.0f);
         cameraDistance_ = (std::clamp)(distance, 1.35f, 12.0f);
     }
-    enum class OmitStage { Nothing, Ground, Springs, Rings, RingHud, Target };
+    enum class OmitStage { Nothing, Ground, Springs, Rings, RingHud, Target, Switches };
     void DrawModel(std::int32_t angle, bool forceWhite = false,
                    std::size_t omittedObject = (std::numeric_limits<std::size_t>::max)(),
                    OmitStage omit = OmitStage::Nothing) {
@@ -873,6 +911,7 @@ public:
         if (groundVertices_ && omit != OmitStage::Ground) DrawStageGeometry(view, groundVertices_.Get(), groundVertexCount_);
         if (springVertexCount_ && omit != OmitStage::Springs) DrawStageGeometry(view, springVertices_.Get(), springVertexCount_);
         if (ringVertexCount_ && omit != OmitStage::Rings) DrawStageGeometry(view, ringVertices_.Get(), ringVertexCount_);
+        if (switchVertexCount_ && omit != OmitStage::Switches) DrawStageGeometry(view, switchVertices_.Get(), switchVertexCount_);
         if (targetVertices_ && omit != OmitStage::Target) DrawStageGeometry(view, targetVertices_.Get(), 36);
         context_->IASetInputLayout(modelInputLayout_.Get());
         context_->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
@@ -1255,6 +1294,8 @@ private:
     ComPtr<ID3D11VertexShader> groundShader_;
     UINT groundVertexCount_ = 0;
     ComPtr<ID3D11Buffer> springVertices_;
+    ComPtr<ID3D11Buffer> switchVertices_;
+    UINT switchVertexCount_ = 0, switchCapacity_ = 0;
     ComPtr<ID3D11Buffer> targetVertices_;
     UINT springVertexCount_ = 0, springCapacity_ = 0;
     ComPtr<ID3D11Buffer> ringVertices_, ringHudVertices_;
@@ -2024,6 +2065,7 @@ public:
         }
         app.renderer.SetStageOrigin(state.positions[state.leader]);
         app.renderer.SetSprings(stage.springs.live);
+        app.renderer.SetSwitches(stage.switches);
         if (state.terrain_enabled) app.renderer.SetRings(stage.rings,stage.frames);
         if (stage.target) app.renderer.SetBreakableTarget(*stage.target);
         if (stage.camera) app.renderer.SetFollowCamera(*stage.camera);
@@ -2044,6 +2086,8 @@ public:
             groundPixels_ = DifferentPixels(all, app.renderer.Readback());
             app.renderer.DrawModel(yaw, false, allObjects, Renderer::OmitStage::Springs);
             springPixels_ = DifferentPixels(all, app.renderer.Readback());
+            app.renderer.DrawModel(yaw, false, allObjects, Renderer::OmitStage::Switches);
+            switchPixels_ = DifferentPixels(all, app.renderer.Readback());
             app.renderer.DrawModel(yaw, false, allObjects, Renderer::OmitStage::Rings);
             ringPixels_ = DifferentPixels(all, app.renderer.Readback());
             app.renderer.DrawModel(yaw, false, allObjects, Renderer::OmitStage::RingHud);
@@ -2079,6 +2123,7 @@ public:
         report.groundPixels = groundPixels_;
         report.cameraChangedPixels = cameraChangedPixels_;
         report.springPixels = springPixels_;
+        report.switchPixels = switchPixels_;
         report.springDeformedPixels = springDeformedPixels_;
         report.ringPixels = ringPixels_; report.ringHudPixels = ringHudPixels_;
         report.targetPixels = targetPixels_;
@@ -2099,6 +2144,7 @@ private:
     std::vector<std::size_t> contributions_;
     std::optional<std::size_t> groundPixels_;
     std::optional<std::size_t> springPixels_, springDeformedPixels_;
+    std::optional<std::size_t> switchPixels_;
     std::optional<std::size_t> ringPixels_, ringHudPixels_;
     std::optional<std::size_t> targetPixels_;
     std::optional<port::stage_camera::View> initialCamera_;

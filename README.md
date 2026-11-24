@@ -5,7 +5,8 @@ This is a separate, early native Windows port project based on the public
 The Windows host runs a diagnostic stage task loop with any of the four
 story teams. It draws the selected team's three animated characters and accepts
 input for movement, formation changes and jumping on a supplied stage collision
-mesh. Game startup, menus and role-specific actions remain open.
+mesh. Host-authored role actions run; game startup, menus and the complete
+character-specific ability set remain open.
 The opt-in `--team-camera follow` mode binds a host follow view to the active
 leader and renders the terrain and characters through the same stage-space
 camera.
@@ -26,6 +27,8 @@ see [character animation](docs/CHARACTER_ANIMATION.md).
 For the three-member stage controls, see [Team Sonic movement](docs/STAGE_TEAM.md).
 For stationary ring pickups, persistent collection and the visible team counter,
 see [ring behavior and verification](docs/STAGE_RINGS.md).
+For player-operated plates and group-controlled rings/springs, see
+[switch behavior and verification](docs/STAGE_SWITCHES.md).
 
 ## Separation from current co-op work
 

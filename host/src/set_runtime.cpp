@@ -94,6 +94,7 @@ namespace detail {
 class Sample2Task;
 class SpringTask;
 class RingTask;
+class SwitchTask;
 struct Binding;
 struct Record {
     std::array<std::uint8_t, set_layout::kSlotBytes> raw{};
@@ -130,6 +131,7 @@ struct State {
     std::uint64_t spring_launch_count = 0;
     std::optional<std::array<stage_ring::Motion, 3>> pending_ring_motions, ring_motions;
     stage_ring::Counter ring_counter;
+    std::optional<std::array<stage_switch::Motion, 3>> pending_switch_motions, switch_motions;
     std::array<bool, kMaxStageLayouts> stage_files_present{};
     std::array<Record, kSlotCount> records{};
     const std::thread::id thread = std::this_thread::get_id();
@@ -262,6 +264,32 @@ struct State {
         } else dirty[id] = false;
         return result;
     }
+    Query<GroupState> Group(std::uint8_t id) const noexcept {
+        // obj_group_query.cpp, evaluated over precisely the membership/order
+        // of RebuildCommunicateIdList. No allocation or native pointers escape.
+        GroupState result{true,true,true};
+        bool nonempty = false;
+        for (const auto& record : records) {
+            if (!(record.conditions[0] & 1u) || record.raw[0x2a] != id) continue;
+            nonempty = true;
+            const unsigned kind = (record.raw[0x28] << 8) | record.raw[0x29];
+            if (kind != 5 && kind != 6 && kind != 7 && kind != 0x1104) continue;
+            if (!record.work) { result.all_set = result.all_active = false; continue; }
+            if (record.work_bytes < stage_switch::kWorkBytes) return {{Error::InvalidObjectParameters},{}};
+            std::int32_t value;
+            std::memcpy(&value,static_cast<const std::uint8_t*>(record.work)+16,sizeof(value));
+            result.all_set &= value == 2;
+            result.all_active &= value != 0;
+            result.none_active &= value == 0;
+        }
+        if (!nonempty) result.all_set = result.all_active = false;
+        return {{},result};
+    }
+    GroupState RequireGroup(std::uint8_t id) const {
+        const auto query = Group(id);
+        if (!query) throw std::logic_error(ErrorName(query.status.error));
+        return query.value;
+    }
 };
 
 class Operation {
@@ -304,6 +332,7 @@ struct Binding {
     Sample2Task* sample = nullptr;
     SpringTask* spring = nullptr;
     RingTask* ring = nullptr;
+    SwitchTask* switch_task = nullptr;
     StageFactory factory = StageFactory::Unsupported;
     tasks::TaskHandle task;
     std::uint64_t exec_calls = 0;
@@ -323,6 +352,7 @@ struct Binding {
         sample = nullptr;
         spring = nullptr;
         ring = nullptr;
+        switch_task = nullptr;
         phase = Phase::Released;
     }
     void Commit(tasks::TaskHandle handle) noexcept {
@@ -384,6 +414,7 @@ struct Binding {
         sample = nullptr;
         spring = nullptr;
         ring = nullptr;
+        switch_task = nullptr;
         phase = Phase::Released;
         state->Revise();
     }
@@ -463,11 +494,17 @@ public:
                    binding_->placement.position.z}, parameters,
                   {binding_->placement.angles.x,binding_->placement.angles.y,binding_->placement.angles.z}) {
         binding_->spring = this;
+        active_ = binding_->state->records[binding_->slot].raw[0x2a] == 0;
     }
+    bool Active() const noexcept { return active_; }
     SpringSnapshot Snapshot() const noexcept { return {binding_->slot, spring_.Snapshot()}; }
 private:
     void InRange() override {
         auto& context = *binding_->state;
+        if (!active_) {
+            active_ = context.RequireGroup(context.records[binding_->slot].raw[0x2a]).all_set;
+            if (!active_) return;
+        }
         std::array<bool, 3> launched{};
         for (unsigned role = 0; role < 3; ++role) launched[role] = context.spring_launches[role].has_value();
         const auto impulses = spring_.Step(context.spring_motions, launched);
@@ -478,13 +515,18 @@ private:
         }
     }
     stage_spring::Spring spring_;
+    bool active_ = false;
 };
 
 class RingTask final : public NativeSetTask {
 public:
     RingTask(std::shared_ptr<Binding> binding, stage_ring::Group group)
-        : NativeSetTask("TObjSetRing/host", std::move(binding)), group_(std::move(group)) { binding_->ring = this; }
+        : NativeSetTask("TObjSetRing/host", std::move(binding)), group_(std::move(group)) {
+        binding_->ring = this;
+        active_ = binding_->state->records[binding_->slot].raw[0x2a] == 0;
+    }
     void Observe(RingFrame& frame) const {
+        if (!active_) return;
         for (unsigned i = 0; i < group_.Count(); ++i)
             if (!group_.Collected(i)) frame.live.push_back({binding_->slot,i,group_.Positions()[i],binding_->placement.angles.y});
     }
@@ -492,6 +534,10 @@ private:
     void InRange() override {
         auto& context = *binding_->state;
         auto& record = context.records[binding_->slot];
+        if (!active_) {
+            active_ = context.RequireGroup(record.raw[0x2a]).all_set;
+            return; // Source activation frame skips all substance Exec calls.
+        }
         // Source counts live rings before their Exec. The final pickup hides
         // immediately; the following Exec ends the placement and requests kill.
         if (group_.Remaining() == 0) {
@@ -516,6 +562,37 @@ private:
         context.Revise();
     }
     stage_ring::Group group_;
+    bool active_ = false;
+};
+
+class SwitchTask final : public NativeSetTask {
+public:
+    SwitchTask(std::shared_ptr<Binding> binding, stage_switch::Switch object)
+        : NativeSetTask("TObjSwitch/host",std::move(binding)), object_(std::move(object)) {
+        binding_->switch_task = this;
+    }
+    SwitchSnapshot Snapshot() const noexcept {
+        return {binding_->slot,binding_->state->records[binding_->slot].raw[0x2a],object_.Snapshot()};
+    }
+private:
+    void InRange() override {
+        auto& context = *binding_->state;
+        auto& record = context.records[binding_->slot];
+        const auto& before = object_.Snapshot();
+        // Interlocks query old published work, including their own. Publish
+        // after this task's update, never aggregate all switch contacts first.
+        const bool all_active = before.visible && before.parameters.type == 3 &&
+            context.RequireGroup(record.raw[0x2a]).all_active;
+        const bool reference = !before.visible && context.RequireGroup(before.parameters.reference_id).all_active;
+        const auto old_state = before.logic.state;
+        const bool was_visible = before.visible;
+        object_.Step(context.switch_motions,all_active,reference);
+        const auto value = object_.Snapshot().logic.state;
+        // SetEnd may have freed work while this task still holds its lease.
+        if (record.work) std::memcpy(static_cast<std::uint8_t*>(record.work)+16,&value,sizeof(value));
+        if (old_state != value || was_visible != object_.Snapshot().visible) context.Revise();
+    }
+    stage_switch::Switch object_;
 };
 } // namespace detail
 
@@ -684,6 +761,8 @@ FactoryResult SpawnSetTask(const std::shared_ptr<detail::State>& state, tasks::T
     if (!placement) return {placement.status, {}};
     std::optional<stage_spring::Parameters> spring;
     std::optional<stage_ring::Group> ring;
+    std::optional<stage_switch::Switch> switch_object;
+    std::size_t required_work = 0;
     if (factory == StageFactory::Spring) {
         if (!record.stage_origin || record.stage_origin->misc_slot == 0)
             return {{Error::InvalidObjectParameters}, {}};
@@ -691,6 +770,7 @@ FactoryResult SpawnSetTask(const std::shared_ptr<detail::State>& state, tasks::T
         catch (...) { return {{Error::InvalidObjectParameters}, {}}; }
     }
     if (factory == StageFactory::Ring) {
+        required_work = sizeof(stage_ring::Bitmap);
         if (!record.stage_origin || record.stage_origin->misc_slot == 0 ||
             (record.work && record.work_bytes != sizeof(stage_ring::Bitmap)))
             return {{Error::InvalidObjectParameters}, {}};
@@ -706,15 +786,32 @@ FactoryResult SpawnSetTask(const std::shared_ptr<detail::State>& state, tasks::T
                          stage_ring::Angles{v.angles.x,v.angles.y,v.angles.z}, p, bitmap);
         } catch (...) { return {{Error::InvalidObjectParameters}, {}}; }
     }
+    if (factory == StageFactory::Switch) {
+        required_work = stage_switch::kWorkBytes;
+        if (!record.stage_origin || record.stage_origin->misc_slot == 0 ||
+            (record.work && record.work_bytes != required_work))
+            return {{Error::InvalidObjectParameters}, {}};
+        if (!record.work && (required_work > state->config.max_work_bytes_per_slot ||
+            required_work > state->config.max_total_work_bytes - state->work_bytes))
+            return {{Error::WorkLimit}, {}};
+        try {
+            std::int32_t restored = 0;
+            if (record.work) std::memcpy(&restored,static_cast<const std::uint8_t*>(record.work)+16,4);
+            const auto parameters = stage_switch::Decode(state->stage_misc[record.stage_origin->misc_slot - 1u]);
+            const auto& v = placement.value;
+            switch_object.emplace(stage_switch::Point{v.position.x,v.position.y,v.position.z},
+                stage_switch::Angles{v.angles.x,v.angles.y,v.angles.z},parameters,restored);
+        } catch (...) { return {{Error::InvalidObjectParameters}, {}}; }
+    }
     if (!state->CanRevise() ||
         state->next_generation == (std::numeric_limits<std::uint64_t>::max)())
         return {{Error::RevisionExhausted}, {}};
     try {
         const auto free_storage = [](void* p) { ::operator delete(p); };
-        std::unique_ptr<void, decltype(free_storage)> ring_storage(nullptr, free_storage);
-        if (ring && !record.work) {
-            ring_storage.reset(::operator new(sizeof(stage_ring::Bitmap)));
-            std::memset(ring_storage.get(), 0, sizeof(stage_ring::Bitmap));
+        std::unique_ptr<void, decltype(free_storage)> pending_storage(nullptr, free_storage);
+        if (required_work && !record.work) {
+            pending_storage.reset(::operator new(required_work));
+            std::memset(pending_storage.get(), 0, required_work);
         }
         auto binding = std::make_shared<detail::Binding>(state, slot,
             state->next_generation + 1u, placement.value);
@@ -725,14 +822,15 @@ FactoryResult SpawnSetTask(const std::shared_ptr<detail::State>& state, tasks::T
         tasks::SpawnResult created;
         if (factory == StageFactory::Spring) created = runtime.Spawn<detail::SpringTask>(parent, binding, *spring);
         else if (factory == StageFactory::Ring) created = runtime.Spawn<detail::RingTask>(parent, binding, *ring);
+        else if (factory == StageFactory::Switch) created = runtime.Spawn<detail::SwitchTask>(parent, binding, *switch_object);
         else if (factory == StageFactory::System1) created = runtime.Spawn<detail::System1Task>(parent, binding);
         else created = runtime.Spawn<detail::Sample2Task>(parent, binding);
         if (!created) {
             binding->ReleasePending();
             return {{Error::TaskFailure, created.status.error}, {}};
         }
-        if (ring_storage) {
-            record.work = ring_storage.release(); record.work_bytes = sizeof(stage_ring::Bitmap);
+        if (pending_storage) {
+            record.work = pending_storage.release(); record.work_bytes = required_work;
             state->work_bytes += record.work_bytes; ++state->work_allocations;
         }
         binding->Commit(created.handle);
@@ -805,8 +903,9 @@ private:
         // First matching registration in the shared modules' stageSlotB.
         auto factory = id == 0xfff0 ? StageFactory::System1 :
                        id == 0xfffe ? StageFactory::Sample2 : StageFactory::Unsupported;
-        if (id == 1 && state_->config.enable_springs && record.raw[0x2a] == 0) factory = StageFactory::Spring;
-        if (id == 3 && state_->config.enable_rings && record.raw[0x2a] == 0) {
+        if (id == 1 && state_->config.enable_springs) factory = StageFactory::Spring;
+        if (id == 5 && state_->config.enable_switches) factory = StageFactory::Switch;
+        if (id == 3 && state_->config.enable_rings) {
             factory = StageFactory::Ring;
             // Kind 4 has moving/scattered-ring behavior, not stationary pickups.
             if (record.stage_origin && record.stage_origin->misc_slot) {
@@ -835,6 +934,7 @@ private:
         state_->spring_motions = std::exchange(state_->pending_spring_motions, std::nullopt);
         state_->spring_launches.fill(std::nullopt);
         state_->ring_motions = std::exchange(state_->pending_ring_motions, std::nullopt);
+        state_->switch_motions = std::exchange(state_->pending_switch_motions, std::nullopt);
         frame.status = {};
         frame.visited = frame.armed = frame.restored = 0;
         frame.requests.clear();
@@ -939,6 +1039,33 @@ Query<RingFrame> StageSetRuntime::ObserveRings() const noexcept {
         return {{}, std::move(frame)};
     } catch (...) { return {{Error::AllocationFailure}, {}}; }
 }
+Status StageSetRuntime::SetSwitchMotions(const std::array<stage_switch::Motion, 3>& motions) noexcept {
+    detail::Operation operation(*state_);
+    if (!operation) return operation.GetStatus();
+    if (!state_->config.enable_switches || !state_->generator_started) return {Error::InvalidConfig};
+    for (const auto& motion : motions)
+        if (!stage_spring::Valid(motion)) return {Error::InvalidRangeInputs};
+    if (!state_->CanRevise()) return {Error::RevisionExhausted};
+    state_->pending_switch_motions = motions;
+    state_->Revise();
+    return {};
+}
+Query<SwitchFrame> StageSetRuntime::ObserveSwitches() const noexcept {
+    detail::Operation operation(*state_,true);
+    if (!operation) return {operation.GetStatus(),{}};
+    try {
+        SwitchFrame frame;
+        for (const auto& record : state_->records)
+            if (record.lease && record.lease->phase == detail::Binding::Phase::Committed && record.lease->switch_task)
+                frame.live.push_back(record.lease->switch_task->Snapshot());
+        return {{},std::move(frame)};
+    } catch (...) { return {{Error::AllocationFailure},{}}; }
+}
+Query<GroupState> StageSetRuntime::ObserveGroup(std::uint8_t id) const noexcept {
+    detail::Operation operation(*state_);
+    if (!operation) return {operation.GetStatus(),{}};
+    return state_->Group(id);
+}
 Query<SpringFrame> StageSetRuntime::ObserveSprings() const noexcept {
     detail::Operation operation(*state_, true);
     if (!operation) return {operation.GetStatus(), {}};
@@ -947,7 +1074,8 @@ Query<SpringFrame> StageSetRuntime::ObserveSprings() const noexcept {
         frame.launches = state_->spring_launches;
         frame.total_launches = state_->spring_launch_count;
         for (const auto& record : state_->records) {
-            if (record.lease && record.lease->phase == detail::Binding::Phase::Committed && record.lease->spring)
+            if (record.lease && record.lease->phase == detail::Binding::Phase::Committed && record.lease->spring &&
+                record.lease->spring->Active())
                 frame.live.push_back(record.lease->spring->Snapshot());
         }
         return {{}, std::move(frame)};
@@ -1131,7 +1259,7 @@ const char* ErrorName(Error error) noexcept {
     case Error::InvalidSlot: return "invalid SET slot";
     case Error::StageCapacity: return "compacted SET object or settings capacity exceeded";
     case Error::InvalidMiscIndex: return "imported SET slot refers outside its file's settings table";
-    case Error::InvalidObjectParameters: return "invalid or absent spring settings";
+    case Error::InvalidObjectParameters: return "invalid or absent SET object settings or work";
     case Error::InvalidRangeInputs: return "invalid range inputs";
     case Error::NonFinitePlacement: return "non-finite selected placement";
     case Error::NotEligible: return "condition bit 1 is clear";

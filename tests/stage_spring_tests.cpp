@@ -232,9 +232,11 @@ void Lifecycle() {
     Check(fail.Frame().live.empty(),"Must-kill retires spring");
     fail.Close();
 
-    for (int mode=1;mode<5;++mode) {
+    auto grouped=Layout(); grouped[42]=1;
+    Stage satisfied(grouped); satisfied.Tick(Motions());
+    Check(satisfied.Frame().live.size()==1 && satisfied.Frame().total_launches==1,"Nonempty switch-free group launches on activation frame"); satisfied.Close();
+    for (int mode=2;mode<5;++mode) {
         auto b = Layout();
-        if (mode == 1) b[42] = 1; // Group-controlled.
         if (mode == 2) Word(b,44,0); // Missing settings.
         if (mode == 3) Float(b,0x18000+40,std::numeric_limits<float>::quiet_NaN());
         Stage unsupported(b,mode != 4);

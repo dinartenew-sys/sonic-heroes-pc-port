@@ -1,6 +1,6 @@
 # Directional springs in the terrain diagnostic
 
-The controlled terrain session recognizes ungrouped SET object `0x0001`
+The controlled terrain session recognizes SET object `0x0001`
 and creates a native spring task under TL_05. Walking, falling or dashing through
 its trigger launches the contacting member. A visible red cap and gold coil
 rotate with the placement and deform after contact. Pitch and roll set the
@@ -28,8 +28,8 @@ SHA-256 hashes in `upstream.lock.json`. Attribution remains in `NOTICE.md` and
 The host reads the big-endian power and signed-halfword interval explicitly.
 It rejects missing settings, NaN/infinite power, power outside -5..10 and
 negative intervals. It does not clamp or modify the layout. Group-controlled
-springs retain the existing unsupported-factory path, even when
-their object ID matches. The guide-line field is not consumed.
+springs wait hidden for AllSet, latch visible and may launch in that same Exec.
+See [group activation](STAGE_SWITCHES.md). The guide-line field is not consumed.
 
 The host uses RenderWare row-vector composition: rotate about Y, then X, then Z.
 For the local +Y launch vector the first rotation has no effect. Pitch and roll

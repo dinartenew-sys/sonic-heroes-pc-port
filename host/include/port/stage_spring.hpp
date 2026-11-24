@@ -27,7 +27,8 @@ bool Valid(const Motion& motion) noexcept;
 Basis Orientation(Angles angles) noexcept;
 Point TransformVector(const Basis& basis, Point local) noexcept;
 
-// Ungrouped spring. Source power/cooldown/deformation/rotation semantics with
+// Spring dynamics; the SET task handles group activation. Source
+// power/cooldown/deformation/rotation semantics with
 // an authored swept foot trigger: local x/z +/-8, local y 0..8.
 // Geometry and contact volume are diagnostic policies, not retail shapes.
 class Spring final {

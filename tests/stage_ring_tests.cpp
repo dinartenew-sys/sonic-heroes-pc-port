@@ -174,9 +174,12 @@ void Lifecycle() {
     sr::Config limit; limit.max_work_bytes_per_slot=8; limit.max_total_work_bytes=8;
     Stage bounded(Layout(),limit); bounded.Tick(Motions(),false);
     Check(bounded.set->ObserveGenerator().value.status.error==sr::Error::WorkLimit && !bounded.set->Snapshot().value.work_bytes,"Work budget preflight"); bounded.Close();
-    for (unsigned mode=0;mode<5;++mode) {
+    auto grouped=Layout(); grouped[42]=100;
+    Stage satisfied(grouped); satisfied.Tick(Motions());
+    Check(satisfied.Frame().live.size()==3 && satisfied.Frame().counter.rings==0,"Nonempty switch-free group activates with one-frame collection delay");
+    satisfied.Tick(Motions()); Check(satisfied.Frame().counter.rings==1,"Activated group collects normally"); satisfied.Close();
+    for (unsigned mode=1;mode<5;++mode) {
         auto b=Layout();
-        if (mode==0) b[42]=100;
         if (mode==1) Word(b,0x18000+40,0x00040003);
         if (mode==2) Word(b,44,0);
         if (mode==3) Word(b,0x18000+40,0x00010080);
@@ -216,6 +219,11 @@ void Original(const std::filesystem::path& prefix,const std::filesystem::path& o
         auto paths=sr::StageLayoutPaths(prefix,team,0); Okay(paths,"Original paths");
         auto loaded=sr::StageSetRuntime::LoadStageFiles(paths.value,{},config); Okay(loaded,"Original layouts");
         auto& set=*loaded.runtime; const auto imported=set.Snapshot().value.imported_slots;
+        std::array<bool,256> satisfied{};
+        for(unsigned id=0;id<256;++id) {
+            const auto g=set.ObserveGroup(static_cast<std::uint8_t>(id)); Okay(g,"Original eligible group query");
+            satisfied[id]=g.value.all_set;
+        }
         std::vector<sr::RecordSnapshot> records;
         for (sr::SlotId i=0;i<imported;++i) {
             auto q=set.Inspect(i); Okay(q,"Original record"); records.push_back(q.value);
@@ -227,7 +235,7 @@ void Original(const std::filesystem::path& prefix,const std::filesystem::path& o
             if (record.unique_id!=3 || !(record.condition_words[0]&1)) continue;
             Check(record.stage_misc_payload.has_value() && record.consumed_placement.has_value(),"Original ring settings");
             const auto& raw=*record.stage_misc_payload;
-            if (record.communication_id || (raw[0]==0&&raw[1]==4)) { ++unsupported; continue; }
+            if ((record.communication_id && !satisfied[record.communication_id]) || (raw[0]==0&&raw[1]==4)) { ++unsupported; continue; }
             auto parameters=rr::Decode(raw); parameters.count=unsigned(raw[2])*256+raw[3];
             const auto& v=*record.consumed_placement;
             const rr::Point position{v.position.x,v.position.y,v.position.z};
@@ -255,7 +263,7 @@ void Original(const std::filesystem::path& prefix,const std::filesystem::path& o
     }
     out<<']'; if (!out) throw std::runtime_error("Cannot write original ring report");
     Check(placements>0,"Nonempty original ring audit");
-    std::cout<<placements<<" placements, "<<substances<<" ring substances collected, "<<unsupported<<" gated/moving placements excluded\n";
+    std::cout<<placements<<" placements, "<<substances<<" ring substances collected, "<<unsupported<<" unsatisfied/moving placements excluded\n";
 }
 } // namespace
 int wmain(int argc,wchar_t** argv) {

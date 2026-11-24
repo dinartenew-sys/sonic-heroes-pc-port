@@ -1,6 +1,6 @@
 # Stationary ring pickups in the terrain diagnostic
 
-Controlled terrain sessions recognize ungrouped SET object 3 and create native
+Controlled terrain sessions recognize stationary SET object 3 and create native
 ring tasks under TL_05. All three team members can collect rings. A pickup
 removes its diagnostic geometry immediately and increments the visible team
 counter, capped at 999. Partial collection survives range unloading. The final
@@ -42,7 +42,8 @@ The local bound is 1000. The host reads big-endian fields explicitly, rejects
 invalid counts, missing payloads, nonfinite/out-of-range floats and zero-radius
 arcs, and never edits the user's layout. Kind 4 is a separate moving/scattered
 path. Nonzero communication IDs enter an activation wait in the original
-constructor/Exec; those groups remain unsupported here.
+constructor/Exec; they now wait for AllSet and skip pickups on the activation
+frame. See [group activation](STAGE_SWITCHES.md).
 
 An initial format comparison consulted the
 [pinned HeroesPowerPlant editor](https://github.com/igorseabra4/HeroesPowerPlant/blob/f5ac4e418a142b41d81b6f28f87dc97c37ba2954/HeroesPowerPlant/LayoutEditor/SetObjects/ObjectClassesHeroes/List00/Object0003_Ring.cs).
@@ -72,11 +73,11 @@ differ from the local original routine, which this host follows.
 - Spinning gold geometry and the pixel-font counter are authored diagnostics.
   The renderer bounds geometry at 4096 live rings. Original ring assets,
   sparkle/audio effects, ring loss, score awards, extra lives, team blast,
-  gated/moving rings and save/checkpoint restoration remain open.
+  moving rings and save/checkpoint restoration remain open.
 
 ## Verification and reproduction
 
-`stage_ring_tests` exercises 663 checks including simultaneous contacts, high
+`stage_ring_tests` exercises pickup/lifecycle checks including simultaneous contacts, high
 speed crossings, long-segment numerical cancellation, tangency/near misses, count saturation, indices 31/32/63/64/126,
 partial unload/re-entry, explicit reset, allocation retry and clean retirement.
 `stage_ring_render` drives all four rosters through zero, partial and complete
@@ -88,16 +89,17 @@ groups in Win32 Release, Debug and Release AddressSanitizer and x64 Release.
 Sixteen original-character WARP captures are byte-identical between the two
 Release architectures; the ring captures also passed on the RTX 5080.
 
-The local original-layout audit executes 15,374 checks: 279 ungrouped placements
-and 1,077 substances collected exactly once across four Seaside Hill selections.
-Two activator-controlled placements are excluded. Original character captures
+The checkpoint 0.39 local original-layout audit executes 16,448 checks: all
+281 placements and 1,085 substances collected exactly once across four Seaside
+Hill selections. The two communication-ID-100 groups contain no switch records
+and pass the original AllSet rule. Original character captures
 exercise all twelve characters on authored terrain using these same controls.
 
 `stage_ring_reference.py` runs the original bounded constructor parameter copy
 and scalar Reset in Unicorn 2.1.4. Three RenderWare matrix APIs are modeled at
 their call boundaries; paired-single callee saves are skipped alongside their
 ordinary FP saves. It compares 72 synthetic groups/2,004 positions and the
-279 original groups/1,077 positions. Largest observed coordinate differences
+281 original groups/1,085 positions. Largest observed coordinate differences
 were 0.003956 and 0.003944 units respectively, within the fixed 0.02 tolerance.
 This is a placement-formula check with modeled matrix calls, not console runtime
 or rendering parity. Extracted instructions, layouts, reports and captures stay

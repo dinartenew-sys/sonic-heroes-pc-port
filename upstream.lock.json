@@ -89,6 +89,11 @@
     "src/rel/ring_exec.cpp": "d77e9a6c348016abcfff5487b28a85326bfaf49990a3c4f3bc81a5bf04274c93",
     "src/rel/ring_object_disp.cpp": "465c4266fe54e8d8266be4d87f8764b95b3feb4094552fd041b3a748224dfb43",
     "src/game/gParam.cpp": "fe37614216ac9ce2c8e102f5d900d6c70a0d6e0beba8a4b36879b82eeda2cd29",
-    "config/G9SE8P/stage01D/symbols.txt": "b0f3c0db818cf6551ba68d36fd9a4ade5961db91ba12a73abeeadc6e41c967d1"
+    "config/G9SE8P/stage01D/symbols.txt": "b0f3c0db818cf6551ba68d36fd9a4ade5961db91ba12a73abeeadc6e41c967d1",
+    "src/rel/obj_group_query.cpp": "94703a4114d0cec9ab03cd74a8eafede8e8cb1bc26b8727697d15e70511e96fe",
+    "src/rel/switch_update.cpp": "f9277bd4f20b0cfb26025148fa689ee6c7fa392d38249d6b92eb22693c017a7d",
+    "src/rel/switch_ctor.cpp": "f8bc644d5e65c774765d98681716d558769990c9b464c2f572f3052d492cf731",
+    "src/rel/switch_object.cpp": "90b3966163526bf2ea9bfa0fe3169652c81de749deb8f30967044be7ece6c487",
+    "src/rel/switch_assets.cpp": "cdf26eedb1c4a6bc4c153c315b3e22fd0ceb6cedf82fcd8aa6ee65368993ba5c"
   }
 }
