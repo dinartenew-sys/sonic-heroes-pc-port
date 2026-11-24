@@ -65,7 +65,11 @@ $disc = 'orig/G9SE8P/disc/files'
 Press Space on the keyboard or A on the selected controller to jump. X and Y
 can hand the lead to another character in midair. The new leader inherits the
 motion at that position. The followers each query the floor under their own
-feet. Leaving the terrain entirely restores the diagnostic's starting
+feet. Supported companions now follow a running jump when they reach its
+saved takeoff plane; a standing jump lifts them immediately. Requests expire
+and clear on handoffs, lost input, flight, springs or recovery. See
+[companion traversal](STAGE_FOLLOW.md) for the authored policy and checks.
+Leaving the terrain entirely restores the diagnostic's starting
 formation. Checkpoints and lives are still open.
 
 Team Chaotix starts at height 250 on Seaside Hill with the floor 220 units
@@ -80,10 +84,10 @@ the depth buffer. The optional terrain mode uses a host-authored point-foot
 model and a spatial index over polygon bounds. Upward-facing triangles up to
 60 degrees can support a character. Short probes use the reconstructed
 one-sided segment/triangle calculation. Supported movement samples each
-horizontal stride in steps of at most one stage unit. A descending character
-checks the full vertical distance before landing. A directional spring launch
-checks the entire diagonal foot segment for support, including narrow surfaces
-between frame endpoints. A host-authored body sphere
+horizontal stride in steps of at most one stage unit. Airborne motion checks
+the full diagonal foot path for support, including narrow surfaces between
+frame endpoints. Ordinary jumps trace the actual wall-slide portions in order,
+while a directional spring stops at its first body impact. A host-authored body sphere
 now sweeps walls and ceilings, slides along blockers, and stops an ascent when
 there is no headroom. Moving platforms, dynamic objects and surface-material
 responses still need implementation. See [body collision](STAGE_BODY.md).
@@ -218,6 +222,11 @@ If a member's optional jump clip is absent, that member continues using its
 idle and running clips. A malformed or ambiguous entry reports a load failure.
 
 ## Verification
+
+Checkpoint 0.40 adds delayed companion takeoffs and support along resolved
+airborne paths. All four build configurations pass 64 test groups; all twelve
+original characters pass generated-course and short original-terrain runs on
+WARP and RTX 5080. [Companion traversal evidence and limits](STAGE_FOLLOW.md).
 
 At checkpoint 0.34, all 56 CTest groups pass in Release, Debug and AddressSanitizer.
 The body and team suites cover 177 and 890 checks respectively. The D3D11 room

@@ -19,9 +19,10 @@ and output. A broadphase queries the existing X/Z polygon-bounds tree using
 the whole swept sphere, and file order resolves equal candidates. Tangent and
 outward movement from a touching face remain free.
 
-Movement stops just before contact with a 0.01-unit separation. Planar movement
-projects its remaining displacement along the contact plane; vertical movement
-stops at the first blocker. Initial overlap receives a separating correction.
+Movement stops just before contact with a 0.01-unit separation. Walking and
+ordinary airborne movement project remaining displacement along the contact
+plane. Supported floor-height adjustments and spring impacts use stop mode.
+Initial overlap receives a separating correction.
 Opposed overlaps in an impossibly narrow gap stop immediately. Otherwise a
 query permits at most eight contact/correction iterations and drops remaining
 motion when that bound is reached. `team_ground.body_limits` reports this
@@ -37,8 +38,11 @@ a continuous sweep at each interval. Subdivision endpoints are anchored to the
 complete stride to avoid accumulated rounding at distant stage coordinates.
 Floor-height adjustments also sweep the body. If a low ceiling prevents a
 slope ascent, the member retains the last supported sample rather than moving
-underneath the rising floor. Airborne downward motion still checks the complete
-foot displacement before landing.
+underneath the rising floor. Ordinary airborne movement combines steering with
+vertical displacement, then checks foot support on each actual resolved body
+segment. The first support ends that tick's motion, excluding later contacts.
+This avoids missing narrow decks and avoids landing on a false shortcut across
+a wall-slide corner. [Companion traversal](STAGE_FOLLOW.md) covers these cases.
 
 Directional spring motion uses the complete diagonal foot segment against the
 same one-sided support triangles. Its earliest support contact limits the
@@ -53,8 +57,8 @@ gravity resumes on subsequent ticks. A head impact also cancels flight without
 restoring its budget. The companions receive their own collision queries.
 The existing input-edge rules require another press before restarting an
 interrupted action. Reports expose per-role `wall_contacts` and
-`ceiling_contacts`; they count movement queries with those contacts, not unique
-triangles or rendered frames.
+`ceiling_contacts`. These diagnostic totals do not count unique triangles or
+rendered frames; an airborne slide may contribute multiple resolved contacts.
 
 ## Source boundary
 
@@ -75,7 +79,7 @@ No GameCube arithmetic parity or retail player collision equivalence is claimed.
 
 ## Verification and limits
 
-Win32 Release, Debug and Release AddressSanitizer pass all 56 CTest groups.
+At checkpoint 0.34, Win32 Release, Debug and Release AddressSanitizer passed all 56 CTest groups.
 There are 177 body-sweep checks and 890 team movement/action checks. Cases cover
 both windings, exact endpoints, face/edge/vertex contacts, degenerate triangles,
 10,000-unit displacement, a translated stage, initial overlap, release from a

@@ -228,7 +228,8 @@ try {
     }
     # The short authored jump reaches its final pose at 15 ticks. The first
     # jump changes leader in midair; a second jump exercises the power member.
-    foreach ($frames in @(8,23,24,25,107,120)) {
+    $beforeHandoff = $null; $atHandoff = $null; $firstJumpTicks = $null
+    foreach ($frames in @(8,23,24,25,90,107,120)) {
         $report = Join-Path $scratch ("jump-clips-$frames.json")
         if ((InvokeHost ($jumpOptions + @('--frames',"$frames",'--report',$report))) -ne 0) {
             throw ("Jump playback failed: " + (Get-Content -LiteralPath $report -Raw))
@@ -249,20 +250,29 @@ try {
                 throw "Role $role used the wrong action or movement counters at frame $frames"
             }
         }
-        if ($frames -eq 120) {
-            if ($ground.landings -ne 2 -or ($team.final_clips -join ',') -ne 'idle,idle,idle' -or
+        if ($frames -eq 90 -or $frames -eq 120) {
+            $expectedLandings = if ($frames -eq 90) { 3 } else { 6 }
+            if ($ground.landings -ne $expectedLandings -or ($team.final_clips -join ',') -ne 'idle,idle,idle' -or
                 @($team.jump_clip_ticks -le 0).Count -gt 0) { throw 'All three roles must animate in the air and settle' }
+            if ($frames -eq 90) { $firstJumpTicks = $team.jump_clip_ticks }
         } else {
+            $previousTicks = 0
             if ($frames -le 24) { $role = 0; $elapsedTicks = $frames - 7 }
-            elseif ($frames -eq 25) { $role = 2; $elapsedTicks = 0 }
-            else { $role = 1; $elapsedTicks = $frames - 91 }
+            elseif ($frames -eq 25) {
+                $role = 2; $elapsedTicks = $beforeHandoff.jump_clip_ticks[2]
+                if ($elapsedTicks -le 0 -or $beforeHandoff.final_clips[2] -ne 'forward_jump') {
+                    throw 'Companion must already be jumping before the airborne handoff'
+                }
+            } else { $role = 1; $elapsedTicks = $frames - 91; $previousTicks = $firstJumpTicks[1] }
             $expectedSeconds = [Math]::Min(0.25, $elapsedTicks / 60.0)
             if ($team.leader -ne $role -or $team.final_clips[$role] -ne 'forward_jump' -or
-                $team.jump_clip_ticks[$role] -ne $elapsedTicks + 1 -or
+                $team.jump_clip_ticks[$role] -ne $previousTicks + $elapsedTicks + 1 -or
                 [Math]::Abs($team.final_clip_seconds[$role] - $expectedSeconds) -gt 0.00001) {
                 throw "Wrong jump clip, age, or end pose at frame $frames for role $role"
             }
         }
+        if ($frames -eq 24) { $beforeHandoff = $team }
+        if ($frames -eq 25) { $atHandoff = $team }
         if ($frames -eq 8 -and $r.object_contribution_pixels[0] -eq $legacyAirborne.object_contribution_pixels[0]) {
             throw 'The authored jump and locomotion fallback produced the same Sonic pixel contribution'
         }
@@ -276,7 +286,9 @@ try {
     }
     $r = Get-Content -LiteralPath $report -Raw | ConvertFrom-Json
     if (!$r.passed -or !$r.stage.shutdown_clean -or $r.team_control.leader -ne 2 -or $r.team_ground.grounded[2] -or
-        ($r.team_control.jump_clip_ticks -join ',') -ne '18,0,0' -or $r.team_control.final_clips[2] -ne 'move') {
+        $r.team_control.jump_clip_ticks[0] -ne $atHandoff.jump_clip_ticks[0] -or
+        $r.team_control.jump_clip_ticks[1] -ne $atHandoff.jump_clip_ticks[1] -or
+        $r.team_control.jump_clip_ticks[2] -ne 0 -or $r.team_control.final_clips[2] -ne 'move') {
         throw 'The optional jump clip fallback must be independent for each member'
     }
     $groundHash = (Get-FileHash -LiteralPath $ramp).Hash

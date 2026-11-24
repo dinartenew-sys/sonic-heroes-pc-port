@@ -1,3 +1,38 @@
+# Checkpoint 0.40: companion jumps and swept airborne landings
+
+The terrain diagnostic saves the leader's running takeoff for each supported
+companion, then launches that member when its stride reaches the takeoff plane.
+Standing jumps lift supported companions immediately. Requests expire and clear
+on handoff, lost input, flight, spring launch and recovery. Jump initiation
+precedes horizontal travel off the supporting platform.
+
+Ordinary airborne steering and vertical motion now share the body sweep.
+The solver exposes its bounded contact/slide portions so feet can stop at the
+first actual support, including thin platforms between endpoints. A wall-slide
+shortcut cannot create a false landing, and body contacts beyond a landing do
+not affect state. Ceiling impacts stop rise while wall sliding preserves gravity.
+Existing spring, action, switch, ring and lifecycle suites still pass.
+
+Win32 Release, Debug, Release AddressSanitizer and x64 Release each pass all
+64 CTest groups, including 3,666 focused companion-traversal checks. A separate
+896-check route per build covers all four original Seaside Hill starts and
+compares supported feet with exhaustive queries of all 15,048 polygons.
+ASan runs enable allocation-mismatch checking.
+
+The Windows host rendered all twelve original characters across two generated
+gaps and on a short original-terrain route in all four WARP configurations and
+on the RTX 5080: 240 bounded runs. Each original-terrain set passed 36 exhaustive
+foot queries. All 48 Win32/x64 WARP capture pairs are byte-identical; each member
+contributed visible pixels. Every run shut down cleanly, with zero void
+recoveries and no body-solver limit. Evidence is local in `build/follow-check/`.
+
+The jump-follow policy is host-authored. The original general dispatch is
+unverified; the original-terrain routes use an empty SET layer. Arbitrary
+obstacle traversal, fuller formation transitions and character-specific
+abilities remain open. Gate 10 remains unchecked and the fixed progress bar
+stays at 10/20 (50%). This is a diagnostic component checkpoint, not retail
+parity or a complete playable stage. [Behavior and reproduction](STAGE_FOLLOW.md).
+
 # Checkpoint 0.39: team-operated switches and group activation
 
 Native SET ID 5 tasks now preserve alternate/touch/once/interlock state and

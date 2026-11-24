@@ -25,6 +25,8 @@ Game assets and original binaries stay local and are not included in this reposi
 For character playback, tested asset combinations and the bounded stage run,
 see [character animation](docs/CHARACTER_ANIMATION.md).
 For the three-member stage controls, see [Team Sonic movement](docs/STAGE_TEAM.md).
+For delayed companion jumps, swept landings and the two-gap diagnostic course,
+see [companion traversal](docs/STAGE_FOLLOW.md).
 For stationary ring pickups, persistent collection and the visible team counter,
 see [ring behavior and verification](docs/STAGE_RINGS.md).
 For player-operated plates and group-controlled rings/springs, see

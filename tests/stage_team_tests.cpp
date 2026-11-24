@@ -245,7 +245,7 @@ void TerrainCases() {
     Check(rejected, "A locator without nearby support must fail explicitly");
 
     Team jump(start, &ground);
-    jump.Step(Sample(0,0,a));
+    jump.Step(Sample(0,72,a)); // Running jump leaves the companions grounded until takeoff.
     auto first = jump.Snapshot();
     Check(first.jumps == 1 && !first.grounded[0] && !first.ground_polygon[0] &&
           first.positions[0].y > 0 && first.vertical_speed[0] > 0, "A pressed on support starts the jump");
@@ -524,8 +524,10 @@ void BodyCases() {
             hit = true;
         }
     }
-    Check(hit && jump.Snapshot().grounded[0] && jump.Snapshot().landings == 1 && jump.Snapshot().jumps == 1,
-          "Ceiling jump must resume gravity and land without retriggering");
+    Check(hit && jump.Snapshot().grounded[0] && jump.Snapshot().grounded[1] && jump.Snapshot().grounded[2] &&
+          jump.Snapshot().landings == 3 && jump.Snapshot().jumps == 1 &&
+          jump.Snapshot().companion_jumps[1] == 1 && jump.Snapshot().companion_jumps[2] == 1,
+          "Standing ceiling jump must land all three members without retriggering");
     auto flyStart = start; flyStart.formation = 2;
     Team fly(flyStart,&ceiling);
     for (int tick = 0; tick < 45; ++tick) {

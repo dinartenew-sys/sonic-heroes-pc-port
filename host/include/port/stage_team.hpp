@@ -27,6 +27,9 @@ struct State {
     std::array<std::optional<std::uint32_t>, 3> ground_polygon{};
     std::array<float, 3> vertical_speed{};
     std::uint64_t jumps = 0, landings = 0, airborne_ticks = 0, void_recoveries = 0;
+    // Automatic follower takeoffs are separate from the controlled jump count.
+    std::array<std::uint64_t,3> companion_jumps{};
+    std::array<bool,3> pending_companion_jump{};
     Action action = Action::None;
     std::uint32_t action_tick = 0, flight_remaining = kFlightTicks;
     bool strike_active = false;
@@ -66,9 +69,19 @@ private:
     std::array<std::optional<std::uint32_t>, 3> spawn_polygons_{};
     std::uint8_t start_leader_ = 0;
     void MovePlanar(std::size_t role, float dx, float dz);
-    void StepVertical(std::size_t role, bool jump);
+    void StepGravity(std::size_t role);
     void StepSpring(std::size_t role);
-    void MoveVertical(std::size_t role, float speed);
+    void MoveAirborne(std::size_t role, float speed);
+    void BeginJump(std::size_t role, bool companion);
+    void QueueCompanionJumps(set_runtime::Vec3 takeoff, set_runtime::Vec3 direction);
+    void ClearCompanionJumps() noexcept;
+    bool ConsumeCompanionJump(std::size_t role, set_runtime::Vec3 step);
+    struct JumpCue {
+        set_runtime::Vec3 takeoff{}, direction{};
+        unsigned remaining = 0;
+    };
+    std::array<JumpCue,3> jump_cues_{};
+    std::array<set_runtime::Vec3,3> air_planar_{};
     void CancelAction() noexcept;
     bool MoveBody(std::size_t role, set_runtime::Vec3 delta, bool slide);
     std::int32_t start_yaw_ = 0;

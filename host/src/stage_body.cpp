@@ -170,7 +170,11 @@ Motion Move(const stage_ground::Ground& ground, const Vector& center, const Vect
             result.center = Narrow(p);
             return result;
         }
-        if (!nearest) { p = end; result.center = Narrow(p); return result; }
+        if (!nearest) {
+            p = end; result.center = Narrow(p);
+            result.path[result.path_count++] = {result.center,false,false};
+            return result;
+        }
         ++result.contacts;
         const auto n = Wide(nearest->normal);
         result.wall |= std::abs(n.y) < .5;
@@ -182,10 +186,15 @@ Motion Move(const stage_ground::Ground& ground, const Vector& center, const Vect
             const double fraction = (std::max)(0.0,nearest->fraction - skin/(std::max)(length,epsilon));
             p = p+remaining*fraction;
             remaining = remaining*(1-fraction);
-            if (!slide) { result.center = Narrow(p); return result; }
+            if (!slide) {
+                result.center = Narrow(p);
+                result.path[result.path_count++] = {result.center,std::abs(n.y)<.5,n.y<-.5};
+                return result;
+            }
             const double into = Dot(remaining,n);
             if (into < 0) remaining = remaining-n*into;
         }
+        result.path[result.path_count++] = {Narrow(p),std::abs(n.y)<.5,n.y<-.5};
     }
     // Stop rather than applying unchecked motion after the work cap.
     result.limited = true;

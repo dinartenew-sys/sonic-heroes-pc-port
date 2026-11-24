@@ -1,10 +1,43 @@
 # Sonic Heroes Windows port progress
 
-Updated 24 November 2026 after verifying team-operated switches and group activation. Current tested checkpoint **0.39**.
+Updated 24 November 2026 after verifying companion jumps and swept airborne landings. Current tested checkpoint **0.40**.
 
 **10 of 20 delivery gates verified (50%)**
 
 `██████████░░░░░░░░░░ 50%`
+
+**Companions now follow a leader's jump at the takeoff point.**
+The Windows terrain diagnostic lets all three members cross two gaps and turn
+together. Running jumps wait until each companion reaches the saved takeoff
+plane; standing jumps lift supported companions immediately. Requests expire
+and clear on handoffs, lost input, flight, springs or recovery. Airborne foot
+checks follow the actual wall-slide path, catch narrow platforms between frame
+endpoints and stop before later collisions. This is host-authored movement
+policy; original general jump-follow dispatch remains unverified.
+[Behavior, limits and reproduction](docs/STAGE_FOLLOW.md).
+
+Win32 Release, Debug and Release AddressSanitizer and x64 Release each passed
+**64/64 CTest groups**, including **3,666 companion-traversal checks**. Those
+checks cover all three leader roles, four orientations and two world origins,
+plus takeoff cancellation, mixed airborne starts, recovery and collision order.
+Each build also passed **896 original-terrain route checks** across all four
+Seaside Hill starts, including exhaustive checks of supported foot positions.
+The lifecycle, Windows memory/timing and end-to-end task diagnostic groups pass
+in each configuration.
+
+All twelve original characters passed the two-gap course and the short
+original-terrain route on WARP in all four builds and on the RTX 5080:
+**240 bounded render runs**. The original-terrain runs used an empty SET
+layer and passed 36 exhaustive foot queries per configuration/renderer.
+All **48 Win32/x64 WARP capture pairs are byte-identical**. Every run shut
+down cleanly with zero void recoveries and zero body-solver limits.
+[Local evidence](build/follow-check/). These checks establish the described
+diagnostic components; complete stage traversal and retail parity remain open.
+
+**The next unchecked gate is 10: playable teams, formations and movement.**
+It still needs broader companion traversal around obstacles, fuller formation
+transitions and character-specific abilities. These short routes complete no
+whole delivery gate. The checked count and bar remain **10/20, 50%**.
 
 **Team members now operate switches that reveal rings and springs.**
 The Windows terrain diagnostic supports alternate, touch, once and interlock
@@ -15,7 +48,7 @@ foot-contact volumes are authored diagnostics. Original switch models, sound,
 moving-parent attachment and other switch classes remain open.
 [Switch behavior, limits and reproduction](docs/STAGE_SWITCHES.md).
 
-Win32 Release, Debug and Release AddressSanitizer and x64 Release each passed
+At checkpoint 0.39, Win32 Release, Debug and Release AddressSanitizer and x64 Release each passed
 **62/62 CTest groups**. Focused runs pass **497 switch/group checks**, 669 ring
 checks and 2,297 spring checks. All 336 original ID-5 switch placements passed
 16,656 isolated transform/settings/contact/restoration checks per configuration.
@@ -31,12 +64,6 @@ between Win32 and x64 Release. The Debug suite passed after rebuilding a corrupt
 intermediate library cleanly. [Local evidence](build/switch-check/).
 These checks establish the diagnostic components described above, not retail
 runtime parity or complete stage navigation.
-
-**The next unchecked gate is 10: playable teams, formations and movement.**
-It remains open for fuller companion traversal/formation behavior,
-character-specific controls and their interactions. This checkpoint adds
-contact/coordination evidence and partial gate-13 behavior; it completes no
-whole delivery gate. The checklist count and bar therefore remain **10/20, 50%**.
 
 **Team members now collect stationary rings in the Windows terrain diagnostic.**
 Single, line, circle and arc placements create visible spinning rings; groups
@@ -157,9 +184,9 @@ although their size and difficulty vary greatly. It is a checklist percentage;
 the port is still at the foundations stage and does not boot into gameplay.
 
 Win32 Release, Debug and Release AddressSanitizer and x64 Release each pass
-**62 automated test groups**. These include character hierarchy, skin, animation, deformation and
+**64 automated test groups**. These include character hierarchy, skin, animation, deformation and
 stage rendering tests, 497 switch/group checks, 669 ring checks, 2,297 spring checks,
-926 team movement/action checks, 177 body-sweep checks,
+3,666 companion-traversal checks, 926 team movement/action checks, 177 body-sweep checks,
 710 terrain checks, 56 stage-camera checks, 156 generator checks,
 2,240 task lifecycle checks, 456 end-to-end task diagnostic checks and the
 stage-host integration checks. Test counts are evidence for individual gates.
@@ -190,7 +217,7 @@ not add a delivery gate.
 | Original files | Bounded archive extraction and readers for supported textures, static models, world geometry and object layouts. |
 | Static level previews | Selected original Seaside Hill resources render together with textures and a movable preview camera. |
 | Animated characters | The stage host renders all twelve original story characters with their idle, movement and jump clips. Omega animates through 44 rigid mesh parts attached to its skeleton. |
-| Story team movement | Keyboard or XInput controls one leader at a time. Two teammates follow across terrain, and formation changes work in midair. All four rosters exercised the shared input path, character movement, animation and rendering in the automated demo. |
+| Story team movement | Keyboard or XInput controls one leader at a time. Companions jump near the leader's takeoff point and land along the actual swept path. All four rosters crossed an authored two-gap course and completed a short original-terrain route with animation and rendering checks. Formation changes work in midair. |
 | Role-action groundwork | B starts a speed dash, timed power strike or limited flight. All four rosters use their original body clips, with per-member fallback for missing optional clips. The power strike can break one host-authored target. Enemy damage and character-specific abilities remain open. |
 | Collision groundwork | Original foot queries place each member on its floor. A host sphere sweep handles static wall sliding and ceiling stops, including dash and flight interruption. |
 | Controllers | Real Windows controller reads and original stick/trigger normalization; optional preview controls pass automated camera/render tests. A hands-on navigation trial is still pending. |
@@ -251,9 +278,10 @@ must be explained rather than silently changing the denominator.
 
 ## Next milestones
 
-1. Finish gate 10: exercise all three members through terrain routes with
-   turns, jumps and obstacles; expand companion traversal, formations and
-   character-specific ability dispatch with verified host execution/rendering.
+1. Finish gate 10: expand companion traversal around blocked routes and more
+   varied platform heights, fuller formation transitions and character-specific
+   ability dispatch, with verified host execution and rendering. Two-gap routes
+   and short Seaside Hill jump/turn routes are now covered.
 2. Integrate the remaining collision/object/combat dependencies, then game
    startup, checkpoints, completion and progression.
 3. Expand to the remaining game content and complete compatibility and release

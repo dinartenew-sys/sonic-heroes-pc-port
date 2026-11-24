@@ -51,12 +51,12 @@ Vec3 Rotate(float side, float forward, std::int32_t yaw) {
             static_cast<float>(forward * cosine - side * sine)};
 }
 
-Vec3 FollowerTarget(const State& state, std::uint8_t role) {
+Vec3 FollowerTarget(const State& state, std::uint8_t role, Vec3 pending = {}) {
     const auto slot = (role + 2u - state.leader) % 3u;
     const auto& formation = state.action == Action::Flight ? flyingFormation : formations[state.leader];
     const auto offset = Rotate(formation.side[slot], formation.forward[slot], state.yaw);
     const auto& origin = state.positions[state.leader];
-    return {origin.x + offset.x, origin.y, origin.z + offset.z};
+    return {origin.x + pending.x + offset.x, origin.y, origin.z + pending.z + offset.z};
 }
 } // namespace
 
@@ -111,6 +111,7 @@ void Team::LaunchSpring(std::size_t role, stage_spring::Launch impulse) {
         std::hypot(v[0],v[1],v[2]) > 15.00001f || impulse.no_control_ticks > 0x7fff)
         throw std::invalid_argument("Invalid terrain spring impulse");
     CancelAction();
+    ClearCompanionJumps();
     state_.grounded[role] = false;
     state_.ground_polygon[role].reset();
     state_.vertical_speed[role] = v[1];
@@ -173,6 +174,10 @@ bool Team::MoveBody(std::size_t role, Vec3 delta, bool slide) {
 void Team::MovePlanar(std::size_t role, float dx, float dz) {
     auto& p = state_.positions[role];
     if (!ground_) { p.x += dx; p.z += dz; return; }
+    if (!state_.grounded[role]) {
+        air_planar_[role].x += dx; air_planar_[role].z += dz;
+        return;
+    }
     const auto samples = static_cast<unsigned>(std::ceil(std::hypot(dx, dz) / groundSampleSpacing));
     const auto origin = p;
     float correctionX = 0, correctionZ = 0;
@@ -203,6 +208,9 @@ void Team::MovePlanar(std::size_t role, float dx, float dz) {
         }
         state_.grounded[role] = false;
         state_.ground_polygon[role].reset();
+        air_planar_[role].x += dx * (1-fraction);
+        air_planar_[role].z += dz * (1-fraction);
+        return;
     }
 }
 
@@ -211,7 +219,8 @@ void Team::StepSpring(std::size_t role) {
     auto& planar = state_.spring_planar_velocity[role];
     auto& speed = state_.vertical_speed[role];
     speed = (std::max)(-maxFallSpeed,speed-gravity);
-    const Vec3 delta{planar.x,speed,planar.z};
+    const auto steering = std::exchange(air_planar_[role],{});
+    const Vec3 delta{planar.x+steering.x,speed,planar.z+steering.z};
     const auto foot = ground_->SweepSupport({p.x,p.y,p.z},{p.x+delta.x,p.y+delta.y,p.z+delta.z});
     const Vec3 requested = foot ? Vec3{foot->position[0]-p.x,foot->position[1]-p.y,foot->position[2]-p.z} : delta;
     // Limit the body sweep to the earliest floor, so walls beyond a landing
@@ -231,47 +240,81 @@ void Team::StepSpring(std::size_t role) {
     }
 }
 
-void Team::StepVertical(std::size_t role, bool jump) {
-    auto& speed = state_.vertical_speed[role];
-    auto& supported = state_.grounded[role];
-    auto& polygon = state_.ground_polygon[role];
-    if (supported) {
-        if (!jump) return;
-        speed = jumpSpeed;
-        ++state_.jumps;
-        supported = false;
-        polygon.reset();
-    }
-    MoveVertical(role, (std::max)(-maxFallSpeed, speed - gravity));
+void Team::StepGravity(std::size_t role) {
+    if (state_.grounded[role]) return;
+    MoveAirborne(role, (std::max)(-maxFallSpeed, state_.vertical_speed[role] - gravity));
 }
 
-void Team::MoveVertical(std::size_t role, float displacement) {
+void Team::MoveAirborne(std::size_t role, float displacement) {
     auto& p = state_.positions[role];
     auto& speed = state_.vertical_speed[role];
     auto& supported = state_.grounded[role];
     auto& polygon = state_.ground_polygon[role];
     const bool was_supported = supported;
     speed = displacement;
-    const auto foot = speed < 0 ? ground_->Probe(p.x, p.y, p.z, 0, -speed) : std::nullopt;
-    const auto requested = foot ? foot->y-p.y : speed;
-    const bool blocked = MoveBody(role, {0,requested,0}, false);
-    if (blocked) speed = 0;
-    if (speed < 0) {
+    const auto planar = std::exchange(air_planar_[role],{});
+    const auto motion = stage_body::Move(*ground_,{p.x,p.y+bodyRadius,p.z},
+        {planar.x,speed,planar.z},bodyRadius,true);
+    for (unsigned i=0;i<motion.path_count;++i) {
+        const auto& part=motion.path[i];
+        const Vec3 end{part.center[0],part.center[1]-bodyRadius,part.center[2]};
+        const auto foot=ground_->SweepSupport({p.x,p.y,p.z},{end.x,end.y,end.z});
         if (foot) {
-            p.y = foot->y;
+            p={foot->position[0],foot->position[1],foot->position[2]};
             speed = 0;
             supported = true;
             polygon = foot->polygon;
             if (!was_supported) ++state_.landings;
             return;
         }
+        p=end;
+        state_.wall_contacts[role] += part.wall ? 1 : 0;
+        state_.ceiling_contacts[role] += part.ceiling ? 1 : 0;
+        if (part.ceiling) speed=0;
     }
+    if (motion.limited) { ++state_.body_limits; speed=0; }
     supported = false;
     polygon.reset();
     ++state_.airborne_ticks;
 }
 
+void Team::BeginJump(std::size_t role, bool companion) {
+    state_.vertical_speed[role]=jumpSpeed;
+    state_.grounded[role]=false;
+    state_.ground_polygon[role].reset();
+    if (companion) ++state_.companion_jumps[role]; else ++state_.jumps;
+}
+void Team::ClearCompanionJumps() noexcept {
+    jump_cues_={}; state_.pending_companion_jump.fill(false);
+}
+void Team::QueueCompanionJumps(Vec3 takeoff, Vec3 direction) {
+    ClearCompanionJumps();
+    for (unsigned role=0;role<3;++role) {
+        if (role==state_.leader || state_.spring_airborne[role] || !state_.grounded[role]) continue;
+        jump_cues_[role]={takeoff,direction,90};
+    }
+}
+bool Team::ConsumeCompanionJump(std::size_t role, Vec3 step) {
+    auto& cue=jump_cues_[role];
+    if (!cue.remaining) return false;
+    --cue.remaining;
+    if (!state_.grounded[role] || state_.spring_airborne[role]) return false;
+    const auto& p=state_.positions[role];
+    if (cue.direction.x==0 && cue.direction.z==0) { cue.remaining=0; return true; }
+    const auto dx=p.x-cue.takeoff.x, dz=p.z-cue.takeoff.z;
+    const auto ahead=dx*cue.direction.x+dz*cue.direction.z;
+    const auto across=dx*cue.direction.z-dz*cue.direction.x;
+    const auto travel=step.x*cue.direction.x+step.z*cue.direction.z;
+    // Delay a running jump until this member reaches the takeoff plane. The
+    // bounded corridor permits the normal formation spacing, not distant hops.
+    if (ahead>8 || std::abs(across)>24 || std::abs(p.y-cue.takeoff.y)>4) return false;
+    if (ahead+travel < -1 || travel<=0) return false;
+    cue.remaining=0;
+    return true;
+}
+
 void Team::Step(const input::PadStatus& pad) {
+    air_planar_={};
     bool jump = false;
     bool switched = false;
     const bool springLocked = std::any_of(state_.spring_no_control.begin(), state_.spring_no_control.end(),
@@ -296,6 +339,7 @@ void Team::Step(const input::PadStatus& pad) {
         jump = (pressed & input::kButtonA) != 0;
         const auto switching = buttons & switchButtons;
         if ((pressed & switchButtons) && (switching == input::kButtonX || switching == input::kButtonY)) {
+            ClearCompanionJumps();
             const auto oldLeader = state_.leader;
             const bool backwards = switching == input::kButtonX;
             state_.leader = static_cast<std::uint8_t>((oldLeader + (backwards ? 2 : 1)) % 3);
@@ -324,6 +368,7 @@ void Team::Step(const input::PadStatus& pad) {
                 state_.action = role == 0 ? Action::SpeedDash : role == 1 ? Action::PowerStrike : Action::Flight;
                 state_.action_tick = 0;
                 if (state_.action == Action::Flight) {
+                    ClearCompanionJumps();
                     state_.spring_airborne.fill(false);
                     state_.spring_planar_velocity.fill({});
                 }
@@ -334,6 +379,12 @@ void Team::Step(const input::PadStatus& pad) {
         if (state_.action != Action::None) {
             jump = false;
             ++state_.action_ticks[state_.leader];
+        }
+        if (ground_ && jump && state_.grounded[state_.leader]) {
+            const auto direction=steering ? Rotate(0,1,state_.yaw) : Vec3{};
+            QueueCompanionJumps(state_.positions[state_.leader],direction);
+            BeginJump(state_.leader,false);
+            jump=false;
         }
         if (state_.action == Action::SpeedDash) {
             const auto step = Rotate(0, dashStride, state_.yaw);
@@ -352,35 +403,38 @@ void Team::Step(const input::PadStatus& pad) {
     } else {
         // Reconnect and spring control locks require a fresh button edge.
         previous_buttons_ = teamButtons;
+        if (pad.error != 0) ClearCompanionJumps();
     }
     state_.strike_active = state_.action == Action::PowerStrike &&
                            state_.action_tick >= 6 && state_.action_tick < 14;
     for (std::uint8_t role = 0; role < state_.positions.size(); ++role) {
         if (role == state_.leader) continue;
         if (state_.spring_no_control[role]) continue;
-        const auto target = FollowerTarget(state_, role);
+        const auto target = FollowerTarget(state_, role,air_planar_[state_.leader]);
         const auto& position = state_.positions[role];
         // fn_800EE4D0 turns a leader-relative slot and applies one quarter of
         // the gap as velocity. This host tick integrates the planar step.
-        MovePlanar(role, .25f * (target.x - position.x), .25f * (target.z - position.z));
+        const Vec3 step{.25f * (target.x - position.x),0,.25f * (target.z - position.z)};
+        if (ground_ && ConsumeCompanionJump(role,step)) BeginJump(role,true);
+        MovePlanar(role,step.x,step.z);
     }
     if (ground_) {
         if (state_.action == Action::Flight) {
             --state_.flight_remaining;
             const auto ceilings = state_.ceiling_contacts[state_.leader];
-            MoveVertical(state_.leader, flightRise);
+            MoveAirborne(state_.leader, flightRise);
             for (std::size_t role = 0; role < state_.positions.size(); ++role) {
                 if (role == state_.leader) continue;
                 // Lift both companions toward the flyer without teleporting
                 // their feet. Descending corrections still sweep for support.
                 const auto gap = state_.positions[state_.leader].y - state_.positions[role].y;
-                MoveVertical(role, std::clamp(.25f * gap, -1.5f, 1.5f));
+                MoveAirborne(role, std::clamp(.25f * gap, -1.5f, 1.5f));
             }
             if (state_.ceiling_contacts[state_.leader] != ceilings) CancelAction();
         } else {
             for (std::size_t role = 0; role < state_.positions.size(); ++role) {
                 if (state_.spring_airborne[role]) StepSpring(role);
-                else StepVertical(role, jump && role == state_.leader);
+                else StepGravity(role);
             }
         }
         // A diagnostic stage can have open edges. Restart the formation after
@@ -397,6 +451,7 @@ void Team::Step(const input::PadStatus& pad) {
             state_.spring_no_control.fill(0);
             state_.spring_planar_velocity.fill({});
             state_.spring_airborne.fill(false);
+            ClearCompanionJumps();
             CancelAction();
             state_.flight_remaining = kFlightTicks;
             ++state_.void_recoveries;
@@ -404,5 +459,6 @@ void Team::Step(const input::PadStatus& pad) {
         }
     }
     for (auto& ticks : state_.spring_no_control) if (ticks) --ticks;
+    for (unsigned role=0;role<3;++role) state_.pending_companion_jump[role]=jump_cues_[role].remaining!=0;
 }
 } // namespace port::stage_team
