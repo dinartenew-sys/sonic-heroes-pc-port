@@ -323,6 +323,10 @@ not add a delivery gate.
 | Other game systems | Audio, saving, cutscenes and the rest of the original runtime need host implementations and integration. |
 | Complete game coverage | All content, graphics/control options, performance, packaging and end-to-end compatibility testing remain after the first playable stage. |
 
+The remaining gates are tracked as GitHub issues
+[#1-#9](https://github.com/dinartenew-sys/sonic-heroes-pc-port/issues);
+#1 (gate 12) is pinned as the next work item.
+
 Some central object-creation routines have not been found as completed source
 in the pinned reconstruction. Other code assumes GameCube memory and C++ layout.
 Those are substantial remaining tasks and make a whole-game estimate uncertain.
