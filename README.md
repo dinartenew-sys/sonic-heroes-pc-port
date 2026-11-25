@@ -349,7 +349,10 @@ See [portable world format](docs/WORLD_FORMAT.md) and
 
 ## Next milestones
 
-The next unchecked gate is 12. Gates 12-20 are tracked as repository issues.
+The next unchecked gate is 12, tracked in
+[issue #1](https://github.com/dinartenew-sys/sonic-heroes-pc-port/issues/1).
+Gates 12-20 are tracked as
+[repository issues](https://github.com/dinartenew-sys/sonic-heroes-pc-port/issues).
 
 1. Gate 12: moving platforms, solid game-object collision, character-specific
    collision shapes and surface behavior, with verified host execution and
