@@ -43,10 +43,12 @@ implement gate 12's collision response and surface behavior.
 
 ## Work in progress
 
-Stage-route following is preserved on `wip/stage-route-20261125` (PR #10).
-It is unverified against current `main` and conflicts with the gate-10
+Stage-route following is preserved on
+[`wip/stage-route-20261125`](https://github.com/dinartenew-sys/sonic-heroes-pc-port/pull/10)
+(PR #10), unverified against current `main` and conflicting with the gate-10
 handoff/transition/dispatch changes. Porting and validation are intentionally
-left to a stronger model.
+left to a stronger model; the file/function-level steps are in the
+[precise porting checklist](https://github.com/dinartenew-sys/sonic-heroes-pc-port/pull/10#issuecomment-7173011221).
 
 ## Historical notes
 

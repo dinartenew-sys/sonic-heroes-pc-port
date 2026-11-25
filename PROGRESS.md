@@ -202,7 +202,8 @@ WARP/RTX 5080, Debug WARP and AddressSanitizer WARP. All 99 spring placements
 across the four Seaside Hill team selections activated, emitted the selected
 placement's rotated impulse and shut down cleanly in each build. Shared base
 placements are counted per selection; this audit uses diagnostic contact inputs.
-This does not complete the interactive-objects gate, so the bar remains 50%.
+This did not complete the interactive-objects gate, so the bar remained 50% at
+that checkpoint.
 
 **The terrain diagnostic now stops bodies at walls and ceilings.** Members
 slide along walls, a wall stops a dash, and a head impact ends a jump's rise or

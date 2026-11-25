@@ -111,4 +111,6 @@ objects, shape changes, player/enemy contact, surface responses and full
 formation constraints open. Feet still use point support, and upward-facing
 decks intentionally permit passage from below. Starts are resolved by the
 existing foot-placement rules; body overlap is handled when movement is queried.
-Gate 12 remains unchecked. Captures and original geometry stay local.
+Gate 12 remains unchecked;
+[issue #1](https://github.com/dinartenew-sys/sonic-heroes-pc-port/issues/1)
+tracks the remaining collision work. Captures and original geometry stay local.
