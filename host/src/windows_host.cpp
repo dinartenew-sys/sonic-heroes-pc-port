@@ -216,6 +216,7 @@ void WriteReport(const std::filesystem::path& path, const Report& report) {
             const auto& formation = s.formation;
             out << "  \"team_control\": {\"input_mode\":" << JsonString(report.teamInput)
                 << ",\"leader\":" << +formation.leader << ",\"switch_count\":" << formation.switches
+                << ",\"switch_transition\":" << +formation.switch_transition
                 << ",\"yaw\":" << formation.yaw << ",\"member_names\":[";
             for (std::size_t i = 0; i < 3; ++i) out << (i ? "," : "") << JsonString(report.sceneObjectNames.at(i));
             out << "],\"member_positions\":[";
@@ -234,6 +235,7 @@ void WriteReport(const std::filesystem::path& path, const Report& report) {
             out << "],\"final_clip_seconds\":[" << report.teamClipSeconds[0] << ',' << report.teamClipSeconds[1]
                 << ',' << report.teamClipSeconds[2] << "]},\n";
             out << "  \"team_action\": {\"name\":" << JsonString(port::stage_team::ActionName(formation.action))
+                << ",\"character\":" << JsonString(port::stage_team::CharacterName(formation.characters[formation.leader]))
                 << ",\"tick\":" << formation.action_tick << ",\"flight_remaining\":" << formation.flight_remaining
                 << ",\"strike_active\":" << (formation.strike_active ? "true" : "false") << ",\"starts\":[";
             for (std::size_t i = 0; i < 3; ++i) out << (i ? "," : "") << formation.action_starts[i];

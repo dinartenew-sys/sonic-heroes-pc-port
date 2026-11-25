@@ -7,11 +7,12 @@ grouped rings and springs. Plates turn from red to amber or green and depress
 when active. This is an authored Windows diagnostic around source-backed state
 rules, not the original collision, model, effect or sound implementation.
 
-This checkpoint supplies a three-member contact/coordination test for unfinished
-gate 10 and partial interactive-object work for gate 13. Neither is complete;
-the fixed checklist remains 10/20 (50%). Next work targets gate 10's formation
-movement and character-specific controls. Combat, moving-object collision and
-original object coverage remain dependencies, not implied achievements.
+This checkpoint supplies a three-member contact/coordination test that
+supported the gate-10 foundation, now checked at checkpoint 0.44, and partial
+interactive-object work for gate 13. The checklist is 11/20 (55%). Next work
+targets gate 12 collision response and surface behavior, then gate 13 objects.
+Combat, moving-object collision and original object coverage remain
+dependencies, not implied achievements.
 
 ## Source and representation
 

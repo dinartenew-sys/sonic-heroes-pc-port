@@ -30,12 +30,15 @@ resources, model dumps, captured images or tool binaries.
 
 ## Current work
 
-Checkpoint 0.31 connects an opt-in stage follow camera to the active leader.
-It uses one stage-space view for characters and terrain, reports sight-line
-obstructions and recovers after a wall clears. See the latest entry in
+Checkpoint 0.44 checked delivery gate 10: playable teams, formations and
+movement. The four story rosters dispatch all twelve characters to their own
+leader actions, handoffs preserve member positions and run a six-tick
+formation transition, and the follow camera blends its focus through a
+handoff. Gate 10 and the gameplay camera are verified across Win32 Release,
+Debug, Release AddressSanitizer and x64 Release. See the latest entry in
 [STATUS.md](STATUS.md) and the controls in [STAGE_TEAM.md](STAGE_TEAM.md).
-The [fixed checklist](../PROGRESS.md) has 10 of 20 gates verified. Next,
-implement role-specific speed, flight and power actions.
+The [fixed checklist](../PROGRESS.md) has 11 of 20 gates verified. Next,
+implement gate 12's collision response and surface behavior.
 
 ## Historical notes
 

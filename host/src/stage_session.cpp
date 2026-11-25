@@ -52,7 +52,7 @@ std::unique_ptr<Session> Session::Open(const std::filesystem::path& prefix, std:
             if (!decoded.ok) throw std::runtime_error("Loading stage ground: " + decoded.error);
             stage->ground_ = std::make_unique<stage_ground::Ground>(std::move(decoded.resource));
         }
-        stage->team_.emplace(*start, stage->ground_.get());
+        stage->team_.emplace(*start, stage->ground_.get(), team);
         if (diagnostic_target) stage->summary_.target = stage->team_->PlaceStrikeTarget();
         const auto& state = stage->team_->Snapshot();
         if (follow_camera) {
@@ -96,8 +96,10 @@ void Session::Tick(const input::PadStatus& normalized) {
             std::array<stage_spring::Motion, 3> motions;
             for (unsigned role = 0; role < 3; ++role) {
                 const auto& p = state.positions[role];
-                // Handoffs and void recovery relocate members, not swept travel.
-                const auto& old = state.switches != before.switches || state.void_recoveries != before.void_recoveries
+                // Void recovery restores spawn positions, not swept travel.
+                // Handoffs keep every member's position, so their normal
+                // motion is recorded on the handoff tick.
+                const auto& old = state.void_recoveries != before.void_recoveries
                     ? p : before.positions[role];
                 motions[role] = {{old.x,old.y,old.z}, {p.x,p.y,p.z}};
             }

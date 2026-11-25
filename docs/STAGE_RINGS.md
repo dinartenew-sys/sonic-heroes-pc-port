@@ -5,7 +5,7 @@ ring tasks under TL_05. All three team members can collect rings. A pickup
 removes its diagnostic geometry immediately and increments the visible team
 counter, capped at 999. Partial collection survives range unloading. The final
 pickup ends its placement on the next Exec and retires through the task tree.
-This is partial work toward delivery gate 13; the checklist stays at 10/20.
+This is partial work toward delivery gate 13; the checklist is now 11/20 (55%).
 
 ## Source boundary
 

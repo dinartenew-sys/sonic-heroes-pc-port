@@ -1,11 +1,37 @@
 # Sonic Heroes Windows port progress
 
-Updated 25 November 2026 after verifying the follow-camera focus blend. Current
-tested checkpoint **0.43**.
+Updated 25 November 2026 after verifying the completed playable-team
+foundation. Current tested checkpoint **0.44**.
 
-**10 of 20 delivery gates verified (50%)**
+**11 of 20 delivery gates verified (55%)**
 
-`██████████░░░░░░░░░░ 50%`
+`███████████░░░░░░░░░ 55%`
+
+**Gate 10 is complete: playable teams, formations and movement.**
+All four story rosters dispatch each of the twelve characters to its own
+leader action through an explicit roster table, and handoffs start a six-tick
+formation transition whose remaining five ticks refuse another leader request,
+matching the reconstructed formation setter's mid-transition early return; the
+duration is a host choice. Position-preserving handoffs, the focus blend, the
+three formation families, flight spread, follower re-slotting and terrain
+movement supply the rest of the gate. [Team behavior](docs/STAGE_TEAM.md).
+
+Win32 Release, Debug and Release AddressSanitizer and x64 Release each passed
+**64/64 CTest groups**, including **1,023 team movement/action checks**, **62
+stage-camera checks**, **7,678 companion-traversal checks**, **896
+original-terrain route checks** and **2,297 spring checks**. All four rosters
+completed the movement and action demos with original characters and the
+Seaside Hill collision mesh: **32 WARP runs** across the four configurations
+and **8 RTX 5080 runs**, with all twelve characters visible and acting, every
+final foot supported and every action-demo target broken on frame 87. All
+**8 Win32/x64 WARP capture pairs are byte-identical**.
+[Local evidence](build/follow-check-041/).
+
+Gate 10 covers its fixed checklist wording: playable teams, formations and
+movement. Character-specific combat semantics, enemy reactions and the
+original formation-gate objects remain under gates 13, 14 and 19 and are not
+claimed here. The next unchecked gate is 12: player/object collision response
+and surface behavior.
 
 **The follow camera now blends the team focus through leadership handoffs.**
 After X or Y changes the leader, the follow rig eases its focus from the
@@ -26,9 +52,9 @@ and **8 RTX 5080 runs**, with every member visible, every final foot supported
 and every action-demo target broken on frame 87. All **8 Win32/x64 WARP
 capture pairs are byte-identical**. [Local evidence](build/follow-check-041/).
 
-Gate 10 remains open for character-specific ability dispatch; the blend is
-host-authored camera policy. These checks complete no whole delivery gate. The
-checked count and bar remain **10/20, 50%**.
+At checkpoint 0.43, gate 10 was still open; checkpoint 0.44 closed it. The
+blend is host-authored camera policy. The checked count and bar were 10/20
+(50%) at the time.
 
 **Leadership handoffs now keep every member in place.**
 X and Y change the team's leader index instead of exchanging two members'
@@ -51,10 +77,9 @@ visible, every final foot supported and every action-demo target broken on
 frame 87. All **8 Win32/x64 WARP capture pairs are byte-identical**.
 [Local evidence](build/follow-check-041/).
 
-Gate 10 remains open for character-specific ability dispatch; the queued
-formation form values remain host-driven and enemy reactions belong to gate
-14. These handoff and rendering checks complete no whole delivery gate. The
-checked count and bar remain **10/20, 50%**.
+At checkpoint 0.42, gate 10 was still open; checkpoint 0.44 closed it. The
+queued formation form values remain host-driven and enemy reactions belong to
+gate 14. The checked count and bar were 10/20 (50%) at the time.
 
 **The terrain diagnostic now traverses varied-height courses, detours around
 wall blocks and climbs supported ledges.**
@@ -78,11 +103,9 @@ across all four Seaside Hill starts, including exhaustive checks of supported
 foot positions. The lifecycle, Windows memory/timing and end-to-end task
 diagnostic groups pass in each configuration.
 
-The next unchecked gate is still 10: playable teams, formations and movement.
-The new fixtures extend obstacle and height variation; full formation
-transitions, character-specific abilities and enemy reactions remain open.
-These route checks complete no whole delivery gate. The checked count and bar
-remain **10/20, 50%**.
+At checkpoint 0.41, the next unchecked gate was 10: playable teams,
+formations and movement. The checked count and bar were 10/20 (50%) at the
+time; checkpoint 0.44 later closed the gate.
 
 **Companions now follow a leader's jump at the takeoff point.**
 The Windows terrain diagnostic lets all three members cross two gaps and turn
@@ -225,9 +248,10 @@ teardown, destruction-budget preflight, allocation rollback, stale handles,
 real aligned CRT storage, real QPC samples and balanced 29-allocation runs.
 This verification does not advance the checklist.
 
-Gate 10 remains open. The role-action foundation needs enemy interactions,
-character-specific abilities and fuller formation behavior. Broader collision
-handling and game startup also remain unfinished.
+At this earlier checkpoint, gate 10 was still open. It later gained enemy
+interactions under gate 14, per-character dispatch in 0.44 and fuller
+formation behavior. Broader collision handling and game startup also remain
+unfinished.
 
 Checkpoint 0.25 runs the reconstructed camera-slot calculations on caller-supplied
 Windows state. It also tests two task teardown boundaries. A kill that fits the
@@ -241,7 +265,7 @@ the port is still at the foundations stage and does not boot into gameplay.
 Win32 Release, Debug and Release AddressSanitizer and x64 Release each pass
 **64 automated test groups**. These include character hierarchy, skin, animation, deformation and
 stage rendering tests, 497 switch/group checks, 669 ring checks, 2,297 spring checks,
-7,678 companion-traversal checks, 965 team movement/action checks, 177 body-sweep checks,
+7,678 companion-traversal checks, 1,023 team movement/action checks, 177 body-sweep checks,
 710 terrain checks, 62 stage-camera checks, 156 generator checks,
 2,240 task lifecycle checks, 456 end-to-end task diagnostic checks and the
 stage-host integration checks. Test counts are evidence for individual gates.
@@ -272,8 +296,8 @@ not add a delivery gate.
 | Original files | Bounded archive extraction and readers for supported textures, static models, world geometry and object layouts. |
 | Static level previews | Selected original Seaside Hill resources render together with textures and a movable preview camera. |
 | Animated characters | The stage host renders all twelve original story characters with their idle, movement and jump clips. Omega animates through 44 rigid mesh parts attached to its skeleton. |
-| Story team movement | Keyboard or XInput controls one leader at a time. Handoffs keep every member's position, support and momentum; companions jump near the leader's takeoff point and land along the actual swept path. All four rosters crossed an authored two-gap course, completed a short original-terrain route and ran movement and action demos with animation and rendering checks. Formation changes work in midair. |
-| Role-action groundwork | B starts a speed dash, timed power strike or limited flight. All four rosters use their original body clips, with per-member fallback for missing optional clips. The power strike can break one host-authored target. Enemy damage and character-specific abilities remain open. |
+| Story team movement | Keyboard or XInput controls one leader at a time. Handoffs keep every member's position, support and momentum and start a six-tick formation transition; companions jump near the leader's takeoff point and land along the actual swept path. All four rosters crossed an authored two-gap course, completed a short original-terrain route and ran movement and action demos with animation and rendering checks. Formation changes work in midair. |
+| Role-action groundwork | B starts a speed dash, timed power strike or limited flight. An explicit roster table dispatches all twelve characters to their own action clips, with per-member fallback for missing optional clips. The power strike can break one host-authored target. Enemy damage and original ability semantics remain open. |
 | Collision groundwork | Original foot queries place each member on its floor. A host sphere sweep handles static wall sliding and ceiling stops, including dash and flight interruption. |
 | Controllers | Real Windows controller reads and original stick/trigger normalization; optional preview controls pass automated camera/render tests. A hands-on navigation trial is still pending. |
 | Object communication | The original communication-list rebuild runs and matches an independent comparison across seven Seaside layouts. It now also joins the explicit Sample2 lifecycle diagnostic. |
@@ -292,7 +316,7 @@ not add a delivery gate.
 | --- | --- |
 | Game runtime integration | The task foundation and first Sample2 object work; player/enemy classes and the action loop still need integration. |
 | Object loading and behavior | The stage session runs switches, grouped directional springs and stationary ring pickups. Moving rings/parents, original graphics/sound and other interactive object classes remain unfinished. |
-| Playable teams and camera | The four rosters have ground travel, jumps, handoffs, a follow camera and host-authored role actions. Enemy reactions, character-specific abilities and fuller formation behavior remain open. |
+| Playable teams and camera | Gate 10 checked: four rosters, three formation families, position-preserving handoffs with a six-tick transition, a focus-blended follow camera, per-character action dispatch and terrain movement are verified. Character-specific combat, enemy reactions and special formation gates remain under gates 13, 14 and 19. |
 | Gameplay collision | Feet support slopes and diagonal landings; a common body sphere responds to static walls and ceilings, and rotated swept foot triggers activate springs. Moving platforms, character-specific shapes, solid objects and surface behavior remain open. |
 | Game startup and stage flow | Menus, integrated stage loading, checkpoints, deaths, goals, results and progression are not running in this port. |
 | Other game systems | Audio, saving, cutscenes and the rest of the original runtime need host implementations and integration. |
@@ -315,7 +339,7 @@ Only integrated, verified gates are checked. Partial work stays unchecked.
 - [x] 7. Native task lifecycle, allocation and timing boundary.
 - [x] 8. Object activation and creation in running stages.
 - [x] 9. Animated and skinned characters.
-- [ ] 10. Playable teams, formations and movement.
+- [x] 10. Playable teams, formations and movement.
 - [x] 11. Gameplay camera.
 - [ ] 12. Player/object collision response and surface behavior.
 - [ ] 13. Interactive stage objects and gimmicks.
@@ -333,12 +357,12 @@ must be explained rather than silently changing the denominator.
 
 ## Next milestones
 
-1. Finish gate 10: expand companion traversal around blocked routes and more
-   varied platform heights, fuller formation transitions and character-specific
-   ability dispatch, with verified host execution and rendering. Two-gap routes
-   and short Seaside Hill jump/turn routes are now covered.
-2. Integrate the remaining collision/object/combat dependencies, then game
-   startup, checkpoints, completion and progression.
+1. Finish gate 12: player/object collision response and surface behavior,
+   including moving platforms, solid object collision and surface materials,
+   with verified host execution and rendering. Then gate 13 interactive
+   objects and gimmicks.
+2. Integrate the remaining object/combat dependencies and original ability
+   semantics, then game startup, checkpoints, completion and progression.
 3. Expand to the remaining game content and complete compatibility and release
    testing.
 

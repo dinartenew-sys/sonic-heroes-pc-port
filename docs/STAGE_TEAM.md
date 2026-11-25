@@ -70,10 +70,14 @@ Press Space on the keyboard or A on the selected controller to jump. X and Y
 can hand the lead to another character in midair. The handoff changes only the
 leader index: every member keeps its own position, floor contact and vertical
 or spring motion, and the new leader becomes the formation origin. Followers
-re-slot through the normal quarter-gap correction. The followers each query
-the floor under their own feet. Supported companions now follow a running jump
-when they reach its saved takeoff plane; a standing jump lifts them immediately.
-Requests expire and clear on handoffs, lost input, flight, springs or recovery.
+re-slot through the normal quarter-gap correction. A handoff starts a six-tick
+formation transition; a new leader request during the following five ticks is
+refused, while movement, jumps and actions continue. `fn_80091830` checks a
+mid-transition state, but its duration is not recovered, so this duration is a
+host choice. The followers each query the floor under their own feet. Supported
+companions now follow a running jump when they reach its saved takeoff plane; a
+standing jump lifts them immediately. Requests expire and clear on handoffs,
+lost input, flight, springs or recovery.
 See [companion traversal](STAGE_FOLLOW.md) for the authored policy and checks.
 Leaving the terrain entirely restores the diagnostic's starting
 formation. Checkpoints and lives are still open.
@@ -101,9 +105,12 @@ responses still need implementation. See [body collision](STAGE_BODY.md).
 ## Role actions
 
 With `--team-ground` enabled, press B on the keyboard or the selected XInput
-controller to use the leader's role action. These controls, speeds, durations
-and action transitions are authored Windows-host policy. They do not establish
-original controller dispatch, attack semantics or retail parity.
+controller to use the leader's role action. An explicit roster table maps each
+of the twelve story characters to its own action and clip: speed characters
+dash, power characters strike and fly characters use held flight. These
+controls, speeds, durations and action transitions are authored Windows-host
+policy. They do not establish original controller dispatch, attack semantics or
+retail parity.
 
 | Leader role | B behavior | Limits at 60 Hz |
 | --- | --- | --- |
@@ -184,9 +191,11 @@ uses generated assets for all four rosters. Each breaks the target at frame 87
 and retains that hit through frame 270. The Team Sonic test also checks that
 the target is visible at frame 86 and disappears on frame 87.
 
-Reports include `team_action.name`, its zero-based `tick`, `strike_active`,
-`flight_remaining`, and start/tick counters in speed, power, flight order.
-The animation report includes `action_clip_ticks` and `carry_clip_ticks`.
+Reports include `team_action.name`, `team_action.character`, its zero-based
+`tick`, `strike_active`, `flight_remaining`, and start/tick counters in speed,
+power, flight order. `team_control.switch_transition` reports the remaining
+formation-transition ticks. The animation report includes `action_clip_ticks`
+and `carry_clip_ticks`.
 Bounded captures now contain the final reported frame. Reports, captures and
 all extracted original data remain local in ignored output paths.
 
@@ -197,12 +206,13 @@ The stage locator supplies the starting position, yaw and formation. On each
 followers. Switching changes the leader index; every member keeps its own
 position, support and momentum, and the new leader's slot becomes the formation
 origin. Followers converge to their new slots through the ordinary quarter-gap
-correction. The stage writes all three positions into separate history rings
-before task dispatch. SET range selection looks up the newly selected leader's
-latest position. The renderer draws all three animated characters relative to
-that leader with one shared depth buffer. Each character transitions between
-its own idle, running and forward-jump clips as its motion and ground contact
-change.
+correction. A six-tick transition then refuses another leader request for its
+remaining five ticks. The stage writes all three positions into separate
+history rings before task dispatch. SET range selection looks up the newly
+selected leader's latest position. The renderer draws all three animated
+characters relative to that leader with one shared depth buffer. Each character
+transitions between its own idle, running and forward-jump clips as its motion
+and ground contact change.
 
 The formation families and switch direction codes come from the contributor
 reconstruction in `locateTable.h` and `fn_80091830.cpp`. The reconstructed
@@ -236,6 +246,17 @@ idle and running clips. A malformed or ambiguous entry reports a load failure.
 
 ## Verification
 
+Checkpoint 0.44 completes gate 10. An explicit twelve-character dispatch
+table replaced the role-only action selection, and handoffs start a six-tick
+formation transition. All four build configurations pass all 64 test groups,
+including 1,023 team movement/action checks and 62 stage-camera checks. All
+four original rosters completed the movement and action demos on WARP in each
+configuration and on the RTX 5080: 40 bounded runs. All twelve characters
+acted with their own clips, every final foot was grounded on the original
+terrain sampler, every action target broke on frame 87, and all eight
+Win32/x64 WARP capture pairs were byte-identical. Gate 10 is checked against
+its fixed wording; combat and enemy semantics remain under gate 14.
+
 Checkpoint 0.43 added the post-switch focus blend to the follow rig. All four
 build configurations pass all 64 test groups, including 62 stage-camera checks
 and 965 team movement/action checks. All four original rosters completed the
@@ -254,8 +275,8 @@ and on the RTX 5080: 40 bounded runs. Every member ended grounded on the
 original terrain sampler's 15,048 triangles, every member was visible, all eight
 Win32/x64 WARP capture pairs were byte-identical, and every action target
 broke on frame 87. The reconstructed leader-selection routines change member
-indices only; follower motion remains host-authored. Gate 10 remains open for
-character-specific ability dispatch.
+indices only; follower motion remains host-authored. At this checkpoint gate
+10 was still open for per-character dispatch; checkpoint 0.44 closed it.
 
 Checkpoint 0.40 adds delayed companion takeoffs and support along resolved
 airborne paths. All four build configurations pass 64 test groups; all twelve
@@ -280,8 +301,8 @@ on both renderers checked the three active phases, for 40 bounded runs in
 total. The full runs each recorded 18 dash, 30 strike and 90 flight ticks,
 two handoffs, three final contacts, a restored allowance and zero void
 recoveries. All final feet matched separate exhaustive queries across the
-15,048 original collision triangles. This is role-action groundwork; Gate 10
-remains open.
+15,048 original collision triangles. This is role-action groundwork; gate 10
+was later closed at checkpoint 0.44.
 
 At checkpoint 0.27, Win32 Release, Debug and Release AddressSanitizer each passed 52 CTest groups.
 These include 110 team-state checks, an authored archive test, SET generator

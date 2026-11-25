@@ -36,7 +36,7 @@ An automatic jump uses the same authored 3.5-unit initial vertical speed and
 There is no path search, automatic gap detection, obstacle avoidance or rescue
 teleport to the leader. Turning away, stopping short, slow travel, a blocked
 companion or a different platform height may leave a request unconsumed until
-it expires. Those cases require broader formation work for gate 10.
+it expires. Those cases require broader formation work beyond this diagnostic.
 
 Reports add `team_ground.companion_jumps` and
 `team_ground.pending_companion_jump`, each in speed/power/flight role order.
@@ -140,8 +140,8 @@ The `--write-varied-course` option serializes the varied-heights course as
 `SET` layout. It is a host-authored fixture; no original collision bytes are
 copied. All fixtures use authored collision geometry. Original-terrain runs
 cover only a short Seaside Hill start route per roster; original SET objects
-are disabled for those runs. Character-specific abilities, full formation
-transitions and traversal around arbitrary obstacles remain open. Gate 10
-stays unchecked. Current verified build and rendering totals are in
-[PROGRESS.md](../PROGRESS.md).
+are disabled for those runs. Per-character action dispatch is part of the
+checked gate-10 foundation in checkpoint 0.44; traversal around arbitrary
+obstacles remains open for later gates. Current verified build and rendering
+totals are in [PROGRESS.md](../PROGRESS.md).
 Original assets, reports and captures remain local in ignored output paths.

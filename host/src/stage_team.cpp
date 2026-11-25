@@ -70,6 +70,45 @@ const char* ActionName(Action action) noexcept {
     return "unknown";
 }
 
+const char* CharacterName(Character character) noexcept {
+    switch (character) {
+        case Character::Sonic: return "Sonic";
+        case Character::Knuckles: return "Knuckles";
+        case Character::Tails: return "Tails";
+        case Character::Shadow: return "Shadow";
+        case Character::Omega: return "Omega";
+        case Character::Rouge: return "Rouge";
+        case Character::Amy: return "Amy";
+        case Character::Big: return "Big";
+        case Character::Cream: return "Cream";
+        case Character::Espio: return "Espio";
+        case Character::Vector: return "Vector";
+        case Character::Charmy: return "Charmy";
+    }
+    return "unknown";
+}
+
+Action ActionForCharacter(Character character) noexcept {
+    switch (character) {
+        case Character::Sonic:
+        case Character::Shadow:
+        case Character::Amy:
+        case Character::Espio:
+            return Action::SpeedDash;
+        case Character::Knuckles:
+        case Character::Omega:
+        case Character::Big:
+        case Character::Vector:
+            return Action::PowerStrike;
+        case Character::Tails:
+        case Character::Rouge:
+        case Character::Cream:
+        case Character::Charmy:
+            return Action::Flight;
+    }
+    return Action::None;
+}
+
 BreakableTarget Team::PlaceStrikeTarget() const {
     if (!ground_) throw std::invalid_argument("Strike target requires terrain");
     // The diagnostic target sits ahead of the power member's formation slot
@@ -128,11 +167,12 @@ void Team::LaunchSpring(std::size_t role, stage_spring::Launch impulse) {
     ++state_.spring_launches[role];
 }
 
-Team::Team(stage_locator::Start locator, const stage_ground::Ground* ground)
+Team::Team(stage_locator::Start locator, const stage_ground::Ground* ground, std::uint8_t roster)
     : ground_(ground), start_yaw_(WrapYaw(locator.yaw)) {
     if (!std::isfinite(locator.x) || !std::isfinite(locator.y) || !std::isfinite(locator.z) ||
-        locator.formation < 0 || locator.formation >= 13)
+        locator.formation < 0 || locator.formation >= 13 || roster >= kRosters.size())
         throw std::invalid_argument("Invalid team start locator");
+    state_.characters = kRosters[roster].members;
     state_.leader = roleForMode[locator.formation];
     state_.yaw = start_yaw_;
     state_.positions[state_.leader] = {locator.x, locator.y, locator.z};
@@ -322,6 +362,7 @@ bool Team::ConsumeCompanionJump(std::size_t role, Vec3 step) {
 
 void Team::Step(const input::PadStatus& pad) {
     air_planar_={};
+    if (state_.switch_transition) --state_.switch_transition;
     bool jump = false;
     bool switched = false;
     const bool springLocked = std::any_of(state_.spring_no_control.begin(), state_.spring_no_control.end(),
@@ -345,7 +386,8 @@ void Team::Step(const input::PadStatus& pad) {
         previous_buttons_ = buttons;
         jump = (pressed & input::kButtonA) != 0;
         const auto switching = buttons & switchButtons;
-        if ((pressed & switchButtons) && (switching == input::kButtonX || switching == input::kButtonY)) {
+        if ((pressed & switchButtons) && (switching == input::kButtonX || switching == input::kButtonY) &&
+            state_.switch_transition == 0) {
             ClearCompanionJumps();
             const auto oldLeader = state_.leader;
             const bool backwards = switching == input::kButtonX;
@@ -357,6 +399,7 @@ void Team::Step(const input::PadStatus& pad) {
             // the old anchor. Followers then re-slot through the normal
             // quarter-gap correction.
             state_.last_switch = backwards ? 6 : 7; // fn_80091830 queued form
+            state_.switch_transition = kSwitchTransitionTicks;
             ++state_.switches;
             switched = true;
             CancelAction();
@@ -371,7 +414,7 @@ void Team::Step(const input::PadStatus& pad) {
         if (ground_ && !switched && state_.action == Action::None && (pressed & input::kButtonB)) {
             const auto role = state_.leader;
             if ((role == 2 && state_.flight_remaining) || (role != 2 && state_.grounded[role])) {
-                state_.action = role == 0 ? Action::SpeedDash : role == 1 ? Action::PowerStrike : Action::Flight;
+                state_.action = ActionForCharacter(state_.characters[role]);
                 state_.action_tick = 0;
                 if (state_.action == Action::Flight) {
                     ClearCompanionJumps();

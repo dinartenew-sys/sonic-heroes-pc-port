@@ -14,13 +14,37 @@ namespace port::stage_team {
 // Host-authored role actions; these are not reconstructed retail dispatch.
 enum class Action { None, SpeedDash, PowerStrike, Flight };
 inline constexpr std::uint32_t kDashTicks = 18, kStrikeTicks = 30, kFlightTicks = 90;
+// New formation requests are refused for the five ticks after a handoff. The
+// six-tick window includes the handoff tick; the source checks a mid-transition
+// state, but its duration is not recovered, so this duration is a host choice.
+inline constexpr std::uint8_t kSwitchTransitionTicks = 6;
 const char* ActionName(Action action) noexcept;
+
+// Story roster characters in speed, power and fly role order.
+enum class Character : std::uint8_t {
+    Sonic, Knuckles, Tails, Shadow, Omega, Rouge,
+    Amy, Big, Cream, Espio, Vector, Charmy
+};
+struct Roster { std::array<Character,3> members; }; // speed, power, fly
+inline constexpr std::array<Roster,4> kRosters{{
+    {{{Character::Sonic, Character::Knuckles, Character::Tails}}},
+    {{{Character::Shadow, Character::Omega, Character::Rouge}}},
+    {{{Character::Amy, Character::Big, Character::Cream}}},
+    {{{Character::Espio, Character::Vector, Character::Charmy}}},
+}};
+const char* CharacterName(Character character) noexcept;
+// Maps each recovered roster character to its host-authored leader action.
+Action ActionForCharacter(Character character) noexcept;
 
 struct State {
     // Role order is the locator formation vocabulary: speed, power, fly.
     std::array<set_runtime::Vec3, 3> positions{};
+    std::array<Character, 3> characters{};
     std::uint8_t leader = 0;
     std::int32_t yaw = 0, last_switch = 0;
+    // Ticks left in the handoff formation transition; nonzero refuses a new
+    // leader request.
+    std::uint8_t switch_transition = 0;
     std::uint64_t switches = 0;
     bool terrain_enabled = false;
     std::array<bool, 3> grounded{};
@@ -54,7 +78,8 @@ struct BreakableTarget {
 class Team {
 public:
     // The optional immutable ground sampler must outlive this team.
-    explicit Team(stage_locator::Start locator, const stage_ground::Ground* ground = nullptr);
+    explicit Team(stage_locator::Start locator, const stage_ground::Ground* ground = nullptr,
+                  std::uint8_t roster = 0);
     // Caller supplies one normalized pad sample per 60 Hz simulation tick.
     void Step(const input::PadStatus& normalized);
     // Task contact response: starts a directional impulse at the current feet.

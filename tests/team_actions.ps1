@@ -48,6 +48,8 @@ try {
     & $CollisionTool --write-action-floor $floor
     if ($LASTEXITCODE) { throw 'Could not generate action terrain' }
     [IO.File]::WriteAllBytes(($prefix + '_PB.bin'), [byte[]]::new(0x18000))
+    $rosterNames = @(@('Sonic','Knuckles','Tails'), @('Shadow','Omega','Rouge'),
+                     @('Amy','Big','Cream'), @('Espio','Vector','Charmy'))
     foreach ($id in 0..3) {
         $options = @('--team-assets',$assets,'--team-action-demo','--team-target','--warp','--stage-prefix',$prefix,
                      '--stage-team',"$id",'--team-ground',$floor,'--team-camera','follow')
@@ -60,6 +62,12 @@ try {
             !$strike.stage_target.broken -or $strike.stage_target.hit_frame -ne 87 -or
             $strike.stage_target.visible_pixels -ne 0 -or !$end.stage_target.broken -or
             $end.stage_target.hit_frame -ne 87) { throw "Target reaction failed for team $id" }
+        if (($start.team_control.member_names -join ',') -ne ($rosterNames[$id] -join ',') -or
+            $dash.team_action.character -ne $rosterNames[$id][0] -or
+            $strike.team_action.character -ne $rosterNames[$id][1] -or
+            $fly.team_action.character -ne $rosterNames[$id][2]) {
+            throw "Character roster or action dispatch failed for team $id"
+        }
         if ($dash.team_action.name -ne 'speed_dash' -or $dash.team_action.tick -ne 9 -or
             $dash.team_control.final_clips[0] -ne 'speed_dash' -or
             ($dash.team_action.starts -join ',') -ne '1,0,0' -or

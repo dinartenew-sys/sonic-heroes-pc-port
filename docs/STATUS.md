@@ -1,3 +1,29 @@
+# Checkpoint 0.44: gate 10 checked — playable teams, formations and movement
+
+An explicit roster table now dispatches all twelve story characters to their
+own leader action and reports the acting character. X/Y handoffs start a
+six-tick formation transition: the five ticks after the handoff refuse another
+leader request, matching `fn_80091830`'s mid-transition early return; the
+duration is a host choice. Movement, jumps and actions continue during the
+window. Position-preserving handoffs, the follow-focus blend, the three
+formation families, flight spread, follower re-slotting and terrain movement
+supply the rest of the gate.
+
+Win32 Release, Debug, Release AddressSanitizer and x64 Release each pass all
+64 CTest groups, including 1,023 team movement/action checks, 62 stage-camera
+checks, 7,678 companion-traversal checks and 896 original-terrain route
+checks. All four rosters completed the movement and action demos with original
+characters and the Seaside Hill collision mesh: 32 WARP runs across the four
+configurations and 8 RTX 5080 runs. All twelve characters acted through their
+own clips, every final foot was grounded on the original terrain sampler,
+every action target broke on frame 87, and all eight Win32/x64 WARP capture
+pairs are byte-identical.
+
+Gate 10 is checked against its fixed wording, playable teams, formations and
+movement. Character-specific combat semantics, enemy reactions and the
+original formation-gate objects remain under gates 13, 14 and 19 and are not
+claimed here. The checked count is 11 of 20 and the progress bar 55%.
+
 # Checkpoint 0.43: follow focus blends through leadership handoffs
 
 The opt-in follow camera no longer snaps its focus to the new member on a

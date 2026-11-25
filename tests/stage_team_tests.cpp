@@ -3,8 +3,10 @@
 
 #include <cmath>
 #include <cstdio>
+#include <iterator>
 #include <limits>
 #include <stdexcept>
+#include <string>
 
 namespace {
 using port::input::PadStatus;
@@ -111,10 +113,15 @@ void SwitchCases() {
         // Followers converge to the new formation through the ordinary
         // quarter-gap correction rather than an instantaneous re-slot.
         team.Step(Sample(0,0,button));
-        Check(team.Snapshot().switches == 1, "Holding a switch moved leadership twice");
+        Check(team.Snapshot().switches == 1 && team.Snapshot().switch_transition != 0,
+              "Holding a switch moved leadership twice or missed the transition");
         team.Step({});
         team.Step(Sample(0,0,button));
-        Check(team.Snapshot().switches == 2, "Released switch did not rearm");
+        Check(team.Snapshot().switches == 1,
+              "A formation request during the handoff transition was accepted");
+        while (team.Snapshot().switch_transition) team.Step({});
+        team.Step(Sample(0,0,button));
+        Check(team.Snapshot().switches == 2, "Transition expiry did not rearm the switch");
         for (int tick = 0; tick < 45; ++tick) team.Step({});
         const auto settled = team.Snapshot();
         team.Step({});
@@ -361,6 +368,65 @@ void StrikeTargetPlacement() {
           "Rotated strike target follows the rotated power slot");
 }
 
+void CharacterDispatch() {
+    using namespace port::stage_team;
+    using port::stage_ground::Ground;
+    constexpr Character all[] = {
+        Character::Sonic, Character::Knuckles, Character::Tails,
+        Character::Shadow, Character::Omega, Character::Rouge,
+        Character::Amy, Character::Big, Character::Cream,
+        Character::Espio, Character::Vector, Character::Charmy,
+    };
+    constexpr const char* names[] = {
+        "Sonic", "Knuckles", "Tails", "Shadow", "Omega", "Rouge",
+        "Amy", "Big", "Cream", "Espio", "Vector", "Charmy",
+    };
+    for (std::size_t i = 0; i < std::size(all); ++i) {
+        Check(std::string(CharacterName(all[i])) == names[i], "Character name table");
+        const auto expected = i % 3 == 0 ? Action::SpeedDash
+                            : i % 3 == 1 ? Action::PowerStrike : Action::Flight;
+        Check(ActionForCharacter(all[i]) == expected, "Per-character action dispatch table");
+    }
+    port::collision::Resource mesh;
+    Platform(mesh, -64, 64, 0);
+    const Ground ground(std::move(mesh));
+    for (std::uint8_t team = 0; team < 4; ++team) for (std::uint8_t role = 0; role < 3; ++role) {
+        Team t({0,0,10,0,role,0,0}, &ground, team);
+        const auto start = t.Snapshot();
+        Check(start.characters == kRosters[team].members &&
+              std::string(CharacterName(start.characters[role])) == names[team*3+role],
+              "Roster character identity");
+        t.Step(Sample(0,0,port::input::kButtonB));
+        Check(t.Snapshot().action == ActionForCharacter(start.characters[role]) &&
+              t.Snapshot().action != Action::None, "Roster member starts its own action");
+    }
+    bool rejected = false;
+    try { Team t({0,0,10,0,0,0,0}, &ground, 4); (void)t; }
+    catch (const std::invalid_argument&) { rejected = true; }
+    Check(rejected, "Invalid roster index accepted");
+}
+
+void TransitionMovement() {
+    using namespace port::stage_team;
+    using port::stage_ground::Ground;
+    constexpr auto a = port::input::kButtonA;
+    port::collision::Resource mesh;
+    Platform(mesh, -64, 64, 0);
+    const Ground ground(std::move(mesh));
+    Team t({0,0,10,0,0,0,0}, &ground);
+    t.Step(Sample(0,0,kButtonY));
+    Check(t.Snapshot().leader == 1 && t.Snapshot().switch_transition != 0,
+          "Handoff starts a formation transition");
+    const auto before = t.Snapshot();
+    t.Step(Sample(0,72));
+    const auto moved = t.Snapshot();
+    Check(moved.switch_transition != 0 && moved.positions[1].z == before.positions[1].z + 1.0f &&
+          moved.grounded[1], "Movement continues during the formation transition");
+    t.Step(Sample(0,0,a));
+    Check(t.Snapshot().jumps == 1 && !t.Snapshot().grounded[1],
+          "Jump continues during the formation transition");
+}
+
 void ActionCases() {
     using namespace port::stage_team;
     constexpr auto a = port::input::kButtonA, b = port::input::kButtonB;
@@ -436,6 +502,7 @@ void ActionCases() {
           handoff.Snapshot().action_starts[1] == 0, "Handoff consumes a simultaneous B press");
     handoff.Step({});
     handoff.Step(Sample(0,0,b));
+    while (handoff.Snapshot().switch_transition) handoff.Step({});
     handoff.Step(Sample(0,0,kButtonX));
     Check(handoff.Snapshot().leader == 0 && handoff.Snapshot().action == Action::None &&
           !handoff.Snapshot().strike_active, "Handoff cancels a power strike");
@@ -607,6 +674,8 @@ int main() {
         SwitchCases();
         TerrainCases();
         StrikeTargetPlacement();
+        CharacterDispatch();
+        TransitionMovement();
         ElevatedStarts();
         ActionCases();
         BodyCases();
