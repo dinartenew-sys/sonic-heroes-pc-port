@@ -1,11 +1,11 @@
 # Active Windows port work
 
-The user's current standing request is simple work only: documentation,
-GitHub housekeeping, prepared-WIP commits and read-only analysis. Complex
-engine/runtime implementation is reserved for stronger models such as
-Opus/Astra; do not start it here. Never claim to know the credit balance or
-purchase credits. Push verified source/progress to the existing private
-repository.
+The user's current routing policy is to give DeepSeek well-defined, repetitive,
+build-heavy or test-verifiable work, and reserve missing architecture,
+GameCube-to-PC ABI/memory traps, core collision design and elusive
+cross-system bugs for Kimi/Opus/Astra. See [Model routing](#model-routing).
+Never claim to know the credit balance or purchase credits. Push only verified
+source/progress to the private repository.
 
 The user requested a clear progress status before further feature work.
 `../PROGRESS.md` is the plain-language overview linked prominently from README.
@@ -40,6 +40,18 @@ Debug, Release AddressSanitizer and x64 Release. See the latest entry in
 [STATUS.md](STATUS.md) and the controls in [STAGE_TEAM.md](STAGE_TEAM.md).
 The [fixed checklist](../PROGRESS.md) has 11 of 20 gates verified. Next,
 implement gate 12's collision response and surface behavior.
+
+## Model routing
+
+DeepSeek (`claude-ds`) takes well-defined, repetitive, build-heavy or
+test-verifiable work: codebase scouting, bulk porting once a pattern exists,
+host-side plumbing, automated tests, build-fix loops, screenshot checks and
+docs. Missing engine routines, GameCube-to-PC ABI/memory layout, core collision
+response design and elusive cross-system bugs go to Kimi/Opus/Astra.
+
+Two-try rule: if DeepSeek fails to fix the same bug twice, or starts making
+random edits outside the problem scope, stop; summarize what failed in
+`PROGRESS.md` and escalate the root cause to `claude-kimi`.
 
 ## Work in progress
 
