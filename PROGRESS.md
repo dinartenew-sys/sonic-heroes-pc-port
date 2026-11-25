@@ -1,10 +1,39 @@
 # Sonic Heroes Windows port progress
 
-Updated 24 November 2026 after verifying companion jumps and swept airborne landings. Current tested checkpoint **0.40**.
+Updated 25 November 2026 after verifying varied-heights, blocked-corridor and
+ledge traversal fixtures. Current tested checkpoint **0.41**.
 
 **10 of 20 delivery gates verified (50%)**
 
 `██████████░░░░░░░░░░ 50%`
+
+**The terrain diagnostic now traverses varied-height courses, detours around
+wall blocks and climbs supported ledges.**
+Three authored gate-10 fixtures join the companion-traversal suite. A
+varied-heights course lifts the middle deck and lowers the final one, driving
+all three leader speeds in four orientations at two world origins with two
+controlled jumps and delayed companion takeoffs. A blocked corridor closes the
+straight lane with a wall face on a continuous floor; every member detours
+around it by formation with no jump or tunneling. A supported ledge carries
+the whole team up one level on a single forward jump. `--write-varied-course`
+serializes the varied course as `varied.cl` beside the two-gap `course.cl`.
+[Behavior, limits and reproduction](docs/STAGE_FOLLOW.md).
+
+Win32 Release, Debug and Release AddressSanitizer and x64 Release each passed
+**64/64 CTest groups**, including **7,678 companion-traversal checks**. Those
+checks cover all three leader roles, four orientations and two world origins on
+the two-gap and varied-heights courses, plus a wall-block detour, a supported
+ledge transfer, takeoff cancellation, mixed airborne starts, recovery and
+collision order. Each build also passed **896 original-terrain route checks**
+across all four Seaside Hill starts, including exhaustive checks of supported
+foot positions. The lifecycle, Windows memory/timing and end-to-end task
+diagnostic groups pass in each configuration.
+
+The next unchecked gate is still 10: playable teams, formations and movement.
+The new fixtures extend obstacle and height variation; full formation
+transitions, character-specific abilities and enemy reactions remain open.
+These route checks complete no whole delivery gate. The checked count and bar
+remain **10/20, 50%**.
 
 **Companions now follow a leader's jump at the takeoff point.**
 The Windows terrain diagnostic lets all three members cross two gaps and turn
@@ -15,29 +44,6 @@ checks follow the actual wall-slide path, catch narrow platforms between frame
 endpoints and stop before later collisions. This is host-authored movement
 policy; original general jump-follow dispatch remains unverified.
 [Behavior, limits and reproduction](docs/STAGE_FOLLOW.md).
-
-Win32 Release, Debug and Release AddressSanitizer and x64 Release each passed
-**64/64 CTest groups**, including **3,666 companion-traversal checks**. Those
-checks cover all three leader roles, four orientations and two world origins,
-plus takeoff cancellation, mixed airborne starts, recovery and collision order.
-Each build also passed **896 original-terrain route checks** across all four
-Seaside Hill starts, including exhaustive checks of supported foot positions.
-The lifecycle, Windows memory/timing and end-to-end task diagnostic groups pass
-in each configuration.
-
-All twelve original characters passed the two-gap course and the short
-original-terrain route on WARP in all four builds and on the RTX 5080:
-**240 bounded render runs**. The original-terrain runs used an empty SET
-layer and passed 36 exhaustive foot queries per configuration/renderer.
-All **48 Win32/x64 WARP capture pairs are byte-identical**. Every run shut
-down cleanly with zero void recoveries and zero body-solver limits.
-[Local evidence](build/follow-check/). These checks establish the described
-diagnostic components; complete stage traversal and retail parity remain open.
-
-**The next unchecked gate is 10: playable teams, formations and movement.**
-It still needs broader companion traversal around obstacles, fuller formation
-transitions and character-specific abilities. These short routes complete no
-whole delivery gate. The checked count and bar remain **10/20, 50%**.
 
 **Team members now operate switches that reveal rings and springs.**
 The Windows terrain diagnostic supports alternate, touch, once and interlock
@@ -186,7 +192,7 @@ the port is still at the foundations stage and does not boot into gameplay.
 Win32 Release, Debug and Release AddressSanitizer and x64 Release each pass
 **64 automated test groups**. These include character hierarchy, skin, animation, deformation and
 stage rendering tests, 497 switch/group checks, 669 ring checks, 2,297 spring checks,
-3,666 companion-traversal checks, 926 team movement/action checks, 177 body-sweep checks,
+7,678 companion-traversal checks, 926 team movement/action checks, 177 body-sweep checks,
 710 terrain checks, 56 stage-camera checks, 156 generator checks,
 2,240 task lifecycle checks, 456 end-to-end task diagnostic checks and the
 stage-host integration checks. Test counts are evidence for individual gates.

@@ -53,6 +53,152 @@ port::collision::Resource CourseAt(Vec3 origin,int yaw) {
     }
     return r;
 }
+// Varied traversal: the same three leader speeds cross a course whose decks sit
+// at three different heights. Each gap needs one controlled jump; the middle
+// deck is raised four units and the final deck is lowered four, so a
+// companion's delayed takeoff must hold while climbing onto one and descend
+// onto the other. Forward distances are in stage units; side is the leader's
+// right.
+port::collision::Resource VariedCourse() {
+    port::collision::Resource r;
+    Floor(r,-64,12,0);     // start deck at Y=0
+    Floor(r,30,75,4);      // middle deck, four units up
+    Floor(r,93,180,-4);    // final deck, four units down
+    return r;
+}
+port::collision::Resource VariedCourseAt(Vec3 origin,int yaw) {
+    auto r=VariedCourse();
+    const double angle=yaw*(6.2831853071795864769/65536.0);
+    for(std::size_t i=0;i<r.positions.size();++i) {
+        auto& p=r.positions[i]; const auto x=p[0],y=p[1],z=p[2];
+        p={origin.x+static_cast<float>(x*std::cos(angle)+z*std::sin(angle)),
+           origin.y+y,
+           origin.z+static_cast<float>(z*std::cos(angle)-x*std::sin(angle))};
+        if(i==0) r.bounds_min=r.bounds_max=p;
+        for(unsigned k=0;k<3;++k) { r.bounds_min[k]=(std::min)(r.bounds_min[k],p[k]); r.bounds_max[k]=(std::max)(r.bounds_max[k],p[k]); }
+    }
+    return r;
+}
+void VariedRoutes() {
+    for(const auto origin:{Vec3{},Vec3{-560,5,-10060}}) for(int yaw:{0,0x4000,0x8000,0xc000})
+    for(int leader=0;leader<3;++leader) {
+        const Ground ground(VariedCourseAt(origin,yaw));
+        Team t({origin.x,origin.y,origin.z,yaw,leader,0,0},&ground);
+        const double angle=yaw*(6.2831853071795864769/65536.0);
+        const auto forward=[&](Vec3 p) { return static_cast<float>((p.x-origin.x)*std::sin(angle)+(p.z-origin.z)*std::cos(angle)); };
+        const auto side=[&](Vec3 p) { return static_cast<float>((p.x-origin.x)*std::cos(angle)-(p.z-origin.z)*std::sin(angle)); };
+        const float speed=leader==0?1.5f:leader==1?1.f:1.2f;
+        bool jumped=false; unsigned completed=0;
+        for(unsigned tick=0;tick<240;++tick) {
+            const auto before=t.Snapshot();
+            const float z=forward(before.positions[before.leader]);
+            const bool start=before.grounded[before.leader] && !jumped &&
+                ((completed==0 && z>=9-speed*.5f) || (completed==1 && z>=72-speed*.5f));
+            if(start) jumped=true;
+            t.Step(Pad(z<138?0:72,z<138?72:0,start?port::input::kButtonA:0));
+            const auto& s=t.Snapshot();
+            if(s.void_recoveries||s.body_limits)
+                std::cerr<<"TRACE t="<<tick<<" yaw="<<yaw<<" L="<<leader
+                          <<" pos0="<<s.positions[0].x<<","<<s.positions[0].y<<","<<s.positions[0].z
+                          <<" pos1="<<s.positions[1].x<<","<<s.positions[1].y<<","<<s.positions[1].z
+                          <<" g="<<(int)s.grounded[0]<<","<<(int)s.grounded[1]<<","<<(int)s.grounded[2]
+                          <<" void="<<s.void_recoveries<<" lim="<<s.body_limits<<"\n";
+            Check(s.void_recoveries==0 && s.body_limits==0,"Varied route stays out of the void and solver bounds");
+            if(jumped && s.grounded[s.leader]) { ++completed; jumped=false; }
+            if(z>=138 && side(s.positions[s.leader])>=28) break;
+        }
+        for(unsigned i=0;i<40;++i) t.Step({});
+        const auto& s=t.Snapshot();
+        const auto finalY=origin.y-4;
+        Check(completed==2 && s.jumps==2,"Varied route issues two controlled jumps, one per gap");
+        for(unsigned role=0;role<3;++role) {
+            const auto p=s.positions[role];
+            Check(s.grounded[role] && forward(p)>=93 && p.y==finalY,
+                "Every member reaches the lowered final deck at the varied height");
+            Check(s.companion_jumps[role]==(role==s.leader?0u:2u),"Each companion clears both gaps once per takeoff");
+            Check(!s.pending_companion_jump[role],"Varied route has no stale jump request");
+        }
+    }
+}
+void BlockedCorridor() {
+    // The straight forward lane is closed by a wall block on the z=64 seam;
+    // everything to the right of it is open. The floor is continuous, so the
+    // detour needs no jump: the leader drives forward until the block stalls it
+    // (a wall contact, four units before the face), slides right into the open
+    // lane and resumes forward. The whole formation cluster is carried into the
+    // open side, so every companion clears the block by formation rather than
+    // tunneling through the face.
+    port::collision::Resource mesh;
+    Floor(mesh,-64,148);
+    Quad(mesh,{{{-64,0,64},{-64,8,64},{8,8,64},{8,0,64}}},{0,0,1});
+    const Ground ground(std::move(mesh));
+    for(int leader=0;leader<3;++leader) {
+        Team t({0,0,0,0,leader,0,0},&ground);
+        for(unsigned tick=0;tick<240;++tick) {
+            const auto& lp=t.Snapshot().positions[t.Snapshot().leader];
+            // Forward until the block stalls the leader, then right into the
+            // open lane, then forward onto the far deck.
+            t.Step(lp.z>=59.5f&&lp.x<30?Pad(72,0,0):Pad(0,72,0));
+            const auto& s=t.Snapshot();
+            if(s.void_recoveries||s.body_limits)
+                std::cerr<<"CORRIDOR t="<<tick<<" L="<<leader
+                          <<" lead="<<s.positions[s.leader].x<<","<<s.positions[s.leader].z
+                          <<" p1="<<s.positions[1].x<<","<<s.positions[1].z
+                          <<" p2="<<s.positions[2].x<<","<<s.positions[2].z
+                          <<" wall="<<s.wall_contacts[s.leader]
+                          <<" void="<<s.void_recoveries<<" lim="<<s.body_limits<<"\n";
+            Check(s.void_recoveries==0 && s.body_limits==0,"Corridor detour avoids void recovery and solver bounds");
+            if(s.positions[s.leader].z>100) break;
+        }
+        for(unsigned i=0;i<60;++i) t.Step({});
+        const auto& s=t.Snapshot();
+        Check(s.positions[s.leader].z>100 && s.grounded[s.leader] && s.wall_contacts[s.leader]>0,
+            "Leader detours right around the blocked lane");
+        for(unsigned role=0;role<3;++role)
+            Check(s.grounded[role] && s.positions[role].z>80 && !s.pending_companion_jump[role],
+                "Companions follow the detour onto the far deck");
+    }
+}
+void LedgeLevels() {
+    // The main floor (Y=0) ends at z=32; a raised ledge (Y=4) starts at z=44,
+    // across a twelve-unit gap. Running forward and issuing one jump carries
+    // the whole team over the gap and up onto the ledge, so a single supported
+    // transfer lifts every member to the new height. Forward is held through
+    // the flight so the air momentum clears the gap.
+    port::collision::Resource mesh;
+    Floor(mesh,-64,32,0);    // main floor at Y=0, ends at z=32
+    Floor(mesh,44,200,4);    // raised ledge at Y=4, across the gap
+    const Ground ground(std::move(mesh));
+    Team t({0,0,0,0,0,0,0},&ground);
+    bool jumped=false;
+    for(unsigned tick=0;tick<160;++tick) {
+        const auto before=t.Snapshot();
+        const bool trigger=before.grounded[before.leader] && !jumped &&
+            before.positions[before.leader].z>=24;
+        if(trigger) jumped=true;
+        t.Step(Pad(0,72,trigger?port::input::kButtonA:0));
+        const auto& s=t.Snapshot();
+        if(s.void_recoveries||s.body_limits)
+            std::cerr<<"LEDGE t="<<tick
+                     <<" pos0="<<s.positions[0].x<<","<<s.positions[0].y<<","<<s.positions[0].z
+                     <<" pos1="<<s.positions[1].x<<","<<s.positions[1].y<<","<<s.positions[1].z
+                     <<" pos2="<<s.positions[2].x<<","<<s.positions[2].y<<","<<s.positions[2].z
+                     <<" g="<<(int)s.grounded[0]<<","<<(int)s.grounded[1]<<","<<(int)s.grounded[2]
+                     <<" void="<<s.void_recoveries<<" lim="<<s.body_limits<<"\n";
+        Check(s.void_recoveries==0 && s.body_limits==0,"Ledge transfer stays out of the void and solver bounds");
+        if(jumped && s.grounded[0]&&s.grounded[1]&&s.grounded[2]&&s.positions[0].y==4) break;
+    }
+    for(unsigned i=0;i<40;++i) t.Step({});
+    const auto& s=t.Snapshot();
+    Check(s.jumps==1,"Ledge transfer issues one controlled jump");
+    for(unsigned role=0;role<3;++role) {
+        const auto p=s.positions[role];
+        Check(s.grounded[role] && p.y==4 && p.z>=44,
+            "Every member lands on the raised ledge");
+        Check(s.companion_jumps[role]==(role==s.leader?0u:1u) && !s.pending_companion_jump[role],
+            "Companions clear the ledge gap without stale requests");
+    }
+}
 void Routes() {
     for(const auto origin:{Vec3{},Vec3{-560,5,-10060}}) for(int yaw:{0,0x4000,0x8000,0xc000})
     for(int leader=0;leader<3;++leader) {
@@ -214,13 +360,12 @@ void AirPathOrdering() {
     Check(hit && t.Snapshot().grounded[0] && !t.Snapshot().body_limits,
         "Moving head impact resumes gravity and lands");
 }
-// Authored fixture only: three platforms with two gaps at each roster's
-// source locator. No original collision bytes are copied into this file.
-void WriteCourse(const std::filesystem::path& directory, int team) {
-    const auto locator=port::stage_locator::LookupStart(2,team);
-    if(!locator) throw std::runtime_error("Course requires a Seaside Hill team 0..3");
-    const auto r=CourseAt({locator->x,5,locator->z},locator->yaw);
+// Authored fixtures only. The flat course uses three platforms with two gaps
+// at each roster's source locator. No original collision bytes are copied.
+void WriteCourseBytes(const port::collision::Resource& r, const port::stage_locator::Start& locator,
+                      const std::filesystem::path& directory, bool varied) {
     constexpr std::size_t header=0x28, node=header+12, polygons=node+0x20, positions=polygons+6*0x20;
+    const auto triangleCount=r.polygons.size();
     std::vector<std::uint8_t> bytes(positions+r.positions.size()*12);
     const auto u16=[&](std::size_t at,std::uint16_t value) {
         bytes.at(at)=static_cast<std::uint8_t>(value>>8); bytes.at(at+1)=static_cast<std::uint8_t>(value);
@@ -230,25 +375,36 @@ void WriteCourse(const std::filesystem::path& directory, int team) {
     };
     const auto f32=[&](std::size_t at,float value) { std::uint32_t word; std::memcpy(&word,&value,4); u32(at,word); };
     u32(0,static_cast<std::uint32_t>(bytes.size())); u32(4,node); u32(8,polygons); u32(12,positions);
-    f32(16,locator->x); f32(20,5); f32(24,locator->z); f32(28,512);
-    u16(34,6); u16(36,12); u16(38,1); u16(node+14,6); u32(node+16,header);
-    for(unsigned i=0;i<6;++i) {
+    f32(16,locator.x); f32(20,5); f32(24,locator.z); f32(28,512);
+    u16(34,static_cast<std::uint16_t>(triangleCount)); u16(36,static_cast<std::uint16_t>(r.positions.size()));
+    u16(38,1); u16(node+14,static_cast<std::uint16_t>(triangleCount)); u32(node+16,header);
+    for(std::size_t i=0;i<triangleCount;++i) {
         u16(header+i*2,static_cast<std::uint16_t>(i));
         for(unsigned k=0;k<3;++k) { u16(polygons+i*32+k*2,r.polygons[i].indices[k]); u16(polygons+i*32+6+k*2,0xffff); }
         f32(polygons+i*32+16,1);
     }
     for(std::size_t i=0;i<r.positions.size();++i) for(unsigned k=0;k<3;++k) f32(positions+i*12+k*4,r.positions[i][k]);
     const auto decoded=port::collision::ReadMemory(bytes.data(),bytes.size());
-    Check(decoded.ok,"Serialized traversal course must decode");
+    Check(decoded.ok,varied?"Serialized varied course must decode":"Serialized traversal course must decode");
     std::filesystem::create_directories(directory);
-    std::ofstream floor(directory/L"course.cl",std::ios::binary);
+    const auto path=directory/(varied?L"varied.cl":L"course.cl");
+    std::ofstream floor(path,std::ios::binary);
     floor.write(reinterpret_cast<const char*>(bytes.data()),static_cast<std::streamsize>(bytes.size()));
     floor.close(); if(!floor) throw std::runtime_error("Writing traversal collision failed");
-    // Empty base SET layer: the stage loop runs without scripted objects.
     const std::vector<char> empty(port::set_layout::kMiscOffset);
     std::ofstream layout(directory/L"s01_PB.bin",std::ios::binary);
     layout.write(empty.data(),static_cast<std::streamsize>(empty.size()));
     layout.close(); if(!layout) throw std::runtime_error("Writing empty traversal layout failed");
+}
+void WriteCourse(const std::filesystem::path& directory, int team) {
+    const auto locator=port::stage_locator::LookupStart(2,team);
+    if(!locator) throw std::runtime_error("Course requires a Seaside Hill team 0..3");
+    WriteCourseBytes(CourseAt({locator->x,5,locator->z},locator->yaw),*locator,directory,false);
+}
+void WriteVariedCourse(const std::filesystem::path& directory, int team) {
+    const auto locator=port::stage_locator::LookupStart(2,team);
+    if(!locator) throw std::runtime_error("Varied course requires a Seaside Hill team 0..3");
+    WriteCourseBytes(VariedCourseAt({locator->x,5,locator->z},locator->yaw),*locator,directory,true);
 }
 void OriginalRoutes(const std::filesystem::path& path) {
     const auto read=port::collision::ReadFile(path);
@@ -293,11 +449,17 @@ int wmain(int argc,wchar_t** argv) {
             if(team.size()!=1 || team[0]<L'0' || team[0]>L'3') throw std::runtime_error("Team must be 0..3");
             WriteCourse(argv[2],team[0]-L'0'); return 0;
         }
+        if(argc==4 && std::wstring(argv[1])==L"--write-varied-course") {
+            const std::wstring team=argv[3];
+            if(team.size()!=1 || team[0]<L'0' || team[0]>L'3') throw std::runtime_error("Team must be 0..3");
+            WriteVariedCourse(argv[2],team[0]-L'0'); return 0;
+        }
         if(argc==3 && std::wstring(argv[1])==L"--check-real") {
             OriginalRoutes(argv[2]); std::cout<<checks<<" original terrain traversal checks passed\n"; return 0;
         }
-        if(argc!=1) throw std::runtime_error("Usage: stage_follow_tests [--write-course directory team | --check-real collision.cl]");
-        Routes(); Cancellation(); AirSupport(); AirPathOrdering();
+        if(argc!=1) throw std::runtime_error(
+            "Usage: stage_follow_tests [--write-course directory team | --write-varied-course directory team | --check-real collision.cl]");
+        Routes(); Cancellation(); AirSupport(); AirPathOrdering(); VariedRoutes(); BlockedCorridor(); LedgeLevels();
         std::cout<<checks<<" companion traversal checks passed\n"; return 0;
     }
     catch(const std::exception& e) { std::cerr<<"Traversal failed after "<<checks<<": "<<e.what()<<'\n'; return 1; }

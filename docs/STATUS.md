@@ -1,3 +1,27 @@
+# Checkpoint 0.41: varied-heights, blocked-corridor and ledge traversal fixtures
+
+The terrain diagnostic's direct companion-traversal suite gains three authored
+gate-10 fixtures. A varied-heights course puts its three decks at three levels
+and is driven in all four orientations and two world origins, with two
+controlled jumps and one delayed companion takeoff per gap. A blocked corridor
+closes the straight lane with a wall face on a continuous floor and requires
+every member to detour around the face without a jump or tunneling through it.
+A supported ledge lifts the whole team one level on a single forward jump
+across a gap. A `--write-varied-course` option serializes the varied-heights
+course as `varied.cl` with the same empty `SET` layout as the two-gap course.
+
+Win32 Release, Debug and Release AddressSanitizer and x64 Release each pass all
+64 CTest groups, including 7,678 direct companion-traversal checks and 896
+original-terrain route checks. The ASan runs enable
+`alloc_dealloc_mismatch=1`.
+
+These fixtures use authored collision geometry; the routes still need no void
+recovery or body-solver limit. Character-specific abilities, fuller formation
+transitions and enemy reactions remain open, so Gate 10 stays unchecked and
+the fixed progress bar remains 10/20 (50%). This is a diagnostic component
+checkpoint, not retail parity or a complete playable stage. [Behavior and
+reproduction](STAGE_FOLLOW.md).
+
 # Checkpoint 0.40: companion jumps and swept airborne landings
 
 The terrain diagnostic saves the leader's running takeoff for each supported

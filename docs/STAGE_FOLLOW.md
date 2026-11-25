@@ -98,8 +98,8 @@ disabled, not a full stage playthrough. The direct native check is:
 
 ## Verification scope
 
-Checkpoint 0.40 passed all 64 CTest groups in Win32 Release, Debug and Release
-AddressSanitizer and x64 Release. The direct suite passes 3,666 checks per
+Checkpoint 0.41 passed all 64 CTest groups in Win32 Release, Debug and Release
+AddressSanitizer and x64 Release. The direct suite passes 7,678 checks per
 build; the original Seaside Hill route passes 896. The ASan runs enable
 `alloc_dealloc_mismatch=1`.
 
@@ -119,9 +119,27 @@ jump at the platform edge, thin support, wall/ceiling slides and ordering of
 floor versus body contacts. The existing handoff/animation test now checks
 both companions' first jump and preserves clip age during an airborne handoff.
 
-The course uses authored collision geometry. Original-terrain runs cover only
-a short Seaside Hill start route per roster; original SET objects are disabled
-for those runs. Character-specific abilities, full formation transitions and
-traversal around arbitrary obstacles remain open. Gate 10 stays unchecked.
-Current verified build and rendering totals are in [PROGRESS.md](../PROGRESS.md).
+Three added gate-10 fixtures extend the traversal policy beyond the flat
+two-gap course:
+
+- A varied-heights course (start deck at Y=0, a raised middle deck, a lowered
+  final deck) in all four orientations and both origins. Two controlled jumps
+  and one delayed companion takeoff per gap carry the whole team to the new
+  height; no member recovers from the void or exhausts the body solver.
+- A blocked corridor: a wall face closes the straight lane on a continuous
+  floor, leaving a right-hand opening. Every member detours around the face
+  on the floor without a jump or tunneling through the block.
+- A supported ledge: one forward jump from the main floor onto a raised ledge
+  across a gap. The whole team clears the rise and lands at the new height
+  with no fallback recovery.
+
+The `--write-varied-course` option serializes the varied-heights course as
+`varied.cl` beside `course.cl` in the same directory, with the same empty
+`SET` layout. It is a host-authored fixture; no original collision bytes are
+copied. All fixtures use authored collision geometry. Original-terrain runs
+cover only a short Seaside Hill start route per roster; original SET objects
+are disabled for those runs. Character-specific abilities, full formation
+transitions and traversal around arbitrary obstacles remain open. Gate 10
+stays unchecked. Current verified build and rendering totals are in
+[PROGRESS.md](../PROGRESS.md).
 Original assets, reports and captures remain local in ignored output paths.
