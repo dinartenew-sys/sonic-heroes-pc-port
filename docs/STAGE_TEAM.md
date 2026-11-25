@@ -69,6 +69,9 @@ feet. Supported companions now follow a running jump when they reach its
 saved takeoff plane; a standing jump lifts them immediately. Requests expire
 and clear on handoffs, lost input, flight, springs or recovery. See
 [companion traversal](STAGE_FOLLOW.md) for the authored policy and checks.
+Grounded companions can also follow recorded leader positions around blocked
+formation steps, use single file in narrow passages and restore their slots
+afterward. See [ground-route following](STAGE_ROUTE.md) for its bounds.
 Leaving the terrain entirely restores the diagnostic's starting
 formation. Checkpoints and lives are still open.
 

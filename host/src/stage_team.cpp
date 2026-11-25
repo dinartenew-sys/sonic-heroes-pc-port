@@ -112,6 +112,7 @@ void Team::LaunchSpring(std::size_t role, stage_spring::Launch impulse) {
         throw std::invalid_argument("Invalid terrain spring impulse");
     CancelAction();
     ClearCompanionJumps();
+    ClearGroundRoute();
     state_.grounded[role] = false;
     state_.ground_polygon[role].reset();
     state_.vertical_speed[role] = v[1];
@@ -158,7 +159,113 @@ Team::Team(stage_locator::Start locator, const stage_ground::Ground* ground)
         spawn_positions_ = state_.positions;
         spawn_polygons_ = state_.ground_polygon;
         start_leader_ = state_.leader;
+        RecordGroundRoute();
     }
+}
+
+bool Team::CanWalk(Vec3 from, Vec3 to, bool match_height) const {
+    const float distance = std::hypot(to.x-from.x,to.z-from.z);
+    // Bound prediction work independently of a separated member's distance.
+    if (distance > 64) return false;
+    const auto samples = (std::max)(1u,static_cast<unsigned>(std::ceil(distance/groundSampleSpacing)));
+    const auto origin = from;
+    for (unsigned i=1;i<=samples;++i) {
+        const float fraction = static_cast<float>(i)/samples;
+        const float x=origin.x+(to.x-origin.x)*fraction, z=origin.z+(to.z-origin.z)*fraction;
+        const auto horizontal=stage_body::Move(*ground_,{from.x,from.y+bodyRadius,from.z},
+            {x-from.x,0,z-from.z},bodyRadius,false);
+        if (horizontal.contacts || horizontal.limited) return false;
+        const auto support=ground_->Probe(x,from.y,z,stepHeight,stepHeight);
+        if (!support) return false;
+        const auto vertical=stage_body::Move(*ground_,{x,from.y+bodyRadius,z},
+            {0,support->y-from.y,0},bodyRadius,false);
+        if (vertical.contacts || vertical.limited) return false;
+        from={x,support->y,z};
+    }
+    // A breadcrumb on another level is not reached merely by walking under it.
+    return !match_height || std::abs(from.y-to.y)<.01f;
+}
+
+void Team::ClearGroundRoute() noexcept {
+    route_begin_=route_end_=0;
+    route_cursor_.fill(0);
+    state_.following_route.fill(false);
+    state_.route_points=0;
+}
+
+void Team::RecordGroundRoute() {
+    const auto leader=state_.leader;
+    if (!ground_ || !state_.grounded[leader] || state_.spring_airborne[leader] || state_.action==Action::Flight) {
+        ClearGroundRoute();
+        return;
+    }
+    const auto p=state_.positions[leader];
+    if (route_end_!=route_begin_) {
+        const auto previous=route_[(route_end_-1)%routeCapacity];
+        if (std::hypot(p.x-previous.x,p.z-previous.z)<1 && std::abs(p.y-previous.y)<1) return;
+    }
+    route_[route_end_%routeCapacity]=p;
+    ++route_end_;
+    if (route_end_-route_begin_>routeCapacity) ++route_begin_;
+    state_.route_points=static_cast<std::uint32_t>(route_end_-route_begin_);
+}
+
+Vec3 Team::GroundFollowerStep(std::size_t role, Vec3 target, Vec3 step) {
+    const auto p=state_.positions[role];
+    auto& following=state_.following_route[role];
+    // Keep the source-backed quarter-gap correction on freely walkable ground.
+    // Once routed, require a clear route to the whole slot before rejoining it.
+    const Vec3 endpoint{p.x+step.x,p.y,p.z+step.z};
+    const Vec3 direct=following ? target : endpoint;
+    if (CanWalk(p,direct,false) && (!following || CanWalk(p,endpoint,false))) { following=false; return step; }
+    const bool starting=!following;
+    following=true;
+    ++state_.route_ticks[role];
+    if (route_begin_==route_end_) { ++state_.route_wait_ticks[role]; return {}; }
+
+    // A tight passage uses single file, with a distinct trailing distance for
+    // each companion. Do not pull both members onto the leader's latest point.
+    const auto slot=(role+2u-state_.leader)%3u;
+    const float trailing=10.0f*(slot+1);
+    auto goal=route_end_-1;
+    float behind=0;
+    while (goal>route_begin_ && behind<trailing) {
+        const auto a=route_[goal%routeCapacity],b=route_[(goal-1)%routeCapacity];
+        behind+=std::hypot(a.x-b.x,a.z-b.z);
+        --goal;
+    }
+    const auto available_end=goal+1;
+
+    auto& cursor=route_cursor_[role];
+    if (starting || cursor<route_begin_ || cursor>=available_end) {
+        // Distance comparisons are cheap; only a bounded neighborhood of the
+        // nearest anchor receives the more expensive body/support prediction.
+        float nearest=INFINITY;
+        cursor=route_begin_;
+        for(auto i=route_begin_;i<available_end;++i) {
+            const auto q=route_[i%routeCapacity];
+            const float d=std::hypot(q.x-p.x,q.y-p.y,q.z-p.z);
+            if(d<nearest) { nearest=d; cursor=i; }
+        }
+    }
+    const auto end=(std::min)(available_end,cursor+32);
+    std::optional<std::uint64_t> reachable;
+    Vec3 selected{};
+    for(auto i=cursor;i<end;++i) {
+        const auto q=route_[i%routeCapacity];
+        if (!CanWalk(p,q,true)) continue;
+        const float dx=q.x-p.x,dz=q.z-p.z,distance=std::hypot(dx,dz);
+        const float scale=distance>3 ? 3/distance : 1;
+        const Vec3 candidate{dx*scale,0,dz*scale};
+        // The bounded stride has different subdivision endpoints from the
+        // whole look-ahead segment; validate exactly what MovePlanar will use.
+        if (!CanWalk(p,{p.x+candidate.x,p.y,p.z+candidate.z},false)) continue;
+        reachable=i;
+        selected=candidate;
+    }
+    if (!reachable) { ++state_.route_wait_ticks[role]; return {}; }
+    cursor=*reachable;
+    return selected;
 }
 
 bool Team::MoveBody(std::size_t role, Vec3 delta, bool slide) {
@@ -340,6 +447,7 @@ void Team::Step(const input::PadStatus& pad) {
         const auto switching = buttons & switchButtons;
         if ((pressed & switchButtons) && (switching == input::kButtonX || switching == input::kButtonY)) {
             ClearCompanionJumps();
+            ClearGroundRoute();
             const auto oldLeader = state_.leader;
             const bool backwards = switching == input::kButtonX;
             state_.leader = static_cast<std::uint8_t>((oldLeader + (backwards ? 2 : 1)) % 3);
@@ -369,6 +477,7 @@ void Team::Step(const input::PadStatus& pad) {
                 state_.action_tick = 0;
                 if (state_.action == Action::Flight) {
                     ClearCompanionJumps();
+                    ClearGroundRoute();
                     state_.spring_airborne.fill(false);
                     state_.spring_planar_velocity.fill({});
                 }
@@ -403,8 +512,9 @@ void Team::Step(const input::PadStatus& pad) {
     } else {
         // Reconnect and spring control locks require a fresh button edge.
         previous_buttons_ = teamButtons;
-        if (pad.error != 0) ClearCompanionJumps();
+        if (pad.error != 0) { ClearCompanionJumps(); ClearGroundRoute(); }
     }
+    if (pad.error==0) RecordGroundRoute();
     state_.strike_active = state_.action == Action::PowerStrike &&
                            state_.action_tick >= 6 && state_.action_tick < 14;
     for (std::uint8_t role = 0; role < state_.positions.size(); ++role) {
@@ -414,8 +524,11 @@ void Team::Step(const input::PadStatus& pad) {
         const auto& position = state_.positions[role];
         // fn_800EE4D0 turns a leader-relative slot and applies one quarter of
         // the gap as velocity. This host tick integrates the planar step.
-        const Vec3 step{.25f * (target.x - position.x),0,.25f * (target.z - position.z)};
+        Vec3 step{.25f * (target.x - position.x),0,.25f * (target.z - position.z)};
         if (ground_ && ConsumeCompanionJump(role,step)) BeginJump(role,true);
+        if (ground_ && state_.grounded[role] && state_.action!=Action::Flight)
+            step=GroundFollowerStep(role,target,step);
+        else state_.following_route[role]=false;
         MovePlanar(role,step.x,step.z);
     }
     if (ground_) {
@@ -452,6 +565,7 @@ void Team::Step(const input::PadStatus& pad) {
             state_.spring_planar_velocity.fill({});
             state_.spring_airborne.fill(false);
             ClearCompanionJumps();
+            ClearGroundRoute();
             CancelAction();
             state_.flight_remaining = kFlightTicks;
             ++state_.void_recoveries;

@@ -30,6 +30,10 @@ struct State {
     // Automatic follower takeoffs are separate from the controlled jump count.
     std::array<std::uint64_t,3> companion_jumps{};
     std::array<bool,3> pending_companion_jump{};
+    // Grounded companions can retrace the leader when a formation step is unsafe.
+    std::array<bool,3> following_route{};
+    std::array<std::uint64_t,3> route_ticks{}, route_wait_ticks{};
+    std::uint32_t route_points = 0;
     Action action = Action::None;
     std::uint32_t action_tick = 0, flight_remaining = kFlightTicks;
     bool strike_active = false;
@@ -82,6 +86,15 @@ private:
     };
     std::array<JumpCue,3> jump_cues_{};
     std::array<set_runtime::Vec3,3> air_planar_{};
+    bool CanWalk(set_runtime::Vec3 from, set_runtime::Vec3 to, bool match_height) const;
+    set_runtime::Vec3 GroundFollowerStep(std::size_t role, set_runtime::Vec3 target,
+                                        set_runtime::Vec3 step);
+    void ClearGroundRoute() noexcept;
+    void RecordGroundRoute();
+    static constexpr std::size_t routeCapacity = 512;
+    std::array<set_runtime::Vec3,routeCapacity> route_{};
+    std::uint64_t route_begin_ = 0, route_end_ = 0;
+    std::array<std::uint64_t,3> route_cursor_{};
     void CancelAction() noexcept;
     bool MoveBody(std::size_t role, set_runtime::Vec3 delta, bool slide);
     std::int32_t start_yaw_ = 0;

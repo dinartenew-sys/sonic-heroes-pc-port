@@ -33,10 +33,12 @@ new automatic companion counters.
 
 An automatic jump uses the same authored 3.5-unit initial vertical speed and
 0.25-unit gravity per 60 Hz tick as the leader. A request is consumed once.
-There is no path search, automatic gap detection, obstacle avoidance or rescue
-teleport to the leader. Turning away, stopping short, slow travel, a blocked
-companion or a different platform height may leave a request unconsumed until
-it expires. Those cases require broader formation work for gate 10.
+Grounded companions can now use a bounded recorded leader route when their
+formation step is blocked; see [ground-route following](STAGE_ROUTE.md).
+This does not create automatic gap jumps or rescue teleports. Turning away,
+stopping short, slow travel, an unavailable route or a different platform
+height may leave a request unconsumed until it expires. Those cases still
+require broader formation work for gate 10.
 
 Reports add `team_ground.companion_jumps` and
 `team_ground.pending_companion_jump`, each in speed/power/flight role order.

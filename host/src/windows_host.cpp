@@ -259,7 +259,15 @@ void WriteReport(const std::filesystem::path& path, const Report& report) {
                 out << "],\"pending_companion_jump\":[";
                 for (std::size_t i = 0; i < 3; ++i)
                     out << (i ? "," : "") << (formation.pending_companion_jump[i] ? "true" : "false");
-                out << "],\"wall_contacts\":[";
+                out << "],\"following_route\":[";
+                for (std::size_t i = 0; i < 3; ++i)
+                    out << (i ? "," : "") << (formation.following_route[i] ? "true" : "false");
+                out << "],\"route_ticks\":[";
+                for (std::size_t i = 0; i < 3; ++i) out << (i ? "," : "") << formation.route_ticks[i];
+                out << "],\"route_wait_ticks\":[";
+                for (std::size_t i = 0; i < 3; ++i) out << (i ? "," : "") << formation.route_wait_ticks[i];
+                out << "],\"route_points\":" << formation.route_points;
+                out << ",\"wall_contacts\":[";
                 for (std::size_t i = 0; i < 3; ++i) out << (i ? "," : "") << formation.wall_contacts[i];
                 out << "],\"ceiling_contacts\":[";
                 for (std::size_t i = 0; i < 3; ++i) out << (i ? "," : "") << formation.ceiling_contacts[i];
@@ -1347,7 +1355,7 @@ struct Options {
     bool selfTest = false, textureSelfTest = false, modelSelfTest = false, sceneSelfTest = false, worldSelfTest = false;
     bool collisionSelfTest = false, controllerCameraSelfTest = false, warp = false;
     bool nativeWorld = false, teamDemo = false, teamActionDemo = false, teamSpringDemo = false, teamFollowCamera = false;
-    bool teamRingDemo = false, teamFollowDemo = false;
+    bool teamRingDemo = false, teamFollowDemo = false, teamRouteDemo = false;
     bool teamTarget = false;
     int controllerSlot = -1;
     unsigned int frameLimit = 0;
@@ -1378,13 +1386,14 @@ Options ParseOptions() {
         else if (arg == L"--native") options.nativeWorld = true;
         else if (arg == L"--warp") options.warp = true;
         else if (arg == L"--team-demo" || arg == L"--team-action-demo" || arg == L"--team-spring-demo" ||
-                 arg == L"--team-ring-demo" || arg == L"--team-follow-demo") {
+                 arg == L"--team-ring-demo" || arg == L"--team-follow-demo" || arg == L"--team-route-demo") {
             if (options.teamDemo) throw std::runtime_error("Duplicate team demo");
             options.teamDemo = true;
             options.teamActionDemo = arg == L"--team-action-demo";
             options.teamSpringDemo = arg == L"--team-spring-demo";
             options.teamRingDemo = arg == L"--team-ring-demo";
             options.teamFollowDemo = arg == L"--team-follow-demo";
+            options.teamRouteDemo = arg == L"--team-route-demo";
         }
         else if (arg == L"--team-target") {
             if (options.teamTarget) throw std::runtime_error("Choose --team-target once");
@@ -1475,7 +1484,7 @@ Options ParseOptions() {
         throw std::runtime_error("Team assets require a stage team and a dedicated team view");
     if (options.teamDemo && (options.teamAssets.empty() || !options.frameLimit || options.controllerSlot >= 0))
         throw std::runtime_error("Team demo requires team assets and a bounded frame count");
-    if ((options.teamActionDemo || options.teamSpringDemo || options.teamRingDemo || options.teamFollowDemo) && options.teamGround.empty())
+    if ((options.teamActionDemo || options.teamSpringDemo || options.teamRingDemo || options.teamFollowDemo || options.teamRouteDemo) && options.teamGround.empty())
         throw std::runtime_error("Team action demo requires --team-ground");
     if (!options.animation.empty() && (options.model.empty() || selfTestModes))
         throw std::runtime_error("Animation requires --model and the interactive host");
@@ -2120,7 +2129,7 @@ public:
     }
 
     void Describe(Report& report, const Options& options) const {
-        report.teamInput = options.teamFollowDemo ? "follow_demo" : options.teamRingDemo ? "ring_demo" :
+        report.teamInput = options.teamRouteDemo ? "route_demo" : options.teamFollowDemo ? "follow_demo" : options.teamRingDemo ? "ring_demo" :
                            options.teamSpringDemo ? "spring_demo" : options.teamActionDemo ? "action_demo" : options.teamDemo ? "demo" :
                            options.controllerSlot >= 0 ? "xinput" : "keyboard";
         report.teamMoveTicks = moveTicks_; report.teamIdleTicks = idleTicks_;
@@ -2162,7 +2171,11 @@ private:
 port::input::PadStatus TeamInput(HWND window, const Options& options, std::uint64_t tick) {
     port::input::Pads raw{};
     auto& pad = raw.front();
-    if (options.teamFollowDemo) {
+    if (options.teamRouteDemo) {
+        if (tick>=50 && tick<97) pad.stick_y=127;
+        if (tick>=97 && tick<145) pad.stick_x=127;
+        if (tick>=145 && tick<204) pad.stick_y=127;
+    } else if (options.teamFollowDemo) {
         // Two jumps across the authored traversal course, then a right turn.
         // Waiting first also permits the original elevated Chaotix start.
         if (tick >= 50 && tick < 142) pad.stick_y = 127;
