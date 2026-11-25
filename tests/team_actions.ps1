@@ -72,8 +72,12 @@ try {
         if ($strike.team_action.name -ne 'power_strike' -or !$strike.team_action.strike_active -or
             $strike.team_control.final_clips[1] -ne 'power_strike' -or $strike.team_action.tick -ne 8 -or
             ($strike.team_action.starts -join ',') -ne '1,1,0') { throw 'Power strike missed its contact phase' }
+        $strikeStart = Run $options 80 "team-$id-strike-start"
         $p = $strike.stage.leader_position
-        if ([Math]::Abs([Math]::Sqrt([Math]::Pow($p[0]-$origin[0],2) + [Math]::Pow($p[2]-$origin[2],2)) - 81) -gt .01) {
+        $q = $strikeStart.stage.leader_position
+        if ($strike.team_control.leader -ne $strikeStart.team_control.leader -or
+            [Math]::Abs($p[0]-$q[0]) -gt .01 -or [Math]::Abs($p[1]-$q[1]) -gt .01 -or
+            [Math]::Abs($p[2]-$q[2]) -gt .01) {
             throw 'Strike moved the leader after the completed dash'
         }
         if ($fly.team_action.name -ne 'flight' -or $fly.team_action.flight_remaining -ne 54 -or

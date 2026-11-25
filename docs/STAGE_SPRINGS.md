@@ -74,7 +74,7 @@ claim of identical console trigonometric samples or retail runtime parity.
   planar following. Gravity still runs, and held action/switch buttons require
   release before retriggering. After release, steering and companion following
   add their usual planar movement while the spring impulse continues. Handoffs
-  transfer spatial momentum with the world anchor. Starting flight replaces
+  leave spatial momentum with the launched member. Starting flight replaces
   spring momentum, and void recovery clears it. These are host-authored policies.
 - The authored cap/base/coil share the stage camera and depth buffer. The report
   compares the final frame with springs omitted and with their deformation

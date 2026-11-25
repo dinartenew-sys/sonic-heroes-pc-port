@@ -3,7 +3,7 @@
 Terrain sessions now activate supported ungrouped SET springs at any orientation.
 Contact launches the touching member, interrupts role actions and applies the
 spring's temporary control lock. Planar momentum follows its axis until landing or body
-impact; handoffs carry it with the world anchor. See
+impact; handoffs leave it with the launched member. See
 [spring behavior and the bounded demo](STAGE_SPRINGS.md).
 
 The Win32 host runs the stage SET task loop with a selected three-member team.
@@ -63,12 +63,14 @@ $disc = 'orig/G9SE8P/disc/files'
 ```
 
 Press Space on the keyboard or A on the selected controller to jump. X and Y
-can hand the lead to another character in midair. The new leader inherits the
-motion at that position. The followers each query the floor under their own
-feet. Supported companions now follow a running jump when they reach its
-saved takeoff plane; a standing jump lifts them immediately. Requests expire
-and clear on handoffs, lost input, flight, springs or recovery. See
-[companion traversal](STAGE_FOLLOW.md) for the authored policy and checks.
+can hand the lead to another character in midair. The handoff changes only the
+leader index: every member keeps its own position, floor contact and vertical
+or spring motion, and the new leader becomes the formation origin. Followers
+re-slot through the normal quarter-gap correction. The followers each query
+the floor under their own feet. Supported companions now follow a running jump
+when they reach its saved takeoff plane; a standing jump lifts them immediately.
+Requests expire and clear on handoffs, lost input, flight, springs or recovery.
+See [companion traversal](STAGE_FOLLOW.md) for the authored policy and checks.
 Leaving the terrain entirely restores the diagnostic's starting
 formation. Checkpoints and lives are still open.
 
@@ -157,11 +159,13 @@ combined with the movement demo or a live controller selection.
 
 ### Breakable target
 
-Add `--team-target` to the terrain command to place an orange cube 87 stage
-units ahead of the team's start, on the sampled floor. For manual control,
+Add `--team-target` to the terrain command to place an orange cube on the
+sampled floor, 87 stage units along the speed dash line from the team's start
+and offset to the power member's formation slot. For manual control,
 approach the cube, switch to the power leader, face it and press B. The cube
 disappears on the first successful hit and stays broken until the session ends.
-The same option works with `--team-action-demo`.
+The same option works with `--team-action-demo`: that demo hands the lead to
+the power member, whose slot places it within strike reach of the cube.
 
 The cube is six units wide. During the strike's contact window a two-unit
 sphere centered six units in front of the leader and three units above their
@@ -186,19 +190,24 @@ all extracted original data remain local in ignored output paths.
 
 The stage locator supplies the starting position, yaw and formation. On each
 60 Hz simulation tick the stage moves the current leader and adjusts the two
-followers. Switching transfers control at the leader's previous position.
-The stage writes all three positions into separate history rings before task
-dispatch. SET range selection looks up the newly selected leader's latest
-position. The renderer draws all three animated characters relative to that
-leader with one shared depth buffer. Each character transitions between its
-own idle, running and forward-jump clips as its motion and ground contact change.
+followers. Switching changes the leader index; every member keeps its own
+position, support and momentum, and the new leader's slot becomes the formation
+origin. Followers converge to their new slots through the ordinary quarter-gap
+correction. The stage writes all three positions into separate history rings
+before task dispatch. SET range selection looks up the newly selected leader's
+latest position. The renderer draws all three animated characters relative to
+that leader with one shared depth buffer. Each character transitions between
+its own idle, running and forward-jump clips as its motion and ground contact
+change.
 
 The formation families and switch direction codes come from the contributor
-reconstruction in `locateTable.h` and `fn_80091830.cpp`. The leader-relative
-correction in `fn_800EE4D0.cpp` uses one quarter of the displacement. The
-revision-0 constant at 0x8042E418 was checked locally. The host supplies its
-own input bindings, planar strides, per-formation spacing, immediate handoff
-and translation-tracking view. The ground-aware mode adds an authored jump.
+reconstruction in `locateTable.h` and `fn_80091830.cpp`. The reconstructed
+leader-selection routines (`fn_80092AFC` and `fn_800929E0`) change member
+indices only. The leader-relative correction in `fn_800EE4D0.cpp` uses one
+quarter of the displacement. The revision-0 constant at 0x8042E418 was checked
+locally. The host supplies its own input bindings, planar strides,
+per-formation spacing, position-preserving handoff and translation-tracking
+view. The ground-aware mode adds an authored jump.
 The role-action policy above is also host-authored; the pinned reconstruction
 does not supply a verified complete controller-to-ability dispatch. Source identities are in
 [the upstream lock](../upstream.lock.json).
@@ -222,6 +231,18 @@ If a member's optional jump clip is absent, that member continues using its
 idle and running clips. A malformed or ambiguous entry reports a load failure.
 
 ## Verification
+
+Checkpoint 0.42 changed leadership handoffs to keep each member's position,
+support and momentum with that member, and placed the diagnostic strike target
+on the power member's formation slot. All four build configurations pass all
+64 test groups, including 965 team movement/action checks. All four original
+rosters completed the movement and action demos on WARP in each configuration
+and on the RTX 5080: 40 bounded runs. Every member ended grounded on the
+original terrain sampler's 15,048 triangles, every member was visible, all eight
+Win32/x64 WARP capture pairs were byte-identical, and every action target
+broke on frame 87. The reconstructed leader-selection routines change member
+indices only; follower motion remains host-authored. Gate 10 remains open for
+character-specific ability dispatch.
 
 Checkpoint 0.40 adds delayed companion takeoffs and support along resolved
 airborne paths. All four build configurations pass 64 test groups; all twelve

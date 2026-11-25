@@ -393,10 +393,15 @@ void DirectionalTeam() {
     Team handoff({0,0,0,0,0,0,0},&floor);
     handoff.LaunchSpring(0,{{3,4,0},0});
     port::input::PadStatus y; y.buttons=port::input::kButtonY;
+    const auto handoffBefore=handoff.Snapshot();
     handoff.Step(y);
-    Check(handoff.Snapshot().leader == 1 && handoff.Snapshot().spring_airborne[1] &&
-          !handoff.Snapshot().spring_airborne[0] && handoff.Snapshot().spring_planar_velocity[1].x == 3 &&
-          handoff.Snapshot().spring_planar_velocity[0].x == 0,"Handoff carries spatial momentum with the world anchor");
+    const auto handoffAfter=handoff.Snapshot();
+    Check(handoffAfter.leader == 1 && handoffAfter.spring_airborne[0] && !handoffAfter.spring_airborne[1] &&
+          handoffAfter.spring_planar_velocity[0].x == 3 && handoffAfter.spring_planar_velocity[1].x == 0 &&
+          handoffAfter.positions[1].x==handoffBefore.positions[1].x &&
+          handoffAfter.positions[1].y==handoffBefore.positions[1].y &&
+          handoffAfter.positions[1].z==handoffBefore.positions[1].z,
+          "Handoff leaves spring momentum with its member and the new leader at its slot");
     Team flight({0,0,0,0,0,0,0},&floor);
     flight.LaunchSpring(0,{{3,4,0},0});
     y.buttons=port::input::kButtonX; flight.Step(y);

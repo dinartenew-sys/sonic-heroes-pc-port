@@ -90,18 +90,38 @@ void MovementCases() {
 void SwitchCases() {
     for (int start = 0; start < 3; ++start) for (bool forward : {false,true}) {
         Team team({18,2,-6,32768,start,0,0});
+        const auto before = team.Snapshot();
         const auto button = forward ? kButtonY : kButtonX;
         team.Step(Sample(0,0,button));
         const auto first = team.Snapshot();
         const auto expectedRole = (start + (forward ? 1 : 2)) % 3;
         Check(first.leader == expectedRole && first.switches == 1 &&
               first.last_switch == (forward ? 7 : 6), "Source switch request or direction");
-        Check(Near(first.positions[first.leader], {18,2,-6}), "Handoff displaced the leader anchor");
+        Check(Near(first.positions[expectedRole], before.positions[expectedRole]) &&
+              first.grounded[expectedRole] == before.grounded[expectedRole] &&
+              first.vertical_speed[expectedRole] == before.vertical_speed[expectedRole],
+              "Handoff starts the new leader at its own slot with its own support");
+        for (std::size_t role = 0; role < 3; ++role) {
+            const auto a = before.positions[role], b = first.positions[role];
+            Check(std::hypot(b.x-a.x, b.z-a.z) <= 8.0f && b.y == a.y &&
+                  first.grounded[role] == before.grounded[role] &&
+                  first.vertical_speed[role] == before.vertical_speed[role],
+                  "Handoff moves no member beyond one follower correction");
+        }
+        // Followers converge to the new formation through the ordinary
+        // quarter-gap correction rather than an instantaneous re-slot.
         team.Step(Sample(0,0,button));
         Check(team.Snapshot().switches == 1, "Holding a switch moved leadership twice");
         team.Step({});
         team.Step(Sample(0,0,button));
         Check(team.Snapshot().switches == 2, "Released switch did not rearm");
+        for (int tick = 0; tick < 45; ++tick) team.Step({});
+        const auto settled = team.Snapshot();
+        team.Step({});
+        const auto after = team.Snapshot();
+        for (std::size_t role = 0; role < 3; ++role)
+            Check(Near(settled.positions[role], after.positions[role]),
+                  "Formation settles after the handoff");
     }
     Team team({0,0,0,0,0,0,0});
     team.Step(Sample(0,0,kButtonX | kButtonY));
@@ -249,25 +269,37 @@ void TerrainCases() {
     auto first = jump.Snapshot();
     Check(first.jumps == 1 && !first.grounded[0] && !first.ground_polygon[0] &&
           first.positions[0].y > 0 && first.vertical_speed[0] > 0, "A pressed on support starts the jump");
-    jump.Step(Sample(0,0,a | kButtonX));
-    const auto& handoff = jump.Snapshot();
-    Check(handoff.leader == 2 && !handoff.grounded[2] && handoff.positions[2].y > first.positions[0].y &&
-          handoff.vertical_speed[2] > 0 && handoff.grounded[0] && handoff.jumps == 1,
-          "Airborne handoff preserves rising motion and moves the contact with its position");
-    for (int i = 0; i < 50; ++i) jump.Step(Sample(0,0,a));
-    const auto& end = jump.Snapshot();
+    // Keep running so the delayed companion reaches the saved takeoff plane
+    // and starts its own jump before leadership changes.
+    for (int i = 0; i < 30 && jump.Snapshot().grounded[2]; ++i) jump.Step(Sample(0,72));
+    const auto beforeHandoff = jump.Snapshot();
+    Check(!beforeHandoff.grounded[2] && beforeHandoff.vertical_speed[2] > 0 &&
+          beforeHandoff.companion_jumps[2] == 1,
+          "Delayed companion starts its own jump before the airborne handoff");
+    jump.Step(Sample(0,0,kButtonX));
+    const auto handoff = jump.Snapshot();
+    const float ownFall = beforeHandoff.vertical_speed[2] - .25f;
+    Check(handoff.leader == 2 && !handoff.grounded[2] &&
+          handoff.positions[2].x == beforeHandoff.positions[2].x &&
+          handoff.positions[2].z == beforeHandoff.positions[2].z &&
+          std::abs(handoff.positions[2].y - (beforeHandoff.positions[2].y + ownFall)) < 1e-5f &&
+          std::abs(handoff.vertical_speed[2] - ownFall) < 1e-5f && !handoff.grounded[0],
+          "Midair handoff keeps the new leader's own position and rising motion");
+    for (int i = 0; i < 60; ++i) jump.Step({});
+    const auto end = jump.Snapshot();
     Check(end.grounded[2] && end.positions[2].y == 18 && end.ground_polygon[2] &&
           *end.ground_polygon[2] >= 2 && end.vertical_speed[2] == 0 &&
-          end.jumps == 1 && end.landings == 1 && end.airborne_ticks > 2,
-          "Jump passes upward through one-sided deck and lands there once despite a held button");
+          end.jumps == 1 && end.companion_jumps[2] == 1 && end.airborne_ticks > 2,
+          "The handed-over leader lands on the one-sided deck after its own jump");
     auto disconnected = Sample(0,0,a);
     disconnected.error = -1;
     jump.Step(disconnected);
     jump.Step(Sample(0,0,a));
-    Check(end.jumps == 1, "Held jump on reconnection must rearm first");
+    Check(jump.Snapshot().jumps == 1, "Held jump on reconnection must rearm first");
     jump.Step({});
     jump.Step(Sample(0,0,a));
-    Check(end.jumps == 2 && !end.grounded[2], "A new press initiates another jump");
+    Check(jump.Snapshot().jumps == 2 && !jump.Snapshot().grounded[2],
+          "A new press after landing initiates another jump");
 
     port::collision::Resource steps;
     Platform(steps, -32, 2, 0);
@@ -310,6 +342,23 @@ void TerrainCases() {
     flat.Step(Sample(0,0,a));
     Check(!flat.Snapshot().terrain_enabled && !flat.Snapshot().jumps && flat.Snapshot().positions[0].y == 10,
           "Legacy team mode retains planar movement without a terrain sampler");
+}
+
+void StrikeTargetPlacement() {
+    using port::stage_ground::Ground;
+    port::collision::Resource mesh;
+    Platform(mesh, -64, 200, 0);
+    const Ground ground(std::move(mesh));
+    const auto straight = Team({0,0,10,0,0,0,0}, &ground).PlaceStrikeTarget();
+    Check(std::abs(straight.position[0] + 7) < 1e-4f &&
+          std::abs(straight.position[1] - 3) < 1e-4f &&
+          std::abs(straight.position[2] - 87) < 1e-4f,
+          "Strike target follows the power slot on the start heading");
+    const auto turned = Team({-40,0,10,0x4000,0,0,0}, &ground).PlaceStrikeTarget();
+    Check(std::abs(turned.position[0] - 37) < 1e-4f &&
+          std::abs(turned.position[1] - 3) < 1e-4f &&
+          std::abs(turned.position[2] - 17) < 1e-4f,
+          "Rotated strike target follows the rotated power slot");
 }
 
 void ActionCases() {
@@ -557,6 +606,7 @@ int main() {
         MovementCases();
         SwitchCases();
         TerrainCases();
+        StrikeTargetPlacement();
         ElevatedStarts();
         ActionCases();
         BodyCases();

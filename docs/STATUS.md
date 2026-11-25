@@ -1,3 +1,32 @@
+# Checkpoint 0.42: leadership handoffs keep every member in place
+
+X and Y now change only the team's leader index. The new leader keeps its own
+world position, floor contact, vertical speed and spring momentum, and becomes
+the formation origin; the other two members converge to their new slots through
+the ordinary quarter-gap correction. The reconstructed leader-selection
+routines (`fn_80092AFC` and `fn_800929E0`) change member indices only, so this
+replaces the earlier host-only position exchange with the source-observed
+index-only change. The diagnostic strike target now follows the power member's
+formation slot on the scripted speed-dash line, so the action demo still
+breaks it at frame 87.
+
+Win32 Release, Debug, Release AddressSanitizer and x64 Release each pass all
+64 CTest groups, including 965 team movement/action checks, 7,678
+companion-traversal checks, 896 original-terrain route checks and 2,297 spring
+checks. All four rosters completed the movement and action demos with original
+characters and the Seaside Hill collision mesh: 32 WARP runs across the four
+configurations and 8 RTX 5080 runs. Every member ended grounded on the
+original terrain sampler's 15,048 triangles, every member contributed visible
+pixels, every action target broke on frame 87, and all eight Win32/x64 WARP
+capture pairs are byte-identical.
+
+The handoff and follower motion are host-authored policy. Character-specific
+ability dispatch remains open, the queued formation form values are not yet
+driven by the original state machine, and enemy reactions belong to Gate 14.
+Gate 10 stays unchecked and the fixed progress bar remains 10/20 (50%). This
+is a diagnostic component checkpoint, not retail parity or a complete
+playable stage. [Behavior and limits](STAGE_TEAM.md).
+
 # Checkpoint 0.41: varied-heights, blocked-corridor and ledge traversal fixtures
 
 The terrain diagnostic's direct companion-traversal suite gains three authored

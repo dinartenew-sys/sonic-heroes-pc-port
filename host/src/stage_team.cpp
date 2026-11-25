@@ -72,9 +72,16 @@ const char* ActionName(Action action) noexcept {
 
 BreakableTarget Team::PlaceStrikeTarget() const {
     if (!ground_) throw std::invalid_argument("Strike target requires terrain");
-    const auto offset = Rotate(0, dashStride * kDashTicks + strikeReach, start_yaw_);
+    // The diagnostic target sits ahead of the power member's formation slot
+    // after the speed dash, so a power strike from that slot can reach it.
+    // The action demo hands the lead to that member.
+    const auto slot = (1u + 2u - start_leader_) % 3u;
+    const auto& formation = formations[start_leader_];
+    const auto slot_offset = Rotate(formation.side[slot], formation.forward[slot], start_yaw_);
+    const auto reach = Rotate(0, dashStride * kDashTicks + strikeReach, start_yaw_);
     const auto& start = spawn_positions_[start_leader_];
-    const auto x = start.x + offset.x, z = start.z + offset.z;
+    const auto x = start.x + reach.x + slot_offset.x;
+    const auto z = start.z + reach.z + slot_offset.z;
     const auto floor = ground_->Probe(x, start.y, z, spawnDrop, elevatedSpawnDrop);
     if (!floor) throw std::invalid_argument("No terrain under the diagnostic strike target placement");
     return {{x, floor->y + kTargetHalfExtent, z}};
@@ -343,13 +350,12 @@ void Team::Step(const input::PadStatus& pad) {
             const auto oldLeader = state_.leader;
             const bool backwards = switching == input::kButtonX;
             state_.leader = static_cast<std::uint8_t>((oldLeader + (backwards ? 2 : 1)) % 3);
-            // Preserve the team's world anchor when handing over control.
-            std::swap(state_.positions[state_.leader], state_.positions[oldLeader]);
-            std::swap(state_.grounded[state_.leader], state_.grounded[oldLeader]);
-            std::swap(state_.ground_polygon[state_.leader], state_.ground_polygon[oldLeader]);
-            std::swap(state_.vertical_speed[state_.leader], state_.vertical_speed[oldLeader]);
-            std::swap(state_.spring_planar_velocity[state_.leader], state_.spring_planar_velocity[oldLeader]);
-            std::swap(state_.spring_airborne[state_.leader], state_.spring_airborne[oldLeader]);
+            // The reconstructed leader-selection routine changes only the
+            // team's leader and previous indices. Keep each member's world
+            // position, support and momentum with that member, so the new
+            // leader starts from its actual formation slot instead of taking
+            // the old anchor. Followers then re-slot through the normal
+            // quarter-gap correction.
             state_.last_switch = backwards ? 6 : 7; // fn_80091830 queued form
             ++state_.switches;
             switched = true;

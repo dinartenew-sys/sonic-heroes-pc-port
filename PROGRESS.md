@@ -1,11 +1,37 @@
 # Sonic Heroes Windows port progress
 
-Updated 25 November 2026 after verifying varied-heights, blocked-corridor and
-ledge traversal fixtures. Current tested checkpoint **0.41**.
+Updated 25 November 2026 after verifying continuous formation handoffs. Current
+tested checkpoint **0.42**.
 
 **10 of 20 delivery gates verified (50%)**
 
 `██████████░░░░░░░░░░ 50%`
+
+**Leadership handoffs now keep every member in place.**
+X and Y change the team's leader index instead of exchanging two members'
+positions. The new leader keeps its own foot contact, vertical speed and
+spring momentum, becomes the formation origin, and the other two members
+converge to their new slots through the existing quarter-gap correction. The
+diagnostic strike target now sits on the power member's formation slot along
+the scripted speed-dash line, so the generated and original-terrain action
+demos still break it at frame 87. The reconstructed leader-selection routines
+change member indices only; the motion policy remains host-authored.
+[Team controls and behavior](docs/STAGE_TEAM.md).
+
+Win32 Release, Debug and Release AddressSanitizer and x64 Release each passed
+**64/64 CTest groups**, including **965 team movement/action checks**, **7,678
+companion-traversal checks**, **896 original-terrain route checks** and **2,297
+spring checks**. All four rosters completed the movement and action demos with
+original characters and the Seaside Hill collision mesh: **32 WARP runs**
+across the four configurations and **8 RTX 5080 runs**, with every member
+visible, every final foot supported and every action-demo target broken on
+frame 87. All **8 Win32/x64 WARP capture pairs are byte-identical**.
+[Local evidence](build/follow-check-041/).
+
+Gate 10 remains open for character-specific ability dispatch; the queued
+formation form values remain host-driven and enemy reactions belong to gate
+14. These handoff and rendering checks complete no whole delivery gate. The
+checked count and bar remain **10/20, 50%**.
 
 **The terrain diagnostic now traverses varied-height courses, detours around
 wall blocks and climbs supported ledges.**
@@ -192,7 +218,7 @@ the port is still at the foundations stage and does not boot into gameplay.
 Win32 Release, Debug and Release AddressSanitizer and x64 Release each pass
 **64 automated test groups**. These include character hierarchy, skin, animation, deformation and
 stage rendering tests, 497 switch/group checks, 669 ring checks, 2,297 spring checks,
-7,678 companion-traversal checks, 926 team movement/action checks, 177 body-sweep checks,
+7,678 companion-traversal checks, 965 team movement/action checks, 177 body-sweep checks,
 710 terrain checks, 56 stage-camera checks, 156 generator checks,
 2,240 task lifecycle checks, 456 end-to-end task diagnostic checks and the
 stage-host integration checks. Test counts are evidence for individual gates.
@@ -223,7 +249,7 @@ not add a delivery gate.
 | Original files | Bounded archive extraction and readers for supported textures, static models, world geometry and object layouts. |
 | Static level previews | Selected original Seaside Hill resources render together with textures and a movable preview camera. |
 | Animated characters | The stage host renders all twelve original story characters with their idle, movement and jump clips. Omega animates through 44 rigid mesh parts attached to its skeleton. |
-| Story team movement | Keyboard or XInput controls one leader at a time. Companions jump near the leader's takeoff point and land along the actual swept path. All four rosters crossed an authored two-gap course and completed a short original-terrain route with animation and rendering checks. Formation changes work in midair. |
+| Story team movement | Keyboard or XInput controls one leader at a time. Handoffs keep every member's position, support and momentum; companions jump near the leader's takeoff point and land along the actual swept path. All four rosters crossed an authored two-gap course, completed a short original-terrain route and ran movement and action demos with animation and rendering checks. Formation changes work in midair. |
 | Role-action groundwork | B starts a speed dash, timed power strike or limited flight. All four rosters use their original body clips, with per-member fallback for missing optional clips. The power strike can break one host-authored target. Enemy damage and character-specific abilities remain open. |
 | Collision groundwork | Original foot queries place each member on its floor. A host sphere sweep handles static wall sliding and ceiling stops, including dash and flight interruption. |
 | Controllers | Real Windows controller reads and original stick/trigger normalization; optional preview controls pass automated camera/render tests. A hands-on navigation trial is still pending. |
