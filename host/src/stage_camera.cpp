@@ -15,6 +15,9 @@ constexpr float anchorHeight = 6, eyeDistance = 72, eyeHeight = 40;
 constexpr float referenceDistance = 16, lookPull = .15f;
 constexpr std::int32_t maxTurn = 2048;
 constexpr float wallClearance = 2, sightRecoveryPerTick = 4;
+// Host step for the source-observed post-switch focus blend. fn_8009AFF0
+// raises its factor towards 1 and ends the switch at 1 or within one unit.
+constexpr float focusBlendStep = .25f;
 
 std::int32_t Wrapped(std::int32_t angle) noexcept {
     return static_cast<std::int32_t>(static_cast<std::uint32_t>(angle) & 0xffffu);
@@ -43,7 +46,35 @@ void Follow::Step(const stage_team::State& team) {
 void Follow::Update(const stage_team::State& team, bool seed) {
     if (team.leader >= team.positions.size()) throw std::invalid_argument("Invalid stage camera leader");
     const auto& feet = team.positions[team.leader];
-    const Vec3 anchor{feet.x, feet.y + anchorHeight, feet.z};
+    const Vec3 target{feet.x, feet.y, feet.z};
+    if (seed) {
+        focus_ = blend_start_ = blend_target_ = target;
+        blend_factor_ = 1;
+    } else if (team.leader != view_.leader) {
+        // After a member switch the focus blends from the previous member to
+        // the new leader. Restart from the current focus so repeated handoffs
+        // stay continuous.
+        blend_start_ = focus_;
+        blend_target_ = target;
+        blend_factor_ = 0;
+    } else {
+        blend_target_ = target;
+    }
+    if (!seed && blend_factor_ < 1) {
+        blend_factor_ = (std::min)(1.0f, blend_factor_ + focusBlendStep);
+        focus_ = {blend_start_.x + (blend_target_.x - blend_start_.x) * blend_factor_,
+                  blend_start_.y + (blend_target_.y - blend_start_.y) * blend_factor_,
+                  blend_start_.z + (blend_target_.z - blend_start_.z) * blend_factor_};
+        const float dx = focus_.x - blend_target_.x, dy = focus_.y - blend_target_.y,
+                    dz = focus_.z - blend_target_.z;
+        if (blend_factor_ >= 1 || dx * dx + dy * dy + dz * dz <= 1) {
+            blend_factor_ = 1;
+            focus_ = blend_target_;
+        }
+    } else if (!seed) {
+        focus_ = target;
+    }
+    const Vec3 anchor{focus_.x, focus_.y + anchorHeight, focus_.z};
     const auto targetYaw = Wrapped(team.yaw);
     const auto yaw = seed ? targetYaw : TurnToward(yaw_, targetYaw);
     const auto radians = yaw * radiansPerUnit;
@@ -64,7 +95,7 @@ void Follow::Update(const stage_team::State& team, bool seed) {
     // the anchor. A vertical view has no horizontal axis for the renderer.
     if (std::hypot(output.eye.x - output.look.x, output.eye.z - output.look.z) < 1.0f)
         throw std::invalid_argument("Stage camera direction exceeds coordinate precision");
-    View next{output.eye, output.look, team.leader, view_.updates + (seed ? 0u : 1u), {}};
+    View next{output.eye, output.look, focus_, team.leader, view_.updates + (seed ? 0u : 1u), {}};
     float sightDistance = 0;
     if (ground_) {
         const Vec3 ray{output.eye.x - output.look.x, output.eye.y - output.look.y, output.eye.z - output.look.z};

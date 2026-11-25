@@ -204,6 +204,7 @@ void WriteReport(const std::filesystem::path& path, const Report& report) {
             const auto& camera = *s.camera;
             out << "  \"team_camera\": {\"eye\":[" << camera.eye.x << ',' << camera.eye.y << ',' << camera.eye.z
                 << "],\"look\":[" << camera.look.x << ',' << camera.look.y << ',' << camera.look.z
+                << "],\"focus\":[" << camera.focus.x << ',' << camera.focus.y << ',' << camera.focus.z
                 << "],\"leader\":" << +camera.leader << ",\"ticks\":" << camera.updates
                 << ",\"obstruction_polygon\":";
             if (camera.obstruction_polygon) out << *camera.obstruction_polygon; else out << "null";

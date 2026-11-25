@@ -1,11 +1,34 @@
 # Sonic Heroes Windows port progress
 
-Updated 25 November 2026 after verifying continuous formation handoffs. Current
-tested checkpoint **0.42**.
+Updated 25 November 2026 after verifying the follow-camera focus blend. Current
+tested checkpoint **0.43**.
 
 **10 of 20 delivery gates verified (50%)**
 
 `██████████░░░░░░░░░░ 50%`
+
+**The follow camera now blends the team focus through leadership handoffs.**
+After X or Y changes the leader, the follow rig eases its focus from the
+previous member to the new leader over four host ticks instead of snapping.
+The blend restarts from the current focus when another handoff arrives and
+ends when its factor reaches one or the target is within one unit.
+`fn_8009AFF0` supplies the structure; the step and duration are host choices.
+Reports add `team_camera.focus`.
+[Camera behavior](docs/STAGE_TEAM.md).
+
+Win32 Release, Debug and Release AddressSanitizer and x64 Release each passed
+**64/64 CTest groups**, including **62 stage-camera checks**, **965 team
+movement/action checks**, **7,678 companion-traversal checks**, **896
+original-terrain route checks** and **2,297 spring checks**. All four rosters
+completed the movement and action demos with original characters and the
+Seaside Hill collision mesh: **32 WARP runs** across the four configurations
+and **8 RTX 5080 runs**, with every member visible, every final foot supported
+and every action-demo target broken on frame 87. All **8 Win32/x64 WARP
+capture pairs are byte-identical**. [Local evidence](build/follow-check-041/).
+
+Gate 10 remains open for character-specific ability dispatch; the blend is
+host-authored camera policy. These checks complete no whole delivery gate. The
+checked count and bar remain **10/20, 50%**.
 
 **Leadership handoffs now keep every member in place.**
 X and Y change the team's leader index instead of exchanging two members'
@@ -219,7 +242,7 @@ Win32 Release, Debug and Release AddressSanitizer and x64 Release each pass
 **64 automated test groups**. These include character hierarchy, skin, animation, deformation and
 stage rendering tests, 497 switch/group checks, 669 ring checks, 2,297 spring checks,
 7,678 companion-traversal checks, 965 team movement/action checks, 177 body-sweep checks,
-710 terrain checks, 56 stage-camera checks, 156 generator checks,
+710 terrain checks, 62 stage-camera checks, 156 generator checks,
 2,240 task lifecycle checks, 456 end-to-end task diagnostic checks and the
 stage-host integration checks. Test counts are evidence for individual gates.
 A whole-game effort estimate or finish date is not reliable yet.

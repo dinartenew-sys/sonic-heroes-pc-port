@@ -25,8 +25,12 @@ The vector normalization and length operations use host `std::sqrt`. The
 reconstruction calls table-based RenderWare helpers, so the host behavior is a
 semantic adaptation and does not establish bit-level math parity. The follow
 rig's distance, height, turn rate and obstruction clearance are host-authored.
-The original stage camera resources remain undecoded and retail camera parity
-is unverified.
+After a leadership handoff the follow rig also blends its focus from the
+previous member to the new leader over four host ticks, restarting from the
+current focus on repeated handoffs and ending when the factor reaches one or
+the target is within one unit. `fn_8009AFF0` supplies the blend structure; the
+step and duration are host choices. The original stage camera resources remain
+undecoded and retail camera parity is unverified.
 
 The source files are pinned by `upstream.lock.json` at commit
 `2bef91384a8b4bf9ad3cec57b8e8bd0f06c0c208`. The focused Win32 test

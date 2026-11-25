@@ -42,9 +42,13 @@ story missions remain open.
 Add `--team-camera follow` to bind the active leader to the stage follow
 camera. The renderer uses the same stage-space eye/look view for the animated
 characters and collision terrain. The report includes `team_camera.eye`,
-`team_camera.look`, `team_camera.ticks` and an optional blocking polygon. This
-is a host-authored follow rig. The original stage camera resource remains
-undecoded.
+`team_camera.look`, `team_camera.focus`, `team_camera.ticks` and an optional
+blocking polygon. After a leadership handoff the focus blends from the
+previous member to the new leader over four host ticks, restarting from the
+current focus on repeated handoffs and ending when the factor reaches one or
+the target is within one unit. `fn_8009AFF0` supplies the blend structure; the
+step and duration are host choices. This is a host-authored follow rig. The
+original stage camera resource remains undecoded.
 
 For the deterministic 90-tick check, add `--team-demo --warp --frames 90
 --report build/team-demo.json`. The demo moves forward, turns, switches twice
@@ -231,6 +235,15 @@ If a member's optional jump clip is absent, that member continues using its
 idle and running clips. A malformed or ambiguous entry reports a load failure.
 
 ## Verification
+
+Checkpoint 0.43 added the post-switch focus blend to the follow rig. All four
+build configurations pass all 64 test groups, including 62 stage-camera checks
+and 965 team movement/action checks. All four original rosters completed the
+movement and action demos on WARP in each configuration and on the RTX 5080:
+40 bounded runs. Every member was visible, every final foot was grounded on
+the original terrain sampler, every action target broke on frame 87, and all
+eight Win32/x64 WARP capture pairs were byte-identical. The blend structure
+comes from `fn_8009AFF0`; its step and duration are host choices.
 
 Checkpoint 0.42 changed leadership handoffs to keep each member's position,
 support and momentum with that member, and placed the diagnostic strike target

@@ -27,18 +27,46 @@ void TestTranslationAndHandoff() {
     team.positions[0] = {10, 100, 30};
     Follow camera(team);
     Check(camera.Snapshot().updates == 0 && camera.Snapshot().leader == 0, "seed before first tick");
+    Check(Near(camera.Snapshot().focus, {10,100,30}), "seed focus at the leader's feet");
     Check(Near(camera.Snapshot().eye, {10,146,-42}), "initial eye behind positive Z");
     Check(Near(camera.Snapshot().look, {10,106,32.4f}), "initial look ahead of feet");
     team.positions[2] = {-5,112,33};
     team.leader = 2;
     camera.Step(team);
     Check(camera.Snapshot().leader == 2 && camera.Snapshot().updates == 1, "first tick follows new leader");
-    Check(Near(camera.Snapshot().eye, {-5,158,-39}) && Near(camera.Snapshot().look, {-5,118,35.4f}),
-          "handoff transports focus history with the leader");
+    Check(Near(camera.Snapshot().focus, {6.25f,103,30.75f}) &&
+          Near(camera.Snapshot().eye, {6.25f,149,-41.25f}),
+          "handoff blends the focus and eye one quarter towards the new leader");
+    for (int tick = 0; tick < 3; ++tick) camera.Step(team);
+    Check(camera.Snapshot().updates == 4 && Near(camera.Snapshot().focus, {-5,112,33}) &&
+          Near(camera.Snapshot().eye, {-5,158,-39}),
+          "focus reaches the new leader when the blend completes");
     team.positions[2].y -= 12;
     camera.Step(team);
-    Check(Near(camera.Snapshot().eye, {-5,146,-39}) && Near(camera.Snapshot().look, {-5,106,35.4f}),
-          "airborne camera follows the vertical displacement");
+    Check(Near(camera.Snapshot().focus, {-5,100,33}) && Near(camera.Snapshot().eye, {-5,146,-39}),
+          "settled camera follows the vertical displacement");
+    for (int i = 0; i < 40; ++i) camera.Step(team);
+    Check(Near(camera.Snapshot().look, {-5,106,35.4f}), "settled look ahead of the new focus");
+}
+
+void TestFocusBlend() {
+    State team;
+    team.positions[1] = {.5f, 0, 0};
+    team.positions[2] = {0, 0, 10};
+    Follow camera(team);
+    team.leader = 1;
+    camera.Step(team);
+    Check(Near(camera.Snapshot().focus, {.5f,0,0}),
+          "a handoff within one unit completes the blend immediately");
+    team.leader = 2;
+    camera.Step(team);
+    Check(Near(camera.Snapshot().focus, {.375f,0,2.5f}),
+          "a second handoff restarts from the current blended focus");
+    const auto continuity = camera.Snapshot().focus;
+    team.leader = 0;
+    camera.Step(team);
+    Check(Near(camera.Snapshot().focus, {continuity.x*.75f,0,continuity.z*.75f}),
+          "repeated handoffs stay continuous instead of snapping back");
 }
 
 void TestReversal() {
@@ -146,6 +174,7 @@ void TestRejectedState() {
 int main() {
     try {
         TestTranslationAndHandoff();
+        TestFocusBlend();
         TestReversal();
         TestObstruction();
         TestRejectedState();

@@ -88,16 +88,33 @@ function TestFollowCamera([string[]]$Options) {
         $position = $r.team_control.member_positions[$role]
         $turnTicks = if ($frames -eq 25) { 1 } elseif ($frames -eq 32) { 8 } else { 0 }
         $angle = [Math]::PI + $turnTicks * [Math]::PI / 16
-        $expectedEye = @(($position[0] - 72 * [Math]::Sin($angle)), ($position[1] + 46),
-                         ($position[2] - 72 * [Math]::Cos($angle)))
+        $focus = $position
+        if ($frames -eq 25) {
+            # The handoff tick blends the team focus one quarter of the way
+            # from the previous leader at frame 24 to the new leader.
+            $previousReport = Join-Path $scratch 'follow-24.json'
+            if ((InvokeHost ($Options + @('--team-camera','follow','--frames','24','--report',$previousReport))) -ne 0) {
+                throw 'Follow camera failed at frame 24'
+            }
+            $previous = Get-Content -LiteralPath $previousReport -Raw | ConvertFrom-Json
+            $old = $previous.team_control.member_positions[$previous.team_control.leader]
+            $focus = @(($old[0] + ($position[0]-$old[0])*0.25),
+                       ($old[1] + ($position[1]-$old[1])*0.25),
+                       ($old[2] + ($position[2]-$old[2])*0.25))
+        }
+        $expectedEye = @(($focus[0] - 72 * [Math]::Sin($angle)), ($focus[1] + 46),
+                         ($focus[2] - 72 * [Math]::Cos($angle)))
         foreach ($axis in 0..2) {
+            if ([Math]::Abs($camera.focus[$axis] - $focus[$axis]) -gt 0.03) {
+                throw "Follow focus lost the blend path at frame $frames, axis $axis"
+            }
             if ([Math]::Abs($camera.eye[$axis] - $expectedEye[$axis]) -gt 0.03) {
                 throw "Follow eye lost the moving leader or heading at frame $frames, axis $axis"
             }
         }
-        if ([Math]::Abs($camera.look[1] - $position[1] - 6) -gt 0.03 -or
-            [Math]::Abs($camera.look[0] - $position[0]) -gt 2.43 -or
-            [Math]::Abs($camera.look[2] - $position[2]) -gt 2.43) {
+        if ([Math]::Abs($camera.look[1] - $focus[1] - 6) -gt 0.03 -or
+            [Math]::Abs($camera.look[0] - $focus[0]) -gt 2.43 -or
+            [Math]::Abs($camera.look[2] - $focus[2]) -gt 2.43) {
             throw "Follow look point lost the leader at frame $frames"
         }
         if ($turnTicks -eq 0 -and ([Math]::Abs($camera.look[0] - $position[0]) -gt 0.03 -or

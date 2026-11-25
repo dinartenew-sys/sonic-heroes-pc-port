@@ -1,3 +1,27 @@
+# Checkpoint 0.43: follow focus blends through leadership handoffs
+
+The opt-in follow camera no longer snaps its focus to the new member on a
+handoff. It eases from the previous member to the new leader over four host
+ticks (0.25 per tick), restarts from the current focus on repeated handoffs,
+and ends when the factor reaches one or the target is within one unit.
+`fn_8009AFF0` supplies the blend structure; the step and duration are host
+choices. Reports add `team_camera.focus`.
+
+Win32 Release, Debug, Release AddressSanitizer and x64 Release each pass all
+64 CTest groups, including 62 stage-camera checks, 965 team movement/action
+checks, 7,678 companion-traversal checks and 896 original-terrain route
+checks. All four rosters completed the movement and action demos with original
+characters and the Seaside Hill collision mesh: 32 WARP runs across the four
+configurations and 8 RTX 5080 runs. Every member contributed visible pixels,
+every member ended grounded, every action target broke on frame 87, and all
+eight Win32/x64 WARP capture pairs are byte-identical.
+
+The blend is host-authored camera policy; the original stage camera resource
+remains undecoded. Character-specific ability dispatch remains open, so Gate
+10 stays unchecked and the fixed progress bar remains 10/20 (50%). This is a
+diagnostic component checkpoint, not retail parity. [Camera
+behavior](STAGE_TEAM.md).
+
 # Checkpoint 0.42: leadership handoffs keep every member in place
 
 X and Y now change only the team's leader index. The new leader keeps its own

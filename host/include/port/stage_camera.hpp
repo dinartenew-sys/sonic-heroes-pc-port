@@ -8,7 +8,7 @@
 
 namespace port::stage_camera {
 struct View {
-    camera_slot::Vec3 eye, look; // Stage-space positions.
+    camera_slot::Vec3 eye, look, focus; // Stage-space positions.
     std::uint8_t leader = 0;
     std::uint64_t updates = 0;
     std::optional<std::uint32_t> obstruction_polygon;
@@ -26,6 +26,8 @@ private:
     camera_slot::Slot slot_{};
     camera_slot::Vec3 previous_anchor_{};
     camera_slot::Vec3 previous_slot_look_{};
+    camera_slot::Vec3 focus_{}, blend_start_{}, blend_target_{};
+    float blend_factor_ = 1;
     const stage_ground::Ground* ground_;
     float sight_distance_ = 0;
     std::int32_t yaw_ = 0;
