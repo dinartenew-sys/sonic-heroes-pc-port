@@ -16,6 +16,7 @@ audio, saving, remaining content and retail parity remain open.
 Delivery gate 10 (playable teams, formations and movement) is checked; gate 12
 (player/object collision response and surface behavior) is next.
 See [PROGRESS.md](PROGRESS.md) for evidence, limits and the next milestone.
+All technical documents are indexed in [docs/README.md](docs/README.md).
 
 ## Current verification
 
