@@ -98,12 +98,11 @@ disabled, not a full stage playthrough. The direct native check is:
 
 ## Verification scope
 
-Checkpoint 0.42 passed all 64 CTest groups in Win32 Release, Debug and Release
+Checkpoint 0.44 passed all 64 CTest groups in Win32 Release, Debug and Release
 AddressSanitizer and x64 Release. The direct suite passes 7,678 checks per
 build; the original Seaside Hill route passes 896. The ASan runs enable
-`alloc_dealloc_mismatch=1`. The handoff change in checkpoint 0.42 keeps each
-member's position, support and momentum; the traversal demos do not switch
-leaders, so they exercise the same movement policy.
+`alloc_dealloc_mismatch=1`. The 0.42 position-preserving handoff and 0.43 focus
+blend do not change the traversal demos; the suite was rerun at 0.44.
 
 All twelve original characters completed both routes on WARP in all four
 builds and on the RTX 5080 in Win32 Release: 240 bounded runs. Each original

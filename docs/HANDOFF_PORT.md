@@ -1,10 +1,11 @@
 # Active Windows port work
 
-The user's standing request is to keep advancing this separate port until the
-app's credit/usage limit stops the run. Do not claim to know the credit balance,
-do not purchase credits, and do not stop merely because a milestone is saved.
-The active thread goal records this request. Continue with tested increments
-and push source/progress to the existing private repository.
+The user's current standing request is simple work only: documentation,
+GitHub housekeeping, prepared-WIP commits and read-only analysis. Complex
+engine/runtime implementation is reserved for stronger models such as
+Opus/Astra; do not start it here. Never claim to know the credit balance or
+purchase credits. Push verified source/progress to the existing private
+repository.
 
 The user requested a clear progress status before further feature work.
 `../PROGRESS.md` is the plain-language overview linked prominently from README.
@@ -13,15 +14,15 @@ remaining systems and next milestone. Keep overall completion qualitative until
 a defensible full-game denominator exists; passing tests and numbered component
 milestones are not a whole-game percentage. Do not count co-op mod progress here.
 The user also requested a visible bar/percentage. PROGRESS.md now counts a fixed
-20-gate delivery checklist: seven checked gates give 35% at checkpoint 0.17. This
+20-gate delivery checklist: 11 checked gates give 55% at checkpoint 0.44. This
 is a gate-count percentage, with unequal effort per gate, and is labelled that
 way beside the bar. Update count, percent and 20-segment bar together only when
 a complete gate is integrated and verified; partial work does not move the bar.
 
 Workspace: `C:\Users\dinar\SonicHeroesPCPort`.
 Co-op workspace: `C:\Users\dinar\HeroesStoryCoop`, managed separately; do not edit it.
-Private remote: `dinartenew-sys/sonic-heroes-pc-port`, local branch
-`port/windows-bootstrap-20261116`, tracking `origin/main`.
+Private remote: `dinartenew-sys/sonic-heroes-pc-port`, local branch `main`,
+tracking `origin/main`.
 
 Original RVZ/extraction are ignored under `orig/G9SE8P/`; they passed the known
 whole-disc hash and all eighteen configured input hashes. Upstream stays clean,
@@ -39,6 +40,13 @@ Debug, Release AddressSanitizer and x64 Release. See the latest entry in
 [STATUS.md](STATUS.md) and the controls in [STAGE_TEAM.md](STAGE_TEAM.md).
 The [fixed checklist](../PROGRESS.md) has 11 of 20 gates verified. Next,
 implement gate 12's collision response and surface behavior.
+
+## Work in progress
+
+Stage-route following is preserved on `wip/stage-route-20261125` (PR #10).
+It is unverified against current `main` and conflicts with the gate-10
+handoff/transition/dispatch changes. Porting and validation are intentionally
+left to a stronger model.
 
 ## Historical notes
 
