@@ -1,17 +1,37 @@
 # Sonic Heroes Windows port groundwork
 
-This is a separate, early native Windows port project based on the public
+This is a separate native Windows port project based on the public
 [Jovinull/sonicheroes](https://github.com/Jovinull/sonicheroes) reconstruction.
-The Windows host runs a diagnostic stage task loop with any of the four
-story teams. It draws the selected team's three animated characters and accepts
-input for movement, formation changes and jumping on a supplied stage collision
-mesh. Host-authored role actions run; game startup, menus and the complete
-character-specific ability set remain open.
-The opt-in `--team-camera follow` mode binds a host follow view to the active
-leader and renders the terrain and characters through the same stage-space
-camera.
+The Windows host runs a diagnostic stage task loop with any of the four story
+teams. It draws the selected team's three animated characters and accepts input
+for movement, leader handoffs, jumping and per-character role actions on a
+supplied stage collision mesh. The opt-in `--team-camera follow` mode blends
+its focus through leadership handoffs and renders the terrain and characters
+through the same stage-space camera.
 
-**[Progress status: what works, what is left, and the next milestone](PROGRESS.md)**
+**It is not a playable game.** Game startup, menus, checkpoints, enemy combat,
+audio, saving, remaining content and retail parity remain open.
+
+**Current status: checkpoint 0.44 — 11 of 20 delivery gates verified (55%).**
+Delivery gate 10 (playable teams, formations and movement) is checked; gate 12
+(player/object collision response and surface behavior) is next.
+See [PROGRESS.md](PROGRESS.md) for evidence, limits and the next milestone.
+
+## Current verification
+
+Checkpoint 0.44 passed all 64 CTest groups in Win32 Release, Debug, Release
+AddressSanitizer and x64 Release, including 1,023 team movement/action checks,
+62 stage-camera checks, 7,678 companion-traversal checks and 896
+original-terrain route checks. All four story rosters completed the movement
+and action demos with original characters on WARP in each configuration and on
+an RTX 5080: 40 bounded runs, with byte-identical Win32/x64 WARP captures.
+Evidence remains local in ignored build paths; original assets are not
+committed.
+
+## Milestone history
+
+These entries record early checkpoints and their then-current test counts;
+current verification is above and in [PROGRESS.md](PROGRESS.md).
 
 The first milestone compiles the upstream reconstructed matrix unit unchanged
 on Windows, supplies explicit host math dependencies, and uses those transforms
@@ -320,8 +340,6 @@ compiles checksum-pinned public MIT PRS sources separately and compares complete
 output bytes. See [archive format](docs/ARCHIVE_FORMAT.md) and
 [Seaside Hill resource audit](docs/STAGE_ASSET_AUDIT.md).
 
-## Next milestones
-
 For the first portable world subset, run
 `scripts/validate-world.ps1 -Hardware`. It extracts Seaside Hill archive entry55,
 checks its static geometry independently, and tests DX11 drawing. The preview
@@ -329,14 +347,21 @@ command is `HeroesPortHost.exe --world build/world-validation/s01-ons-10.bsp --w
 See [portable world format](docs/WORLD_FORMAT.md) and
 [independent world comparison](docs/WORLD_REFERENCE.md).
 
-1. Drive the generator from a running stage with stage-owned team positions,
-   then integrate additional object behavior. Original collision traversal,
-   surface response and player physics also remain separate work.
-2. Replace platform services at explicit OS, input, timing, file and renderer seams.
-3. Resolve remaining source/ABI/module dependencies before attempting menu boot.
-4. Load and validate one actual scene, then input/gameplay, saving and audio.
+## Next milestones
 
-See `docs/PORTABILITY_AUDIT.md`, `docs/MATRIX_PORT.md`, `docs/RESOURCE_STREAM.md`
-and `docs/WINDOWS_HOST.md`
-for the exact current scope and unresolved assumptions. This is an unofficial
-fan engineering project, unaffiliated with SEGA.
+The next unchecked gate is 12. Gates 12-20 are tracked as repository issues.
+
+1. Gate 12: moving platforms, solid game-object collision, character-specific
+   collision shapes and surface behavior, with verified host execution and
+   rendering.
+2. Gate 13: moving rings and parents, other SET object classes, formation gates
+   and original presentation.
+3. Gate 14: enemies, spawning, damage and combat.
+4. Gates 15-20: startup and menus, checkpoints and progression, audio, saving,
+   remaining content and cutscenes, then settings, packaging and acceptance.
+
+See [PROGRESS.md](PROGRESS.md) for the fixed checklist and current evidence,
+and the repository's gate issues for per-gate scope and blockers. Exact
+source/ABI assumptions remain in `docs/PORTABILITY_AUDIT.md`,
+`docs/MATRIX_PORT.md`, `docs/RESOURCE_STREAM.md` and `docs/WINDOWS_HOST.md`.
+This is an unofficial fan engineering project, unaffiliated with SEGA.
