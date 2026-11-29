@@ -1,11 +1,28 @@
 # Sonic Heroes Windows port progress
 
-Updated 25 November 2026 after verifying the completed playable-team
-foundation. Current tested checkpoint **0.44**.
+Updated 29 November 2026 for a paused work-in-progress handoff. The last
+completed feature checkpoint remains **0.44**.
 
 **11 of 20 delivery gates verified (55%)**
 
 `███████████░░░░░░░░░ 55%`
+
+**29 November handoff: task baseline verified; gate 12 surface work unfinished.**
+Win32 Release, Debug, Release AddressSanitizer and x64 Release each rebuilt the
+task services/runtime, task diagnostic and Windows host and passed all five
+selected CTest groups. Each configuration passed 2,240 lifecycle checks, 456
+task CLI checks, 22 stage-host checks, the real CRT/QPC service checks and the
+D3D11 WARP cube render/readback. No sanitizer diagnostic was reported. This was
+a focused baseline rerun, not a fresh full-suite run or a surface-filter test.
+Local logs remain under `build/task-recheck-20261129/`.
+
+The branch `codex/collision-surface-groundwork` preserves an **unverified draft**
+surface header/API and five new upstream source pins. The actual ground/body
+filters, metadata reporting and new tests have not been implemented. Gate 12
+stays unchecked; moving platforms, solid objects, character collision shapes
+and material behavior remain open. Read the
+[resume checkpoint](docs/CHECKPOINT_2026-11-29.md) before continuing. The goal
+was paused at the user's request; this save does not resume feature work.
 
 **Gate 10 is complete: playable teams, formations and movement.**
 All four story rosters dispatch each of the twelve characters to its own

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "port/collision.hpp"
+#include "port/stage_surface.hpp"
 
 #include <optional>
 
@@ -8,11 +9,13 @@ namespace port::stage_ground {
 struct Contact {
     float y;
     std::uint32_t polygon;
+    stage_surface::Surface surface{};
 };
 
 struct Obstruction {
     float fraction;
     std::uint32_t polygon;
+    stage_surface::Surface surface{};
 };
 struct Support {
     std::array<float,3> position;
@@ -24,6 +27,8 @@ class Ground {
 public:
     explicit Ground(collision::Resource resource);
     const collision::Resource& Resource() const noexcept { return resource_; }
+    // Raw metadata and geometric normal for a validated immutable file ID.
+    stage_surface::Surface Describe(std::uint32_t polygon) const;
     // Vertical, downward probe. Highest walkable contact wins, then lowest file ID.
     std::optional<Contact> Probe(float x, float y, float z, float rise, float drop) const;
     // Earliest one-sided crossing of walkable support along a complete foot

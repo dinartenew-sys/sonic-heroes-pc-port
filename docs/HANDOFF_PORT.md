@@ -21,8 +21,9 @@ a complete gate is integrated and verified; partial work does not move the bar.
 
 Workspace: `C:\Users\dinar\SonicHeroesPCPort`.
 Co-op workspace: `C:\Users\dinar\HeroesStoryCoop`, managed separately; do not edit it.
-Private remote: `dinartenew-sys/sonic-heroes-pc-port`, local branch `main`,
-tracking `origin/main`.
+Private remote: `dinartenew-sys/sonic-heroes-pc-port`. The paused checkpoint
+branch is `codex/collision-surface-groundwork`, based on
+`d3494ae0e7dc0eae174684843c514975be6e5437` from `main`.
 
 Original RVZ/extraction are ignored under `orig/G9SE8P/`; they passed the known
 whole-disc hash and all eighteen configured input hashes. Upstream stays clean,
@@ -30,6 +31,11 @@ read-only and pinned in `upstream.lock.json`. Never commit assets, expanded
 resources, model dumps, captured images or tool binaries.
 
 ## Current work
+
+**Paused 29 November 2026.** Start with
+[CHECKPOINT_2026-11-29.md](CHECKPOINT_2026-11-29.md). It records the newly
+verified task baseline and the exact unimplemented surface-filter draft.
+The checkpoint branch is a continuation save, not a completed gate or feature.
 
 Checkpoint 0.44 checked delivery gate 10: playable teams, formations and
 movement. The four story rosters dispatch all twelve characters to their own
