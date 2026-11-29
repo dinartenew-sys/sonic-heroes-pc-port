@@ -1,3 +1,27 @@
+# 29 November 2026: verified static surface slice, gate 12 still open
+
+Source checkpoint `f8b2e22` implements the static support/body masks and selected
+support metadata described in [STAGE_SURFACES.md](STAGE_SURFACES.md). It includes
+the diagnostic mesh instancing from `45aca58`. Win32 Release, Debug, Release
+AddressSanitizer and x64 Release each rebuilt and passed 65/65 CTest groups,
+including 748 ground checks, 195 body checks and 28 new WARP surface scenarios
+per build. Each also passed 896 original Seaside Hill traversal checks.
+
+All 28 Win32/x64 Release capture pairs are byte-identical. Visual inspection of
+the ceiling-crossing capture confirms three authored fixture models above the
+still-rendered excluded ceiling. The original tall test wall initially hid
+members from the camera; the final solid/excluded fixture pair uses the same
+low wall, retaining dash contact and permitting an unobstructed flight view.
+The final four-configuration runs supersede those earlier failed fixture runs.
+No sanitizer diagnostic occurred. Logs, reports and capture comparisons remain
+ignored under `build/surface-verification-current/` and the configuration's
+`surface-check-*` directories.
+
+This is host collision selection and metadata, not original material physics,
+character-specific collision shapes or retail parity. Moving platforms,
+dynamic solid objects and broader surface behavior remain open. Gate 12 stays
+unchecked; the fixed checklist remains 11/20 (55%).
+
 # Checkpoint 0.44: gate 10 checked — playable teams, formations and movement
 
 An explicit roster table now dispatches all twelve story characters to their

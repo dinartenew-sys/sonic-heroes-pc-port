@@ -1,28 +1,36 @@
 # Sonic Heroes Windows port progress
 
-Updated 29 November 2026 for a paused work-in-progress handoff. The last
-completed feature checkpoint remains **0.44**.
+Updated 29 November 2026 after resuming gate-12 surface work. The last
+completed delivery gate remains gate 10 at checkpoint **0.44**.
 
 **11 of 20 delivery gates verified (55%)**
 
 `███████████░░░░░░░░░ 55%`
 
-**29 November handoff: task baseline verified; gate 12 surface work unfinished.**
-Win32 Release, Debug, Release AddressSanitizer and x64 Release each rebuilt the
-task services/runtime, task diagnostic and Windows host and passed all five
-selected CTest groups. Each configuration passed 2,240 lifecycle checks, 456
-task CLI checks, 22 stage-host checks, the real CRT/QPC service checks and the
-D3D11 WARP cube render/readback. No sanitizer diagnostic was reported. This was
-a focused baseline rerun, not a fresh full-suite run or a surface-filter test.
-Local logs remain under `build/task-recheck-20261129/`.
+**Static terrain now applies distinct surface filters for feet and bodies.**
+Foot probes and swept landings skip polygon flags `0x8000` and `0x2`; body
+wall/ceiling sweeps skip only `0x8000`. Other bits remain uninterpreted.
+Reports expose each supported member's raw surface attributes, group and
+geometric normal, clearing those values in the air. These are narrow
+source-observed predicates adapted to the existing host movement policy.
+[Surface behavior and limits](docs/STAGE_SURFACES.md).
 
-The branch `codex/collision-surface-groundwork` preserves an **unverified draft**
-surface header/API and five new upstream source pins. The actual ground/body
-filters, metadata reporting and new tests have not been implemented. Gate 12
-stays unchecked; moving platforms, solid objects, character collision shapes
-and material behavior remain open. Read the
-[resume checkpoint](docs/CHECKPOINT_2026-11-29.md) before continuing. The goal
-was paused at the user's request; this save does not resume feature work.
+Win32 Release, Debug, Release AddressSanitizer and x64 Release at source
+commit `f8b2e22` each passed **65/65 CTest groups** and **896 original-terrain
+traversal checks**. Focused suites passed 748 ground checks and 195 body checks.
+The new surface harness passed 28 WARP runs per configuration (112 total),
+covering four authored rosters, excluded floor overlays, dash-through-wall and
+flight-through-ceiling comparisons, support metadata and clean task shutdown.
+All **28 Win32/x64 Release capture pairs are byte-identical**. The corrected
+ceiling capture visibly contains all three authored models. No sanitizer
+diagnostic was reported. [Local evidence](build/surface-verification-current/).
+
+Gate 12 stays unchecked: moving platforms, solid gameplay-object response,
+character-specific shapes and material behavior remain open. No named
+ice/friction mapping or retail collision parity is claimed. The next milestone
+is coherent dynamic-object transforms, relative swept contact and platform
+support/carry integrated into the running stage. The earlier
+[pause checkpoint](docs/CHECKPOINT_2026-11-29.md) is retained as history.
 
 **Gate 10 is complete: playable teams, formations and movement.**
 All four story rosters dispatch each of the twelve characters to its own

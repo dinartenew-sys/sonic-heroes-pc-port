@@ -1,5 +1,9 @@
 # Paused continuation checkpoint: 29 November 2026
 
+**Historical snapshot at commit `6a0b6d5`.** Subsequent commits implemented
+the surface draft. Read current PROGRESS.md and STAGE_SURFACES.md before using
+the unfinished-work list below; do not reapply the old draft to current code.
+
 Repository: private `dinartenew-sys/sonic-heroes-pc-port`.
 Workspace: `C:\Users\dinar\SonicHeroesPCPort`.
 Checkpoint branch: `codex/collision-surface-groundwork`.

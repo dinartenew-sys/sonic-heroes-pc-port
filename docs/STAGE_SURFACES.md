@@ -1,14 +1,14 @@
-# Static stage surface filtering plan (unfinished)
+# Static stage surface filtering
 
-**Status on 29 November 2026: source audit and draft API only.** The filters,
-contact metadata propagation, runtime reporting and regression tests below are
-not implemented or verified. The pause checkpoint preserves this design for
-continuation; see [CHECKPOINT_2026-11-29.md](CHECKPOINT_2026-11-29.md).
+**Implemented surface slice; gate 12 remains incomplete.** The ground/body
+filters, support metadata and focused/render tests are integrated. The earlier
+[pause checkpoint](CHECKPOINT_2026-11-29.md) describes the historical draft;
+the current execution matrix is recorded in [PROGRESS.md](../PROGRESS.md).
 
-The planned gate-12 step adds a narrow surface-selection policy to the Windows
-terrain diagnostic. Static foot support will reject polygons carrying
-attribute `0x8000` or `0x2`. The body sweep will reject `0x8000`; `0x2` by itself
-will not disable a wall or ceiling. Ground contact metadata will retain the
+This gate-12 step adds a narrow surface-selection policy to the Windows
+terrain diagnostic. Static foot support rejects polygons carrying
+attribute `0x8000` or `0x2`. The body sweep rejects `0x8000`; `0x2` by itself
+does not disable a wall or ceiling. Ground contact metadata retains the
 raw attribute word and group value without assigning material names.
 
 These choices use specific observations from the pinned reconstructed source.
@@ -45,7 +45,7 @@ such as water or barrier labels are not proof of the original player response.
 Other raw bits and groups are preserved; they do not silently become a named
 material, damage event, death trigger, friction coefficient or action command.
 
-## Planned host query contract (not implemented)
+## Host query contract
 
 - `Ground::Probe` and `Ground::SweepSupport` exclude `attribute & 0x8002`
   before accepting foot support. A rejected foreground polygon must not hide
@@ -76,5 +76,29 @@ character-specific collision shapes and broader surface behavior remain open.
 The inspected source does not establish an ice/friction mapping or a complete
 character body-radius table. Effect-radius tables and hypothesized rail
 friction are not substitutes for that evidence. No surface-material or
-character-shape completion is claimed by this checkpoint. This draft also
-does not claim that the planned filters currently run in the Windows host.
+character-shape completion is claimed by this checkpoint.
+
+## Tests and reports
+
+`Ground::Describe` validates the polygon ID and exposes its raw unsigned
+attribute/group plus a unit geometric normal. Degenerate triangles report a
+zero normal and cannot support feet. `Contact` and `Support` carry the selected
+metadata. `Team::Snapshot().ground_surface` and the host JSON's
+`team_ground.surface` contain three optional records. Jump, unsupported flight
+and spring launch clear support metadata; landing restores it.
+
+The ground suite includes stacked excluded floors, support segment crossings,
+unsigned high bits, geometric versus stored normals, invalid IDs, and team
+jump/landing/spring transitions. The body suite distinguishes `0x2` from
+`0x8000` for walls, ceilings and existing overlaps. Geometric camera/visibility
+queries remain unfiltered, and the original decoded resource is unchanged.
+
+`stage_surface_render` runs 28 bounded WARP scenarios. All four synthetic
+rosters compare movement/flight/landing over a valid floor against identical
+support beneath excluded overlays. A solid room and an otherwise identical
+excluded room compare dash and ceiling contact. The low wall allows the final
+flight capture to show all three members above the ceiling while preserving
+the dash obstruction. The excluded geometry remains visible; it is not deleted
+to make the test pass. The fixture models are authored triangles, not original
+character assets. Reports/captures stay under each build directory's
+`surface-check-<configuration>/<run-id>/`.
