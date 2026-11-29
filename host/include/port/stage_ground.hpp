@@ -15,12 +15,12 @@ struct Contact {
 struct Obstruction {
     float fraction;
     std::uint32_t polygon;
-    stage_surface::Surface surface{};
 };
 struct Support {
     std::array<float,3> position;
     float fraction;
     std::uint32_t polygon;
+    stage_surface::Surface surface{};
 };
 
 class Ground {

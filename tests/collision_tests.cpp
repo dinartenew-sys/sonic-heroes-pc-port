@@ -132,6 +132,42 @@ Bytes StageRamp(bool cameraWall, bool flat = false, bool allTeams = false, bool 
     return bytes;
 }
 
+Bytes SurfaceFixture(bool room, bool excluded = true) {
+    constexpr std::uint16_t count=6, verticesCount=12;
+    const std::uint32_t node=HeaderSize+count*2, polygons=node+NodeSize;
+    const std::uint32_t vertices=polygons+count*PolygonSize;
+    Bytes bytes = room ? StageRamp(false,true,false,true) : Bytes(vertices+verticesCount*PositionSize,0);
+    if (!room) {
+        Header(bytes,node,polygons,vertices,1,count,verticesCount);
+        Position(bytes,16,{0,5,0}); F32(bytes,28,32768);
+        U16(bytes,node+14,count); U32(bytes,node+16,HeaderSize);
+        for (std::uint16_t i=0;i<count;++i) U16(bytes,HeaderSize+i*2,i);
+        for (std::uint16_t plane=0;plane<3;++plane) {
+            const float y=5.f+10.f*plane;
+            const std::uint16_t v=plane*4;
+            const std::uint32_t attribute=plane==0?0x40000000u:plane==1?2u:0x8000u;
+            Polygon(bytes,polygons+plane*2*PolygonSize,{v,static_cast<std::uint16_t>(v+2),static_cast<std::uint16_t>(v+1)},
+                    {0,1,0},attribute,0x8123);
+            Polygon(bytes,polygons+(plane*2+1)*PolygonSize,{v,static_cast<std::uint16_t>(v+3),static_cast<std::uint16_t>(v+2)},
+                    {0,1,0},attribute,0x8123);
+            Position(bytes,vertices+v*PositionSize,{-8192,y,-16384});
+            Position(bytes,vertices+(v+1)*PositionSize,{8192,y,-16384});
+            Position(bytes,vertices+(v+2)*PositionSize,{8192,y,8192});
+            Position(bytes,vertices+(v+3)*PositionSize,{-8192,y,8192});
+        }
+    } else {
+        for (unsigned i=0;i<count;++i) {
+            U32(bytes,polygons+i*PolygonSize+24,i<2?0x40000000u:excluded?0x8000u:0u);
+            U16(bytes,polygons+i*PolygonSize+28,0x8123);
+        }
+        // A low wall still blocks a ground dash, but leaves the elevated
+        // ceiling-crossing camera sight line clear for all three members.
+        F32(bytes,vertices+6*PositionSize+4,20.f);
+        F32(bytes,vertices+7*PositionSize+4,20.f);
+    }
+    return bytes;
+}
+
 Fixture SmallFixture(bool secondLevel = false)
 {
     // Three perpendicular quads: a floor, rear wall and side wall. This gives
@@ -571,6 +607,12 @@ int wmain(int argc, wchar_t* argv[])
 {
     try {
         std::filesystem::path fixturePath;
+        if (argc==3 && (std::wstring(argv[1])==L"--write-surface-room" || std::wstring(argv[1])==L"--write-surface-solid-room" ||
+                       std::wstring(argv[1])==L"--write-surface-support")) {
+            PutFile(argv[2],SurfaceFixture(std::wstring(argv[1])!=L"--write-surface-support",
+                                          std::wstring(argv[1])!=L"--write-surface-solid-room"));
+            return 0;
+        }
         if (argc == 3 && (std::wstring(argv[1]) == L"--write-stage-ramp" ||
                           std::wstring(argv[1]) == L"--write-camera-wall" ||
                           std::wstring(argv[1]) == L"--write-camera-floor" ||

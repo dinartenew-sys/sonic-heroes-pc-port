@@ -3,6 +3,7 @@
 #include "port/input.hpp"
 #include "port/set_runtime.hpp"
 #include "port/stage_locator.hpp"
+#include "port/stage_surface.hpp"
 
 #include <array>
 #include <cstdint>
@@ -49,6 +50,7 @@ struct State {
     bool terrain_enabled = false;
     std::array<bool, 3> grounded{};
     std::array<std::optional<std::uint32_t>, 3> ground_polygon{};
+    std::array<std::optional<stage_surface::Surface>, 3> ground_surface{};
     std::array<float, 3> vertical_speed{};
     std::uint64_t jumps = 0, landings = 0, airborne_ticks = 0, void_recoveries = 0;
     // Automatic follower takeoffs are separate from the controlled jump count.
@@ -108,6 +110,7 @@ private:
     std::array<JumpCue,3> jump_cues_{};
     std::array<set_runtime::Vec3,3> air_planar_{};
     void CancelAction() noexcept;
+    void UpdateSurfaces();
     bool MoveBody(std::size_t role, set_runtime::Vec3 delta, bool slide);
     std::int32_t start_yaw_ = 0;
     std::uint16_t previous_buttons_ = 0;

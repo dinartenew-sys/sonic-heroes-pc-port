@@ -160,6 +160,7 @@ void Team::LaunchSpring(std::size_t role, stage_spring::Launch impulse) {
     ClearCompanionJumps();
     state_.grounded[role] = false;
     state_.ground_polygon[role].reset();
+    state_.ground_surface[role].reset();
     state_.vertical_speed[role] = v[1];
     state_.spring_planar_velocity[role] = {v[0],0,v[2]};
     state_.spring_airborne[role] = true;
@@ -205,6 +206,15 @@ Team::Team(stage_locator::Start locator, const stage_ground::Ground* ground, std
         spawn_positions_ = state_.positions;
         spawn_polygons_ = state_.ground_polygon;
         start_leader_ = state_.leader;
+    }
+    UpdateSurfaces();
+}
+
+void Team::UpdateSurfaces() {
+    for (unsigned role=0;role<3;++role) {
+        if (ground_ && state_.grounded[role] && state_.ground_polygon[role])
+            state_.ground_surface[role] = ground_->Describe(*state_.ground_polygon[role]);
+        else state_.ground_surface[role].reset();
     }
 }
 
@@ -509,5 +519,6 @@ void Team::Step(const input::PadStatus& pad) {
     }
     for (auto& ticks : state_.spring_no_control) if (ticks) --ticks;
     for (unsigned role=0;role<3;++role) state_.pending_companion_jump[role]=jump_cues_[role].remaining!=0;
+    UpdateSurfaces();
 }
 } // namespace port::stage_team

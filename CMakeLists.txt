@@ -401,6 +401,10 @@ add_test(NAME team_action_stage_render COMMAND "${PORT_POWERSHELL}" -NoProfile -
   -File "${CMAKE_CURRENT_SOURCE_DIR}/tests/team_actions.ps1" -HostPath "$<TARGET_FILE:HeroesPortHost>"
   -FixtureTool "$<TARGET_FILE:character_model_tests>" -ArchiveTool "$<TARGET_FILE:team_assets_tests>"
   -CollisionTool "$<TARGET_FILE:collision_tests>")
+add_test(NAME stage_surface_render COMMAND "${PORT_POWERSHELL}" -NoProfile -ExecutionPolicy Bypass
+  -File "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_surfaces.ps1" -HostPath "$<TARGET_FILE:HeroesPortHost>"
+  -FixtureTool "$<TARGET_FILE:character_model_tests>" -ArchiveTool "$<TARGET_FILE:team_assets_tests>"
+  -CollisionTool "$<TARGET_FILE:collision_tests>" -OutputDirectory "${CMAKE_BINARY_DIR}/surface-check-$<CONFIG>")
 add_test(NAME stage_spring_render COMMAND "${PORT_POWERSHELL}" -NoProfile -ExecutionPolicy Bypass
   -File "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_springs.ps1" -HostPath "$<TARGET_FILE:HeroesPortHost>"
   -FixtureTool "$<TARGET_FILE:character_model_tests>" -ArchiveTool "$<TARGET_FILE:team_assets_tests>"
