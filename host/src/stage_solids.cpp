@@ -1,0 +1,124 @@
+#include "port/stage_solids.hpp"
+
+#include <algorithm>
+#include <atomic>
+#include <cmath>
+#include <limits>
+#include <stdexcept>
+
+namespace port::stage_solids {
+namespace {
+void Validate(Vector v) {
+    for (float x : v) if (!std::isfinite(x) || std::abs(x)>100000)
+        throw std::invalid_argument("Solid coordinates must be finite and within 100000 units");
+}
+Vector Add(Vector a, Vector b) { for(unsigned i=0;i<3;++i) a[i]+=b[i]; return a; }
+Vector Sub(Vector a, Vector b) { for(unsigned i=0;i<3;++i) a[i]-=b[i]; return a; }
+Vector Mix(Vector a, Vector b, double t) {
+    for(unsigned i=0;i<3;++i) a[i]=static_cast<float>(a[i]+(static_cast<double>(b[i])-a[i])*t);
+    return a;
+}
+Id NextId() {
+    static std::atomic<Id> next{1};
+    Id value=next.load(std::memory_order_relaxed);
+    do {
+        if(value==(std::numeric_limits<Id>::max)()) throw std::overflow_error("Solid identity exhausted");
+    } while(!next.compare_exchange_weak(value,value+1,std::memory_order_relaxed));
+    return value;
+}
+}
+
+Id World::Insert(Vector position, Vector half_extent) {
+    Validate(position); Validate(half_extent);
+    for(float x : half_extent) if(x<.1f || x>1024)
+        throw std::invalid_argument("Solid half extents must be in [0.1,1024]");
+    for(auto& slot : bodies_) if(!slot) {
+        const Id id=NextId(); slot=Body{id,position,position,half_extent}; return id;
+    }
+    throw std::length_error("Solid capacity exhausted");
+}
+bool World::Erase(Id id) noexcept {
+    for(auto& slot : bodies_) if(slot && slot->id==id) { slot.reset(); return true; }
+    return false;
+}
+const Body* World::Find(Id id) const noexcept {
+    for(const auto& slot : bodies_) if(slot && slot->id==id) return &*slot;
+    return nullptr;
+}
+void World::Publish(const std::vector<Update>& updates) {
+    if(updates.size()>capacity) throw std::invalid_argument("Too many solid updates");
+    for(std::size_t i=0;i<updates.size();++i) {
+        Validate(updates[i].position);
+        if(!Find(updates[i].id)) throw std::invalid_argument("Unknown solid identity");
+        for(std::size_t j=0;j<i;++j) if(updates[i].id==updates[j].id)
+            throw std::invalid_argument("Duplicate solid update");
+    }
+    for(auto& slot : bodies_) if(slot) {
+        slot->previous=slot->current;
+        for(const auto& update : updates) if(update.id==slot->id) slot->current=update.position;
+    }
+}
+std::optional<Vector> World::Anchor(Id id, Vector local, bool previous) const {
+    Validate(local);
+    const auto* body=Find(id);
+    if(!body) return std::nullopt;
+    return Add(previous?body->previous:body->current,local);
+}
+std::optional<Contact> World::Support(Vector start, Vector end) const {
+    Validate(start); Validate(end);
+    std::optional<Contact> result;
+    double nearest=1;
+    for(const auto& slot : bodies_) if(slot) {
+        const auto& b=*slot;
+        const auto p=Sub(start,b.previous), q=Sub(end,b.current);
+        const double dy=static_cast<double>(q[1])-p[1];
+        if(dy>=0 || p[1]<b.half_extent[1]) continue;
+        const double t=(b.half_extent[1]-static_cast<double>(p[1]))/dy;
+        if(t<0 || t>nearest) continue;
+        const auto local=Mix(p,q,t);
+        if(std::abs(local[0])>b.half_extent[0] || std::abs(local[2])>b.half_extent[2]) continue;
+        if(!result || t<nearest || (t==nearest && b.id<result->id)) {
+            nearest=t;
+            result=Contact{b.id,static_cast<float>(t),Mix(start,end,t),local};
+        }
+    }
+    return result;
+}
+std::optional<Impact> World::Sweep(Vector center, Vector delta, float radius) const {
+    Validate(center); Validate(delta); Validate(Add(center,delta));
+    // Keep radius validation identical even when the world is empty.
+    (void)stage_body::Sweep(center,delta,radius,collision_math::Triangle{});
+    std::optional<Impact> result;
+    for(const auto& slot : bodies_) if(slot) {
+        const auto& b=*slot;
+        const auto local=Sub(center,b.previous);
+        const auto relative=Sub(delta,Sub(b.current,b.previous));
+        if(std::abs(local[0])<=b.half_extent[0] && std::abs(local[1])<=b.half_extent[1] &&
+           std::abs(local[2])<=b.half_extent[2]) {
+            unsigned axis=0;
+            for(unsigned i=1;i<3;++i)
+                if(b.half_extent[i]-std::abs(local[i])<b.half_extent[axis]-std::abs(local[axis])) axis=i;
+            Vector normal{};
+            normal[axis]=local[axis]>0?1.f:local[axis]<0?-1.f:relative[axis]>0?-1.f:1.f;
+            const stage_body::Hit hit{0,normal,b.half_extent[axis]-std::abs(local[axis])+radius};
+            if(!result || result->hit.fraction>0 || hit.penetration>result->hit.penetration ||
+               (hit.penetration==result->hit.penetration && b.id<result->id))
+                result=Impact{b.id,hit};
+            continue;
+        }
+        std::array<Vector,8> v{};
+        for(unsigned i=0;i<8;++i) for(unsigned axis=0;axis<3;++axis)
+            v[i][axis]=(i&(1u<<axis))?b.half_extent[axis]:-b.half_extent[axis];
+        constexpr unsigned faces[12][3]={{0,2,3},{0,3,1},{4,5,7},{4,7,6},
+            {0,4,6},{0,6,2},{1,3,7},{1,7,5},{0,1,5},{0,5,4},{2,6,7},{2,7,3}};
+        for(const auto& face : faces) {
+            const auto hit=stage_body::Sweep(local,relative,radius,{{v[face[0]],v[face[1]],v[face[2]]}});
+            if(hit && (!result || hit->fraction<result->hit.fraction ||
+                (hit->fraction==result->hit.fraction && (hit->penetration>result->hit.penetration ||
+                 (hit->penetration==result->hit.penetration && b.id<result->id)))))
+                result=Impact{b.id,*hit};
+        }
+    }
+    return result;
+}
+} // namespace port::stage_solids

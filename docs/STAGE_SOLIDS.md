@@ -1,0 +1,54 @@
+# Translating solid query foundation
+
+`stage_solids::World` is an authored host component with up to 64 translating
+axis-aligned boxes. It is not yet used by Session or Team and does not create
+original SET objects. Gate 12 remains unchecked. This component has no new
+render path; rendering and collision response require subsequent integration.
+
+Each insertion gets a process-unique, nonzero, monotonically allocated identity.
+Removed/reused slots and separate worlds cannot alias an old support identity.
+Worlds cannot be copied or moved. There is one simulation owner; the registry
+itself is not thread-safe. The atomic identity allocator only prevents identity
+collisions across worlds, not concurrent access to one world.
+
+`Publish` validates the whole bounded update batch before mutation. Invalid,
+duplicate, stale and foreign identities reject the batch without advancing any
+transform. Every admitted object has previous/current positions. Omitted
+objects become stationary for that interval, preventing stale platform velocity.
+Positions are finite within 100,000 units; positive half extents are bounded
+between 0.1 and 1,024. Exhausted capacity or identity space fails explicitly.
+
+`Support` intersects the foot segment with moving box tops in relative space,
+including the footprint at the contact time. It rejects upward/tangent relative
+travel and returns the earliest downward crossing and its local anchor.
+`Anchor` maps that anchor to either transform endpoint; the caller still must
+sweep any remaining carry displacement against the rest of the world.
+`Sweep` tests the moving sphere against all box faces using the existing
+authored sphere/triangle primitive and relative motion. It can detect a moving
+wall striking a stationary sphere. A fully contained sphere gets a finite
+outward penetration; no unbounded depenetration or response loop runs here.
+
+The focused test executable checks identity/slot reuse, capacity, atomic failed
+publication, stationary intervals, local anchors, upward/tangent rejection,
+moving deck crossings, moving-wall contact, contained spheres and translated
+queries at +/-90,000 units. It does not prove coupled response, crushing,
+rotation, scale changes, object factories, or retail physics parity.
+
+## Next integration
+
+Session must own the world and publish coherent transforms before Team moves.
+Team needs tagged static/object support identities, local anchors and explicit
+interval time for resolved slide segments. Both body-call sites and all foot
+queries must participate in the same earliest-contact choice. Carry must use
+the remaining interval after landing, avoid double application, and stop or
+detach when blocked. Stationary members must revalidate support after removal
+or platform movement. Jump/spring launches must detach immediately.
+
+Do not simply add the final platform offset after moving the team: that skips
+relative contacts, permits tunneling, and treats a mid-frame landing as a
+full-frame ride. Rotation needs a separate continuous-motion contract; this
+translation-only primitive does not silently approximate rotating solids.
+
+After response integration, add moving-platform/solid rendering, all-roster
+host fixtures, simultaneous terrain/object ordering, blocked carry/crushing
+and removal tests, then the full four-configuration build/render matrix.

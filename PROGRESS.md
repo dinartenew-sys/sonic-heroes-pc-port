@@ -7,6 +7,17 @@ completed delivery gate remains gate 10 at checkpoint **0.44**.
 
 `███████████░░░░░░░░░ 55%`
 
+**Moving-solid query groundwork is now available, but not yet in the stage.**
+A bounded host registry owns stable box identities and atomically publishes
+previous/current translations. Relative queries detect moving-deck foot contact
+and a moving wall hitting a stationary body; local anchors support later carry
+integration. The focused suite passes 33 checks in Win32 Release, Debug,
+Release AddressSanitizer and x64 Release. No new rendering or whole-suite result
+is claimed for this isolated component. Session/Team integration, collision
+response, rotation and visible moving-platform fixtures remain next.
+[Contracts and integration work](docs/STAGE_SOLIDS.md). Logs remain under
+`build/surface-verification-current/solids-*-{build,test}.log`.
+
 **Static terrain now applies distinct surface filters for feet and bodies.**
 Foot probes and swept landings skip polygon flags `0x8000` and `0x2`; body
 wall/ceiling sweeps skip only `0x8000`. Other bits remain uninterpreted.

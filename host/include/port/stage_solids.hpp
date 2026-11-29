@@ -1,0 +1,49 @@
+#pragma once
+
+#include "port/stage_body.hpp"
+#include <array>
+#include <cstdint>
+#include <optional>
+#include <vector>
+
+namespace port::stage_solids {
+using Vector = collision_math::Vector;
+using Id = std::uint64_t;
+struct Body {
+    Id id = 0;
+    Vector previous{}, current{}, half_extent{};
+};
+struct Update { Id id; Vector position; };
+struct Contact {
+    Id id;
+    float fraction;
+    Vector position, local;
+};
+struct Impact { Id id; stage_body::Hit hit; };
+
+// Host-authored translating boxes, not a recovered SET object factory.
+// One simulation owner publishes a complete transform interval before queries.
+// Rotation, scale changes and response/carry solving are not implemented here.
+class World final {
+public:
+    World() = default;
+    World(const World&) = delete;
+    World& operator=(const World&) = delete;
+    World(World&&) = delete;
+    World& operator=(World&&) = delete;
+    static constexpr std::size_t capacity = 64;
+    Id Insert(Vector position, Vector half_extent);
+    bool Erase(Id id) noexcept;
+    const Body* Find(Id id) const noexcept;
+    // Validates the entire batch before changing any object. Omitted bodies
+    // remain stationary this interval; duplicate/stale/foreign IDs are errors.
+    void Publish(const std::vector<Update>& updates);
+    std::optional<Contact> Support(Vector start, Vector end) const;
+    std::optional<Impact> Sweep(Vector center, Vector delta, float radius) const;
+    // Transform a saved local anchor at either end of the published interval.
+    std::optional<Vector> Anchor(Id id, Vector local, bool previous = false) const;
+    const std::array<std::optional<Body>,capacity>& Bodies() const noexcept { return bodies_; }
+private:
+    std::array<std::optional<Body>,capacity> bodies_{};
+};
+} // namespace port::stage_solids

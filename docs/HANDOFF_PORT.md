@@ -32,6 +32,11 @@ resources, model dumps, captured images or tool binaries.
 
 ## Current work
 
+The next gate-12 slice has started: [STAGE_SOLIDS.md](STAGE_SOLIDS.md) describes
+the tested translating-box ownership/query component. It is not yet attached
+to Session/Team. Integrate coherent frame transforms, relative response and
+support/carry before claiming running moving platforms or rendered behavior.
+
 **Resumed after the 29 November pause.** The surface filters and metadata are
 implemented; see [STAGE_SURFACES.md](STAGE_SURFACES.md) and the latest checks in
 PROGRESS.md. [CHECKPOINT_2026-11-29.md](CHECKPOINT_2026-11-29.md) is a historical
