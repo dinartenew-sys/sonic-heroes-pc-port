@@ -356,6 +356,8 @@ void Team::MoveWithSolids(std::size_t role, float vertical) {
 void Team::MoveSolidSegment(std::size_t role, stage_solids::Vector delta, stage_solids::Interval interval) {
     auto& p=state_.positions[role];
     const bool was_supported=state_.grounded[role];
+    const auto before=p;
+    const auto previous_polygon=state_.ground_polygon[role];
     if (const auto& support=state_.ground_solid[role]) {
         if (const auto* body=solids_->Find(support->id))
             for (unsigned axis=0;axis<3;++axis)
@@ -427,15 +429,41 @@ void Team::MoveSolidSegment(std::size_t role, stage_solids::Vector delta, stage_
     if ((was_supported || landed) && (solid || terrain)) {
         const float y=choose_solid ? solid->position[1] : terrain->y;
         const auto adjusted=solids_->Move({p.x,p.y+bodyRadius,p.z},{0,y-p.y,0},bodyRadius,{interval.end,interval.end},ground_);
+        for (unsigned i=0;i<adjusted.count;++i) record(adjusted.path[i]);
+        state_.body_limits+=adjusted.limited ? 1 : 0;
         if (!adjusted.limited && std::abs(adjusted.center[1]-bodyRadius-y)<.002f) {
             p={adjusted.center[0],adjusted.center[1]-bodyRadius,adjusted.center[2]};
-            state_.grounded[role]=true;
-            if (choose_solid) state_.ground_solid[role]=State::SolidSupport{solid->id,solid->local};
-            else state_.ground_polygon[role]=terrain->polygon;
-            state_.vertical_speed[role]=0;
-            state_.spring_airborne[role]=false;
-            state_.spring_planar_velocity[role]={};
-            if (!was_supported) ++state_.landings;
+            // Depenetration during the adjustment can change X/Z. Re-probe
+            // the actual feet rather than saving the old footprint/anchor.
+            const auto final_terrain=ground_->Probe(p.x,p.y,p.z,.002f,.002f);
+            const auto final_solid=solids_->Support({p.x,p.y+.002f,p.z},{p.x,p.y-.002f,p.z},
+                                                    {interval.end,interval.end});
+            if (final_terrain || final_solid) {
+                state_.grounded[role]=true;
+                if (final_solid && (!final_terrain || final_solid->position[1]>final_terrain->y))
+                    state_.ground_solid[role]=State::SolidSupport{final_solid->id,final_solid->local};
+                else state_.ground_polygon[role]=final_terrain->polygon;
+                state_.vertical_speed[role]=0;
+                state_.spring_airborne[role]=false;
+                state_.spring_planar_velocity[role]={};
+                if (!was_supported) ++state_.landings;
+            }
+        }
+        else if (was_supported && previous_polygon &&
+                 std::none_of(motion.path.begin(),motion.path.begin()+motion.count,
+                              [](const auto& part){return part.object!=0;})) {
+            // A ceiling may refuse the vertical part of a terrain step. Keep
+            // the last supported sample only if the return sweep is clear at
+            // the current object poses. Never rewind a moving-object push.
+            const auto restored=solids_->Move({p.x,p.y+bodyRadius,p.z},
+                {before.x-p.x,before.y-p.y,before.z-p.z},bodyRadius,{interval.end,interval.end},ground_);
+            if (!restored.limited && std::abs(restored.center[0]-before.x)<.0001f &&
+                std::abs(restored.center[1]-bodyRadius-before.y)<.0001f && std::abs(restored.center[2]-before.z)<.0001f) {
+                p=before;
+                state_.grounded[role]=true;
+                state_.ground_polygon[role]=previous_polygon;
+                state_.vertical_speed[role]=0;
+            }
         }
     }
 }

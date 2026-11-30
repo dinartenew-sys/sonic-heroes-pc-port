@@ -665,6 +665,41 @@ void BodyCases() {
     Check(c.grounded[0] && c.ceiling_contacts[0] > 0 && c.positions[0].y <= 6 &&
           std::abs(c.positions[0].y-.25f*c.positions[0].z) < .001f && c.body_limits == 0,
           "A blocked slope ascent must keep the last supported position instead of entering the floor");
+    port::stage_solids::World distant;
+    distant.Insert({500,0,0},{1,1,1});
+    Team dynamicClimbing(start,&tunnel,0,&distant);
+    for (int tick=0;tick<30;++tick) {
+        distant.Publish({}); dynamicClimbing.Step(Sample(0,72));
+        const auto& state=dynamicClimbing.Snapshot();
+        Check(state.grounded[0] && state.positions[0].y<=6.001f &&
+              std::abs(state.positions[0].y-.25f*state.positions[0].z)<.001f,
+              "Dynamic-world slope ascent retains support when the ceiling prevents a step");
+    }
+    Check(dynamicClimbing.Snapshot().ceiling_contacts[0]>0 && dynamicClimbing.Snapshot().body_limits==0,
+          "Dynamic-world blocked step records ceiling contact without exhausting response");
+
+    port::stage_solids::World movingDeck;
+    const auto deck=movingDeck.Insert({0,-2,0},{30,2,30});
+    Team carried({0,0,0,0,0,0,0},&walls,0,&movingDeck);
+    movingDeck.Publish({{deck,{0,0,0}}}); carried.Step({});
+    Check(carried.Snapshot().ground_solid[0].has_value(),"Rising deck acquires terrain-supported member");
+    movingDeck.Publish({{deck,{0,0,20}}}); carried.Step({});
+    Check(carried.Snapshot().ground_solid[0] && Near(carried.Snapshot().positions[0],{0,2,14}) &&
+          carried.Snapshot().wall_contacts[0]>0 && carried.Snapshot().body_limits==0,
+          "Platform carry stops against terrain wall while support remains under the member");
+    movingDeck.Publish({{deck,{0,0,80}}}); carried.Step({});
+    Check(!carried.Snapshot().ground_solid[0] && carried.Snapshot().ground_polygon[0] &&
+          Near(carried.Snapshot().positions[0],{0,0,14}),
+          "Blocked member transfers to terrain when the deck slides out from underneath");
+
+    port::stage_solids::World lift;
+    const auto rising=lift.Insert({0,-2,0},{30,2,30});
+    Team trapped({0,0,0,0,0,0,0},&ceiling,0,&lift);
+    lift.Publish({{rising,{0,0,0}}}); trapped.Step({});
+    lift.Publish({{rising,{0,6,0}}}); trapped.Step({});
+    Check(trapped.Snapshot().body_limits>0 && !trapped.Snapshot().ground_solid[0] &&
+          trapped.Snapshot().positions[0].y<=6.001f,
+          "Unresolvable lift/ceiling contact reports the work limit and does not retain false platform support");
 }
 void MovingSolidCases() {
     port::collision::Resource mesh;

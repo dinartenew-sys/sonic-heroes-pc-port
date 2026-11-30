@@ -34,6 +34,10 @@ the initial Session/Team translating-box integration and its tested limits.
 The host now renders authored boxes and runs all-roster travel/jump/removal
 fixtures. Next qualify blocked carry, terrain transitions and crushing policy.
 The fixtures use authored triangle models, not original gameplay objects.
+The latest mixed-path fix preserves support under a slope-blocking ceiling.
+Both terrain-only and mixed-path Seaside route checks pass; the mixed test uses
+a distant box to select the path, not original moving objects. Impossible lift
+gaps still need a complete crush/recovery policy.
 
 **Resumed after the 29 November pause.** The surface filters and metadata are
 implemented; see [STAGE_SURFACES.md](STAGE_SURFACES.md) and the latest checks in

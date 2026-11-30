@@ -138,10 +138,40 @@ are under `build/surface-verification-current/solid-render-*`.
 The full Win32 Release build passed 68/68 CTest groups. The other three
 configurations ran the four focused physics, Session and solid-render groups.
 
+## Blocked terrain steps and carry
+
+A regression with a distant solid exposed a difference from the established
+static path: walking up a slope into a ceiling could leave the feet below the
+slope and lose support. The mixed path now records contacts from its vertical
+support adjustment and tries a swept return to the last supported terrain
+sample when the ceiling refuses the step. It accepts that return only if the
+endpoint is reached at the current object poses, and never rewinds a path that
+received a moving-object contact. Support is re-probed at the actual adjusted
+feet so a changed X/Z position cannot retain a stale local anchor.
+
+Tests cover 30 blocked-slope ticks, a deck carrying a member into a wall,
+continued support while the deck remains underneath, and transfer to terrain
+after the deck slides away. An impossible lift/ceiling gap reports the bounded
+solver limit without retaining false platform support. This is detection and
+bounded response, not a completed crush/death or recovery policy.
+
+`stage_follow_tests --check-real-solids <collision.cl>` activates the mixed
+movement path with a distant stationary box, then runs the original-terrain
+route checks. The distant box deliberately does not intersect the route: this
+qualifies mixed-path terrain movement, not original moving-object behavior.
+
+The Team suite now passes 1,081 checks. In Win32 Release, Debug, Release
+AddressSanitizer and x64 Release, both `--check-real` and `--check-real-solids`
+pass 896 original-terrain checks each. The five focused movement, physics,
+Session and solid-render groups pass in each configuration, including 64
+authored WARP runs. All 16 current Win32/x64 capture pairs remain byte-identical.
+Evidence stays under `build/surface-verification-current/blocked-step-*`.
+The complete Win32 Release build and 68/68 CTest groups passed with this fix.
+
 ## Remaining integration and qualification
 
 This is an initial translating-box integration, not a completed collision gate.
-Sustained original-terrain traversal with solids present, blocked step/carry
+Interacting-solid traversal on original terrain, general blocked-carry
 recovery, crushing policy,
 multiple interacting supports and precision at distant coordinates need further
 qualification. Work-cap hits increment body_limits; no crush damage/death policy

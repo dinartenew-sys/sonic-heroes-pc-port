@@ -406,19 +406,22 @@ void WriteVariedCourse(const std::filesystem::path& directory, int team) {
     if(!locator) throw std::runtime_error("Varied course requires a Seaside Hill team 0..3");
     WriteCourseBytes(VariedCourseAt({locator->x,5,locator->z},locator->yaw),*locator,directory,true);
 }
-void OriginalRoutes(const std::filesystem::path& path) {
+void OriginalRoutes(const std::filesystem::path& path, bool with_solids=false) {
     const auto read=port::collision::ReadFile(path);
     if(!read.ok) throw std::runtime_error(read.error);
     const Ground ground(read.resource);
     for(int roster=0;roster<4;++roster) {
         const auto start=port::stage_locator::LookupStart(2,roster);
         if(!start) throw std::runtime_error("Missing Seaside Hill locator");
-        Team t(*start,&ground);
+        port::stage_solids::World solids;
+        if (with_solids) solids.Insert({start->x+1000,start->y,start->z},{1,1,1});
+        Team t(*start,&ground,static_cast<std::uint8_t>(roster),with_solids ? &solids : nullptr);
         for(unsigned tick=0;tick<205;++tick) {
             auto pad=Pad();
             if(tick>=50 && tick<142) pad.stick_y=72;
             if(tick>=142 && tick<163) pad.stick_x=72;
             if(tick==56 || tick==98) pad.buttons=port::input::kButtonA;
+            if (with_solids) solids.Publish({});
             t.Step(pad);
             const auto& s=t.Snapshot();
             Check(!s.void_recoveries && !s.body_limits,"Original terrain route must not recover or exhaust the body solver");
@@ -454,11 +457,12 @@ int wmain(int argc,wchar_t** argv) {
             if(team.size()!=1 || team[0]<L'0' || team[0]>L'3') throw std::runtime_error("Team must be 0..3");
             WriteVariedCourse(argv[2],team[0]-L'0'); return 0;
         }
-        if(argc==3 && std::wstring(argv[1])==L"--check-real") {
-            OriginalRoutes(argv[2]); std::cout<<checks<<" original terrain traversal checks passed\n"; return 0;
+        if(argc==3 && (std::wstring(argv[1])==L"--check-real" || std::wstring(argv[1])==L"--check-real-solids")) {
+            OriginalRoutes(argv[2],std::wstring(argv[1])==L"--check-real-solids");
+            std::cout<<checks<<" original terrain traversal checks passed\n"; return 0;
         }
         if(argc!=1) throw std::runtime_error(
-            "Usage: stage_follow_tests [--write-course directory team | --write-varied-course directory team | --check-real collision.cl]");
+            "Usage: stage_follow_tests [--write-course directory team | --write-varied-course directory team | --check-real collision.cl | --check-real-solids collision.cl]");
         Routes(); Cancellation(); AirSupport(); AirPathOrdering(); VariedRoutes(); BlockedCorridor(); LedgeLevels();
         std::cout<<checks<<" companion traversal checks passed\n"; return 0;
     }
