@@ -22,10 +22,17 @@ struct Contact {
     float time; // Absolute time in the published interval; fraction is query-local.
 };
 struct Impact { Id id; stage_body::Hit hit; float time; };
+struct Motion {
+    struct Segment { Vector center; float time; Id object; Vector normal; };
+    Vector center{};
+    std::array<Segment,8> path{};
+    unsigned count=0, contacts=0;
+    bool limited=false;
+};
 
 // Host-authored translating boxes, not a recovered SET object factory.
 // One simulation owner publishes a complete transform interval before queries.
-// Rotation, scale changes and response/carry solving are not implemented here.
+// Rotation, scale changes and terrain/support integration remain separate.
 class World final {
 public:
     World() = default;
@@ -42,6 +49,7 @@ public:
     void Publish(const std::vector<Update>& updates);
     std::optional<Contact> Support(Vector start, Vector end, Interval interval = {}) const;
     std::optional<Impact> Sweep(Vector center, Vector delta, float radius, Interval interval = {}) const;
+    Motion Move(Vector center, Vector delta, float radius, Interval interval = {}) const;
     // Transform a saved local anchor at either end of the published interval.
     std::optional<Vector> Anchor(Id id, Vector local, bool previous = false) const;
     const std::array<std::optional<Body>,capacity>& Bodies() const noexcept { return bodies_; }

@@ -132,4 +132,44 @@ std::optional<Impact> World::Sweep(Vector center, Vector delta, float radius, In
     }
     return result;
 }
+Motion World::Move(Vector center, Vector delta, float radius, Interval interval) const {
+    Motion result; result.center=center;
+    Vector remaining=delta;
+    float time=interval.begin;
+    Validate(interval);
+    for(unsigned iteration=0;iteration<result.path.size();++iteration) {
+        const auto impact=Sweep(result.center,remaining,radius,{time,interval.end});
+        if(!impact) {
+            result.center=Add(result.center,remaining);
+            result.path[result.count++]={result.center,interval.end,0,{}};
+            return result;
+        }
+        ++result.contacts;
+        const auto& hit=impact->hit;
+        const auto* body=Find(impact->id);
+        if(hit.penetration>0) {
+            for(unsigned axis=0;axis<3;++axis)
+                result.center[axis]+=hit.normal[axis]*(hit.penetration+.001f);
+        } else {
+            for(unsigned axis=0;axis<3;++axis) {
+                result.center[axis]+=remaining[axis]*hit.fraction;
+                remaining[axis]*=1-hit.fraction;
+            }
+            time=impact->time;
+        }
+        // Project remaining movement relative to the contacted object's
+        // remaining translation, retaining its push along the contact normal.
+        double into=0;
+        for(unsigned axis=0;axis<3;++axis) {
+            const double carry=(body->current[axis]-body->previous[axis])*(interval.end-time);
+            into+=(remaining[axis]-carry)*hit.normal[axis];
+        }
+        if(into<0) for(unsigned axis=0;axis<3;++axis)
+            remaining[axis]-=static_cast<float>(into*hit.normal[axis]);
+        result.path[result.count++]={result.center,time,impact->id,hit.normal};
+    }
+    // Do not apply unchecked remaining movement after the bounded work cap.
+    result.limited=true;
+    return result;
+}
 } // namespace port::stage_solids

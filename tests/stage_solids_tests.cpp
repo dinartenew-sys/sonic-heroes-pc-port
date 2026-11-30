@@ -79,6 +79,26 @@ void RelativeMotion() {
     Reject([&]{empty.Sweep({},{},0);});
     Reject([&]{empty.Support({},{0,std::numeric_limits<float>::infinity(),0});});
 }
+void Response() {
+    World w;
+    const auto box=w.Insert({0,0,0},{2,10,10});
+    auto m=w.Move({-5,0,0},{10,0,3},1);
+    Check(!m.limited && m.contacts==1 && Near(m.center[0],-3) && Near(m.center[2],3),"Static wall slide");
+    w.Publish({{box,{-10,0,0}}});
+    m=w.Move({-5,0,0},{},1);
+    Check(!m.limited && m.contacts==1 && Near(m.center[0],-13),"Moving wall pushes stationary body");
+    Check(m.count==2 && Near(m.path[0].time,.2f) && m.path[1].time==1,"Absolute response path times");
+    m=w.Move({-8,0,0},{},1,{.5f,1});
+    Check(!m.limited && Near(m.center[0],-13),"Late response avoids replaying platform motion");
+    World corner;
+    corner.Insert({0,0,0},{2,10,10}); corner.Insert({-10,0,6},{10,10,2});
+    m=corner.Move({-5,0,0},{10,0,10},1);
+    Check(!m.limited && m.contacts>=2 && Near(m.center[0],-3) && Near(m.center[2],3),"Ordered corner contacts");
+    World trap;
+    trap.Insert({-2,0,0},{1.5f,10,10}); trap.Insert({2,0,0},{1.5f,10,10});
+    m=trap.Move({0,0,0},{0,0,5},1);
+    Check(m.limited && m.count==8 && m.contacts==8 && Near(m.center[2],0),"Impossible gap stops at work cap");
+}
 void PartialIntervals() {
     World w;
     const auto id=w.Insert({0,0,0},{2,1,2});
@@ -106,6 +126,6 @@ void PartialIntervals() {
 }
 }
 int main() {
-    try { Ownership(); RelativeMotion(); PartialIntervals(); std::cout<<"Translating solid queries: "<<checks<<" checks passed\n"; return 0; }
+    try { Ownership(); RelativeMotion(); PartialIntervals(); Response(); std::cout<<"Translating solid queries: "<<checks<<" checks passed\n"; return 0; }
     catch(const std::exception& e) {std::cerr<<e.what()<<'\n';return 1;}
 }

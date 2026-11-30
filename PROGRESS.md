@@ -12,12 +12,14 @@ A bounded host registry owns stable box identities and atomically publishes
 previous/current translations. Relative queries detect moving-deck foot contact
 and a moving wall hitting a stationary body; local anchors support later carry
 integration. Explicit sub-frame intervals preserve contact time without
-replaying earlier platform movement. The focused suite passes 46 checks in Win32 Release, Debug,
+replaying earlier platform movement. A bounded relative response now slides
+against solid faces and retains moving-wall pushes, recording contact times.
+The focused suite passes 52 checks in Win32 Release, Debug,
 Release AddressSanitizer and x64 Release. No new rendering or whole-suite result
 is claimed for this isolated component. Session/Team integration, collision
 response, rotation and visible moving-platform fixtures remain next.
 [Contracts and integration work](docs/STAGE_SOLIDS.md). Logs remain under
-`build/surface-verification-current/solids-interval-*-{build,test}.log`.
+`build/surface-verification-current/response-*-{build,test}.log`.
 
 **Static terrain now applies distinct surface filters for feet and bodies.**
 Foot probes and swept landings skip polygon flags `0x8000` and `0x2`; body

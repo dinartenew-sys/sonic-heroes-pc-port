@@ -43,6 +43,21 @@ moving deck crossings, moving-wall contact, contained spheres and translated
 queries at +/-90,000 units. It does not prove coupled response, crushing,
 rotation, scale changes, object factories, or retail physics parity.
 
+`Move` now supplies a bounded relative sliding response against these boxes
+only. It records up to eight path endpoints with absolute frame times, object
+identities and normals. Inward movement is removed relative to the contacted
+object's remaining translation, retaining moving-wall pushes. Penetrations use
+a small outward separation. If the work limit is reached, `limited` is true
+and remaining movement is discarded; this does not guarantee a nonpenetrating
+answer for an impossible gap. The stage integrator must handle that condition
+explicitly and merge terrain contacts before using this as player movement.
+
+The expanded 52-check suite passes in all four Windows configurations, covering
+sliding, a moving wall pushing a stationary body, late-interval response,
+ordered corner contacts and an impossible gap. Current logs are
+`build/surface-verification-current/response-*-{build,test}.log`. There is still
+no Session/Team call site or new rendered moving-object behavior.
+
 On 30 November, all 46 focused checks passed in Win32 Release, Debug, Release
 AddressSanitizer and x64 Release. Sub-frame tests compare full-frame versus
 late-interval contact times, early misses, frozen geometry, initial overlaps
