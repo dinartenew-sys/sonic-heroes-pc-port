@@ -40,6 +40,9 @@ evidence remain ignored and are not supplied by the GitHub checkpoint.
 Character-shape work has a pinned [source audit](COLLISION_SHAPES.md). Trace
 player initialization and primitive dispatch before choosing dimensions; the
 generic record layout and bounding-range formulas do not provide that mapping.
+The local executable trace now links twelve constructors through `fn_8009D9D0`
+to three shared shape arrays. Continue with roster selectors, constructor
+mutations and primitive consumers; do not equate its selectors to the host enum.
 
 ## Current work
 

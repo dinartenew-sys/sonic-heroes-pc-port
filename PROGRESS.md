@@ -38,7 +38,9 @@ must contribute zero pixels. This is host-authored physics and diagnostic
 rendering, not original SET behavior or retail parity.
 
 The [collision-shape source audit](docs/COLLISION_SHAPES.md) pins the generic
-GameCube record layout and range calculation. Per-character dimensions and
+GameCube record layout and range calculation. A hash-verified local executable
+scan also links twelve candidate constructors to three shared record arrays
+and one numeric creation dispatcher. Named-character dimensions and
 primitive dispatch remain unestablished; the common host sphere stays in use.
 Win32 configuration verified the added source pins and clean upstream checkout.
 No runtime code changed in this audit.

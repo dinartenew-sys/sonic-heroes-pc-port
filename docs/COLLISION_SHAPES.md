@@ -46,11 +46,54 @@ resource's triangle records or the authored translating-box representation.
    final-overlap detection, recovery and diagnostic rendering. Check shape
    transitions in confined space, each roster, and both host pointer widths.
 
-Current status: source inspection established the generic layout and range
-selection above, but did not establish the player mapping or primitive dispatch.
-No character-specific numeric dimensions can be inferred from this evidence.
-The next source investigation should locate the player initialization callers
-and their record arguments, then follow the selected primitive's contact path.
+## Verified local initialization trace
+
+A static scan of the user-supplied `main.dol`, after matching its SHA-1 to the
+pinned input manifest, found 36 direct linked branches to `C_COLLI::Init` at
+`0x8003C200`. This scan covers direct calls in DOL text sections; it does not
+claim to enumerate indirect calls, inlined initializers or REL callers.
+
+Twelve early callers form three groups. At each call, the local scan checked
+the argument-building instructions: object offset 0x28, record-array address,
+record count, and collision kind 0. Each complete array fits a mapped DOL
+section. The corresponding functions have symbol-map entries but no
+reconstructed C++ bodies in the pinned checkout.
+
+| Candidate constructors | Shared record array | Record count |
+| --- | --- | --- |
+| `80071968`, `80071E04`, `800721F0`, `80072610` | `80246468` | 6 |
+| `8007C0A4`, `8007C480`, `8007C82C`, `8007CC84` | `80249B64` | 2 |
+| `80087FE4`, `80088398`, `8008873C`, `80088ADC` | `8024CD28` | 4 |
+
+Direct calls to all twelve constructors occur in `fn_8009D9D0`. Its jump table
+at `0x8024FCB4` maps selectors 0..11 as follows:
+
+| Selector | Constructor | Selector | Constructor | Selector | Constructor |
+| --- | --- | --- | --- | --- | --- |
+| 0 | `80088ADC` | 1 | `80072610` | 2 | `8007CC84` |
+| 3 | `8008873C` | 4 | `800721F0` | 5 | `8007C82C` |
+| 6 | `80088398` | 7 | `80071E04` | 8 | `8007C480` |
+| 9 | `80087FE4` | 10 | `80071968` | 11 | `8007C0A4` |
+
+The local check matched each table target to its direct constructor call.
+These selectors are not the host `Character` enum. Do not assign character
+names from their numeric order or infer twelve distinct default shape sets
+when the observed initial arrays are shared. Constructor writes after `Init`,
+later action changes and the terrain/object consumers still need tracing.
+Nor does an array record's range formula prove its narrow collision primitive.
+
+The ignored investigation script and reports are under
+`build/surface-verification-current/shape_callers.py`, `shape-callers.json`,
+`shape-player-candidates.json`, `shape-construction-callers.json` and
+`shape-constructor-dispatch.json`. Extracted disassembly remains local too.
+The scan decoded control flow and arguments; it did not execute original
+player initialization or test retail collision behavior.
+
+Current status: generic layout, range selection and this numeric initialization
+chain are established, but named-character mapping and primitive dispatch are
+not. No character-specific numeric dimensions can be inferred from this
+evidence. Next trace the roster selectors feeding `fn_8009D9D0`, constructor
+shape mutations and the selected primitive's contact path.
 
 The Win32 CMake configure check passed with the three new source pins, checking
 all locked source hashes and the clean, pinned upstream checkout.
