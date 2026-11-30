@@ -43,20 +43,30 @@ moving deck crossings, moving-wall contact, contained spheres and translated
 queries at +/-90,000 units. It does not prove coupled response, crushing,
 rotation, scale changes, object factories, or retail physics parity.
 
-`Move` now supplies a bounded relative sliding response against these boxes
-only. It records up to eight path endpoints with absolute frame times, object
+`Move` supplies a bounded relative sliding response against these boxes and
+optional static terrain. It records up to eight path endpoints with absolute frame times, object
 identities and normals. Inward movement is removed relative to the contacted
 object's remaining translation, retaining moving-wall pushes. Penetrations use
 a small outward separation. If the work limit is reached, `limited` is true
 and remaining movement is discarded; this does not guarantee a nonpenetrating
 answer for an impossible gap. The stage integrator must handle that condition
-explicitly and merge terrain contacts before using this as player movement.
+explicitly before using this as player movement. Terrain uses the same body
+attribute mask and geometric walkability rule as the existing static solver.
+Terrain and object hits compete for earliest contact during every iteration;
+terrain has no carried velocity. Object identity zero denotes static terrain
+or a free endpoint (distinguished by its zero normal).
 
 The expanded 52-check suite passes in all four Windows configurations, covering
 sliding, a moving wall pushing a stationary body, late-interval response,
 ordered corner contacts and an impossible gap. Current logs are
 `build/surface-verification-current/response-*-{build,test}.log`. There is still
 no Session/Team call site or new rendered moving-object behavior.
+
+The combined terrain/object response expands verification to 56 checks per
+configuration. Tests cover terrain-first and object-first ordering, retained
+tangent motion, an object pushing toward an impassable static wall, and excluded
+terrain. In the trapped case the work cap is reported without tunneling through
+the static wall. Current logs are `build/surface-verification-current/mixed-*`.
 
 On 30 November, all 46 focused checks passed in Win32 Release, Debug, Release
 AddressSanitizer and x64 Release. Sub-frame tests compare full-frame versus

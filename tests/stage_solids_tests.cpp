@@ -99,6 +99,35 @@ void Response() {
     m=trap.Move({0,0,0},{0,0,5},1);
     Check(m.limited && m.count==8 && m.contacts==8 && Near(m.center[2],0),"Impossible gap stops at work cap");
 }
+port::stage_ground::Ground TerrainWall(float x,std::uint32_t attribute=0) {
+    port::collision::Resource r;
+    r.positions={Vector{x,-20,-20},Vector{x,20,-20},Vector{x,20,20},Vector{x,-20,20}};
+    for(const auto indices : {std::array<std::uint16_t,3>{0,1,2},std::array<std::uint16_t,3>{0,2,3}}) {
+        port::collision::Polygon p; p.indices=indices; p.neighbors.fill(0xffff); p.attribute=attribute;
+        r.polygons.push_back(p);
+    }
+    r.header.position_count=4; r.header.polygon_count=2;
+    return port::stage_ground::Ground(std::move(r));
+}
+void MixedResponse() {
+    World w;
+    const auto id=w.Insert({0,0,0},{1,10,10});
+    const auto nearWall=TerrainWall(-2.5f), farWall=TerrainWall(4);
+    auto m=w.Move({-5,0,0},{10,0,2},1,{},&nearWall);
+    Check(!m.limited && Near(m.center[0],-3.5f) && Near(m.center[2],2) && m.path[0].object==0,
+          "Earlier terrain wins over object and retains slide");
+    m=w.Move({-5,0,0},{10,0,2},1,{},&farWall);
+    Check(!m.limited && Near(m.center[0],-2) && m.path[0].object==id,
+          "Earlier object wins over terrain");
+    w.Publish({{id,{10,0,0}}});
+    const auto crushWall=TerrainWall(6);
+    m=w.Move({3,0,0},{},1,{},&crushWall);
+    Check(m.limited && m.center[0]<=5.001f && m.contacts==8,
+          "Moving object cannot push a body through static terrain when trapped");
+    const auto excluded=TerrainWall(6,0x8000);
+    m=w.Move({3,0,0},{},1,{},&excluded);
+    Check(!m.limited && Near(m.center[0],12),"Mixed response preserves static body surface exclusion");
+}
 void PartialIntervals() {
     World w;
     const auto id=w.Insert({0,0,0},{2,1,2});
@@ -126,6 +155,6 @@ void PartialIntervals() {
 }
 }
 int main() {
-    try { Ownership(); RelativeMotion(); PartialIntervals(); Response(); std::cout<<"Translating solid queries: "<<checks<<" checks passed\n"; return 0; }
+    try { Ownership(); RelativeMotion(); PartialIntervals(); Response(); MixedResponse(); std::cout<<"Translating solid queries: "<<checks<<" checks passed\n"; return 0; }
     catch(const std::exception& e) {std::cerr<<e.what()<<'\n';return 1;}
 }

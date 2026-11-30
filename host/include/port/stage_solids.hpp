@@ -49,7 +49,8 @@ public:
     void Publish(const std::vector<Update>& updates);
     std::optional<Contact> Support(Vector start, Vector end, Interval interval = {}) const;
     std::optional<Impact> Sweep(Vector center, Vector delta, float radius, Interval interval = {}) const;
-    Motion Move(Vector center, Vector delta, float radius, Interval interval = {}) const;
+    Motion Move(Vector center, Vector delta, float radius, Interval interval = {},
+                const stage_ground::Ground* terrain = nullptr) const;
     // Transform a saved local anchor at either end of the published interval.
     std::optional<Vector> Anchor(Id id, Vector local, bool previous = false) const;
     const std::array<std::optional<Body>,capacity>& Bodies() const noexcept { return bodies_; }

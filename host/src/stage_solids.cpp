@@ -132,13 +132,38 @@ std::optional<Impact> World::Sweep(Vector center, Vector delta, float radius, In
     }
     return result;
 }
-Motion World::Move(Vector center, Vector delta, float radius, Interval interval) const {
+Motion World::Move(Vector center, Vector delta, float radius, Interval interval,
+                   const stage_ground::Ground* terrain) const {
     Motion result; result.center=center;
     Vector remaining=delta;
     float time=interval.begin;
     Validate(interval);
     for(unsigned iteration=0;iteration<result.path.size();++iteration) {
-        const auto impact=Sweep(result.center,remaining,radius,{time,interval.end});
+        auto impact=Sweep(result.center,remaining,radius,{time,interval.end});
+        if(terrain) {
+            const auto end=Add(result.center,remaining);
+            const auto candidates=terrain->Candidates((std::min)(result.center[0],end[0])-radius,
+                (std::min)(result.center[2],end[2])-radius,(std::max)(result.center[0],end[0])+radius,
+                (std::max)(result.center[2],end[2])+radius);
+            for(const auto id : candidates) {
+                const auto surface=terrain->Describe(id);
+                if(!stage_surface::AcceptBody(surface.attribute)) continue;
+                const auto& polygon=terrain->Resource().polygons[id];
+                collision_math::Triangle triangle{};
+                for(unsigned i=0;i<3;++i) triangle[i]=terrain->Resource().positions[polygon.indices[i]];
+                // Same geometric support rule as the static body solver. Foot
+                // support, including moving tops, is owned by the integrator.
+                double u[3],v[3];
+                for(unsigned i=0;i<3;++i) { u[i]=static_cast<double>(triangle[1][i])-triangle[0][i];
+                                          v[i]=static_cast<double>(triangle[2][i])-triangle[0][i]; }
+                const double nx=u[1]*v[2]-u[2]*v[1],ny=u[2]*v[0]-u[0]*v[2],nz=u[0]*v[1]-u[1]*v[0];
+                if(ny>0 && 3*ny*ny>=nx*nx+nz*nz) continue;
+                const auto hit=stage_body::Sweep(result.center,remaining,radius,triangle);
+                if(hit && (!impact || hit->fraction<impact->hit.fraction ||
+                    (hit->fraction==impact->hit.fraction && hit->penetration>=impact->hit.penetration)))
+                    impact=Impact{0,*hit,Time({time,interval.end},hit->fraction)};
+            }
+        }
         if(!impact) {
             result.center=Add(result.center,remaining);
             result.path[result.count++]={result.center,interval.end,0,{}};
@@ -161,7 +186,7 @@ Motion World::Move(Vector center, Vector delta, float radius, Interval interval)
         // remaining translation, retaining its push along the contact normal.
         double into=0;
         for(unsigned axis=0;axis<3;++axis) {
-            const double carry=(body->current[axis]-body->previous[axis])*(interval.end-time);
+            const double carry=body ? (body->current[axis]-body->previous[axis])*(interval.end-time) : 0;
             into+=(remaining[axis]-carry)*hit.normal[axis];
         }
         if(into<0) for(unsigned axis=0;axis<3;++axis)
