@@ -227,6 +227,26 @@ configuration also passes 896 mixed-path original-terrain route checks.
 Evidence remains local under
 `build/surface-verification-current/spring-solid-final-*`.
 
+## Descending carry onto terrain
+
+A member standing on a descending box now sweeps its feet against terrain along
+each resolved body segment. Previously only airborne members used this sweep;
+the endpoint support probe could miss a floor crossed by a large lift movement.
+Walkable terrain is foot-owned, so body response alone could not prevent this.
+
+At contact the member stops following the lift, resolves any remaining moving
+objects over the rest of the interval, and revalidates its support. The regression
+first failed on a diagonal descent through a floor. Six added checks cover lift
+acquisition, exact crossing position, continued lift departure, a later moving
+wall, and endpoint contact followed by further descent. They are authored host
+physics checks, not recovered elevator SET behavior or retail parity.
+
+Verification: 1,090 Team checks; the full Win32 Release build and 68/68 CTest
+groups; seven focused movement, spring, solid, Session and rendering groups in
+Debug, Release AddressSanitizer and x64 Release. Each of the four configurations
+also passes 896 mixed-path original-terrain route checks. Local evidence:
+`build/surface-verification-current/descending-*`.
+
 ## Remaining integration and qualification
 
 This is an initial translating-box integration, not a completed collision gate.

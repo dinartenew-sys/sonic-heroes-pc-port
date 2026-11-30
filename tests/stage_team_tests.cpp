@@ -772,6 +772,42 @@ void MovingSolidCases() {
     port::collision::Resource floorMesh;
     Platform(floorMesh,-200,200,0);
     const port::stage_ground::Ground floor(std::move(floorMesh));
+    port::stage_solids::World descending;
+    const auto elevator=descending.Insert({0,-2,0},{30,2,30});
+    Team rider({0,0,0,0,0,0,0},&floor,0,&descending);
+    descending.Publish({{elevator,{0,18,0}}}); rider.Step({});
+    Check(rider.Snapshot().ground_solid[0] && Near(rider.Snapshot().positions[0],{0,20,0}),
+          "Elevator acquires rider above the terrain before descent");
+    descending.Publish({{elevator,{20,-22,0}}}); rider.Step({});
+    Check(rider.Snapshot().ground_polygon[0] && !rider.Snapshot().ground_solid[0] &&
+          Near(rider.Snapshot().positions[0],{10,0,0}) && !rider.Snapshot().body_overlap[0],
+          "Descending carry transfers at terrain contact instead of tunnelling below the floor");
+    descending.Publish({{elevator,{40,-42,0}}}); rider.Step({});
+    Check(rider.Snapshot().ground_polygon[0] && Near(rider.Snapshot().positions[0],{10,0,0}),
+          "Terrain-supported rider no longer follows the departed elevator");
+
+    port::stage_solids::World descentPush;
+    const auto pushLift=descentPush.Insert({0,-2,0},{30,2,30});
+    const auto lateWall=descentPush.Insert({-40,10,0},{1,10,30});
+    Team pushedRider({0,0,0,0,0,0,0},&floor,0,&descentPush);
+    descentPush.Publish({{pushLift,{0,18,0}}}); pushedRider.Step({});
+    descentPush.Publish({{pushLift,{0,-22,0}},{lateWall,{0,10,0}}}); pushedRider.Step({});
+    Check(pushedRider.Snapshot().ground_polygon[0] &&
+          Near(pushedRider.Snapshot().positions[0],{5,0,0}) &&
+          pushedRider.Snapshot().wall_contacts[0]>0 && !pushedRider.Snapshot().body_overlap[0],
+          "After descending carry reaches terrain a later wall still pushes for the remaining interval");
+
+    port::stage_solids::World flushDescent;
+    const auto flushLift=flushDescent.Insert({0,-2,0},{30,2,30});
+    Team flushRider({0,0,0,0,0,0,0},&floor,0,&flushDescent);
+    flushDescent.Publish({{flushLift,{0,0,0}}}); flushRider.Step({});
+    flushDescent.Publish({{flushLift,{0,-2,0}}}); flushRider.Step({});
+    Check(flushRider.Snapshot().ground_polygon[0] && Near(flushRider.Snapshot().positions[0],{}),
+          "Descent ending exactly at terrain transfers support without an extra frame");
+    flushDescent.Publish({{flushLift,{0,-22,0}}}); flushRider.Step({});
+    Check(flushRider.Snapshot().ground_polygon[0] && Near(flushRider.Snapshot().positions[0],{}),
+          "Continued descent from a flush terrain contact leaves the rider on the floor");
+
     port::stage_solids::World push;
     const auto wall=push.Insert({-10,10,0},{1,10,30});
     Team standing({0,0,0,0,0,0,0},&floor,0,&push);

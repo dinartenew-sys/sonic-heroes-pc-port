@@ -358,6 +358,7 @@ void Team::MoveSolidSegment(std::size_t role, stage_solids::Vector delta, stage_
     const bool was_supported=state_.grounded[role];
     const auto before=p;
     const auto previous_polygon=state_.ground_polygon[role];
+    const bool was_on_solid=state_.ground_solid[role].has_value();
     if (const auto& support=state_.ground_solid[role]) {
         if (const auto* body=solids_->Find(support->id))
             for (unsigned axis=0;axis<3;++axis)
@@ -384,12 +385,14 @@ void Team::MoveSolidSegment(std::size_t role, stage_solids::Vector delta, stage_
     for (unsigned i=0;i<motion.count;++i) {
         const auto& part=motion.path[i];
         const stage_solids::Vector start{p.x,p.y,p.z}, end{part.center[0],part.center[1]-bodyRadius,part.center[2]};
-        // A standing member follows its resolved path and revalidates support
-        // at the final pose. Airborne feet select the first support along each
-        // actual response segment, not along the unblocked requested chord.
-        if (!was_supported) {
+        // Descending carry must sweep feet against terrain too: walkable
+        // terrain is excluded from body response, and an endpoint probe alone
+        // would let an elevator carry its rider through a floor.
+        // Airborne feet also compete for solid support along the resolved path.
+        if (!was_supported || (was_on_solid && end[1]<start[1])) {
             const auto terrain=ground_->SweepSupport(start,end);
-            const auto solid=solids_->Support(start,end,{time,part.time});
+            const auto solid=!was_supported ? solids_->Support(start,end,{time,part.time}) :
+                std::optional<stage_solids::Contact>{};
             if (solid && (!terrain || solid->fraction<terrain->fraction)) {
                 p={solid->position[0],solid->position[1],solid->position[2]};
                 const auto* body=solids_->Find(solid->id);

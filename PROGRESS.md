@@ -15,6 +15,10 @@ Blocked slope steps retain verified terrain support. Final body penetration is
 reported separately from contact-budget exhaustion; a small, bounded correction
 can recover a reopened gap without replaying object movement.
 
+Descending platform carry now sweeps feet against terrain and transfers support
+at contact, preventing a lift from carrying its rider through a floor. A later
+moving-wall impact still resolves during the rest of that frame.
+
 Spring impacts now stop the original launch impulse at contact while retaining
 subsequent object pushes. Tests cover equivalent terrain/box walls, a moving
 wall, mid-frame deck landing and no momentum/carry replay on the next tick.
@@ -22,10 +26,10 @@ wall, mid-frame deck landing and no momentum/carry replay on the next tick.
 The latest full Win32 Release build passes **68/68 CTest groups**. Seven focused
 movement, collision, Session and rendering groups pass in Win32 Release, Debug,
 Release AddressSanitizer and x64 Release, including **2,302 spring checks**,
-**1,084 Team checks** and **67 solid checks**. Mixed-path Seaside routes pass
+**1,090 Team checks** and **67 solid checks**. Mixed-path Seaside routes pass
 896 checks per configuration; a distant box selects that path, without claiming
 original moving-object behavior. Latest logs are local under
-`build/surface-verification-current/spring-solid-final-*`.
+`build/surface-verification-current/descending-*`.
 
 The authored platform fixture covers all four rosters through travel, jump,
 re-landing and removal with return to terrain. All three triangle models must

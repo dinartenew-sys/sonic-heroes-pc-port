@@ -55,6 +55,8 @@ Crush damage/death and general stage recovery are still pending.
 Mixed-world spring impacts now discard remaining launch momentum at contact
 while retaining subsequent object pushes. Tests also cover mid-frame spring
 landing on a moving deck without replaying its full translation.
+Descending lift carry now transfers to terrain at the swept foot contact;
+a later wall push still resolves over the rest of that frame.
 
 **Resumed after the 29 November pause.** The surface filters and metadata are
 implemented; see [STAGE_SURFACES.md](STAGE_SURFACES.md) and the latest checks in
