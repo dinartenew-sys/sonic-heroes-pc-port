@@ -37,6 +37,10 @@ A separate local `CMakeLists.txt` sanitizer-flags edit was excluded from this
 checkpoint and must be reviewed independently. Original assets and local test
 evidence remain ignored and are not supplied by the GitHub checkpoint.
 
+Character-shape work has a pinned [source audit](COLLISION_SHAPES.md). Trace
+player initialization and primitive dispatch before choosing dimensions; the
+generic record layout and bounding-range formulas do not provide that mapping.
+
 ## Current work
 
 The next gate-12 slice has started: [STAGE_SOLIDS.md](STAGE_SOLIDS.md) describes

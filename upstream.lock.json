@@ -99,6 +99,9 @@
     "src/rel/switch_update.cpp": "f9277bd4f20b0cfb26025148fa689ee6c7fa392d38249d6b92eb22693c017a7d",
     "src/rel/switch_ctor.cpp": "f8bc644d5e65c774765d98681716d558769990c9b464c2f572f3052d492cf731",
     "src/rel/switch_object.cpp": "90b3966163526bf2ea9bfa0fe3169652c81de749deb8f30967044be7ece6c487",
-    "src/rel/switch_assets.cpp": "cdf26eedb1c4a6bc4c153c315b3e22fd0ceb6cedf82fcd8aa6ee65368993ba5c"
+    "src/rel/switch_assets.cpp": "cdf26eedb1c4a6bc4c153c315b3e22fd0ceb6cedf82fcd8aa6ee65368993ba5c",
+    "include/game/c_colli_react.h": "dbab05f9d659e4813e0424d5f3d6b65ba55eda9f1aa72261bab2b3b18ef2c6b7",
+    "src/game/Init__7C_COLLIFP8CCL_INFOiUc.cpp": "f6ad9d103823aa9b16cd0423ffc4025b090239abe98fb6ab8c4eac30ef00d9cd",
+    "src/game/CalcRange__7C_COLLIFv.cpp": "2d35d29b283f716b07a2fa676c3c45bb51a9531d93b3031760f52e3d2cdd917f"
   }
 }

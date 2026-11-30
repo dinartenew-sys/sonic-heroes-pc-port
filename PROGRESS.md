@@ -37,6 +37,12 @@ be visible, foot anchors must match the rendered platform, and removed boxes
 must contribute zero pixels. This is host-authored physics and diagnostic
 rendering, not original SET behavior or retail parity.
 
+The [collision-shape source audit](docs/COLLISION_SHAPES.md) pins the generic
+GameCube record layout and range calculation. Per-character dimensions and
+primitive dispatch remain unestablished; the common host sphere stays in use.
+Win32 configuration verified the added source pins and clean upstream checkout.
+No runtime code changed in this audit.
+
 **Gate 12 remains unchecked.** Next: more complex interacting solids and
 blocked carry, crush damage/death and general recovery, rotating platforms,
 character-specific shapes and material behavior.
