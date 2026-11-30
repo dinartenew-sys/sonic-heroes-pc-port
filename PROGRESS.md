@@ -7,20 +7,20 @@ completed delivery gate remains gate 10 at checkpoint **0.44**.
 
 `███████████░░░░░░░░░ 55%`
 
-**Moving-solid query groundwork is now available, but not yet in the stage.**
-A bounded host registry owns stable box identities and atomically publishes
-previous/current translations. Relative queries detect moving-deck foot contact
-and a moving wall hitting a stationary body; local anchors support later carry
-integration. Explicit sub-frame intervals preserve contact time without
-replaying earlier platform movement. A bounded relative response now slides
-against solid faces and retains moving-wall pushes, recording contact times.
-Static-terrain and object contacts now compete in the same response loop,
-preventing moving-wall pushes from bypassing terrain. The focused suite passes 56 checks in Win32 Release, Debug,
-Release AddressSanitizer and x64 Release. No new rendering or whole-suite result
-is claimed for this isolated component. Session/Team integration, collision
-response, rotation and visible moving-platform fixtures remain next.
-[Contracts and integration work](docs/STAGE_SOLIDS.md). Logs remain under
-`build/surface-verification-current/mixed-*-{build,test}.log`.
+**Initial moving-solid integration now runs in Session and Team.**
+Session owns authored translating boxes and publishes transforms before player
+movement. Team stores stable support identities, sweeps remaining carry after
+mid-frame landings, detaches on jump/spring/removal, and receives moving-wall
+pushes while idle. Grounded subdivisions share one frame's platform time.
+The Team suite passes 1,046 checks; seven Session checks and 56 isolated solid
+checks also pass in Win32 Release, Debug, Release AddressSanitizer and x64
+Release. This is host-authored physics, not original SET behavior or retail parity.
+The full Win32 Release build and **67/67 CTest groups** passed, including the
+existing rendering regressions. Those captures do not contain moving platforms.
+Moving-platform rendering, blocked carry/crushing qualification and wider
+terrain/roster fixtures remain next. Gate 12 stays unchecked.
+[Contracts and remaining work](docs/STAGE_SOLIDS.md). Evidence remains local in
+`build/surface-verification-current/team-solids-*`.
 
 **Static terrain now applies distinct surface filters for feet and bodies.**
 Foot probes and swept landings skip polygon flags `0x8000` and `0x2`; body
@@ -43,8 +43,8 @@ diagnostic was reported. [Local evidence](build/surface-verification-current/).
 Gate 12 stays unchecked: moving platforms, solid gameplay-object response,
 character-specific shapes and material behavior remain open. No named
 ice/friction mapping or retail collision parity is claimed. The next milestone
-is coherent dynamic-object transforms, relative swept contact and platform
-support/carry integrated into the running stage. The earlier
+is visible authored moving-platform fixtures and qualification of blocked
+carry, support transitions and all four rosters. The earlier
 [pause checkpoint](docs/CHECKPOINT_2026-11-29.md) is retained as history.
 
 **Gate 10 is complete: playable teams, formations and movement.**

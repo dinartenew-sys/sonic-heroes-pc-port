@@ -52,7 +52,7 @@ std::unique_ptr<Session> Session::Open(const std::filesystem::path& prefix, std:
             if (!decoded.ok) throw std::runtime_error("Loading stage ground: " + decoded.error);
             stage->ground_ = std::make_unique<stage_ground::Ground>(std::move(decoded.resource));
         }
-        stage->team_.emplace(*start, stage->ground_.get(), team);
+        stage->team_.emplace(*start, stage->ground_.get(), team, &stage->solids_);
         if (diagnostic_target) stage->summary_.target = stage->team_->PlaceStrikeTarget();
         const auto& state = stage->team_->Snapshot();
         if (follow_camera) {
@@ -85,8 +85,19 @@ std::unique_ptr<Session> Session::Open(const std::filesystem::path& prefix, std:
     return stage;
 }
 
-void Session::Tick(const input::PadStatus& normalized) {
+stage_solids::Id Session::AddSolid(stage_solids::Vector position, stage_solids::Vector half_extent) {
+    if (summary_.shutdown_clean || !ground_) throw std::logic_error("Solid requires an active terrain stage");
+    return solids_.Insert(position,half_extent);
+}
+
+bool Session::RemoveSolid(stage_solids::Id id) {
+    if (summary_.shutdown_clean) throw std::logic_error("Solid removal after shutdown");
+    return solids_.Erase(id);
+}
+
+void Session::Tick(const input::PadStatus& normalized, const std::vector<stage_solids::Update>& solids) {
     if (summary_.shutdown_clean) throw std::logic_error("Stage frame after shutdown");
+    solids_.Publish(solids);
     sr::Query<std::uint8_t> history;
     if (team_) {
         const auto before = team_->Snapshot();

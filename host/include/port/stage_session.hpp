@@ -34,7 +34,12 @@ public:
                                          bool control_team = false,
                                          const std::filesystem::path& ground_path = {},
                                          bool follow_camera = false, bool diagnostic_target = false);
-    void Tick(const input::PadStatus& normalized = {});
+    // Publish one complete translating-solid interval before team movement.
+    // Omitted objects remain stationary; invalid batches reject the tick.
+    void Tick(const input::PadStatus& normalized = {}, const std::vector<stage_solids::Update>& solids = {});
+    stage_solids::Id AddSolid(stage_solids::Vector position, stage_solids::Vector half_extent);
+    bool RemoveSolid(stage_solids::Id id);
+    const stage_solids::World& Solids() const noexcept { return solids_; }
     void Close();
     const SummaryData& Summary() const noexcept { return summary_; }
     const stage_ground::Ground* Ground() const noexcept { return ground_.get(); }
@@ -42,6 +47,7 @@ private:
     Session() = default;
     SummaryData summary_;
     std::unique_ptr<stage_ground::Ground> ground_;
+    stage_solids::World solids_; // Outlives the team's borrowed collision world.
     std::optional<stage_team::Team> team_;
     std::optional<stage_camera::Follow> camera_;
     std::unique_ptr<set_runtime::StageSetRuntime> set_;

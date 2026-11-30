@@ -1,5 +1,6 @@
 #include "port/stage_team.hpp"
 #include "port/stage_ground.hpp"
+#include "port/stage_session.hpp"
 
 #include <cmath>
 #include <cstdio>
@@ -665,10 +666,121 @@ void BodyCases() {
           std::abs(c.positions[0].y-.25f*c.positions[0].z) < .001f && c.body_limits == 0,
           "A blocked slope ascent must keep the last supported position instead of entering the floor");
 }
+void MovingSolidCases() {
+    port::collision::Resource mesh;
+    Platform(mesh,-200,200,-100);
+    const port::stage_ground::Ground ground(std::move(mesh));
+    port::stage_solids::World world;
+    const auto deck=world.Insert({0,-2,0},{30,2,30});
+    Team team({0,10,0,0,0,0,0},&ground,0,&world);
+    for (unsigned tick=0;tick<30 && !team.Snapshot().ground_solid[0];++tick) {
+        world.Publish({}); team.Step({});
+    }
+    Check(team.Snapshot().ground_solid[0] && team.Snapshot().ground_solid[0]->id==deck &&
+          Near(team.Snapshot().positions[0],{}),"Airborne team lands on solid top with stable support identity");
+    world.Publish({{deck,{3,0,0}}}); team.Step({});
+    Check(Near(team.Snapshot().positions[0],{3,2,0}) && team.Snapshot().grounded[0],
+          "Standing member receives one full translation, horizontally and vertically");
+    world.Publish({}); team.Step({});
+    Check(Near(team.Snapshot().positions[0],{3,2,0}),"Omitted platform update does not replay old carry");
+    world.Publish({{deck,{6,0,0}}}); team.Step(Sample(0,0,port::input::kButtonA));
+    Check(!team.Snapshot().ground_solid[0] && !team.Snapshot().grounded[0] &&
+          Near(team.Snapshot().positions[0],{3,5.25f,0}),"Jump detaches support before platform carry");
+    for (unsigned tick=0;tick<40 && !team.Snapshot().ground_solid[0];++tick) {
+        world.Publish({}); team.Step({});
+    }
+    Check(team.Snapshot().ground_solid[0].has_value(),"Jump returns to moving-solid support");
+    const auto before=team.Snapshot().positions[0];
+    world.Erase(deck); world.Publish({}); team.Step({});
+    Check(!team.Snapshot().grounded[0] && !team.Snapshot().ground_solid[0] &&
+          team.Snapshot().positions[0].y<before.y,"Removing the last platform starts falling immediately");
+
+    port::stage_solids::World rising;
+    const auto lift=rising.Insert({0,-2,0},{30,2,30});
+    Team caught({0,10,0,0,0,0,0},&ground,0,&rising);
+    rising.Publish({{lift,{0,18,0}}}); caught.Step({});
+    Check(caught.Snapshot().ground_solid[0] && Near(caught.Snapshot().positions[0],{0,20,0}),
+          "Mid-frame landing receives only remaining lift movement");
+    rising.Publish({{lift,{0,8,0}}}); caught.Step({});
+    Check(caught.Snapshot().grounded[0] && Near(caught.Snapshot().positions[0],{0,10,0}),
+          "Descending support carries standing member without artificial airtime");
+    caught.LaunchSpring(0,{{0,3,0},0});
+    rising.Publish({{lift,{5,8,0}}}); caught.Step({});
+    Check(!caught.Snapshot().ground_solid[0] && Near(caught.Snapshot().positions[0],{0,12.75f,0}),
+          "Spring detaches support before translating-platform integration");
+
+    port::stage_solids::World narrow;
+    const auto small=narrow.Insert({0,-2,0},{2,2,30});
+    Team walker({0,10,0,0,0,0,0},&ground,0,&narrow);
+    for (unsigned tick=0;tick<30 && !walker.Snapshot().ground_solid[0];++tick) {
+        narrow.Publish({}); walker.Step({});
+    }
+    narrow.Publish({{small,{1,-2,0}}}); walker.Step(Sample(72));
+    Check(walker.Snapshot().ground_solid[0] && Near(walker.Snapshot().positions[0],{2.5f,0,0}),
+          "Walking adds player stride to carry exactly once");
+    narrow.Publish({}); walker.Step(Sample(72));
+    Check(!walker.Snapshot().grounded[0] && !walker.Snapshot().ground_solid[0],
+          "Walking beyond the finite deck releases support");
+    narrow.Publish({}); walker.Step({});
+    Check(walker.Snapshot().positions[0].y<0,"Member falls after walking off the deck");
+
+    port::collision::Resource floorMesh;
+    Platform(floorMesh,-200,200,0);
+    const port::stage_ground::Ground floor(std::move(floorMesh));
+    port::stage_solids::World push;
+    const auto wall=push.Insert({-10,10,0},{1,10,30});
+    Team standing({0,0,0,0,0,0,0},&floor,0,&push);
+    push.Publish({{wall,{0,10,0}}}); standing.Step({});
+    Check(Near(standing.Snapshot().positions[0],{5,0,0}) && standing.Snapshot().ground_polygon[0] &&
+          standing.Snapshot().wall_contacts[0]>0,"Moving wall pushes idle terrain-supported member");
+
+    port::collision::Resource slopeMesh;
+    Platform(slopeMesh,-30,150,-45,1.5f);
+    const port::stage_ground::Ground slope(std::move(slopeMesh));
+    port::stage_solids::World distant;
+    distant.Insert({500,0,0},{1,1,1});
+    Team climber({0,0,0,0,0,0,0},&slope,0,&distant);
+    for (unsigned tick=0;tick<10;++tick) {
+        distant.Publish({}); climber.Step(Sample(0,0,port::input::kButtonB));
+        const auto& state=climber.Snapshot();
+        Check(state.grounded[0] && std::abs(state.positions[0].y-1.5f*state.positions[0].z)<.001f,
+              "Dynamic-world ground subdivisions retain steep walkable slope during dash");
+    }
+}
 } // namespace
 
-int main() {
+int main(int argc, char* argv[]) {
     try {
+        if (argc==3) {
+            auto session=port::stage_session::Session::Open(argv[1],0,true,argv[2]);
+            const auto initial=session->Summary().formation.positions[0];
+            const auto deck=session->AddSolid({initial.x,initial.y-2,initial.z},{30,2,30});
+            session->Tick({},{{deck,{initial.x,initial.y+3,initial.z}}});
+            Check(session->Summary().frames==1 && session->Summary().formation.ground_solid[0] &&
+                  Near(session->Summary().formation.positions[0],{initial.x,initial.y+5,initial.z}),
+                  "Session publishes transforms before moving the team");
+            const auto before=session->Summary().formation.positions;
+            bool rejected=false;
+            try { session->Tick({},{{deck,{initial.x+5,initial.y,initial.z}},{0,{}}}); }
+            catch (const std::invalid_argument&) { rejected=true; }
+            Check(rejected && session->Summary().frames==1 &&
+                  Near(session->Summary().formation.positions[0],before[0]),"Invalid publication rejects the complete session tick");
+            session->Tick();
+            Check(session->Summary().frames==2 && Near(session->Summary().formation.positions[0],before[0]),
+                  "Session omitted update freezes the object without replaying motion");
+            Check(session->RemoveSolid(deck),"Session removes an owned object");
+            session->Tick();
+            Check(!session->Summary().formation.ground_solid[0] && !session->Summary().formation.grounded[0],
+                  "Session removal detaches saved support");
+            session->Close();
+            Check(session->Summary().shutdown_clean,"Session with solid ownership shuts down cleanly");
+            rejected=false;
+            try { session->AddSolid({},{1,1,1}); } catch (const std::logic_error&) { rejected=true; }
+            Check(rejected,"Closed session refuses new collision ownership");
+            std::printf("Stage solid session: %d checks passed\n",checks);
+            return 0;
+        }
+        if (argc!=1) throw std::invalid_argument("Usage: stage_team_tests [stage-prefix terrain.cl]");
         LocatorCases();
         MovementCases();
         SwitchCases();
@@ -679,6 +791,7 @@ int main() {
         ElevatedStarts();
         ActionCases();
         BodyCases();
+        MovingSolidCases();
         std::printf("Stage team: %d checks passed\n", checks);
         return 0;
     } catch (const std::exception& error) {

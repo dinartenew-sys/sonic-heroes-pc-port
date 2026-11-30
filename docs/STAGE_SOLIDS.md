@@ -1,9 +1,9 @@
 # Translating solid query foundation
 
 `stage_solids::World` is an authored host component with up to 64 translating
-axis-aligned boxes. It is not yet used by Session or Team and does not create
-original SET objects. Gate 12 remains unchecked. This component has no new
-render path; rendering and collision response require subsequent integration.
+axis-aligned boxes. Session now owns the world and Team consumes its published
+translations. It does not create original SET objects. Gate 12 remains unchecked.
+Moving-solid rendering and broader response qualification remain unfinished.
 
 Each insertion gets a process-unique, nonzero, monotonically allocated identity.
 Removed/reused slots and separate worlds cannot alias an old support identity.
@@ -59,8 +59,8 @@ or a free endpoint (distinguished by its zero normal).
 The expanded 52-check suite passes in all four Windows configurations, covering
 sliding, a moving wall pushing a stationary body, late-interval response,
 ordered corner contacts and an impossible gap. Current logs are
-`build/surface-verification-current/response-*-{build,test}.log`. There is still
-no Session/Team call site or new rendered moving-object behavior.
+`build/surface-verification-current/response-*-{build,test}.log`. That checkpoint
+had no Session/Team call site or rendered moving-object behavior.
 
 The combined terrain/object response expands verification to 56 checks per
 configuration. Tests cover terrain-first and object-first ordering, retained
@@ -74,21 +74,50 @@ late-interval contact times, early misses, frozen geometry, initial overlaps
 and rejection of reversed/out-of-range/nonfinite intervals even in an empty
 world. Logs remain in `build/surface-verification-current/solids-interval-*`.
 
-## Next integration
+## Initial Session/Team integration (30 November)
 
-Session must own the world and publish coherent transforms before Team moves.
-Team needs tagged static/object support identities, local anchors and explicit
-interval time for resolved slide segments. Both body-call sites and all foot
-queries must participate in the same earliest-contact choice. Carry must use
-the remaining interval after landing, avoid double application, and stop or
-detach when blocked. Stationary members must revalidate support after removal
-or platform movement. Jump/spring launches must detach immediately.
+Session owns the world before Team and publishes one validated transform batch
+at the beginning of Tick. AddSolid and RemoveSolid manage authored boxes;
+Solids exposes a read-only view. No original SET factory is inferred. Invalid
+publication rejects the tick before player movement, history or task execution.
 
-Do not simply add the final platform offset after moving the team: that skips
-relative contacts, permits tunneling, and treats a mid-frame landing as a
-full-frame ride. Rotation needs a separate continuous-motion contract; this
-translation-only primitive does not silently approximate rotating solids.
+Team records either a static polygon or a solid identity/local foot anchor.
+On frames containing solids, planar steering is accumulated before one timed
+movement pass. Grounded strides retain short slope-following subdivisions,
+partitioning platform time between them. Airborne support queries use the
+resolved body path and select the earlier terrain or object crossing. Remaining
+platform carry after landing is itself swept over the remaining interval.
+Standing members revalidate support, and removal, jump and spring launch detach
+it. Moving walls can hit idle members. Reports add `team_ground.solid` with
+identity and local coordinates; original polygon attributes are not invented
+for authored boxes. Empty worlds without saved solid support use the established
+static movement path.
 
-After response integration, add moving-platform/solid rendering, all-roster
-host fixtures, simultaneous terrain/object ordering, blocked carry/crushing
-and removal tests, then the full four-configuration build/render matrix.
+The Team suite now has 1,046 checks, including landing, horizontal/vertical
+carry, stationary publication, jump/spring detachment, removal, mid-frame lift
+catch, descending support, walking off a finite deck, wall pushes and steep
+slope dash traversal. Seven Session checks cover transform ordering, atomic
+invalid publication, omitted updates, removal and shutdown. The isolated solid
+suite retains 56 checks. These focused suites passed Win32 Release, Debug,
+Release AddressSanitizer and x64 Release. Evidence is local under
+`build/surface-verification-current/team-solids-*`.
+
+The complete Win32 Release build and 67/67 CTest groups also passed, including
+existing render regressions. Moving platforms are not present in those captures;
+the other three configurations ran the three focused physics/session groups,
+not the full rendering suite for this checkpoint.
+
+## Remaining integration and qualification
+
+This is an initial translating-box integration, not a completed collision gate.
+Moving-platform rendering, all-roster visual fixtures, sustained original-terrain
+traversal with solids present, blocked step/carry recovery, crushing policy,
+multiple interacting supports and precision at distant coordinates need further
+qualification. Work-cap hits increment body_limits; no crush damage/death policy
+is implemented. Rotation, character-specific shapes and material behavior are
+also unfinished. Do not claim retail physics parity.
+
+Next add visible authored platforms and host-driven transform fixtures, exercise
+obstruction/support transitions and all rosters, then run the complete build and
+render matrix. Do not add an unchecked final platform offset: it would bypass
+relative contacts and replay a full frame after a mid-frame landing.

@@ -273,6 +273,14 @@ void WriteReport(const std::filesystem::path& path, const Report& report) {
                     if (i) out << ',';
                     if (formation.ground_polygon[i]) out << *formation.ground_polygon[i]; else out << "null";
                 }
+                out << "],\"solid\":[";
+                for (std::size_t i=0;i<3;++i) {
+                    if (i) out << ',';
+                    if (!formation.ground_solid[i]) { out << "null"; continue; }
+                    const auto& support=*formation.ground_solid[i];
+                    out << "{\"id\":" << support.id << ",\"local\":[" << support.local[0] << ','
+                        << support.local[1] << ',' << support.local[2] << "]}";
+                }
                 out << "],\"surface\":[";
                 for (std::size_t i=0;i<3;++i) {
                     if (i) out << ',';

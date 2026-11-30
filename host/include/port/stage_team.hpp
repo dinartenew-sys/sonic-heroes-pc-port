@@ -4,6 +4,7 @@
 #include "port/set_runtime.hpp"
 #include "port/stage_locator.hpp"
 #include "port/stage_surface.hpp"
+#include "port/stage_solids.hpp"
 
 #include <array>
 #include <cstdint>
@@ -51,6 +52,8 @@ struct State {
     std::array<bool, 3> grounded{};
     std::array<std::optional<std::uint32_t>, 3> ground_polygon{};
     std::array<std::optional<stage_surface::Surface>, 3> ground_surface{};
+    struct SolidSupport { stage_solids::Id id; stage_solids::Vector local; };
+    std::array<std::optional<SolidSupport>, 3> ground_solid{};
     std::array<float, 3> vertical_speed{};
     std::uint64_t jumps = 0, landings = 0, airborne_ticks = 0, void_recoveries = 0;
     // Automatic follower takeoffs are separate from the controlled jump count.
@@ -79,9 +82,10 @@ struct BreakableTarget {
 
 class Team {
 public:
-    // The optional immutable ground sampler must outlive this team.
+    // Both optional collision sources must outlive this team. The solid owner
+    // publishes one complete transform interval before each Step.
     explicit Team(stage_locator::Start locator, const stage_ground::Ground* ground = nullptr,
-                  std::uint8_t roster = 0);
+                  std::uint8_t roster = 0, const stage_solids::World* solids = nullptr);
     // Caller supplies one normalized pad sample per 60 Hz simulation tick.
     void Step(const input::PadStatus& normalized);
     // Task contact response: starts a directional impulse at the current feet.
@@ -92,6 +96,10 @@ public:
 private:
     State state_;
     const stage_ground::Ground* ground_;
+    const stage_solids::World* solids_;
+    bool solid_frame_ = false;
+    void MoveWithSolids(std::size_t role, float vertical);
+    void MoveSolidSegment(std::size_t role, stage_solids::Vector delta, stage_solids::Interval interval);
     std::array<set_runtime::Vec3, 3> spawn_positions_{};
     std::array<std::optional<std::uint32_t>, 3> spawn_polygons_{};
     std::uint8_t start_leader_ = 0;

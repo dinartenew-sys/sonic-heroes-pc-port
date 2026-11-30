@@ -400,6 +400,9 @@ if(PORT_POWERSHELL AND NOT EXISTS "${PORT_POWERSHELL}")
   unset(PORT_POWERSHELL)
 endif()
 find_program(PORT_POWERSHELL NAMES pwsh powershell REQUIRED)
+add_test(NAME stage_solids_session_execution COMMAND "${PORT_POWERSHELL}" -NoProfile -ExecutionPolicy Bypass
+  -File "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_solids_session.ps1" -TeamTool "$<TARGET_FILE:stage_team_tests>"
+  -CollisionTool "$<TARGET_FILE:collision_tests>" -OutputDirectory "${CMAKE_BINARY_DIR}/solid-session-$<CONFIG>")
 add_test(NAME team_control_stage_render COMMAND "${PORT_POWERSHELL}" -NoProfile -ExecutionPolicy Bypass
   -File "${CMAKE_CURRENT_SOURCE_DIR}/tests/team_stage.ps1" -HostPath "$<TARGET_FILE:HeroesPortHost>"
   -FixtureTool "$<TARGET_FILE:character_model_tests>" -ArchiveTool "$<TARGET_FILE:team_assets_tests>"

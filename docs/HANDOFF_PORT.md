@@ -1,11 +1,8 @@
 # Active Windows port work
 
-The user's current routing policy is to give DeepSeek well-defined, repetitive,
-build-heavy or test-verifiable work, and reserve missing architecture,
-GameCube-to-PC ABI/memory traps, core collision design and elusive
-cross-system bugs for Kimi/Opus/Astra. See [Model routing](#model-routing).
-Never claim to know the credit balance or purchase credits. Push only verified
-source/progress to the private repository.
+Follow the current AGENTS.md and session instructions for model routing. Historical
+delegation policies below do not authorize agents in a new session. Push only
+verified source/progress to the private repository.
 
 The user requested a clear progress status before further feature work.
 `../PROGRESS.md` is the plain-language overview linked prominently from README.
@@ -33,9 +30,9 @@ resources, model dumps, captured images or tool binaries.
 ## Current work
 
 The next gate-12 slice has started: [STAGE_SOLIDS.md](STAGE_SOLIDS.md) describes
-the tested translating-box ownership/query component. It is not yet attached
-to Session/Team. Integrate coherent frame transforms, relative response and
-support/carry before claiming running moving platforms or rendered behavior.
+the initial Session/Team translating-box integration and its tested limits.
+Next add visible authored fixtures and qualify blocked carry, terrain transitions
+and all rosters. Do not claim rendered moving-platform behavior yet.
 
 **Resumed after the 29 November pause.** The surface filters and metadata are
 implemented; see [STAGE_SURFACES.md](STAGE_SURFACES.md) and the latest checks in
@@ -53,7 +50,7 @@ Debug, Release AddressSanitizer and x64 Release. See the latest entry in
 The [fixed checklist](../PROGRESS.md) has 11 of 20 gates verified. Next,
 implement gate 12's collision response and surface behavior.
 
-## Model routing
+## Historical model routing (superseded)
 
 DeepSeek (`claude-ds`) takes well-defined, repetitive, build-heavy or
 test-verifiable work: codebase scouting, bulk porting once a pattern exists,

@@ -32,7 +32,7 @@ struct Motion {
 
 // Host-authored translating boxes, not a recovered SET object factory.
 // One simulation owner publishes a complete transform interval before queries.
-// Rotation, scale changes and terrain/support integration remain separate.
+// Rotation and scale changes are not supported.
 class World final {
 public:
     World() = default;
