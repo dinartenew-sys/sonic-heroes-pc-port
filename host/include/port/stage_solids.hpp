@@ -14,12 +14,14 @@ struct Body {
     Vector previous{}, current{}, half_extent{};
 };
 struct Update { Id id; Vector position; };
+struct Interval { float begin = 0, end = 1; };
 struct Contact {
     Id id;
     float fraction;
     Vector position, local;
+    float time; // Absolute time in the published interval; fraction is query-local.
 };
-struct Impact { Id id; stage_body::Hit hit; };
+struct Impact { Id id; stage_body::Hit hit; float time; };
 
 // Host-authored translating boxes, not a recovered SET object factory.
 // One simulation owner publishes a complete transform interval before queries.
@@ -38,8 +40,8 @@ public:
     // Validates the entire batch before changing any object. Omitted bodies
     // remain stationary this interval; duplicate/stale/foreign IDs are errors.
     void Publish(const std::vector<Update>& updates);
-    std::optional<Contact> Support(Vector start, Vector end) const;
-    std::optional<Impact> Sweep(Vector center, Vector delta, float radius) const;
+    std::optional<Contact> Support(Vector start, Vector end, Interval interval = {}) const;
+    std::optional<Impact> Sweep(Vector center, Vector delta, float radius, Interval interval = {}) const;
     // Transform a saved local anchor at either end of the published interval.
     std::optional<Vector> Anchor(Id id, Vector local, bool previous = false) const;
     const std::array<std::optional<Body>,capacity>& Bodies() const noexcept { return bodies_; }

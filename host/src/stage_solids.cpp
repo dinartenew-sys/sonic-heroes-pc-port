@@ -18,6 +18,14 @@ Vector Mix(Vector a, Vector b, double t) {
     for(unsigned i=0;i<3;++i) a[i]=static_cast<float>(a[i]+(static_cast<double>(b[i])-a[i])*t);
     return a;
 }
+void Validate(Interval interval) {
+    if(!std::isfinite(interval.begin) || !std::isfinite(interval.end) ||
+       interval.begin<0 || interval.end>1 || interval.begin>interval.end)
+        throw std::invalid_argument("Solid query interval must be ordered within [0,1]");
+}
+float Time(Interval interval, float fraction) {
+    return interval.begin+(interval.end-interval.begin)*fraction;
+}
 Id NextId() {
     static std::atomic<Id> next{1};
     Id value=next.load(std::memory_order_relaxed);
@@ -64,13 +72,14 @@ std::optional<Vector> World::Anchor(Id id, Vector local, bool previous) const {
     if(!body) return std::nullopt;
     return Add(previous?body->previous:body->current,local);
 }
-std::optional<Contact> World::Support(Vector start, Vector end) const {
-    Validate(start); Validate(end);
+std::optional<Contact> World::Support(Vector start, Vector end, Interval interval) const {
+    Validate(start); Validate(end); Validate(interval);
     std::optional<Contact> result;
     double nearest=1;
     for(const auto& slot : bodies_) if(slot) {
         const auto& b=*slot;
-        const auto p=Sub(start,b.previous), q=Sub(end,b.current);
+        const auto p=Sub(start,Mix(b.previous,b.current,interval.begin));
+        const auto q=Sub(end,Mix(b.previous,b.current,interval.end));
         const double dy=static_cast<double>(q[1])-p[1];
         if(dy>=0 || p[1]<b.half_extent[1]) continue;
         const double t=(b.half_extent[1]-static_cast<double>(p[1]))/dy;
@@ -79,20 +88,22 @@ std::optional<Contact> World::Support(Vector start, Vector end) const {
         if(std::abs(local[0])>b.half_extent[0] || std::abs(local[2])>b.half_extent[2]) continue;
         if(!result || t<nearest || (t==nearest && b.id<result->id)) {
             nearest=t;
-            result=Contact{b.id,static_cast<float>(t),Mix(start,end,t),local};
+            result=Contact{b.id,static_cast<float>(t),Mix(start,end,t),local,Time(interval,static_cast<float>(t))};
         }
     }
     return result;
 }
-std::optional<Impact> World::Sweep(Vector center, Vector delta, float radius) const {
-    Validate(center); Validate(delta); Validate(Add(center,delta));
+std::optional<Impact> World::Sweep(Vector center, Vector delta, float radius, Interval interval) const {
+    Validate(center); Validate(delta); Validate(Add(center,delta)); Validate(interval);
     // Keep radius validation identical even when the world is empty.
     (void)stage_body::Sweep(center,delta,radius,collision_math::Triangle{});
     std::optional<Impact> result;
     for(const auto& slot : bodies_) if(slot) {
         const auto& b=*slot;
-        const auto local=Sub(center,b.previous);
-        const auto relative=Sub(delta,Sub(b.current,b.previous));
+        const auto from=Mix(b.previous,b.current,interval.begin);
+        const auto to=Mix(b.previous,b.current,interval.end);
+        const auto local=Sub(center,from);
+        const auto relative=Sub(delta,Sub(to,from));
         if(std::abs(local[0])<=b.half_extent[0] && std::abs(local[1])<=b.half_extent[1] &&
            std::abs(local[2])<=b.half_extent[2]) {
             unsigned axis=0;
@@ -103,7 +114,7 @@ std::optional<Impact> World::Sweep(Vector center, Vector delta, float radius) co
             const stage_body::Hit hit{0,normal,b.half_extent[axis]-std::abs(local[axis])+radius};
             if(!result || result->hit.fraction>0 || hit.penetration>result->hit.penetration ||
                (hit.penetration==result->hit.penetration && b.id<result->id))
-                result=Impact{b.id,hit};
+                result=Impact{b.id,hit,interval.begin};
             continue;
         }
         std::array<Vector,8> v{};
@@ -116,7 +127,7 @@ std::optional<Impact> World::Sweep(Vector center, Vector delta, float radius) co
             if(hit && (!result || hit->fraction<result->hit.fraction ||
                 (hit->fraction==result->hit.fraction && (hit->penetration>result->hit.penetration ||
                  (hit->penetration==result->hit.penetration && b.id<result->id)))))
-                result=Impact{b.id,*hit};
+                result=Impact{b.id,*hit,Time(interval,hit->fraction)};
         }
     }
     return result;

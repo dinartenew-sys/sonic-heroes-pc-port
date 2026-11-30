@@ -1,6 +1,6 @@
 # Sonic Heroes Windows port progress
 
-Updated 29 November 2026 after resuming gate-12 surface work. The last
+Updated 30 November 2026 during gate-12 moving-solid work. The last
 completed delivery gate remains gate 10 at checkpoint **0.44**.
 
 **11 of 20 delivery gates verified (55%)**
@@ -11,12 +11,13 @@ completed delivery gate remains gate 10 at checkpoint **0.44**.
 A bounded host registry owns stable box identities and atomically publishes
 previous/current translations. Relative queries detect moving-deck foot contact
 and a moving wall hitting a stationary body; local anchors support later carry
-integration. The focused suite passes 33 checks in Win32 Release, Debug,
+integration. Explicit sub-frame intervals preserve contact time without
+replaying earlier platform movement. The focused suite passes 46 checks in Win32 Release, Debug,
 Release AddressSanitizer and x64 Release. No new rendering or whole-suite result
 is claimed for this isolated component. Session/Team integration, collision
 response, rotation and visible moving-platform fixtures remain next.
 [Contracts and integration work](docs/STAGE_SOLIDS.md). Logs remain under
-`build/surface-verification-current/solids-*-{build,test}.log`.
+`build/surface-verification-current/solids-interval-*-{build,test}.log`.
 
 **Static terrain now applies distinct surface filters for feet and bodies.**
 Foot probes and swept landings skip polygon flags `0x8000` and `0x2`; body

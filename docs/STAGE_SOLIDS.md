@@ -28,11 +28,26 @@ authored sphere/triangle primitive and relative motion. It can detect a moving
 wall striking a stationary sphere. A fully contained sphere gets a finite
 outward penetration; no unbounded depenetration or response loop runs here.
 
+Both queries accept a validated `[begin,end]` sub-frame interval (default
+`[0,1]`). Returned fractions are local to that query and returned `time` is
+absolute within the published frame. The box poses are interpolated at both
+query endpoints before relative movement is formed. A zero-length time
+interval freezes object motion while still testing the supplied body segment.
+This allows future slide/landing response to query only the remaining frame,
+without replaying an object's motion from time zero. Initial penetration is
+evaluated at `begin`, not at the original frame pose.
+
 The focused test executable checks identity/slot reuse, capacity, atomic failed
 publication, stationary intervals, local anchors, upward/tangent rejection,
 moving deck crossings, moving-wall contact, contained spheres and translated
 queries at +/-90,000 units. It does not prove coupled response, crushing,
 rotation, scale changes, object factories, or retail physics parity.
+
+On 30 November, all 46 focused checks passed in Win32 Release, Debug, Release
+AddressSanitizer and x64 Release. Sub-frame tests compare full-frame versus
+late-interval contact times, early misses, frozen geometry, initial overlaps
+and rejection of reversed/out-of-range/nonfinite intervals even in an empty
+world. Logs remain in `build/surface-verification-current/solids-interval-*`.
 
 ## Next integration
 

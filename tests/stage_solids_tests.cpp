@@ -79,8 +79,33 @@ void RelativeMotion() {
     Reject([&]{empty.Sweep({},{},0);});
     Reject([&]{empty.Support({},{0,std::numeric_limits<float>::infinity(),0});});
 }
+void PartialIntervals() {
+    World w;
+    const auto id=w.Insert({0,0,0},{2,1,2});
+    w.Publish({{id,{0,4,0}}});
+    const auto full=w.Sweep({0,5,0},{},1);
+    const auto late=w.Sweep({0,5,0},{},1,{.5f,1});
+    Check(full && late && Near(full->time,.75f) && Near(late->time,.75f) && Near(late->hit.fraction,.5f),
+          "Sub-frame sphere sweep preserves physical contact time without replaying old motion");
+    const auto foot=w.Support({0,4,0},{0,4,0},{.5f,1});
+    Check(foot && Near(foot->time,.75f) && Near(foot->fraction,.5f) && foot->local==Vector{0,1,0},
+          "Late foot crossing preserves global time and contact anchor");
+    Check(!w.Support({0,4,0},{0,4,0},{0,.5f}),"Early interval cannot see a later platform crossing");
+    const auto frozen=w.Sweep({0,7,0},{0,-4,0},1,{1,1});
+    Check(frozen && Near(frozen->hit.fraction,.25f) && frozen->time==1,
+          "Zero-time interval tests body movement against a frozen final transform");
+    const auto overlap=w.Sweep({0,2,0},{},.5f,{.5f,.75f});
+    Check(overlap && overlap->time==.5f && overlap->hit.penetration>0,
+          "Initial overlap is evaluated at query start rather than frame start");
+    World empty;
+    for(const Interval invalid : {Interval{-.1f,1},Interval{0,1.1f},Interval{.8f,.2f},
+                                 Interval{0,std::numeric_limits<float>::quiet_NaN()}}) {
+        Reject([&]{empty.Support({},{},invalid);});
+        Reject([&]{empty.Sweep({},{},1,invalid);});
+    }
+}
 }
 int main() {
-    try { Ownership(); RelativeMotion(); std::cout<<"Translating solid queries: "<<checks<<" checks passed\n"; return 0; }
+    try { Ownership(); RelativeMotion(); PartialIntervals(); std::cout<<"Translating solid queries: "<<checks<<" checks passed\n"; return 0; }
     catch(const std::exception& e) {std::cerr<<e.what()<<'\n';return 1;}
 }
