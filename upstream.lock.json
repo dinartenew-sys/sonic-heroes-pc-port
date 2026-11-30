@@ -102,6 +102,7 @@
     "src/rel/switch_assets.cpp": "cdf26eedb1c4a6bc4c153c315b3e22fd0ceb6cedf82fcd8aa6ee65368993ba5c",
     "include/game/c_colli_react.h": "dbab05f9d659e4813e0424d5f3d6b65ba55eda9f1aa72261bab2b3b18ef2c6b7",
     "src/game/Init__7C_COLLIFP8CCL_INFOiUc.cpp": "f6ad9d103823aa9b16cd0423ffc4025b090239abe98fb6ab8c4eac30ef00d9cd",
-    "src/game/CalcRange__7C_COLLIFv.cpp": "2d35d29b283f716b07a2fa676c3c45bb51a9531d93b3031760f52e3d2cdd917f"
+    "src/game/CalcRange__7C_COLLIFv.cpp": "2d35d29b283f716b07a2fa676c3c45bb51a9531d93b3031760f52e3d2cdd917f",
+    "src/game/fn_8003FBD8.cpp": "9d7d62fb94f4b8ba596e0127ccb40b8a3dd7091a6d1a1e4bcc8d45e773be653a"
   }
 }

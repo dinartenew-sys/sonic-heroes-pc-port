@@ -89,13 +89,51 @@ The ignored investigation script and reports are under
 The scan decoded control flow and arguments; it did not execute original
 player initialization or test retail collision behavior.
 
-Current status: generic layout, range selection and this numeric initialization
-chain are established, but named-character mapping and primitive dispatch are
-not. No character-specific numeric dimensions can be inferred from this
-evidence. Next trace the roster selectors feeding `fn_8009D9D0`, constructor
-shape mutations and the selected primitive's contact path.
+## Roster identities and the first-record reset
 
-The Win32 CMake configure check passed with the three new source pins, checking
+A second hash-verified local scan follows constructor resource-string references.
+Matching the ordinary texture basenames to the existing named model/animation
+rosters in `host/src/team_assets.cpp` gives this selector order:
+
+| Selectors | Characters, in selector order |
+| --- | --- |
+| 0, 1, 2 | Sonic, Knuckles, Tails |
+| 3, 4, 5 | Shadow, Omega, Rouge |
+| 6, 7, 8 | Amy, Big, Cream |
+| 9, 10, 11 | Espio, Vector, Charmy |
+
+The four 16-byte roster rows at `0x8024E400` select speed, flight, then power;
+the host roster stores speed, power, then flight. This mapping is static
+resource-reference evidence, not execution of a character constructor.
+Class-name pointers alone are insufficient: all four power constructors assign
+`TObjKnuckles`, all four flight constructors assign `TObjMiles`, and all four
+speed constructors assign `TObjSonic`. In particular, `fn_80071968` references
+Vector resources despite assigning the shared `TObjKnuckles` name.
+
+All twelve constructors directly call `fn_8003FBD8` after `C_COLLI::Init`.
+The newly pinned reconstructed reset helper, corroborated against the original
+instruction bytes, writes through the pointer at player offset `0x38`:
+
+- First record dimension a (`+0x14`) receives player float `+0x898`.
+- Dimension b (`+0x18`) receives player float `+0x8A8`.
+- Dimension c (`+0x1C`) receives a product of `+0x898` and two pooled constants.
+
+`Init` stores the copied-array pointer at collision-object offset `0x10`;
+the constructors place that collision object at player `+0x28`, giving `+0x38`.
+This establishes a shared post-copy dimension-reset path. It does not establish
+all intervening aliasing, the origins of the player floats, later mutations,
+or the primitive/contact meaning of the first record (form 9 in these arrays).
+The source helper calls these speed/physics values, while other local source
+views call the same pointer a frame. Those inferred names must not substitute
+for tracing the owning storage and its consumers.
+
+The additional ignored probes/reports are `shape_identity.py`,
+`shape-identities.json`, `shape_reset.py` and `shape-reset-callers.json` under
+`build/surface-verification-current/`. No extracted records or disassembly are
+part of this checkpoint. Next trace the writers of `+0x898`/`+0x8A8`, the form-9
+consumer and action-dependent updates before choosing host character shapes.
+
+The Win32 CMake configure check passed with the collision source pins, checking
 all locked source hashes and the clean, pinned upstream checkout.
 The current runtime verification remains the matrix recorded in PROGRESS.md;
 this audit executes no new gameplay component and claims no retail parity.

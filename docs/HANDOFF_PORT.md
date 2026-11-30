@@ -41,8 +41,11 @@ Character-shape work has a pinned [source audit](COLLISION_SHAPES.md). Trace
 player initialization and primitive dispatch before choosing dimensions; the
 generic record layout and bounding-range formulas do not provide that mapping.
 The local executable trace now links twelve constructors through `fn_8009D9D0`
-to three shared shape arrays. Continue with roster selectors, constructor
-mutations and primitive consumers; do not equate its selectors to the host enum.
+to three shared shape arrays. Texture references now resolve roster selectors;
+shared class-name pointers do not identify individual characters. All twelve
+constructors call the first-record dimension reset at `fn_8003FBD8`. Next trace
+the writers of player floats `+0x898`/`+0x8A8`, form-9 consumers and later action
+mutations. Do not equate original selectors to the host enum.
 
 ## Current work
 

@@ -40,8 +40,11 @@ rendering, not original SET behavior or retail parity.
 The [collision-shape source audit](docs/COLLISION_SHAPES.md) pins the generic
 GameCube record layout and range calculation. A hash-verified local executable
 scan also links twelve candidate constructors to three shared record arrays
-and one numeric creation dispatcher. Named-character dimensions and
-primitive dispatch remain unestablished; the common host sphere stays in use.
+and one creation dispatcher. Constructor texture references resolve the roster
+selectors; shared class names alone do not. All twelve constructors call a
+reset helper that rewrites the first record's three dimensions from player
+state and pooled constants. The state origins, primitive dispatch and contact
+meaning remain unestablished; the common host sphere stays in use.
 Win32 configuration verified the added source pins and clean upstream checkout.
 No runtime code changed in this audit.
 
