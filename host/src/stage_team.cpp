@@ -366,7 +366,8 @@ void Team::MoveSolidSegment(std::size_t role, stage_solids::Vector delta, stage_
     state_.grounded[role]=false;
     state_.ground_polygon[role].reset();
     state_.ground_solid[role].reset();
-    const auto motion=solids_->Move({p.x,p.y+bodyRadius,p.z},delta,bodyRadius,interval,ground_);
+    const auto motion=solids_->Move({p.x,p.y+bodyRadius,p.z},delta,bodyRadius,interval,ground_,
+        state_.spring_airborne[role] ? stage_solids::Response::Stop : stage_solids::Response::Slide);
     float time=interval.begin;
     bool landed=false;
     auto record=[&](const stage_solids::Motion::Segment& segment) {

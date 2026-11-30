@@ -7,45 +7,36 @@ completed delivery gate remains gate 10 at checkpoint **0.44**.
 
 `███████████░░░░░░░░░ 55%`
 
-**Moving-platform physics now has visible authored host fixtures.**
-Session owns authored translating boxes and publishes transforms before player
-movement. Team stores stable support identities, sweeps remaining carry after
-mid-frame landings, detaches on jump/spring/removal, and receives moving-wall
-pushes while idle. Grounded subdivisions share one frame's platform time.
-The Team suite passes 1,084 checks; seven Session checks and 65 isolated solid
-checks also pass in Win32 Release, Debug, Release AddressSanitizer and x64
-Release. This is host-authored physics, not original SET behavior or retail parity.
-The host draws blue boxes directly from their collision transforms. The new
-all-roster demo covers supported travel, jumping, re-landing and platform
-removal with return to terrain, using authored triangle models. All three
-models must be visible, foot anchors must match the platform, and removed
-platforms must contribute zero pixels. This is not original gameplay rendering.
-All **64 authored WARP runs** passed across the four configurations. All **16
-Win32/x64 Release capture pairs are byte-identical**. Supported and airborne
-captures were visually inspected. Render evidence is local under
-`build/surface-verification-current/solid-render-*`.
-The latest full Win32 Release build and **68/68 CTest groups** passed.
-Blocked carry/crushing qualification and wider terrain fixtures remain next.
-Gate 12 stays unchecked.
-The mixed path now preserves terrain support when a ceiling blocks a slope
-step, without rewinding a moving-object push. New checks cover wall-blocked
-platform carry, transfer back to terrain and reporting an impossible lift gap.
-Final body overlap is now reported independently of contact-budget exhaustion.
-An overlap clears false support and momentum; a bounded final-pose correction
-can recover when a gap reopens, only within one body radius and with a clear
-result. General crush damage/death and stage recovery are still unimplemented.
-The preceding blocked-step checkpoint passed 1,081 Team checks and five focused movement,
-physics, Session and solid-render groups across all four configurations.
-Both terrain-only and mixed-path Seaside routes pass 896 checks per
-configuration. The mixed route uses a distant stationary box, not original
-moving objects. Those logs are `build/surface-verification-current/blocked-step-*`.
-The overlap/recovery change passes **68/68 Win32 Release groups**, five focused
-groups in the other configurations, and 896 mixed-path Seaside checks per
-configuration. All 64 authored platform runs pass; the 16 Win32/x64 capture
-pairs remain byte-identical. Latest logs are
-`build/surface-verification-current/overlap-*`.
-[Contracts and remaining work](docs/STAGE_SOLIDS.md). Evidence remains local in
-`build/surface-verification-current/team-solids-*`.
+**Moving solids are integrated with visible authored host fixtures.**
+Session publishes translating-box poses before Team movement. Members track
+stable platform support, receive swept carry only for the remaining time after
+landing, detach on jump/spring/removal, and respond to moving-wall pushes.
+Blocked slope steps retain verified terrain support. Final body penetration is
+reported separately from contact-budget exhaustion; a small, bounded correction
+can recover a reopened gap without replaying object movement.
+
+Spring impacts now stop the original launch impulse at contact while retaining
+subsequent object pushes. Tests cover equivalent terrain/box walls, a moving
+wall, mid-frame deck landing and no momentum/carry replay on the next tick.
+
+The latest full Win32 Release build passes **68/68 CTest groups**. Seven focused
+movement, collision, Session and rendering groups pass in Win32 Release, Debug,
+Release AddressSanitizer and x64 Release, including **2,302 spring checks**,
+**1,084 Team checks** and **67 solid checks**. Mixed-path Seaside routes pass
+896 checks per configuration; a distant box selects that path, without claiming
+original moving-object behavior. Latest logs are local under
+`build/surface-verification-current/spring-solid-final-*`.
+
+The authored platform fixture covers all four rosters through travel, jump,
+re-landing and removal with return to terrain. All three triangle models must
+be visible, foot anchors must match the rendered platform, and removed boxes
+must contribute zero pixels. This is host-authored physics and diagnostic
+rendering, not original SET behavior or retail parity.
+
+**Gate 12 remains unchecked.** Next: more complex interacting solids and
+blocked carry, crush damage/death and general recovery, rotating platforms,
+character-specific shapes and material behavior.
+[Contracts, verification history and remaining work](docs/STAGE_SOLIDS.md).
 
 **Static terrain now applies distinct surface filters for feet and bodies.**
 Foot probes and swept landings skip polygon flags `0x8000` and `0x2`; body
@@ -65,7 +56,7 @@ All **28 Win32/x64 Release capture pairs are byte-identical**. The corrected
 ceiling capture visibly contains all three authored models. No sanitizer
 diagnostic was reported. [Local evidence](build/surface-verification-current/).
 
-Gate 12 stays unchecked: moving platforms, solid gameplay-object response,
+Gate 12 stays unchecked: broader moving-platform and solid-object qualification,
 character-specific shapes and material behavior remain open. No named
 ice/friction mapping or retail collision parity is claimed. The next milestone
 is qualification of blocked carry, crushing and mixed terrain/platform support
@@ -383,7 +374,7 @@ not add a delivery gate.
 | Game runtime integration | The task foundation and first Sample2 object work; player/enemy classes and the action loop still need integration. |
 | Object loading and behavior | The stage session runs switches, grouped directional springs and stationary ring pickups. Moving rings/parents, original graphics/sound and other interactive object classes remain unfinished. |
 | Playable teams and camera | Gate 10 checked: four rosters, three formation families, position-preserving handoffs with a six-tick transition, a focus-blended follow camera, per-character action dispatch and terrain movement are verified. Character-specific combat, enemy reactions and special formation gates remain under gates 13, 14 and 19. |
-| Gameplay collision | Feet support slopes and diagonal landings; a common body sphere responds to static walls and ceilings, and rotated swept foot triggers activate springs. Moving platforms, character-specific shapes, solid objects and surface behavior remain open. |
+| Gameplay collision | Feet support slopes and swept landings; a common sphere handles terrain and authored translating solids. Platform carry, spring impacts, surface masks and bounded local overlap recovery are tested. Rotating solids, character-specific shapes, material responses and crush damage remain open. |
 | Game startup and stage flow | Menus, integrated stage loading, checkpoints, deaths, goals, results and progression are not running in this port. |
 | Other game systems | Audio, saving, cutscenes and the rest of the original runtime need host implementations and integration. |
 | Complete game coverage | All content, graphics/control options, performance, packaging and end-to-end compatibility testing remain after the first playable stage. |

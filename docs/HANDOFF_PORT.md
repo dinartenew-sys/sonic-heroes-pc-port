@@ -27,6 +27,16 @@ whole-disc hash and all eighteen configured input hashes. Upstream stays clean,
 read-only and pinned in `upstream.lock.json`. Never commit assets, expanded
 resources, model dumps, captured images or tool binaries.
 
+## Resume from this checkpoint
+
+Check out the latest published head of `codex/collision-surface-groundwork`.
+Read `PROGRESS.md` and `docs/STAGE_SOLIDS.md` before selecting the next slice.
+Gate 12 is incomplete; keep the checklist at 11/20 (55%). Continue obstructed
+carry and support-transition qualification, then the remaining collision work.
+A separate local `CMakeLists.txt` sanitizer-flags edit was excluded from this
+checkpoint and must be reviewed independently. Original assets and local test
+evidence remain ignored and are not supplied by the GitHub checkpoint.
+
 ## Current work
 
 The next gate-12 slice has started: [STAGE_SOLIDS.md](STAGE_SOLIDS.md) describes
@@ -42,6 +52,9 @@ Final-pose overlap is now distinct from the contact-work limit. A bounded
 one-body-radius local correction can recover a reopened gap; unresolved
 penetration stays explicit in member reports and clears false support.
 Crush damage/death and general stage recovery are still pending.
+Mixed-world spring impacts now discard remaining launch momentum at contact
+while retaining subsequent object pushes. Tests also cover mid-frame spring
+landing on a moving deck without replaying its full translation.
 
 **Resumed after the 29 November pause.** The surface filters and metadata are
 implemented; see [STAGE_SURFACES.md](STAGE_SURFACES.md) and the latest checks in

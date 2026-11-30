@@ -22,6 +22,7 @@ struct Contact {
     float time; // Absolute time in the published interval; fraction is query-local.
 };
 struct Impact { Id id; stage_body::Hit hit; float time; };
+enum class Response { Slide, Stop };
 struct Motion {
     struct Segment { Vector center; float time; Id object; Vector normal; };
     Vector center{};
@@ -49,8 +50,10 @@ public:
     void Publish(const std::vector<Update>& updates);
     std::optional<Contact> Support(Vector start, Vector end, Interval interval = {}) const;
     std::optional<Impact> Sweep(Vector center, Vector delta, float radius, Interval interval = {}) const;
+    // Stop discards requested momentum on contact while still resolving the
+    // contacted object's remaining normal push over the rest of the interval.
     Motion Move(Vector center, Vector delta, float radius, Interval interval = {},
-                const stage_ground::Ground* terrain = nullptr) const;
+                const stage_ground::Ground* terrain = nullptr, Response response = Response::Slide) const;
     // Frozen-pose body penetration exceeding the solver's .001-unit separation
     // tolerance. This is independent of the contact-work limit and is not a
     // determination of crush damage. Walkable terrain remains foot-owned.

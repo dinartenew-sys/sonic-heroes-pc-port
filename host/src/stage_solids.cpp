@@ -168,7 +168,7 @@ std::optional<Impact> World::Overlap(Vector center, float radius, float time,
     return hit;
 }
 Motion World::Move(Vector center, Vector delta, float radius, Interval interval,
-                   const stage_ground::Ground* terrain) const {
+                   const stage_ground::Ground* terrain, Response response) const {
     Motion result; result.center=center;
     Vector remaining=delta;
     float time=interval.begin;
@@ -192,6 +192,12 @@ Motion World::Move(Vector center, Vector delta, float radius, Interval interval,
                 remaining[axis]*=1-hit.fraction;
             }
             time=impact->time;
+        }
+        // Springs discard their remaining requested impulse on first contact,
+        // but time continues: a moving wall must still push the stopped body.
+        if(response==Response::Stop) {
+            remaining={};
+            response=Response::Slide; // Subsequent motion comes from object pushes.
         }
         // Project remaining movement relative to the contacted object's
         // remaining translation, retaining its push along the contact normal.

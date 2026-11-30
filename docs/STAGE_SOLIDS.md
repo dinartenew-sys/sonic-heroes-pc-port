@@ -201,6 +201,32 @@ the 16 Win32/x64 capture pairs remain byte-identical. Each configuration passes
 and 68/68 CTest groups pass. Evidence is local under
 `build/surface-verification-current/overlap-*`.
 
+## Spring contact response
+
+Spring flight selects `Response::Stop` instead of the normal sliding response.
+The mixed solver discards the remaining requested impulse on body contact,
+but continues the interval and applies a moving wall's remaining normal push.
+Stopping at the contact and freezing object time would incorrectly leave the
+member inside a wall that keeps moving. Walking, ordinary airborne steering
+and platform carry retain sliding response.
+
+A regression compares an oblique spring launch against terrain and an
+equivalent box. The old mixed path spent the remaining tick sliding upward
+after impact; it now stops at the contact height. The terrain-only solver's
+existing .01-unit pre-contact clearance is allowed explicitly in the comparison;
+the mixed solver retains exact contact time. Additional checks cover continued
+moving-wall push, mid-frame landing on a translating/rising deck, and no replay
+of spring momentum or platform movement after landing. This preserves host
+spring semantics; it does not establish retail player collision parity.
+
+Verification: the complete Win32 Release build and 68/68 CTest groups pass.
+Seven focused movement, spring, solid, Session and rendering groups pass in
+Win32 Release, Debug, Release AddressSanitizer and x64 Release. These include
+2,302 spring checks, 1,084 Team checks and 67 isolated solid checks. Each
+configuration also passes 896 mixed-path original-terrain route checks.
+Evidence remains local under
+`build/surface-verification-current/spring-solid-final-*`.
+
 ## Remaining integration and qualification
 
 This is an initial translating-box integration, not a completed collision gate.

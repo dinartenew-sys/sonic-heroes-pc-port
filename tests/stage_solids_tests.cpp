@@ -79,15 +79,21 @@ void RelativeMotion() {
     Reject([&]{empty.Sweep({},{},0);});
     Reject([&]{empty.Support({},{0,std::numeric_limits<float>::infinity(),0});});
 }
-void Response() {
+void ResponseCases() {
     World w;
     const auto box=w.Insert({0,0,0},{2,10,10});
     auto m=w.Move({-5,0,0},{10,0,3},1);
     Check(!m.limited && m.contacts==1 && Near(m.center[0],-3) && Near(m.center[2],3),"Static wall slide");
+    m=w.Move({-5,0,0},{10,0,3},1,{},nullptr,Response::Stop);
+    Check(!m.limited && Near(m.center[0],-3) && Near(m.center[2],.6f),
+          "Stop response discards tangent displacement after static contact");
     w.Publish({{box,{-10,0,0}}});
     m=w.Move({-5,0,0},{},1);
     Check(!m.limited && m.contacts==1 && Near(m.center[0],-13),"Moving wall pushes stationary body");
     Check(m.count==2 && Near(m.path[0].time,.2f) && m.path[1].time==1,"Absolute response path times");
+    m=w.Move({-5,0,0},{0,0,3},1,{},nullptr,Response::Stop);
+    Check(!m.limited && Near(m.center[0],-13) && Near(m.center[2],.6f) && !w.Overlap(m.center,1),
+          "Stopped body still receives the moving wall's remaining normal push");
     m=w.Move({-8,0,0},{},1,{.5f,1});
     Check(!m.limited && Near(m.center[0],-13),"Late response avoids replaying platform motion");
     World corner;
@@ -182,6 +188,6 @@ void FinalOverlaps() {
 }
 }
 int main() {
-    try { Ownership(); RelativeMotion(); PartialIntervals(); Response(); MixedResponse(); FinalOverlaps(); std::cout<<"Translating solid queries: "<<checks<<" checks passed\n"; return 0; }
+    try { Ownership(); RelativeMotion(); PartialIntervals(); ResponseCases(); MixedResponse(); FinalOverlaps(); std::cout<<"Translating solid queries: "<<checks<<" checks passed\n"; return 0; }
     catch(const std::exception& e) {std::cerr<<e.what()<<'\n';return 1;}
 }
