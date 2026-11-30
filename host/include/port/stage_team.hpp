@@ -65,6 +65,9 @@ struct State {
     std::array<std::uint64_t, 3> action_starts{}, action_ticks{};
     std::array<std::uint64_t, 3> wall_contacts{}, ceiling_contacts{};
     std::uint64_t body_limits = 0;
+    std::array<std::optional<stage_solids::Impact>,3> body_overlap{};
+    std::array<std::uint64_t,3> body_overlap_ticks{};
+    std::array<std::uint64_t,3> body_recoveries{};
     std::array<std::uint64_t, 3> spring_launches{};
     std::array<std::uint16_t, 3> spring_no_control{};
     std::array<set_runtime::Vec3,3> spring_planar_velocity{};

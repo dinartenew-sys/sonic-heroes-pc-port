@@ -51,10 +51,17 @@ public:
     std::optional<Impact> Sweep(Vector center, Vector delta, float radius, Interval interval = {}) const;
     Motion Move(Vector center, Vector delta, float radius, Interval interval = {},
                 const stage_ground::Ground* terrain = nullptr) const;
+    // Frozen-pose body penetration exceeding the solver's .001-unit separation
+    // tolerance. This is independent of the contact-work limit and is not a
+    // determination of crush damage. Walkable terrain remains foot-owned.
+    std::optional<Impact> Overlap(Vector center, float radius, float time = 1,
+                                  const stage_ground::Ground* terrain = nullptr) const;
     // Transform a saved local anchor at either end of the published interval.
     std::optional<Vector> Anchor(Id id, Vector local, bool previous = false) const;
     const std::array<std::optional<Body>,capacity>& Bodies() const noexcept { return bodies_; }
 private:
+    std::optional<Impact> SweepAll(Vector center, Vector delta, float radius, Interval interval,
+                                   const stage_ground::Ground* terrain) const;
     std::array<std::optional<Body>,capacity> bodies_{};
 };
 } // namespace port::stage_solids

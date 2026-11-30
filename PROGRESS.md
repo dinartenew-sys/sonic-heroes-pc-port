@@ -12,7 +12,7 @@ Session owns authored translating boxes and publishes transforms before player
 movement. Team stores stable support identities, sweeps remaining carry after
 mid-frame landings, detaches on jump/spring/removal, and receives moving-wall
 pushes while idle. Grounded subdivisions share one frame's platform time.
-The Team suite passes 1,081 checks; seven Session checks and 56 isolated solid
+The Team suite passes 1,084 checks; seven Session checks and 65 isolated solid
 checks also pass in Win32 Release, Debug, Release AddressSanitizer and x64
 Release. This is host-authored physics, not original SET behavior or retail parity.
 The host draws blue boxes directly from their collision transforms. The new
@@ -30,12 +30,20 @@ Gate 12 stays unchecked.
 The mixed path now preserves terrain support when a ceiling blocks a slope
 step, without rewinding a moving-object push. New checks cover wall-blocked
 platform carry, transfer back to terrain and reporting an impossible lift gap.
-Crush damage/recovery remains unimplemented.
-The blocked-step fix passes 1,081 Team checks and five focused movement,
+Final body overlap is now reported independently of contact-budget exhaustion.
+An overlap clears false support and momentum; a bounded final-pose correction
+can recover when a gap reopens, only within one body radius and with a clear
+result. General crush damage/death and stage recovery are still unimplemented.
+The preceding blocked-step checkpoint passed 1,081 Team checks and five focused movement,
 physics, Session and solid-render groups across all four configurations.
 Both terrain-only and mixed-path Seaside routes pass 896 checks per
 configuration. The mixed route uses a distant stationary box, not original
-moving objects. Latest logs are `build/surface-verification-current/blocked-step-*`.
+moving objects. Those logs are `build/surface-verification-current/blocked-step-*`.
+The overlap/recovery change passes **68/68 Win32 Release groups**, five focused
+groups in the other configurations, and 896 mixed-path Seaside checks per
+configuration. All 64 authored platform runs pass; the 16 Win32/x64 capture
+pairs remain byte-identical. Latest logs are
+`build/surface-verification-current/overlap-*`.
 [Contracts and remaining work](docs/STAGE_SOLIDS.md). Evidence remains local in
 `build/surface-verification-current/team-solids-*`.
 

@@ -685,6 +685,36 @@ void Team::Step(const input::PadStatus& pad) {
     }
     for (auto& ticks : state_.spring_no_control) if (ticks) --ticks;
     for (unsigned role=0;role<3;++role) state_.pending_companion_jump[role]=jump_cues_[role].remaining!=0;
+    for (unsigned role=0;role<3;++role) {
+        auto& p=state_.positions[role];
+        state_.body_overlap[role]=solid_frame_ ?
+            solids_->Overlap({p.x,p.y+bodyRadius,p.z},bodyRadius,1,ground_) : std::nullopt;
+        if (!state_.body_overlap[role]) continue;
+        state_.grounded[role]=false;
+        state_.ground_polygon[role].reset();
+        state_.ground_solid[role].reset();
+        state_.vertical_speed[role]=0;
+        state_.spring_planar_velocity[role]={};
+        state_.spring_airborne[role]=false;
+        if (role==state_.leader) CancelAction();
+        // An initially impossible gap may have reopened by the final pose.
+        // Try only bounded local depenetration there, never another full frame
+        // of object translation or a distant teleport out of a solid.
+        const stage_solids::Vector center{p.x,p.y+bodyRadius,p.z};
+        const auto recovery=solids_->Move(center,{},bodyRadius,{1,1},ground_);
+        const float distance=std::hypot(recovery.center[0]-center[0],recovery.center[1]-center[1],
+                                        recovery.center[2]-center[2]);
+        if (!recovery.limited && distance<=bodyRadius && !solids_->Overlap(recovery.center,bodyRadius,1,ground_)) {
+            p={recovery.center[0],recovery.center[1]-bodyRadius,recovery.center[2]};
+            state_.body_overlap[role].reset();
+            ++state_.body_recoveries[role];
+            for (unsigned i=0;i<recovery.count;++i) {
+                const auto& normal=recovery.path[i].normal;
+                state_.ceiling_contacts[role]+=normal[1]<-.5f ? 1 : 0;
+                state_.wall_contacts[role]+=(std::abs(normal[0])>.01f || std::abs(normal[2])>.01f) ? 1 : 0;
+            }
+        } else ++state_.body_overlap_ticks[role];
+    }
     UpdateSurfaces();
 }
 } // namespace port::stage_team

@@ -700,6 +700,16 @@ void BodyCases() {
     Check(trapped.Snapshot().body_limits>0 && !trapped.Snapshot().ground_solid[0] &&
           trapped.Snapshot().positions[0].y<=6.001f,
           "Unresolvable lift/ceiling contact reports the work limit and does not retain false platform support");
+    Check(trapped.Snapshot().body_overlap[0] && trapped.Snapshot().body_overlap_ticks[0]==1 &&
+          !trapped.Snapshot().grounded[0] && !trapped.Snapshot().ground_surface[0],
+          "Final penetration clears support and is reported separately from iteration limits");
+    lift.Publish({{rising,{0,0,0}}}); trapped.Step({});
+    Check(!trapped.Snapshot().body_overlap[0] && trapped.Snapshot().body_overlap_ticks[0]==1 &&
+          trapped.Snapshot().body_recoveries[0]==1,
+          "Reopening the gap clears current overlap without erasing its observed count");
+    for (unsigned tick=0;tick<12;++tick) { lift.Publish({}); trapped.Step({}); }
+    Check(trapped.Snapshot().ground_solid[0] && !trapped.Snapshot().body_overlap[0],
+          "Member can land again after a trapped gap reopens");
 }
 void MovingSolidCases() {
     port::collision::Resource mesh;

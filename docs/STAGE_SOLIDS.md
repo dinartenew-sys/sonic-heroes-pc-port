@@ -168,11 +168,44 @@ authored WARP runs. All 16 current Win32/x64 capture pairs remain byte-identical
 Evidence stays under `build/surface-verification-current/blocked-step-*`.
 The complete Win32 Release build and 68/68 CTest groups passed with this fix.
 
+## Final overlap and local recovery
+
+`World::Overlap` evaluates the body sphere at one frozen transform time using
+the same object/terrain body predicates as movement. It reports penetration
+greater than the solver's .001-unit separation tolerance, including identity,
+depth and normal. Walkable terrain remains owned by foot support. A work-cap
+hit is not evidence of final penetration: initially overlapping walls can
+separate during the frame while the early-time response still reaches its cap.
+
+On mixed-world frames, Team checks each member's actual final body pose. An
+overlap clears support, action and spring momentum instead of treating the
+member as safely grounded. A second bounded, zero-displacement solve at time 1
+may recover an initially impossible gap that has since reopened. Recovery is
+accepted only when the result has no reported overlap, does not exhaust the
+solver and moves at most one body radius. Otherwise the overlap stays explicit.
+This does not replay object movement or implement retail crush damage/death.
+
+Reports distinguish `body_limits`, current per-member `body_overlap` records,
+`body_overlap_ticks` and accepted `body_recoveries`. A recovered member can
+subsequently land normally after the gap reopens. Tests separately cover a
+touching deck, penetration depth/identity, pose-time selection, a persistent
+impossible gap, a capped solve whose final obstacles are clear, static surface
+exclusion, invalid inputs and reopening a lift/ceiling gap. The normal platform
+render fixtures require zero overlaps and recoveries.
+
+Verification: 1,084 Team checks and 65 isolated solid checks pass in Win32
+Release, Debug, Release AddressSanitizer and x64 Release. All five focused
+movement/physics/Session/render groups pass, including 64 authored WARP runs;
+the 16 Win32/x64 capture pairs remain byte-identical. Each configuration passes
+896 mixed-path original-terrain route checks. The complete Win32 Release build
+and 68/68 CTest groups pass. Evidence is local under
+`build/surface-verification-current/overlap-*`.
+
 ## Remaining integration and qualification
 
 This is an initial translating-box integration, not a completed collision gate.
 Interacting-solid traversal on original terrain, general blocked-carry
-recovery, crushing policy,
+recovery beyond the bounded local attempt, crush damage/death policy,
 multiple interacting supports and precision at distant coordinates need further
 qualification. Work-cap hits increment body_limits; no crush damage/death policy
 is implemented. Rotation, character-specific shapes and material behavior are

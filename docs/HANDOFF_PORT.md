@@ -38,6 +38,10 @@ The latest mixed-path fix preserves support under a slope-blocking ceiling.
 Both terrain-only and mixed-path Seaside route checks pass; the mixed test uses
 a distant box to select the path, not original moving objects. Impossible lift
 gaps still need a complete crush/recovery policy.
+Final-pose overlap is now distinct from the contact-work limit. A bounded
+one-body-radius local correction can recover a reopened gap; unresolved
+penetration stays explicit in member reports and clears false support.
+Crush damage/death and general stage recovery are still pending.
 
 **Resumed after the 29 November pause.** The surface filters and metadata are
 implemented; see [STAGE_SURFACES.md](STAGE_SURFACES.md) and the latest checks in

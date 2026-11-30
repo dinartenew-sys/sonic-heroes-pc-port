@@ -153,8 +153,35 @@ void PartialIntervals() {
         Reject([&]{empty.Sweep({},{},1,invalid);});
     }
 }
+void FinalOverlaps() {
+    World w;
+    const auto box=w.Insert({0,0,0},{2,1,2});
+    Check(!w.Overlap({0,2,0},1),"Touching a deck is not body penetration");
+    const auto overlap=w.Overlap({0,1.5f,0},1);
+    Check(overlap && overlap->id==box && Near(overlap->hit.penetration,.5f) && overlap->time==1,
+          "Frozen query reports penetration depth and stable identity");
+    w.Publish({{box,{0,-10,0}}});
+    Check(w.Overlap({0,1.5f,0},1,0).has_value() && !w.Overlap({0,1.5f,0},1,1),
+          "Overlap uses requested pose rather than swept history");
+    World opening;
+    const auto left=opening.Insert({-2,0,0},{1.5f,10,10});
+    const auto right=opening.Insert({2,0,0},{1.5f,10,10});
+    const auto trapped=opening.Move({0,0,0},{},1);
+    Check(trapped.limited && opening.Overlap(trapped.center,1),"Impossible stationary gap retains a geometric overlap");
+    opening.Publish({{left,{-100,0,0}},{right,{100,0,0}}});
+    const auto capped=opening.Move({0,0,0},{},1);
+    Check(capped.limited && !opening.Overlap(capped.center,1),
+          "Contact budget exhaustion alone does not imply a final-pose overlap");
+    World empty;
+    const auto wall=TerrainWall(0), excluded=TerrainWall(0,0x8000);
+    const auto terrain=empty.Overlap({.5f,0,0},1,1,&wall);
+    Check(terrain && terrain->id==0 && Near(terrain->hit.penetration,.5f),"Frozen terrain penetration has static identity");
+    Check(!empty.Overlap({.5f,0,0},1,1,&excluded),"Frozen terrain query preserves body surface exclusions");
+    Reject([&]{empty.Overlap({},1,1.1f);});
+    Reject([&]{empty.Overlap({},0);});
+}
 }
 int main() {
-    try { Ownership(); RelativeMotion(); PartialIntervals(); Response(); MixedResponse(); std::cout<<"Translating solid queries: "<<checks<<" checks passed\n"; return 0; }
+    try { Ownership(); RelativeMotion(); PartialIntervals(); Response(); MixedResponse(); FinalOverlaps(); std::cout<<"Translating solid queries: "<<checks<<" checks passed\n"; return 0; }
     catch(const std::exception& e) {std::cerr<<e.what()<<'\n';return 1;}
 }

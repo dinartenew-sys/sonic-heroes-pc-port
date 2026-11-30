@@ -313,7 +313,20 @@ void WriteReport(const std::filesystem::path& path, const Report& report) {
                 for (std::size_t i = 0; i < 3; ++i) out << (i ? "," : "") << formation.wall_contacts[i];
                 out << "],\"ceiling_contacts\":[";
                 for (std::size_t i = 0; i < 3; ++i) out << (i ? "," : "") << formation.ceiling_contacts[i];
-                out << "],\"body_limits\":" << formation.body_limits << "},\n";
+                out << "],\"body_limits\":" << formation.body_limits << ",\"body_overlap\":[";
+                for (std::size_t i=0;i<3;++i) {
+                    if (i) out << ',';
+                    if (!formation.body_overlap[i]) { out << "null"; continue; }
+                    const auto& overlap=*formation.body_overlap[i];
+                    out << "{\"object\":" << overlap.id << ",\"depth\":" << overlap.hit.penetration
+                        << ",\"normal\":[" << overlap.hit.normal[0] << ',' << overlap.hit.normal[1]
+                        << ',' << overlap.hit.normal[2] << "]}";
+                }
+                out << "],\"body_overlap_ticks\":[";
+                for (std::size_t i=0;i<3;++i) out << (i ? "," : "") << formation.body_overlap_ticks[i];
+                out << "],\"body_recoveries\":[";
+                for (std::size_t i=0;i<3;++i) out << (i ? "," : "") << formation.body_recoveries[i];
+                out << "]},\n";
             }
         }
         if (s.target) {

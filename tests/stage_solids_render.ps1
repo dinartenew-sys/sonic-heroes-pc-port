@@ -39,6 +39,12 @@ foreach ($team in 0..3) {
         if (@($r.object_contribution_pixels | Where-Object {$_ -ge 4}).Count -ne 3) {
             throw "All three authored members must be visible: $stem"
         }
+        if ($r.team_ground.body_overlap.Count -ne 3 -or
+            @($r.team_ground.body_overlap | Where-Object {$null -ne $_}).Count -ne 0 -or
+            @($r.team_ground.body_overlap_ticks | Where-Object {$_ -ne 0}).Count -ne 0 -or
+            @($r.team_ground.body_recoveries | Where-Object {$_ -ne 0}).Count -ne 0) {
+            throw "Normal platform travel reported unresolved penetration or recovery: $stem"
+        }
         if ($frames -eq 200) {
             if ($r.team_ground.solids.Count -ne 0 -or $r.team_ground.solid_visible_pixels -ne 0 -or
                 @($r.team_ground.solid | Where-Object {$null -ne $_}).Count -ne 0) {
