@@ -7,7 +7,7 @@ completed delivery gate remains gate 10 at checkpoint **0.44**.
 
 `███████████░░░░░░░░░ 55%`
 
-**Initial moving-solid integration now runs in Session and Team.**
+**Moving-platform physics now has visible authored host fixtures.**
 Session owns authored translating boxes and publishes transforms before player
 movement. Team stores stable support identities, sweeps remaining carry after
 mid-frame landings, detaches on jump/spring/removal, and receives moving-wall
@@ -15,10 +15,19 @@ pushes while idle. Grounded subdivisions share one frame's platform time.
 The Team suite passes 1,046 checks; seven Session checks and 56 isolated solid
 checks also pass in Win32 Release, Debug, Release AddressSanitizer and x64
 Release. This is host-authored physics, not original SET behavior or retail parity.
-The full Win32 Release build and **67/67 CTest groups** passed, including the
-existing rendering regressions. Those captures do not contain moving platforms.
-Moving-platform rendering, blocked carry/crushing qualification and wider
-terrain/roster fixtures remain next. Gate 12 stays unchecked.
+The host draws blue boxes directly from their collision transforms. The new
+all-roster demo covers supported travel, jumping, re-landing and platform
+removal with return to terrain, using authored triangle models. All three
+models must be visible, foot anchors must match the platform, and removed
+platforms must contribute zero pixels. This is not original gameplay rendering.
+All **64 authored WARP runs** passed across the four configurations. All **16
+Win32/x64 Release capture pairs are byte-identical**. Supported and airborne
+captures were visually inspected. Render evidence is local under
+`build/surface-verification-current/solid-render-*`.
+The full Win32 Release build and **68/68 CTest groups** passed. The other three
+configurations passed the four focused physics, Session and solid-render groups.
+Blocked carry/crushing qualification and wider terrain fixtures remain next.
+Gate 12 stays unchecked.
 [Contracts and remaining work](docs/STAGE_SOLIDS.md). Evidence remains local in
 `build/surface-verification-current/team-solids-*`.
 
@@ -43,8 +52,8 @@ diagnostic was reported. [Local evidence](build/surface-verification-current/).
 Gate 12 stays unchecked: moving platforms, solid gameplay-object response,
 character-specific shapes and material behavior remain open. No named
 ice/friction mapping or retail collision parity is claimed. The next milestone
-is visible authored moving-platform fixtures and qualification of blocked
-carry, support transitions and all four rosters. The earlier
+is qualification of blocked carry, crushing and mixed terrain/platform support
+transitions. The earlier
 [pause checkpoint](docs/CHECKPOINT_2026-11-29.md) is retained as history.
 
 **Gate 10 is complete: playable teams, formations and movement.**

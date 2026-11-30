@@ -3,7 +3,8 @@
 `stage_solids::World` is an authored host component with up to 64 translating
 axis-aligned boxes. Session now owns the world and Team consumes its published
 translations. It does not create original SET objects. Gate 12 remains unchecked.
-Moving-solid rendering and broader response qualification remain unfinished.
+Authored moving-solid rendering is available; broader response qualification
+remains unfinished.
 
 Each insertion gets a process-unique, nonzero, monotonically allocated identity.
 Removed/reused slots and separate worlds cannot alias an old support identity.
@@ -107,17 +108,46 @@ existing render regressions. Moving platforms are not present in those captures;
 the other three configurations ran the three focused physics/session groups,
 not the full rendering suite for this checkpoint.
 
+## Authored host rendering
+
+The host draws blue boxes from the same `World::Body::current` transforms and
+half extents used for collision. The stage camera/origin is shared with terrain
+and team models. An omitted-solid redraw measures the actual visible contribution;
+removal clears geometry and the reported support identities. JSON reports include
+`team_ground.solids` and `solid_visible_pixels` alongside the member-local anchors.
+
+`--team-solid-demo` requires team assets, terrain and a bounded frame count, like
+the other team demos. It places an authored platform below the starting formation,
+waits for elevated starts, translates it upward and sideways during ticks 60-100,
+jumps at tick 120 and removes it at tick 180. These are diagnostic host controls,
+not recovered SET object behavior.
+
+`tests/stage_solids_render.ps1` uses authored triangle models for all four rosters.
+It checks captures at frames 100, 135, 175 and 200: supported travel, airborne
+jump, re-landing and removal with return to terrain. All three models and the
+platform must contribute visible pixels; support anchors must agree with the
+rendered transform, and removal must leave zero platform pixels. Captures and
+generated fixtures stay in ignored build directories.
+
+All 16 WARP runs passed in Win32 Release, Debug, Release AddressSanitizer and
+x64 Release (64 runs total), along with the focused Team, solid and Session
+suites. All 16 Win32/x64 Release capture pairs are byte-identical. Captures of
+supported travel and the airborne jump were visually inspected: the blue box
+and all three authored models are visible. Logs and the capture comparison
+are under `build/surface-verification-current/solid-render-*`.
+The full Win32 Release build passed 68/68 CTest groups. The other three
+configurations ran the four focused physics, Session and solid-render groups.
+
 ## Remaining integration and qualification
 
 This is an initial translating-box integration, not a completed collision gate.
-Moving-platform rendering, all-roster visual fixtures, sustained original-terrain
-traversal with solids present, blocked step/carry recovery, crushing policy,
+Sustained original-terrain traversal with solids present, blocked step/carry
+recovery, crushing policy,
 multiple interacting supports and precision at distant coordinates need further
 qualification. Work-cap hits increment body_limits; no crush damage/death policy
 is implemented. Rotation, character-specific shapes and material behavior are
 also unfinished. Do not claim retail physics parity.
 
-Next add visible authored platforms and host-driven transform fixtures, exercise
-obstruction/support transitions and all rosters, then run the complete build and
-render matrix. Do not add an unchecked final platform offset: it would bypass
+Next exercise obstructed carry and support transitions, including moving walls,
+ceilings and mixed terrain/platform edges. Do not add an unchecked final platform offset: it would bypass
 relative contacts and replay a full frame after a mid-frame landing.

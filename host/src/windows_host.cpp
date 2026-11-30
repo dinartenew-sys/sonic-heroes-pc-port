@@ -146,6 +146,8 @@ struct Report {
     std::optional<std::size_t> cameraChangedPixels;
     std::size_t groundTriangles = 0;
     std::optional<std::size_t> groundPixels;
+    std::optional<std::size_t> solidPixels;
+    std::vector<port::stage_solids::Body> solids;
     std::array<std::uint64_t, 3> teamMoveTicks{}, teamIdleTicks{}, teamJumpClipTicks{}, teamSamples{};
     std::array<std::uint64_t, 3> teamActionClipTicks{}, teamCarryClipTicks{};
     std::array<TeamClip, 3> teamClips{};
@@ -265,6 +267,16 @@ void WriteReport(const std::filesystem::path& path, const Report& report) {
                 out << "  \"team_ground\": {\"source_triangles\":" << report.groundTriangles
                     << ",\"visible_pixels\":";
                 if (report.groundPixels) out << *report.groundPixels; else out << "null";
+                out << ",\"solid_visible_pixels\":";
+                if (report.solidPixels) out << *report.solidPixels; else out << "null";
+                out << ",\"solids\":[";
+                for (std::size_t i=0;i<report.solids.size();++i) {
+                    if (i) out << ',';
+                    const auto& body=report.solids[i];
+                    out << "{\"id\":" << body.id << ",\"position\":[" << body.current[0] << ','
+                        << body.current[1] << ',' << body.current[2] << "]}";
+                }
+                out << ']';
                 out << ",\"grounded\":[";
                 for (std::size_t i = 0; i < 3; ++i)
                     out << (i ? "," : "") << (formation.grounded[i] ? "true" : "false");
@@ -897,6 +909,24 @@ public:
         data.pSysMem = vertices.data();
         Check(device_->CreateBuffer(&desc, &data, &targetVertices_), "Upload breakable stage target");
     }
+    void SetSolids(const port::stage_solids::World& world) {
+        std::vector<Vertex> vertices;
+        constexpr unsigned faces[][4]={{0,2,3,1},{4,5,7,6},{0,4,6,2},{1,3,7,5},{0,1,5,4},{2,6,7,3}};
+        for (const auto& slot : world.Bodies()) if (slot) {
+            const auto& body=*slot;
+            for (unsigned face=0;face<6;++face) {
+                const float shade=.5f+.1f*face;
+                for (unsigned index : {0u,1u,2u,0u,2u,3u}) {
+                    Vertex vertex{};
+                    for (unsigned axis=0;axis<3;++axis)
+                        vertex.position[axis]=body.current[axis]+((faces[face][index]&(1u<<axis)) ? 1.f : -1.f)*body.half_extent[axis];
+                    vertex.color[0]=.12f*shade; vertex.color[1]=.65f*shade; vertex.color[2]=shade;
+                    vertices.push_back(vertex);
+                }
+            }
+        }
+        UploadDiagnostic(vertices,solidVertices_,solidVertexCount_,solidCapacity_);
+    }
     void SetSprings(const std::vector<port::set_runtime::SpringSnapshot>& springs, bool rest = false) {
         if (springs.size() > port::set_runtime::kSlotCount)
             throw std::runtime_error("Spring render count exceeds SET capacity");
@@ -919,7 +949,7 @@ public:
         cameraPanX_ = (std::clamp)(panX, -5.0f, 5.0f); cameraPanY_ = (std::clamp)(panY, -5.0f, 5.0f);
         cameraDistance_ = (std::clamp)(distance, 1.35f, 12.0f);
     }
-    enum class OmitStage { Nothing, Ground, Springs, Rings, RingHud, Target, Switches };
+    enum class OmitStage { Nothing, Ground, Springs, Rings, RingHud, Target, Switches, Solids };
     void DrawModel(std::int32_t angle, bool forceWhite = false,
                    std::size_t omittedObject = (std::numeric_limits<std::size_t>::max)(),
                    OmitStage omit = OmitStage::Nothing) {
@@ -957,6 +987,7 @@ public:
         if (omit != OmitStage::Rings) DrawStageInstances(view, ringMesh_);
         if (omit != OmitStage::Switches) DrawStageInstances(view, switchMesh_);
         if (targetVertices_ && omit != OmitStage::Target) DrawStageGeometry(view, targetVertices_.Get(), 36);
+        if (solidVertexCount_ && omit != OmitStage::Solids) DrawStageGeometry(view,solidVertices_.Get(),solidVertexCount_);
         context_->IASetInputLayout(modelInputLayout_.Get());
         context_->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
         const UINT stride = sizeof(ModelVertex), offset = 0;
@@ -1443,6 +1474,8 @@ private:
     StageMesh springMesh_, ringMesh_, switchMesh_;
     std::vector<StageInstance> stageInstances_;
     ComPtr<ID3D11Buffer> targetVertices_;
+    ComPtr<ID3D11Buffer> solidVertices_;
+    UINT solidVertexCount_=0, solidCapacity_=0;
     ComPtr<ID3D11Buffer> ringHudVertices_;
     ComPtr<ID3D11VertexShader> ringHudShader_;
     ComPtr<ID3D11DepthStencilState> ringHudDepth_;
@@ -1487,7 +1520,7 @@ struct Options {
     bool selfTest = false, textureSelfTest = false, modelSelfTest = false, sceneSelfTest = false, worldSelfTest = false;
     bool collisionSelfTest = false, controllerCameraSelfTest = false, warp = false;
     bool nativeWorld = false, teamDemo = false, teamActionDemo = false, teamSpringDemo = false, teamFollowCamera = false;
-    bool teamRingDemo = false, teamFollowDemo = false;
+    bool teamRingDemo = false, teamFollowDemo = false, teamSolidDemo = false;
     bool teamTarget = false;
     int controllerSlot = -1;
     unsigned int frameLimit = 0;
@@ -1518,13 +1551,14 @@ Options ParseOptions() {
         else if (arg == L"--native") options.nativeWorld = true;
         else if (arg == L"--warp") options.warp = true;
         else if (arg == L"--team-demo" || arg == L"--team-action-demo" || arg == L"--team-spring-demo" ||
-                 arg == L"--team-ring-demo" || arg == L"--team-follow-demo") {
+                 arg == L"--team-ring-demo" || arg == L"--team-follow-demo" || arg == L"--team-solid-demo") {
             if (options.teamDemo) throw std::runtime_error("Duplicate team demo");
             options.teamDemo = true;
             options.teamActionDemo = arg == L"--team-action-demo";
             options.teamSpringDemo = arg == L"--team-spring-demo";
             options.teamRingDemo = arg == L"--team-ring-demo";
             options.teamFollowDemo = arg == L"--team-follow-demo";
+            options.teamSolidDemo = arg == L"--team-solid-demo";
         }
         else if (arg == L"--team-target") {
             if (options.teamTarget) throw std::runtime_error("Choose --team-target once");
@@ -1615,7 +1649,7 @@ Options ParseOptions() {
         throw std::runtime_error("Team assets require a stage team and a dedicated team view");
     if (options.teamDemo && (options.teamAssets.empty() || !options.frameLimit || options.controllerSlot >= 0))
         throw std::runtime_error("Team demo requires team assets and a bounded frame count");
-    if ((options.teamActionDemo || options.teamSpringDemo || options.teamRingDemo || options.teamFollowDemo) && options.teamGround.empty())
+    if ((options.teamActionDemo || options.teamSpringDemo || options.teamRingDemo || options.teamFollowDemo || options.teamSolidDemo) && options.teamGround.empty())
         throw std::runtime_error("Team action demo requires --team-ground");
     if (!options.animation.empty() && (options.model.empty() || selfTestModes))
         throw std::runtime_error("Animation requires --model and the interactive host");
@@ -2181,7 +2215,7 @@ public:
         previous_ = state.positions;
     }
 
-    void Draw(Application& app, const port::stage_session::SummaryData& stage, bool verify) {
+    void Draw(Application& app, const port::stage_session::SummaryData& stage, const port::stage_solids::World& solids, bool verify) {
         const auto& state = stage.formation;
         constexpr double radians = 6.2831853071795864769 / 65536.0;
         const float sine = static_cast<float>(std::sin(state.yaw * radians));
@@ -2213,6 +2247,9 @@ public:
         app.renderer.SetStageOrigin(state.positions[state.leader]);
         app.renderer.SetSprings(stage.springs.live);
         app.renderer.SetSwitches(stage.switches);
+        app.renderer.SetSolids(solids);
+        solids_.clear();
+        for (const auto& body : solids.Bodies()) if (body) solids_.push_back(*body);
         if (state.terrain_enabled) app.renderer.SetRings(stage.rings,stage.frames);
         if (stage.target) app.renderer.SetBreakableTarget(*stage.target);
         if (stage.camera) app.renderer.SetFollowCamera(*stage.camera);
@@ -2231,6 +2268,8 @@ public:
             constexpr auto allObjects = (std::numeric_limits<std::size_t>::max)();
             app.renderer.DrawModel(yaw, false, allObjects, Renderer::OmitStage::Ground);
             groundPixels_ = DifferentPixels(all, app.renderer.Readback());
+            app.renderer.DrawModel(yaw, false, allObjects, Renderer::OmitStage::Solids);
+            solidPixels_ = DifferentPixels(all, app.renderer.Readback());
             app.renderer.DrawModel(yaw, false, allObjects, Renderer::OmitStage::Springs);
             springPixels_ = DifferentPixels(all, app.renderer.Readback());
             app.renderer.DrawModel(yaw, false, allObjects, Renderer::OmitStage::Switches);
@@ -2260,7 +2299,7 @@ public:
     }
 
     void Describe(Report& report, const Options& options) const {
-        report.teamInput = options.teamFollowDemo ? "follow_demo" : options.teamRingDemo ? "ring_demo" :
+        report.teamInput = options.teamSolidDemo ? "solid_demo" : options.teamFollowDemo ? "follow_demo" : options.teamRingDemo ? "ring_demo" :
                            options.teamSpringDemo ? "spring_demo" : options.teamActionDemo ? "action_demo" : options.teamDemo ? "demo" :
                            options.controllerSlot >= 0 ? "xinput" : "keyboard";
         report.teamMoveTicks = moveTicks_; report.teamIdleTicks = idleTicks_;
@@ -2269,6 +2308,8 @@ public:
         report.teamClips = clips_; report.teamClipSeconds = clipSeconds_;
         report.objectContributionPixels = contributions_;
         report.groundPixels = groundPixels_;
+        report.solidPixels = solidPixels_;
+        report.solids = solids_;
         report.cameraChangedPixels = cameraChangedPixels_;
         report.springPixels = springPixels_;
         report.switchPixels = switchPixels_;
@@ -2291,6 +2332,8 @@ private:
     std::vector<port::model::Position> posed_;
     std::vector<std::size_t> contributions_;
     std::optional<std::size_t> groundPixels_;
+    std::optional<std::size_t> solidPixels_;
+    std::vector<port::stage_solids::Body> solids_;
     std::optional<std::size_t> springPixels_, springDeformedPixels_;
     std::optional<std::size_t> switchPixels_;
     std::optional<std::size_t> ringPixels_, ringHudPixels_;
@@ -2302,7 +2345,9 @@ private:
 port::input::PadStatus TeamInput(HWND window, const Options& options, std::uint64_t tick) {
     port::input::Pads raw{};
     auto& pad = raw.front();
-    if (options.teamFollowDemo) {
+    if (options.teamSolidDemo) {
+        if (tick==120) pad.buttons=port::input::kButtonA;
+    } else if (options.teamFollowDemo) {
         // Two jumps across the authored traversal course, then a right turn.
         // Waiting first also permits the original elevated Chaotix start.
         if (tick >= 50 && tick < 142) pad.stick_y = 127;
@@ -2503,6 +2548,8 @@ int Interactive(HINSTANCE instance, int show, const Options& options, Report& re
         nullptr, nullptr, instance, &application);
     if (!window) throw std::runtime_error("Creating host window failed");
     std::unique_ptr<port::stage_session::Session> stage;
+    port::stage_solids::Id demoSolid=0;
+    port::stage_solids::Vector demoSolidOrigin{};
     bool stageCloseAttempted = false;
     std::uint64_t stageTickMicroseconds = 0;
     try {
@@ -2510,6 +2557,13 @@ int Interactive(HINSTANCE instance, int show, const Options& options, Report& re
             stage = port::stage_session::Session::Open(options.stagePrefix, *options.stageTeam, team.has_value(),
                                                        options.teamGround, options.teamFollowCamera, options.teamTarget);
         if (team) model = team->Bind(stage->Summary());
+        if (options.teamSolidDemo) {
+            const auto& p=stage->Summary().formation.positions[0];
+            const auto floor=stage->Ground()->Probe(p.x,p.y,p.z,4,256);
+            if (!floor) throw std::runtime_error("Solid demo requires support below its locator");
+            demoSolidOrigin={p.x,floor->y-2,p.z};
+            demoSolid=stage->AddSolid(demoSolidOrigin,{32,2,32});
+        }
         RECT client = {};
         if (!GetClientRect(window, &client)) throw std::runtime_error("Reading host window size failed");
         application.renderer.Initialize(window, static_cast<unsigned int>(client.right), static_cast<unsigned int>(client.bottom), options.warp);
@@ -2544,7 +2598,18 @@ int Interactive(HINSTANCE instance, int show, const Options& options, Report& re
                         (std::min)(0.1, std::chrono::duration<double>(tickStart-teamClock).count());
                     teamClock = tickStart;
                     while (teamRemainder >= tickSeconds) {
-                        stage->Tick(TeamInput(window, options, stage->Summary().frames));
+                        std::vector<port::stage_solids::Update> solidUpdates;
+                        if (demoSolid) {
+                            const auto tick=stage->Summary().frames;
+                            if (tick==180) { stage->RemoveSolid(demoSolid); demoSolid=0; }
+                            else {
+                                auto position=demoSolidOrigin;
+                                const float travel=static_cast<float>(std::clamp<std::uint64_t>(tick,60,100)-60)*.5f;
+                                position[0]+=travel; position[1]+=travel;
+                                solidUpdates.push_back({demoSolid,position});
+                            }
+                        }
+                        stage->Tick(TeamInput(window, options, stage->Summary().frames),solidUpdates);
                         team->Tick(stage->Summary().formation);
                         teamRemainder -= tickSeconds;
                     }
@@ -2556,7 +2621,7 @@ int Interactive(HINSTANCE instance, int show, const Options& options, Report& re
             const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now()-start).count();
             const auto angle = static_cast<std::int32_t>(std::fmod(seconds*9000.0,65536.0));
             if (team) {
-                team->Draw(application, stage->Summary(),
+                team->Draw(application, stage->Summary(), stage->Solids(),
                            options.frameLimit && frames + 1 == options.frameLimit);
             } else if (modelMode) {
                 const auto now = std::chrono::steady_clock::now();

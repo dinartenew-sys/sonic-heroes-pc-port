@@ -31,8 +31,9 @@ resources, model dumps, captured images or tool binaries.
 
 The next gate-12 slice has started: [STAGE_SOLIDS.md](STAGE_SOLIDS.md) describes
 the initial Session/Team translating-box integration and its tested limits.
-Next add visible authored fixtures and qualify blocked carry, terrain transitions
-and all rosters. Do not claim rendered moving-platform behavior yet.
+The host now renders authored boxes and runs all-roster travel/jump/removal
+fixtures. Next qualify blocked carry, terrain transitions and crushing policy.
+The fixtures use authored triangle models, not original gameplay objects.
 
 **Resumed after the 29 November pause.** The surface filters and metadata are
 implemented; see [STAGE_SURFACES.md](STAGE_SURFACES.md) and the latest checks in
