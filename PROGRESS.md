@@ -48,6 +48,13 @@ meaning remain unestablished; the common host sphere stays in use.
 Win32 configuration verified the added source pins and clean upstream checkout.
 No runtime code changed in this audit.
 
+The [30 November research checkpoint](docs/CHECKPOINT_2026-11-30.md) now records
+the parameter-table initialization chain and two form-9 overlap paths.
+Bounded original PPC fragments passed 216 overlap checks and 3,456 direct or
+translation-only center checks. Two later center-writing paths were inspected;
+their rotation execution and complete action-dependent dimension changes remain
+unverified. These findings do not change the host sphere or complete gate 12.
+
 **Gate 12 remains unchecked.** Next: more complex interacting solids and
 blocked carry, crush damage/death and general recovery, rotating platforms,
 character-specific shapes and material behavior.

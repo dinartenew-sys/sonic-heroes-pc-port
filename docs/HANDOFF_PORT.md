@@ -29,6 +29,11 @@ resources, model dumps, captured images or tool binaries.
 
 ## Resume from this checkpoint
 
+The latest research handoff is [CHECKPOINT_2026-11-30.md](CHECKPOINT_2026-11-30.md).
+It records parameter initialization, bounded original PPC overlap checks and
+unfinished center-update tracing. Use its next steps in preference to the older
+initialization questions below. No host shape integration is claimed.
+
 Check out the latest published head of `codex/collision-surface-groundwork`.
 Read `PROGRESS.md` and `docs/STAGE_SOLIDS.md` before selecting the next slice.
 Gate 12 is incomplete; keep the checklist at 11/20 (55%). Continue obstructed
