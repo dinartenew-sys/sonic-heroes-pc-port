@@ -808,6 +808,26 @@ void MovingSolidCases() {
     Check(flushRider.Snapshot().ground_polygon[0] && Near(flushRider.Snapshot().positions[0],{}),
           "Continued descent from a flush terrain contact leaves the rider on the floor");
 
+    port::collision::Resource rampMesh;
+    Platform(rampMesh,-200,200,-100);
+    Platform(rampMesh,10,100,0,.5f);
+    const port::stage_ground::Ground ramp(std::move(rampMesh));
+    port::stage_solids::World rampCarry;
+    const auto rampDeck=rampCarry.Insert({0,-2,0},{30,2,30});
+    Team rampRider({0,10,0,0,0,0,0},&ramp,0,&rampCarry);
+    for (unsigned tick=0;tick<30 && !rampRider.Snapshot().ground_solid[0];++tick) {
+        rampCarry.Publish({}); rampRider.Step({});
+    }
+    Check(rampRider.Snapshot().ground_solid[0] && Near(rampRider.Snapshot().positions[0],{}),
+          "Horizontal carry fixture starts on a deck before the rising terrain");
+    rampCarry.Publish({{rampDeck,{0,-2,60}}}); rampRider.Step({});
+    Check(rampRider.Snapshot().ground_polygon[0] && !rampRider.Snapshot().ground_solid[0] &&
+          Near(rampRider.Snapshot().positions[0],{0,0,10}) && !rampRider.Snapshot().body_overlap[0],
+          "Horizontal platform carry transfers at the rising terrain instead of passing underneath");
+    rampCarry.Publish({{rampDeck,{0,-2,80}}}); rampRider.Step({});
+    Check(rampRider.Snapshot().ground_polygon[0] && Near(rampRider.Snapshot().positions[0],{0,0,10}),
+          "A deck continuing under the ramp does not drag the transferred rider");
+
     port::stage_solids::World push;
     const auto wall=push.Insert({-10,10,0},{1,10,30});
     Team standing({0,0,0,0,0,0,0},&floor,0,&push);

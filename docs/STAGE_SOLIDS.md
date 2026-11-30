@@ -247,6 +247,26 @@ Debug, Release AddressSanitizer and x64 Release. Each of the four configurations
 also passes 896 mixed-path original-terrain route checks. Local evidence:
 `build/surface-verification-current/descending-*`.
 
+## Carry into rising terrain
+
+The terrain foot sweep now applies to every platform-carried response segment,
+not just downward movement. Whether the path enters terrain depends on its
+projection onto the face normal, not the sign of world-space vertical motion.
+A horizontal deck movement can cross an upward ramp; restricting the sweep to
+descending paths allowed the rider to pass underneath it.
+
+A failing regression now passes: a deck travels 60 units horizontally toward
+a ramp starting 10 units away. The rider transfers to the ramp at the first
+foot contact and stays there when the deck continues beneath it. The existing
+query rejects movement tangent to or away from the face, and preserves surface
+filters. This is host-authored support response, not retail qualification.
+
+Verification: 1,093 Team checks; full Win32 Release build and 68/68 CTest groups;
+seven focused movement, spring, solid, Session and rendering groups in Debug,
+Release AddressSanitizer and x64 Release. All four configurations pass 896
+mixed-path original-terrain route checks. Evidence stays local under
+`build/surface-verification-current/ramp-carry-*`.
+
 ## Remaining integration and qualification
 
 This is an initial translating-box integration, not a completed collision gate.

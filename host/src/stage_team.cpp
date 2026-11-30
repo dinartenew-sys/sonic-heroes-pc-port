@@ -385,11 +385,12 @@ void Team::MoveSolidSegment(std::size_t role, stage_solids::Vector delta, stage_
     for (unsigned i=0;i<motion.count;++i) {
         const auto& part=motion.path[i];
         const stage_solids::Vector start{p.x,p.y,p.z}, end{part.center[0],part.center[1]-bodyRadius,part.center[2]};
-        // Descending carry must sweep feet against terrain too: walkable
+        // Platform carry must sweep feet against terrain too: walkable
         // terrain is excluded from body response, and an endpoint probe alone
-        // would let an elevator carry its rider through a floor.
+        // can miss a crossed floor or ramp. SweepSupport tests motion into the
+        // face normal, so horizontal carry can also enter rising terrain.
         // Airborne feet also compete for solid support along the resolved path.
-        if (!was_supported || (was_on_solid && end[1]<start[1])) {
+        if (!was_supported || was_on_solid) {
             const auto terrain=ground_->SweepSupport(start,end);
             const auto solid=!was_supported ? solids_->Support(start,end,{time,part.time}) :
                 std::optional<stage_solids::Contact>{};
