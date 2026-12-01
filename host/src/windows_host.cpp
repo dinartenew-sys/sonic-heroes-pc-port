@@ -2578,6 +2578,20 @@ int Interactive(HINSTANCE instance, int show, const Options& options, Report& re
             demoSolid=stage->AddSolid(demoSolidOrigin,{32,2,32});
             demoWall=stage->AddSolid({demoSolidOrigin[0]+45.5f,demoSolidOrigin[1]+12,demoSolidOrigin[2]},
                                      {4,10,5});
+            std::vector<port::stage_solids::Vector> deckPath, wallPath;
+            deckPath.reserve(101); wallPath.reserve(101);
+            for (std::uint64_t tick=0;tick<=100;++tick) {
+                auto deck=demoSolidOrigin;
+                const float lift=static_cast<float>(std::clamp<std::uint64_t>(tick,60,68)-60)*.5f;
+                const float travel=static_cast<float>(std::clamp<std::uint64_t>(tick,68,100)-68)*.625f;
+                deck[0]+=travel; deck[1]+=lift;
+                deckPath.push_back(deck);
+                auto wall=demoSolidOrigin;
+                wall[0]+=45.5f-travel; wall[1]+=12;
+                wallPath.push_back(wall);
+            }
+            stage->TrackSolid(demoSolid,std::move(deckPath));
+            stage->TrackSolid(demoWall,std::move(wallPath));
         }
         RECT client = {};
         if (!GetClientRect(window, &client)) throw std::runtime_error("Reading host window size failed");
@@ -2613,26 +2627,14 @@ int Interactive(HINSTANCE instance, int show, const Options& options, Report& re
                         (std::min)(0.1, std::chrono::duration<double>(tickStart-teamClock).count());
                     teamClock = tickStart;
                     while (teamRemainder >= tickSeconds) {
-                        std::vector<port::stage_solids::Update> solidUpdates;
                         if (demoSolid || demoWall) {
                             const auto tick=stage->Summary().frames;
                             if (tick==180) {
                                 if (demoSolid) { stage->RemoveSolid(demoSolid); demoSolid=0; }
                                 if (demoWall) { stage->RemoveSolid(demoWall); demoWall=0; }
-                            } else if (demoSolid) {
-                                auto position=demoSolidOrigin;
-                                const float lift=static_cast<float>(std::clamp<std::uint64_t>(tick,60,68)-60)*.5f;
-                                const float travel=static_cast<float>(std::clamp<std::uint64_t>(tick,68,100)-68)*.625f;
-                                position[0]+=travel; position[1]+=lift;
-                                solidUpdates.push_back({demoSolid,position});
-                                if (demoWall) {
-                                    auto wall=demoSolidOrigin;
-                                    wall[0]+=45.5f-travel; wall[1]+=12;
-                                    solidUpdates.push_back({demoWall,wall});
-                                }
                             }
                         }
-                        stage->Tick(TeamInput(window, options, stage->Summary().frames),solidUpdates);
+                        stage->Tick(TeamInput(window, options, stage->Summary().frames));
                         team->Tick(stage->Summary().formation);
                         teamRemainder -= tickSeconds;
                     }

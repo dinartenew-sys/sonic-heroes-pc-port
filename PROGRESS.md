@@ -1,7 +1,7 @@
 # Sonic Heroes Windows port progress
 
-Updated 1 December 2026 during gate-12 support-transition qualification. The last
-completed delivery gate remains gate 10 at checkpoint **0.44**.
+Updated 1 December 2026 during gate-12 host task-owned solid-track integration.
+The last completed delivery gate remains gate 10 at checkpoint **0.44**.
 
 **11 of 20 delivery gates verified (55%)**
 
@@ -45,6 +45,21 @@ Release each pass **1,119 Team checks**. The authored elevator/barrier renderer
 also passes 16 WARP captures per configuration (64 total); those captures
 exercise the existing rendered solid demo, not the raised-deck transition.
 This remains synthetic host physics, and Gate 12 remains unchecked.
+
+Host task-owned solid tracks now stage bounded translating poses in a separate
+pre-physics task pass, publish them atomically with caller updates before Team
+movement, and advance their cursors in the original Exec pass after movement.
+The host elevator/barrier demo uses this task path. Session regressions cover
+moving support, duplicate-update rejection without cursor consumption, retry,
+track completion and removal. In Win32 Release, Debug, Release AddressSanitizer
+and x64 Release, the focused task runtime, Team, Session and solid-render CTest
+groups passed. Runtime passed **2,263 checks** and Team passed **1,119 checks**
+in each configuration; the Win32 Release Session log reports **13 checks** and
+its CTest group passed in all four configurations. Each configuration passed
+all 16 WARP captures (64 total). The full Win32 Release build and **68/68 CTest
+groups** passed. This verifies host-authored translation tracks and task ordering only;
+it does not establish original SET ownership or behavior, concurrent moving
+support transitions, rotation, crushing policy or retail parity.
 
 Visual Studio 2026 Win32 Release built the full tree and passed **68/68 CTest
 groups**, including host execution and rendering. The Team suite passes
@@ -100,10 +115,9 @@ and vector transformation remain unverified; this adds verification tooling,
 not host gameplay behavior. Reports stay in ignored `build/rotation-scalar/`.
 
 **Gate 12 remains unchecked at 11/20.** Next: qualify support changes between
-concurrently moving supports, connect moving solid transforms to object/task
-ownership, and finish broader blocked-carry and recovery behavior, crush
-damage/death policy, rotating platforms, character-specific shapes and material
-behavior.
+concurrently moving supports, then continue broader blocked-carry and recovery
+behavior, crush damage/death policy, rotating platforms, character-specific
+shapes and material behavior.
 [Contracts, verification history and remaining work](docs/STAGE_SOLIDS.md).
 
 **Static terrain now applies distinct surface filters for feet and bodies.**

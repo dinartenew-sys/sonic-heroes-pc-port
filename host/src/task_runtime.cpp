@@ -31,7 +31,7 @@ template <class F> ScopeExit<F> AtExit(F action) { return ScopeExit<F>(std::move
 bool ValidPass(Pass pass) noexcept {
     switch (pass) {
     case Pass::Exec: case Pass::Disp: case Pass::TDisp:
-    case Pass::PDisp: case Pass::ImmAftSetRaster: return true;
+    case Pass::PDisp: case Pass::ImmAftSetRaster: case Pass::PrePhysics: return true;
     }
     return false;
 }
@@ -296,6 +296,7 @@ bool TaskRuntime::Invoke(TaskObject* object, Pass pass) noexcept {
     try {
         switch (pass) {
         case Pass::Exec: object->Exec(); break;
+        case Pass::PrePhysics: object->PrePhysics(); break;
         case Pass::Disp: object->Disp(); break;
         case Pass::TDisp: object->TDisp(); break;
         case Pass::PDisp: object->PDisp(); break;
@@ -309,6 +310,19 @@ void TaskRuntime::Traverse(TaskObject* parent, Pass pass) noexcept {
     if (!Visit() || !EnterDepth()) return;
     auto leave = AtExit([this] { LeaveDepth(); });
     auto* cursor = parent->child_;
+    if (pass == Pass::PrePhysics) {
+        while (parent->child_ && cursor && fault_ == Error::None) {
+            if (!Visit()) return;
+            auto* object = cursor;
+            cursor = cursor->next_;
+            // This host-only scheduling pass never consumes source task
+            // lifetime signals. Exec remains their sole owner.
+            if ((object->signals_ & 0xF) != 0) continue;
+            if (!Invoke(object, pass)) return;
+            if ((object->signals_ & 0xF) == 0) Traverse(object, pass);
+        }
+        return;
+    }
     if (pass == Pass::Exec) {
         while (parent->child_ && cursor && fault_ == Error::None) {
             if (!Visit()) return;
@@ -353,7 +367,7 @@ void TaskRuntime::Traverse(TaskObject* parent, Pass pass) noexcept {
 void TaskRuntime::ApplyMasks(Pass pass) noexcept {
     std::uint32_t *previous = nullptr, trigger = 0, mask = 0;
     std::uint16_t signal = 0x10;
-    if (pass == Pass::Exec) {
+    if (pass == Pass::Exec || pass == Pass::PrePhysics) {
         trigger = mask = exec_mask_; previous = &exec_old_; signal = 8;
     } else if (pass == Pass::ImmAftSetRaster) {
         trigger = imm_trigger_; mask = disp_mask_; previous = &imm_old_;
@@ -581,6 +595,7 @@ const char* PassName(Pass pass) noexcept {
     case Pass::Exec: return "Exec"; case Pass::Disp: return "Disp";
     case Pass::TDisp: return "TDisp"; case Pass::PDisp: return "PDisp";
     case Pass::ImmAftSetRaster: return "ImmAftSetRaster";
+    case Pass::PrePhysics: return "PrePhysics";
     }
     return "invalid pass";
 }

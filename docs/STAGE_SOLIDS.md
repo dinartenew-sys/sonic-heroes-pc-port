@@ -126,6 +126,33 @@ fixtures, and no original moving SET object, concurrent support motion,
 rotating solid, character-specific shape, crush policy or retail parity is
 claimed. Gate 12 remains unchecked.
 
+## Host task-owned solid pose tracks (1 December)
+
+`Session::TrackSolid` attaches one bounded, finite translation sequence to an
+existing solid identity. A track stages its next pose through the host-only
+pre-physics task pass. Session merges staged poses with caller updates and
+publishes the batch before Team movement. The task cursor advances later in the
+original Exec pass, so a rejected publication can retry the same pose on the
+next tick. The added pass is separate from the original five task passes and
+does not consume their lifecycle signals.
+
+The Session regression covers a rider following a task-owned deck, an invalid
+non-finite replacement, an atomic rejection when a caller update conflicts
+with the staged track pose, retry of that same pose, completion, removal and
+clean shutdown. The rendered elevator/barrier host demo now uses this path.
+Win32 Release, Debug, Release AddressSanitizer and x64 Release each passed the
+focused task-runtime, Team, Session and solid-render groups. The task-runtime
+suite reports 2,263 checks and Team reports 1,119 in each configuration; the
+Win32 Release Session log reports 13 checks, and its CTest group passed in all
+four configurations. Each renderer run passed 16 D3D11 WARP captures, 64 total.
+The full Win32 Release build and all 68 CTest groups passed.
+
+These are host-authored translation sequences with bounded capacity, not
+recovered SET constructors, callbacks or original task semantics. They do not
+qualify a support handoff between two concurrently moving solids, rotation,
+character-specific geometry, materials, crush/death response or retail parity.
+Gate 12 remains unchecked.
+
 ## Authored host rendering
 
 The host draws blue boxes from the same `World::Body::current` transforms and

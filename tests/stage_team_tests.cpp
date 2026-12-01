@@ -968,14 +968,61 @@ int main(int argc, char* argv[]) {
                   Near(session->Summary().formation.positions[0],{initial.x,initial.y+5,initial.z}),
                   "Session publishes transforms before moving the team");
             const auto before=session->Summary().formation.positions;
-            bool rejected=false;
-            try { session->Tick({},{{deck,{initial.x+5,initial.y,initial.z}},{0,{}}}); }
-            catch (const std::invalid_argument&) { rejected=true; }
-            Check(rejected && session->Summary().frames==1 &&
-                  Near(session->Summary().formation.positions[0],before[0]),"Invalid publication rejects the complete session tick");
             session->Tick();
             Check(session->Summary().frames==2 && Near(session->Summary().formation.positions[0],before[0]),
                   "Session omitted update freezes the object without replaying motion");
+            bool rejected=false;
+            try { session->Tick({},{{deck,{initial.x+5,initial.y,initial.z}},{0,{}}}); }
+            catch (const std::invalid_argument&) { rejected=true; }
+            Check(rejected && session->Summary().frames==2 &&
+                  Near(session->Summary().formation.positions[0],before[0]),"Invalid publication rejects the complete session tick");
+
+            session->TrackSolid(deck,{{initial.x,initial.y+4,initial.z},
+                                       {initial.x,initial.y+5,initial.z},
+                                       {initial.x,initial.y+6,initial.z}});
+            bool invalidTrack=false;
+            try { session->TrackSolid(deck,{{initial.x,INFINITY,initial.z}}); }
+            catch (const std::invalid_argument&) { invalidTrack=true; }
+            Check(invalidTrack,"Session rejects a non-finite replacement pose before changing track ownership");
+            session->Tick();
+            const auto* firstTrackedBody=session->Solids().Find(deck);
+            Check(session->Summary().frames==3 && firstTrackedBody &&
+                  std::abs(firstTrackedBody->current[1]-(initial.y+4))<1e-4f &&
+                  std::abs(session->Summary().formation.positions[0].y-(initial.y+6))<1e-4f &&
+                  session->Summary().formation.ground_solid[0] &&
+                  session->Summary().formation.ground_solid[0]->id==deck,
+                  "Task-owned first pose publishes before Team movement and carries the rider");
+
+            const auto beforeConflict=*firstTrackedBody;
+            const auto riderBeforeConflict=session->Summary().formation.positions[0];
+            rejected=false;
+            try { session->Tick({},{{deck,{initial.x+9,initial.y+4,initial.z}}}); }
+            catch (const std::invalid_argument&) { rejected=true; }
+            const auto* afterConflict=session->Solids().Find(deck);
+            bool transformsUnchanged=afterConflict!=nullptr;
+            if (afterConflict) for (unsigned axis=0;axis<3;++axis)
+                transformsUnchanged=transformsUnchanged &&
+                    std::abs(afterConflict->previous[axis]-beforeConflict.previous[axis])<1e-4f &&
+                    std::abs(afterConflict->current[axis]-beforeConflict.current[axis])<1e-4f;
+            Check(rejected && session->Summary().frames==3 && transformsUnchanged &&
+                  Near(session->Summary().formation.positions[0],riderBeforeConflict),
+                  "Duplicate caller and task poses reject atomically without consuming a track frame");
+
+            session->Tick();
+            Check(session->Summary().frames==4 &&
+                  std::abs(session->Solids().Find(deck)->current[1]-(initial.y+5))<1e-4f &&
+                  std::abs(session->Summary().formation.positions[0].y-(initial.y+7))<1e-4f,
+                  "Rejected publication retries the same task-owned pose");
+            session->Tick();
+            Check(session->Summary().frames==5 &&
+                  std::abs(session->Solids().Find(deck)->current[1]-(initial.y+6))<1e-4f &&
+                  std::abs(session->Summary().formation.positions[0].y-(initial.y+8))<1e-4f,
+                  "Task-owned pose track advances once per successful tick");
+            session->Tick();
+            Check(session->Summary().frames==6 &&
+                  std::abs(session->Solids().Find(deck)->previous[1]-(initial.y+6))<1e-4f &&
+                  std::abs(session->Summary().formation.positions[0].y-(initial.y+8))<1e-4f,
+                  "Completed pose track leaves the solid stationary without replaying motion");
             Check(session->RemoveSolid(deck),"Session removes an owned object");
             session->Tick();
             Check(!session->Summary().formation.ground_solid[0] && !session->Summary().formation.grounded[0],
