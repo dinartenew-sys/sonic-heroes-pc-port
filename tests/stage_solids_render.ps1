@@ -57,10 +57,13 @@ foreach ($team in 0..3) {
                 }
             }
         } else {
-            if ($r.team_ground.solids.Count -ne 1 -or $r.team_ground.solid_visible_pixels -lt 64) {
-                throw "Moving platform is not visibly rendered: $stem"
+            if ($r.team_ground.solids.Count -ne 2 -or $r.team_ground.solid_visible_pixels -lt 64) {
+                throw "Elevator and barrier are not present in the rendered scene: $stem"
             }
             $leader=$r.team_control.leader
+            if ($r.team_ground.wall_contacts[$leader] -le 0) {
+                throw "Elevator did not stop the leader at the authored barrier: $stem"
+            }
             if ($frames -eq 135) {
                 if ($r.team_ground.jumps -ne 1 -or $null -ne $r.team_ground.solid[$leader] -or $r.team_ground.grounded[$leader]) {
                     throw "Jump did not detach platform support: $stem"
@@ -83,4 +86,4 @@ foreach ($team in 0..3) {
         }
     }
 }
-Write-Output "Moving solids: 16 authored WARP runs passed; evidence $scratch"
+Write-Output "Interacting solids: 16 authored WARP runs passed; evidence $scratch"

@@ -117,17 +117,19 @@ removal clears geometry and the reported support identities. JSON reports includ
 `team_ground.solids` and `solid_visible_pixels` alongside the member-local anchors.
 
 `--team-solid-demo` requires team assets, terrain and a bounded frame count, like
-the other team demos. It places an authored platform below the starting formation,
-waits for elevated starts, translates it upward and sideways during ticks 60-100,
-jumps at tick 120 and removes it at tick 180. These are diagnostic host controls,
-not recovered SET object behavior.
+the other team demos. It places an authored platform below the starting formation
+and a stationary barrier ahead of the leader. The deck lifts four units during
+ticks 60-68, then travels sideways into the barrier during ticks 68-100. The
+leader stops with platform support and reports wall contact. The team jumps at
+tick 120; both boxes are removed at tick 180. These are diagnostic host
+controls, not recovered SET object behavior.
 
 `tests/stage_solids_render.ps1` uses authored triangle models for all four rosters.
-It checks captures at frames 100, 135, 175 and 200: supported travel, airborne
-jump, re-landing and removal with return to terrain. All three models and the
-platform must contribute visible pixels; support anchors must agree with the
-rendered transform, and removal must leave zero platform pixels. Captures and
-generated fixtures stay in ignored build directories.
+It checks captures at frames 100, 135, 175 and 200: supported travel and barrier
+contact, airborne jump, re-landing and removal with return to terrain. All three
+models and both boxes must contribute visible pixels; support anchors must agree
+with the rendered transform, and removal must leave zero box pixels. Captures
+and generated fixtures stay in ignored build directories.
 
 All 16 WARP runs passed in Win32 Release, Debug, Release AddressSanitizer and
 x64 Release (64 runs total), along with the focused Team, solid and Session
@@ -266,6 +268,29 @@ seven focused movement, spring, solid, Session and rendering groups in Debug,
 Release AddressSanitizer and x64 Release. All four configurations pass 896
 mixed-path original-terrain route checks. Evidence stays local under
 `build/surface-verification-current/ramp-carry-*`.
+
+## Interacting deck and barrier fixture (1 December)
+
+The moving deck first raises its rider four units, then carries horizontally
+into a fixed authored barrier. This separates support acquisition from the
+blocked-carry check and avoids placing the rider in a closing vertical gap. The
+Team regression confirms the leader remains supported at the collision boundary,
+records wall contact, reaches no body work limit and has no final overlap. After
+both boxes are removed, the rider returns to the static terrain.
+
+The updated host and Team test build with the Visual Studio 18 2026 generator,
+Win32 Release; `stage_team_tests` passes **1,095 checks**. The full build and all
+**68 CTest groups** pass. The render regression passes all 16 four-roster WARP
+captures on Microsoft Basic Render Driver, with wall-contact, support,
+visibility, jump and removal assertions. Its three character meshes are
+authored triangle fixtures and the boxes are diagnostic host geometry. This is
+software-rendered host evidence, not a GPU-driver check, original game asset
+render, recovered SET behavior or retail compatibility result. Current local
+captures are under `build/managed-win32-vs2026/solid-render-Release/`.
+
+This advances one interacting-solid scenario; it does not qualify general
+blocked carry, multiple moving supports, crush/death behavior or recovery.
+Gate 12 remains open.
 
 ## Remaining integration and qualification
 

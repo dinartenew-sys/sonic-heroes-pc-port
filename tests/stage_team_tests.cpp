@@ -835,6 +835,32 @@ void MovingSolidCases() {
     Check(Near(standing.Snapshot().positions[0],{5,0,0}) && standing.Snapshot().ground_polygon[0] &&
           standing.Snapshot().wall_contacts[0]>0,"Moving wall pushes idle terrain-supported member");
 
+    port::stage_solids::World interacting;
+    const auto interactionDeck=interacting.Insert({0,-2,0},{32,2,32});
+    const auto barrier=interacting.Insert({25.5f,10,0},{4,10,5});
+    Team elevatorRider({0,0,0,0,0,0,0},&floor,0,&interacting);
+    for (std::uint64_t tick=0;tick<100;++tick) {
+        const float rise=static_cast<float>(std::clamp<std::uint64_t>(tick,0,8))*.5f;
+        const float travel=static_cast<float>(std::clamp<std::uint64_t>(tick,8,40)-8)*.625f;
+        interacting.Publish({{interactionDeck,{travel,-2+rise,0}}});
+        elevatorRider.Step({});
+    }
+    const auto& stopped=elevatorRider.Snapshot();
+    Check(stopped.grounded[0] && stopped.ground_solid[0] && stopped.ground_solid[0]->id==interactionDeck &&
+          std::abs(stopped.positions[0].x-17.5f)<.1f && std::abs(stopped.positions[0].y-4)<.01f &&
+          stopped.wall_contacts[0]>0 && stopped.body_limits==0 && !stopped.body_overlap[0],
+          "Moving deck stops at a second solid wall without losing support or leaving penetration");
+    interacting.Erase(interactionDeck);
+    interacting.Erase(barrier);
+    bool returned=false;
+    for (unsigned tick=0;tick<40;++tick) {
+        interacting.Publish({}); elevatorRider.Step({});
+        if (elevatorRider.Snapshot().ground_polygon[0]) { returned=true; break; }
+    }
+    Check(returned && Near(elevatorRider.Snapshot().positions[0],{17.5f,0,0}) &&
+          !elevatorRider.Snapshot().body_overlap[0],
+          "Removing both interacting solids leaves the rider on terrain");
+
     port::collision::Resource slopeMesh;
     Platform(slopeMesh,-30,150,-45,1.5f);
     const port::stage_ground::Ground slope(std::move(slopeMesh));

@@ -1,6 +1,6 @@
 # Sonic Heroes Windows port progress
 
-Updated 1 December 2026 during gate-12 moving-solid work. The last
+Updated 1 December 2026 during gate-12 interacting-solid work. The last
 completed delivery gate remains gate 10 at checkpoint **0.44**.
 
 **11 of 20 delivery gates verified (55%)**
@@ -23,19 +23,29 @@ Spring impacts now stop the original launch impulse at contact while retaining
 subsequent object pushes. Tests cover equivalent terrain/box walls, a moving
 wall, mid-frame deck landing and no momentum/carry replay on the next tick.
 
-The latest full Win32 Release build passes **68/68 CTest groups**. Seven focused
-movement, collision, Session and rendering groups pass in Win32 Release, Debug,
-Release AddressSanitizer and x64 Release, including **2,302 spring checks**,
-**1,093 Team checks** and **67 solid checks**. Mixed-path Seaside routes pass
-896 checks per configuration; a distant box selects that path, without claiming
-original moving-object behavior. Latest logs are local under
-`build/surface-verification-current/ramp-carry-*`.
+The new authored interaction fixture lifts a rider four units, then carries the
+deck horizontally into a stationary barrier. The leader stays supported at the
+wall with no body-limit hit or final overlap; removing both boxes lets the
+rider return to terrain. This checks one bounded interaction path and does not
+implement crushing, death or general recovery.
 
-The authored platform fixture covers all four rosters through travel, jump,
-re-landing and removal with return to terrain. All three triangle models must
-be visible, foot anchors must match the rendered platform, and removed boxes
-must contribute zero pixels. This is host-authored physics and diagnostic
-rendering, not original SET behavior or retail parity.
+Visual Studio 2026 Win32 Release builds the full tree and passes **68/68 CTest
+groups**. On this source, the Team suite passes **1,095 checks** and the
+interacting-solids renderer passes **16 WARP captures** across four rosters on
+Microsoft Basic Render Driver. Earlier gate-12 source checkpoints passed seven
+focused movement, collision, Session and rendering groups in Win32 Release,
+Debug, Release AddressSanitizer and x64 Release; the new interaction regression
+has only been rerun in Win32 Release. The earlier mixed-path Seaside route
+checks passed 896 per configuration with a distant box selecting that path;
+they do not qualify original moving-object behavior. Earlier logs are local
+under `build/surface-verification-current/ramp-carry-*`.
+
+The authored platform-and-barrier fixture covers all four rosters through
+travel, wall contact, jump, re-landing and removal with return to terrain. All
+three authored triangle models must be visible, foot anchors must match the
+rendered platform, and removed boxes must contribute zero pixels. This is
+host-authored physics and diagnostic rendering, not original SET behavior or
+retail parity.
 
 The [collision-shape source audit](docs/COLLISION_SHAPES.md) pins the generic
 GameCube record layout and range calculation. A hash-verified local executable

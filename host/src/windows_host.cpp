@@ -2561,7 +2561,7 @@ int Interactive(HINSTANCE instance, int show, const Options& options, Report& re
         nullptr, nullptr, instance, &application);
     if (!window) throw std::runtime_error("Creating host window failed");
     std::unique_ptr<port::stage_session::Session> stage;
-    port::stage_solids::Id demoSolid=0;
+    port::stage_solids::Id demoSolid=0, demoWall=0;
     port::stage_solids::Vector demoSolidOrigin{};
     bool stageCloseAttempted = false;
     std::uint64_t stageTickMicroseconds = 0;
@@ -2576,6 +2576,8 @@ int Interactive(HINSTANCE instance, int show, const Options& options, Report& re
             if (!floor) throw std::runtime_error("Solid demo requires support below its locator");
             demoSolidOrigin={p.x,floor->y-2,p.z};
             demoSolid=stage->AddSolid(demoSolidOrigin,{32,2,32});
+            demoWall=stage->AddSolid({demoSolidOrigin[0]+25.5f,demoSolidOrigin[1]+12,demoSolidOrigin[2]},
+                                     {4,10,5});
         }
         RECT client = {};
         if (!GetClientRect(window, &client)) throw std::runtime_error("Reading host window size failed");
@@ -2612,13 +2614,16 @@ int Interactive(HINSTANCE instance, int show, const Options& options, Report& re
                     teamClock = tickStart;
                     while (teamRemainder >= tickSeconds) {
                         std::vector<port::stage_solids::Update> solidUpdates;
-                        if (demoSolid) {
+                        if (demoSolid || demoWall) {
                             const auto tick=stage->Summary().frames;
-                            if (tick==180) { stage->RemoveSolid(demoSolid); demoSolid=0; }
-                            else {
+                            if (tick==180) {
+                                if (demoSolid) { stage->RemoveSolid(demoSolid); demoSolid=0; }
+                                if (demoWall) { stage->RemoveSolid(demoWall); demoWall=0; }
+                            } else if (demoSolid) {
                                 auto position=demoSolidOrigin;
-                                const float travel=static_cast<float>(std::clamp<std::uint64_t>(tick,60,100)-60)*.5f;
-                                position[0]+=travel; position[1]+=travel;
+                                const float lift=static_cast<float>(std::clamp<std::uint64_t>(tick,60,68)-60)*.5f;
+                                const float travel=static_cast<float>(std::clamp<std::uint64_t>(tick,68,100)-68)*.625f;
+                                position[0]+=travel; position[1]+=lift;
                                 solidUpdates.push_back({demoSolid,position});
                             }
                         }
