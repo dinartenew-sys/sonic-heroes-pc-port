@@ -63,3 +63,16 @@ For each integrated gate slice, build and run host execution/rendering checks
 in the four required Windows configurations. Keep `upstream/` read-only, the
 co-op workspace separate, and original assets, extracts, builds and captures
 out of commits.
+
+## Follow-up source slice, 1 December 2026
+
+Added `port::ccl_shapes` with only the original form-9/form-9 and form-9/form-0
+strict overlap predicates, plus 13 authored tests. The complete Win32 Release
+build passed and all **70/70 CTest groups** passed, including rendered moving
+solid, concurrent support and surface fixtures. The new helper target and its
+test passed separately in Win32 Release, Win32 Debug, Win32 Release
+AddressSanitizer and x64 Release. It is not wired to Team movement, stage
+objects or rendering, so this is a verified partial slice, not Gate 12
+completion. The common host radius-4 body remains unchanged; the checklist is
+still **11/20 (55%)**. Continue tracing complete character dimensions and
+collision consumers before integrating player shapes or object response.

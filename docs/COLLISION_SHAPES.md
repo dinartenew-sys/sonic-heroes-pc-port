@@ -165,3 +165,28 @@ The Win32 CMake configure check passed with the collision source pins, checking
 all locked source hashes and the clean, pinned upstream checkout.
 The current runtime verification remains the matrix recorded in PROGRESS.md;
 this audit executes no new gameplay component and claims no retail parity.
+
+## Bounded host implementation of two form-9 overlap paths
+
+The hash-verified local scalar oracle executed the original form-9/form-9 and
+form-9/form-0 predicate fragments for 216 authored cases. It supplied centers
+directly and checked the PPC branches, including strict tangency and the
+irrelevance of dimensions one and two. This did not execute full collision
+dispatch, transforms, response, terrain or the game runtime.
+
+`host/include/port/ccl_shapes.hpp` and `host/src/ccl_shapes.cpp` implement only
+those two narrow-phase pair paths. The code preserves their three-dimensional
+center-distance comparison and single-precision operation order. It does not
+select forms, determine hit attributes, return a contact normal, or connect a
+CCL record to a player, stage object or the translating-solid solver.
+`tests/ccl_shapes_tests.cpp` covers the two predicates, axis-aligned tangency,
+near-tangent values, diagonal distance, ignored extra dimensions and a
+large-coordinate tangency case.
+
+The helper target and its 13 assertions passed in Win32 Release, Win32 Debug,
+Win32 Release AddressSanitizer and x64 Release. The full Visual Studio 2026
+Win32 Release build and all 70 CTest groups passed, including the existing
+authored host rendering suites. Those rendering tests do not display this
+helper. Character dimensions, action changes, material mapping, moving and
+rotating object integration, and push/pull response remain unresolved. Gate 12
+stays unchecked; see PROGRESS.md for the exact checklist and verification state.

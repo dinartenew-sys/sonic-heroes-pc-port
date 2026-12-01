@@ -1,6 +1,6 @@
 # Sonic Heroes Windows port progress
 
-Updated 1 December 2026 during gate-12 concurrent-support qualification.
+Updated 1 December 2026 after a source-backed form-9 overlap slice.
 The last completed delivery gate remains gate 10 at checkpoint **0.44**.
 
 **11 of 20 delivery gates verified (55%)**
@@ -14,6 +14,22 @@ authored WARP runs for interacting solids, 16 for concurrent supports, and 28
 for surface rendering. These are software-rendered host fixtures and source
 tests; this reruns the existing checkpoint and closes no gate. Build logs and
 captures remain local under ignored `build/gate12-vs2026-baseline/`.
+
+**Partial Gate 12 slice, 1 December:** Added a host-side implementation of the
+verified form-9/form-9 and form-9/form-0 overlap predicates. It compares the
+three-dimensional center distance strictly against the sum of dimension zero;
+exact tangency is excluded, and dimensions one and two are ignored on these
+paths. The helper is not connected to character records, stage movement,
+moving-object response or rendering. The common host body sphere is unchanged.
+
+The new helper's target build and 13-case executable passed in Win32 Release,
+Win32 Debug, Win32 Release AddressSanitizer and x64 Release. A full Visual
+Studio 2026 Win32 Release build and **70/70 CTest groups** passed. The complete
+suite includes 16 interacting-solid and 16 concurrent-support WARP captures,
+plus the existing stage surface and team render fixtures. Those render the
+existing host-authored components; they do not visualize or validate the new
+predicate. This source slice does not complete Gate 12; the delivery checklist
+remains **11/20 (55%)** with its bar unchanged.
 
 **Moving solids are integrated with visible authored host fixtures.**
 Session publishes translating-box poses before Team movement. Members track
