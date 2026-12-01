@@ -910,6 +910,38 @@ void MovingSolidCases() {
           Near(crossing.Snapshot().positions[0],{38,0,0}),
           "The newly selected deck carries its rider without replaying the departed deck transform");
 
+    port::stage_solids::World raisedSupport;
+    const auto lowDeck=raisedSupport.Insert({0,-2,0},{12,2,12});
+    const auto highDeck=raisedSupport.Insert({24,-.5f,0},{12,2,12});
+    Team stepUp({0,10,0,0,0,0,0},&ground,0,&raisedSupport);
+    for (unsigned tick=0;tick<30 && !stepUp.Snapshot().ground_solid[0];++tick) {
+        raisedSupport.Publish({}); stepUp.Step({});
+    }
+    Check(stepUp.Snapshot().ground_solid[0] && stepUp.Snapshot().ground_solid[0]->id==lowDeck,
+          "Different-height fixture starts on its lower support");
+    bool reachedHigherSupport=false;
+    for (unsigned tick=0;tick<20 && !reachedHigherSupport;++tick) {
+        raisedSupport.Publish({}); stepUp.Step(Sample(72));
+        const auto& state=stepUp.Snapshot();
+        Check(!state.body_overlap[0] && state.body_limits==0,
+              "Raised-support transition leaves no unresolved body overlap or contact-limit hit");
+        reachedHigherSupport=state.ground_solid[0] && state.ground_solid[0]->id==highDeck;
+    }
+    Check(reachedHigherSupport && stepUp.Snapshot().grounded[0] &&
+          std::abs(stepUp.Snapshot().positions[0].y-1.5f)<.01f,
+          "Walking up the adjacent riser transfers support to the higher deck");
+    bool returnedToLowerSupport=false;
+    for (unsigned tick=0;tick<20 && !returnedToLowerSupport;++tick) {
+        raisedSupport.Publish({}); stepUp.Step(Sample(-72));
+        const auto& state=stepUp.Snapshot();
+        Check(!state.body_overlap[0] && state.body_limits==0,
+              "Descending support transition leaves no unresolved body overlap or contact-limit hit");
+        returnedToLowerSupport=state.ground_solid[0] && state.ground_solid[0]->id==lowDeck;
+    }
+    Check(returnedToLowerSupport && stepUp.Snapshot().grounded[0] &&
+          std::abs(stepUp.Snapshot().positions[0].y)<.01f,
+          "Walking down the adjacent riser transfers support to the lower deck");
+
     port::collision::Resource slopeMesh;
     Platform(slopeMesh,-30,150,-45,1.5f);
     const port::stage_ground::Ground slope(std::move(slopeMesh));

@@ -108,6 +108,24 @@ existing render regressions. Moving platforms are not present in those captures;
 the other three configurations ran the three focused physics/session groups,
 not the full rendering suite for this checkpoint.
 
+## Different-height support transitions (1 December)
+
+A focused Team fixture places adjacent stationary boxes at top heights 0 and
+1.5. The leader walks from the lower support to the higher one and back. Each
+transition must select the new box identity, settle at its top height, and
+avoid unresolved body overlap or a contact-limit hit. The support handoff
+passes in Win32 Release, Win32 Debug, Win32 Release AddressSanitizer and x64
+Release; the full Team suite reports 1,119 checks in each configuration.
+
+The existing authored elevator/barrier host renderer was rerun in all four
+configurations. It passed 16 D3D11 WARP captures per configuration (64 total).
+Those captures validate the rendered moving-solid demo and its host execution;
+they do not render the different-height transition fixture. This checkpoint
+adds qualification coverage only. The boxes remain caller-published host
+fixtures, and no original moving SET object, concurrent support motion,
+rotating solid, character-specific shape, crush policy or retail parity is
+claimed. Gate 12 remains unchecked.
+
 ## Authored host rendering
 
 The host draws blue boxes from the same `World::Body::current` transforms and
@@ -318,13 +336,14 @@ gameplay.
 This is an initial translating-box integration, not a completed collision gate.
 Interacting-solid traversal on original terrain, general blocked-carry
 recovery beyond the bounded local attempt, crush damage/death policy,
-complex support transfers beyond the adjacent coplanar-deck case and precision
-at distant coordinates need further qualification. Work-cap hits increment
-body_limits; no crush damage/death policy is implemented. Rotation,
+complex support transfers beyond the adjacent level-deck and 1.5-unit height
+step cases and precision at distant coordinates need further qualification.
+Work-cap hits increment `body_limits`; no crush damage/death policy is
+implemented. Rotation,
 character-specific shapes and material behavior are also unfinished. Do not
 claim retail physics parity.
 
-Next exercise support changes across different heights or concurrently moving
-supports, plus obstructed carry and mixed terrain/platform edges. Do not add an
-unchecked final platform offset: it would bypass relative contacts and replay a
-full frame after a mid-frame landing.
+Next exercise support changes involving concurrently moving supports and
+connect transforms to object/task ownership, plus obstructed carry and mixed
+terrain/platform edges. Do not add an unchecked final platform offset: it would
+bypass relative contacts and replay a full frame after a mid-frame landing.

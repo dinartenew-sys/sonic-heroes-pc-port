@@ -35,18 +35,26 @@ A focused Team regression starts on one of two overlapping, level decks,
 walks across the seam, verifies that the saved support identity changes, then
 moves the newly selected deck. The rider follows that deck by 20 units while
 remaining supported, which checks that the departed deck's transform is not
-replayed. This is a synthetic host qualification case; it does not add
-collision behavior or cover supports at different heights or moving together.
+replayed. This is a synthetic host qualification case.
 
-Visual Studio 2026 Win32 Release builds the full tree and passes **68/68 CTest
-groups**. The Team suite passes **1,101 checks**. Its focused Team execution and
-the interacting-solids renderer both pass in Win32 Release, Win32 Debug, Win32
-Release AddressSanitizer and x64 Release. The renderer passes **16 WARP
-captures per configuration** (64 total), across four rosters on Microsoft
-Basic Render Driver. The earlier mixed-path Seaside route checks passed 896
-per configuration with a distant box selecting that path; they do not qualify
-original moving-object behavior. Earlier logs are local under
-`build/surface-verification-current/ramp-carry-*`.
+A separate fixture walks from a lower deck onto its adjacent deck 1.5 units
+higher, then back down. It checks support identity and foot height in both
+directions, with no unresolved overlap or contact-limit hit during either
+transition. Win32 Release, Win32 Debug, Win32 Release AddressSanitizer and x64
+Release each pass **1,119 Team checks**. The authored elevator/barrier renderer
+also passes 16 WARP captures per configuration (64 total); those captures
+exercise the existing rendered solid demo, not the raised-deck transition.
+This remains synthetic host physics, and Gate 12 remains unchecked.
+
+Visual Studio 2026 Win32 Release built the full tree and passed **68/68 CTest
+groups**, including host execution and rendering. The Team suite passes
+**1,119 checks** in Win32 Release, Win32 Debug, Win32 Release AddressSanitizer
+and x64 Release. The interacting-solids renderer also passes in all four
+configurations, with **16 WARP captures per configuration** (64 total) across
+four rosters on Microsoft Basic Render Driver. The earlier mixed-path Seaside
+route checks passed 896 per configuration with a distant box selecting that
+path; they do not qualify original moving-object behavior. Earlier logs are
+local under `build/surface-verification-current/ramp-carry-*`.
 
 The authored platform-and-moving-barrier fixture covers all four rosters
 through travel, wall contact, jump, re-landing and removal with return to
@@ -91,10 +99,11 @@ It requires the local reference DOL and Unicorn 2.1.4. Paired-single composition
 and vector transformation remain unverified; this adds verification tooling,
 not host gameplay behavior. Reports stay in ignored `build/rotation-scalar/`.
 
-**Gate 12 remains unchecked at 11/20.** Next: support transitions involving
-different heights or concurrently moving supports, broader blocked-carry and
-recovery behavior, crush damage/death policy, rotating platforms,
-character-specific shapes and material behavior.
+**Gate 12 remains unchecked at 11/20.** Next: qualify support changes between
+concurrently moving supports, connect moving solid transforms to object/task
+ownership, and finish broader blocked-carry and recovery behavior, crush
+damage/death policy, rotating platforms, character-specific shapes and material
+behavior.
 [Contracts, verification history and remaining work](docs/STAGE_SOLIDS.md).
 
 **Static terrain now applies distinct surface filters for feet and bodies.**
