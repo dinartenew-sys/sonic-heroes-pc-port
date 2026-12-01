@@ -61,6 +61,12 @@ control flow with stubbed math dependencies. The installed emulator fails on
 the original paired-single transform, so rotation output remains unverified.
 See the checkpoint's follow-up section for exact limits and next steps.
 
+The reusable scalar rotation verifier now passes all 65,536 original sine-table
+entries, 24 original lookup checks and 28 original replace-mode matrix cases.
+It requires the local reference DOL and Unicorn 2.1.4. Paired-single composition
+and vector transformation remain unverified; this adds verification tooling,
+not host gameplay behavior. Reports stay in ignored `build/rotation-scalar/`.
+
 **Gate 12 remains unchecked.** Next: more complex interacting solids and
 blocked carry, crush damage/death and general recovery, rotating platforms,
 character-specific shapes and material behavior.

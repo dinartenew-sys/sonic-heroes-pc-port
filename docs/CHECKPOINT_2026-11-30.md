@@ -84,6 +84,25 @@ the class/action-dependent dimension branches. The earlier instruction to find
 the power update path below is now satisfied by the static link above.
 All new scripts and reports remain in the ignored local evidence directory.
 
+The scalar subset is now reproducible using authored
+`scripts/verify_rotation_scalar.py` (Unicorn 2.1.4 must already be installed
+locally; the script performs no download). Run from the repository root:
+
+```powershell
+& scripts/invoke-python.ps1 -ScriptPath scripts/verify_rotation_scalar.py
+```
+
+It verifies the original DOL hash, executes the sine-table initializer body and
+its original `sin` dependency, compares all 65,536 entries with an independent
+calculation, checks 24 phase/wrap lookups, and executes 28 replace-mode
+axis-angle matrix cases. The latest run passed with zero table error and matrix
+error below 0.0000001. The initializer's paired-single prologue/epilogue are
+excluded; matrix cases use authored trig inputs. Composition and vector
+transformation remain unverified. The report defaults to ignored
+`build/rotation-scalar/report.json`; original data is neither embedded in the
+script nor emitted into the report. Invalid DOL hashes and nonignored report
+destinations were checked and rejected.
+
 Trace callers of `fn_8007A2CC` and `fn_80086818`, verify argument identities,
 and find the corresponding remaining roster update path. The latter function
 is inside local split object `auto_fn_800857AC_text.o`; an object can contain
