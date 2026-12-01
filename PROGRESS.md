@@ -1,6 +1,6 @@
 # Sonic Heroes Windows port progress
 
-Updated 1 December 2026 during gate-12 interacting-solid work. The last
+Updated 1 December 2026 during gate-12 support-transition qualification. The last
 completed delivery gate remains gate 10 at checkpoint **0.44**.
 
 **11 of 20 delivery gates verified (55%)**
@@ -31,8 +31,15 @@ stationary deck and back, checking that retreat does not pull the rider. These
 are bounded host fixtures and do not implement crushing, death or general
 recovery.
 
+A focused Team regression starts on one of two overlapping, level decks,
+walks across the seam, verifies that the saved support identity changes, then
+moves the newly selected deck. The rider follows that deck by 20 units while
+remaining supported, which checks that the departed deck's transform is not
+replayed. This is a synthetic host qualification case; it does not add
+collision behavior or cover supports at different heights or moving together.
+
 Visual Studio 2026 Win32 Release builds the full tree and passes **68/68 CTest
-groups**. The Team suite passes **1,098 checks**. Its focused Team execution and
+groups**. The Team suite passes **1,101 checks**. Its focused Team execution and
 the interacting-solids renderer both pass in Win32 Release, Win32 Debug, Win32
 Release AddressSanitizer and x64 Release. The renderer passes **16 WARP
 captures per configuration** (64 total), across four rosters on Microsoft
@@ -84,8 +91,9 @@ It requires the local reference DOL and Unicorn 2.1.4. Paired-single composition
 and vector transformation remain unverified; this adds verification tooling,
 not host gameplay behavior. Reports stay in ignored `build/rotation-scalar/`.
 
-**Gate 12 remains unchecked.** Next: more complex interacting solids and
-blocked carry, crush damage/death and general recovery, rotating platforms,
+**Gate 12 remains unchecked at 11/20.** Next: support transitions involving
+different heights or concurrently moving supports, broader blocked-carry and
+recovery behavior, crush damage/death policy, rotating platforms,
 character-specific shapes and material behavior.
 [Contracts, verification history and remaining work](docs/STAGE_SOLIDS.md).
 

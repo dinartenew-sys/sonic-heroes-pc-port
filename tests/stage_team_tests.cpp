@@ -889,6 +889,27 @@ void MovingSolidCases() {
           !counterMoved.Snapshot().body_overlap[0],
           "Wall retreat does not pull the supported rider or replay its previous push");
 
+    port::stage_solids::World supportTransfer;
+    const auto firstDeck=supportTransfer.Insert({0,-2,0},{16,2,16});
+    const auto nextDeck=supportTransfer.Insert({30,-2,0},{16,2,16});
+    Team crossing({0,10,0,0,0,0,0},&ground,0,&supportTransfer);
+    for (unsigned tick=0;tick<30 && !crossing.Snapshot().ground_solid[0];++tick) {
+        supportTransfer.Publish({}); crossing.Step({});
+    }
+    Check(crossing.Snapshot().ground_solid[0] && crossing.Snapshot().ground_solid[0]->id==firstDeck,
+          "Adjacent-deck fixture starts on its first moving support");
+    for (unsigned tick=0;tick<12;++tick) {
+        supportTransfer.Publish({}); crossing.Step(Sample(72));
+    }
+    Check(crossing.Snapshot().ground_solid[0] && crossing.Snapshot().ground_solid[0]->id==nextDeck &&
+          Near(crossing.Snapshot().positions[0],{18,0,0}),
+          "Walking across overlapping deck footprints transfers the saved support identity");
+    supportTransfer.Publish({{firstDeck,{0,-2,0}},{nextDeck,{50,-2,0}}}); crossing.Step({});
+    Check(crossing.Snapshot().grounded[0] && crossing.Snapshot().ground_solid[0] &&
+          crossing.Snapshot().ground_solid[0]->id==nextDeck &&
+          Near(crossing.Snapshot().positions[0],{38,0,0}),
+          "The newly selected deck carries its rider without replaying the departed deck transform");
+
     port::collision::Resource slopeMesh;
     Platform(slopeMesh,-30,150,-45,1.5f);
     const port::stage_ground::Ground slope(std::move(slopeMesh));

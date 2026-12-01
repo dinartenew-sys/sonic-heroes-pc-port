@@ -282,7 +282,7 @@ rider is not pulled or pushed a second time.
 
 The updated host and Team test pass with the Visual Studio 18 2026 generator in
 Win32 Release, Win32 Debug, Win32 Release AddressSanitizer and x64 Release;
-`stage_team_tests` passes **1,098 checks** in each. The complete Win32 Release
+`stage_team_tests` passes **1,101 checks** in each. The complete Win32 Release
 build and all **68 CTest groups** pass. The render regression passes all 16
 four-roster WARP captures in each configuration (64 captures total) on
 Microsoft Basic Render Driver, with wall-contact, support, visibility, jump
@@ -293,19 +293,38 @@ SET behavior or retail compatibility result. Captures remain under each
 configuration's `solid-render-Release/` or `solid-render-Debug/` build folder.
 
 This advances two interacting-solid scenarios; it does not qualify general
-blocked carry, multiple moving supports, crush/death behavior or recovery.
+blocked carry, complex support transfers, crush/death behavior or recovery.
 Gate 12 remains open.
+
+## Adjacent-deck support handoff (1 December)
+
+A Team regression starts on one of two overlapping, coplanar boxes and walks
+across their seam. It checks that the stored support ID changes to the second
+box, then moves that box 20 units while the first remains still. The rider
+finishes 20 units farther along with support still attached to the second box.
+This exercises a support handoff followed by carry; it does not cover a height
+change, simultaneous motion of both supports or original stage objects.
+
+The Team suite passes **1,101 checks** in Visual Studio 2026 Win32 Release,
+Win32 Debug, Win32 Release AddressSanitizer and x64 Release. The Win32 Release
+full build and all **68 CTest groups** pass. The renderer also passes **16 WARP
+captures per configuration** (64 total) on Microsoft Basic Render Driver, but
+it exercises the separate authored elevator/barrier scenario rather than this
+handoff. These are synthetic host checks, not recovered SET motion or retail
+gameplay.
 
 ## Remaining integration and qualification
 
 This is an initial translating-box integration, not a completed collision gate.
 Interacting-solid traversal on original terrain, general blocked-carry
 recovery beyond the bounded local attempt, crush damage/death policy,
-multiple interacting supports and precision at distant coordinates need further
-qualification. Work-cap hits increment body_limits; no crush damage/death policy
-is implemented. Rotation, character-specific shapes and material behavior are
-also unfinished. Do not claim retail physics parity.
+complex support transfers beyond the adjacent coplanar-deck case and precision
+at distant coordinates need further qualification. Work-cap hits increment
+body_limits; no crush damage/death policy is implemented. Rotation,
+character-specific shapes and material behavior are also unfinished. Do not
+claim retail physics parity.
 
-Next exercise obstructed carry and support transitions, including moving walls,
-ceilings and mixed terrain/platform edges. Do not add an unchecked final platform offset: it would bypass
-relative contacts and replay a full frame after a mid-frame landing.
+Next exercise support changes across different heights or concurrently moving
+supports, plus obstructed carry and mixed terrain/platform edges. Do not add an
+unchecked final platform offset: it would bypass relative contacts and replay a
+full frame after a mid-frame landing.
