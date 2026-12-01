@@ -404,6 +404,10 @@ add_test(NAME stage_solids_render COMMAND "${PORT_POWERSHELL}" -NoProfile -Execu
   -File "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_solids_render.ps1" -HostPath "$<TARGET_FILE:HeroesPortHost>"
   -FixtureTool "$<TARGET_FILE:character_model_tests>" -ArchiveTool "$<TARGET_FILE:team_assets_tests>"
   -CollisionTool "$<TARGET_FILE:collision_tests>" -OutputDirectory "${CMAKE_BINARY_DIR}/solid-render-$<CONFIG>")
+add_test(NAME stage_solids_concurrent_render COMMAND "${PORT_POWERSHELL}" -NoProfile -ExecutionPolicy Bypass
+  -File "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_solids_concurrent_render.ps1" -HostPath "$<TARGET_FILE:HeroesPortHost>"
+  -FixtureTool "$<TARGET_FILE:character_model_tests>" -ArchiveTool "$<TARGET_FILE:team_assets_tests>"
+  -CollisionTool "$<TARGET_FILE:collision_tests>" -OutputDirectory "${CMAKE_BINARY_DIR}/solid-concurrent-render-$<CONFIG>")
 add_test(NAME stage_solids_session_execution COMMAND "${PORT_POWERSHELL}" -NoProfile -ExecutionPolicy Bypass
   -File "${CMAKE_CURRENT_SOURCE_DIR}/tests/stage_solids_session.ps1" -TeamTool "$<TARGET_FILE:stage_team_tests>"
   -CollisionTool "$<TARGET_FILE:collision_tests>" -OutputDirectory "${CMAKE_BINARY_DIR}/solid-session-$<CONFIG>")

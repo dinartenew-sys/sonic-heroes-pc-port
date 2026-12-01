@@ -910,6 +910,45 @@ void MovingSolidCases() {
           Near(crossing.Snapshot().positions[0],{38,0,0}),
           "The newly selected deck carries its rider without replaying the departed deck transform");
 
+    port::stage_solids::World concurrentSupport;
+    const auto departingDeck=concurrentSupport.Insert({0,-2,0},{16,2,16});
+    const auto arrivingDeck=concurrentSupport.Insert({30,-2,0},{16,2,16});
+    Team concurrentRider({0,10,0,0,0,0,0},&ground,0,&concurrentSupport);
+    for (unsigned tick=0;tick<30 && !concurrentRider.Snapshot().ground_solid[0];++tick) {
+        concurrentSupport.Publish({}); concurrentRider.Step({});
+    }
+    Check(concurrentRider.Snapshot().ground_solid[0] &&
+          concurrentRider.Snapshot().ground_solid[0]->id==departingDeck,
+          "Concurrent-motion fixture starts on the departing deck");
+    for (unsigned tick=0;tick<12;++tick) {
+        const float sharedTravel=10.f*static_cast<float>(tick+1);
+        concurrentSupport.Publish({{departingDeck,{sharedTravel,-2,0}},
+                                   {arrivingDeck,{30+sharedTravel,-2,0}}});
+        concurrentRider.Step(Sample(72));
+    }
+    Check(concurrentRider.Snapshot().grounded[0] &&
+          concurrentRider.Snapshot().ground_solid[0] &&
+          concurrentRider.Snapshot().ground_solid[0]->id==arrivingDeck &&
+          Near(concurrentRider.Snapshot().positions[0],{138,0,0}),
+          "Walking transfers support while both adjacent decks translate together");
+
+    concurrentSupport.Publish({{departingDeck,{130,-2,0}},{arrivingDeck,{165,-2,0}}});
+    concurrentRider.Step({});
+    Check(concurrentRider.Snapshot().ground_solid[0] &&
+          concurrentRider.Snapshot().ground_solid[0]->id==arrivingDeck &&
+          Near(concurrentRider.Snapshot().positions[0],{153,0,0}) &&
+          concurrentRider.Snapshot().body_limits==0 &&
+          !concurrentRider.Snapshot().body_overlap[0],
+          "Opposing deck motion carries the rider only with the selected arriving deck");
+    concurrentSupport.Publish({{departingDeck,{124,-2,0}},{arrivingDeck,{172,-2,0}}});
+    concurrentRider.Step({});
+    Check(concurrentRider.Snapshot().ground_solid[0] &&
+          concurrentRider.Snapshot().ground_solid[0]->id==arrivingDeck &&
+          Near(concurrentRider.Snapshot().positions[0],{160,0,0}) &&
+          concurrentRider.Snapshot().body_limits==0 &&
+          !concurrentRider.Snapshot().body_overlap[0],
+          "Diverging deck motion preserves the new support without stale carry");
+
     port::stage_solids::World raisedSupport;
     const auto lowDeck=raisedSupport.Insert({0,-2,0},{12,2,12});
     const auto highDeck=raisedSupport.Insert({24,-.5f,0},{12,2,12});

@@ -1534,6 +1534,7 @@ struct Options {
     bool collisionSelfTest = false, controllerCameraSelfTest = false, warp = false;
     bool nativeWorld = false, teamDemo = false, teamActionDemo = false, teamSpringDemo = false, teamFollowCamera = false;
     bool teamRingDemo = false, teamFollowDemo = false, teamSolidDemo = false;
+    bool teamConcurrentSolidDemo = false;
     bool teamTarget = false;
     int controllerSlot = -1;
     unsigned int frameLimit = 0;
@@ -1564,7 +1565,8 @@ Options ParseOptions() {
         else if (arg == L"--native") options.nativeWorld = true;
         else if (arg == L"--warp") options.warp = true;
         else if (arg == L"--team-demo" || arg == L"--team-action-demo" || arg == L"--team-spring-demo" ||
-                 arg == L"--team-ring-demo" || arg == L"--team-follow-demo" || arg == L"--team-solid-demo") {
+                 arg == L"--team-ring-demo" || arg == L"--team-follow-demo" || arg == L"--team-solid-demo" ||
+                 arg == L"--team-concurrent-solid-demo") {
             if (options.teamDemo) throw std::runtime_error("Duplicate team demo");
             options.teamDemo = true;
             options.teamActionDemo = arg == L"--team-action-demo";
@@ -1572,6 +1574,7 @@ Options ParseOptions() {
             options.teamRingDemo = arg == L"--team-ring-demo";
             options.teamFollowDemo = arg == L"--team-follow-demo";
             options.teamSolidDemo = arg == L"--team-solid-demo";
+            options.teamConcurrentSolidDemo = arg == L"--team-concurrent-solid-demo";
         }
         else if (arg == L"--team-target") {
             if (options.teamTarget) throw std::runtime_error("Choose --team-target once");
@@ -1662,8 +1665,11 @@ Options ParseOptions() {
         throw std::runtime_error("Team assets require a stage team and a dedicated team view");
     if (options.teamDemo && (options.teamAssets.empty() || !options.frameLimit || options.controllerSlot >= 0))
         throw std::runtime_error("Team demo requires team assets and a bounded frame count");
-    if ((options.teamActionDemo || options.teamSpringDemo || options.teamRingDemo || options.teamFollowDemo || options.teamSolidDemo) && options.teamGround.empty())
+    if ((options.teamActionDemo || options.teamSpringDemo || options.teamRingDemo || options.teamFollowDemo ||
+         options.teamSolidDemo || options.teamConcurrentSolidDemo) && options.teamGround.empty())
         throw std::runtime_error("Team action demo requires --team-ground");
+    if (options.teamConcurrentSolidDemo && options.frameLimit > 4096)
+        throw std::runtime_error("Concurrent solid demo is limited to 4096 tracked frames");
     if (!options.animation.empty() && (options.model.empty() || selfTestModes))
         throw std::runtime_error("Animation requires --model and the interactive host");
     if (options.stageTeam && (selfTestModes || !options.texture.empty() ||
@@ -2312,7 +2318,8 @@ public:
     }
 
     void Describe(Report& report, const Options& options) const {
-        report.teamInput = options.teamSolidDemo ? "solid_demo" : options.teamFollowDemo ? "follow_demo" : options.teamRingDemo ? "ring_demo" :
+        report.teamInput = options.teamConcurrentSolidDemo ? "concurrent_solid_demo" : options.teamSolidDemo ? "solid_demo" :
+                           options.teamFollowDemo ? "follow_demo" : options.teamRingDemo ? "ring_demo" :
                            options.teamSpringDemo ? "spring_demo" : options.teamActionDemo ? "action_demo" : options.teamDemo ? "demo" :
                            options.controllerSlot >= 0 ? "xinput" : "keyboard";
         report.teamMoveTicks = moveTicks_; report.teamIdleTicks = idleTicks_;
@@ -2358,7 +2365,9 @@ private:
 port::input::PadStatus TeamInput(HWND window, const Options& options, std::uint64_t tick) {
     port::input::Pads raw{};
     auto& pad = raw.front();
-    if (options.teamSolidDemo) {
+    if (options.teamConcurrentSolidDemo) {
+        if (tick >= 51 && tick < 80) pad.stick_x = 72;
+    } else if (options.teamSolidDemo) {
         if (tick==120) pad.buttons=port::input::kButtonA;
     } else if (options.teamFollowDemo) {
         // Two jumps across the authored traversal course, then a right turn.
@@ -2570,28 +2579,50 @@ int Interactive(HINSTANCE instance, int show, const Options& options, Report& re
             stage = port::stage_session::Session::Open(options.stagePrefix, *options.stageTeam, team.has_value(),
                                                        options.teamGround, options.teamFollowCamera, options.teamTarget);
         if (team) model = team->Bind(stage->Summary());
-        if (options.teamSolidDemo) {
+        if (options.teamSolidDemo || options.teamConcurrentSolidDemo) {
             const auto& p=stage->Summary().formation.positions[0];
             const auto floor=stage->Ground()->Probe(p.x,p.y,p.z,4,256);
             if (!floor) throw std::runtime_error("Solid demo requires support below its locator");
             demoSolidOrigin={p.x,floor->y-2,p.z};
             demoSolid=stage->AddSolid(demoSolidOrigin,{32,2,32});
-            demoWall=stage->AddSolid({demoSolidOrigin[0]+45.5f,demoSolidOrigin[1]+12,demoSolidOrigin[2]},
-                                     {4,10,5});
-            std::vector<port::stage_solids::Vector> deckPath, wallPath;
-            deckPath.reserve(101); wallPath.reserve(101);
-            for (std::uint64_t tick=0;tick<=100;++tick) {
-                auto deck=demoSolidOrigin;
-                const float lift=static_cast<float>(std::clamp<std::uint64_t>(tick,60,68)-60)*.5f;
-                const float travel=static_cast<float>(std::clamp<std::uint64_t>(tick,68,100)-68)*.625f;
-                deck[0]+=travel; deck[1]+=lift;
-                deckPath.push_back(deck);
-                auto wall=demoSolidOrigin;
-                wall[0]+=45.5f-travel; wall[1]+=12;
-                wallPath.push_back(wall);
+            if (options.teamSolidDemo) {
+                demoWall=stage->AddSolid({demoSolidOrigin[0]+45.5f,demoSolidOrigin[1]+12,demoSolidOrigin[2]},
+                                         {4,10,5});
+                std::vector<port::stage_solids::Vector> deckPath, wallPath;
+                deckPath.reserve(101); wallPath.reserve(101);
+                for (std::uint64_t tick=0;tick<=100;++tick) {
+                    auto deck=demoSolidOrigin;
+                    const float lift=static_cast<float>(std::clamp<std::uint64_t>(tick,60,68)-60)*.5f;
+                    const float travel=static_cast<float>(std::clamp<std::uint64_t>(tick,68,100)-68)*.625f;
+                    deck[0]+=travel; deck[1]+=lift;
+                    deckPath.push_back(deck);
+                    auto wall=demoSolidOrigin;
+                    wall[0]+=45.5f-travel; wall[1]+=12;
+                    wallPath.push_back(wall);
+                }
+                stage->TrackSolid(demoSolid,std::move(deckPath));
+                stage->TrackSolid(demoWall,std::move(wallPath));
+            } else {
+                auto secondOrigin=demoSolidOrigin;
+                secondOrigin[0]-=30;
+                demoWall=stage->AddSolid(secondOrigin,{32,2,32});
+                std::vector<port::stage_solids::Vector> firstPath, secondPath;
+                firstPath.reserve(options.frameLimit); secondPath.reserve(options.frameLimit);
+                for (std::uint64_t tick=0;tick<options.frameLimit;++tick) {
+                    const std::uint64_t active=tick>50?tick-50:0;
+                    const float shared=static_cast<float>((std::min<std::uint64_t>)(active,20))*.25f;
+                    const float after=static_cast<float>(active>20?active-20:0);
+                    auto first=demoSolidOrigin;
+                    auto second=secondOrigin;
+                    first[0]-=shared+after*.2f;
+                    second[0]-=shared+after*.5f;
+                    if (tick>=50) { first[1]+=.1f; second[1]+=.1f; }
+                    firstPath.push_back(first);
+                    secondPath.push_back(second);
+                }
+                stage->TrackSolid(demoSolid,std::move(firstPath));
+                stage->TrackSolid(demoWall,std::move(secondPath));
             }
-            stage->TrackSolid(demoSolid,std::move(deckPath));
-            stage->TrackSolid(demoWall,std::move(wallPath));
         }
         RECT client = {};
         if (!GetClientRect(window, &client)) throw std::runtime_error("Reading host window size failed");

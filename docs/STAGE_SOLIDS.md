@@ -347,16 +347,41 @@ A Team regression starts on one of two overlapping, coplanar boxes and walks
 across their seam. It checks that the stored support ID changes to the second
 box, then moves that box 20 units while the first remains still. The rider
 finishes 20 units farther along with support still attached to the second box.
-This exercises a support handoff followed by carry; it does not cover a height
-change, simultaneous motion of both supports or original stage objects.
+This isolates a level support handoff followed by carry; the concurrent-motion
+case is qualified separately below.
 
-The Team suite passes **1,101 checks** in Visual Studio 2026 Win32 Release,
+The Team suite passes **1,123 checks** in Visual Studio 2026 Win32 Release,
 Win32 Debug, Win32 Release AddressSanitizer and x64 Release. The Win32 Release
-full build and all **68 CTest groups** pass. The renderer also passes **16 WARP
+full build and all **69 CTest groups** pass. The renderer also passes **16 WARP
 captures per configuration** (64 total) on Microsoft Basic Render Driver, but
 it exercises the separate authored elevator/barrier scenario rather than this
 handoff. These are synthetic host checks, not recovered SET motion or retail
 gameplay.
+
+## Concurrent support motion (1 December)
+
+The Team regression walks from one adjacent deck to another while both decks
+translate together. It then moves them at different rates and in opposite
+directions over consecutive ticks. The leader remains attached to the arriving
+deck and follows only its transform; the departed deck's motion is not replayed.
+These cases report no body work limit or final body overlap.
+
+The concurrent host demo runs all four rosters at frames 60, 70, 80 and 100,
+covering both sides of the handoff. Its WARP report checks support identity,
+support-anchor agreement with the current rendered deck transform, visibility
+of all three authored character models, clean shutdown, and zero body limits,
+void recoveries and body overlaps. All 16 runs pass in Win32 Release, Win32
+Debug, Win32 Release AddressSanitizer and x64 Release (64 runs total) on
+Microsoft Basic Render Driver. Win32 Release builds the full tree and passes
+all 69 CTest groups; Team plus both solid-render groups pass in the other three
+configurations. The Team suite passes 1,123 checks in each configuration.
+
+These are bounded, synthetic host fixtures with diagnostic boxes and authored
+character meshes. They do not establish original SET object motion, original
+asset rendering, GPU-driver behavior or retail collision parity. Support
+handoffs with unequal heights, moving terrain edges, obstructed carry, general
+blocked-carry recovery, crushing/death policy, rotation, character-specific
+shapes and material behavior remain open.
 
 ## Remaining integration and qualification
 
@@ -370,7 +395,7 @@ implemented. Rotation,
 character-specific shapes and material behavior are also unfinished. Do not
 claim retail physics parity.
 
-Next exercise support changes involving concurrently moving supports and
-connect transforms to object/task ownership, plus obstructed carry and mixed
-terrain/platform edges. Do not add an unchecked final platform offset: it would
-bypass relative contacts and replay a full frame after a mid-frame landing.
+Next exercise obstructed carry and mixed terrain/platform edges, then connect
+decoded original stage-object motion to the task-owned host tracks. Do not add an
+unchecked final platform offset: it would bypass relative contacts and replay a
+full frame after a mid-frame landing.

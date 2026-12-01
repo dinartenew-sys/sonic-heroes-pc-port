@@ -1,6 +1,6 @@
 # Sonic Heroes Windows port progress
 
-Updated 1 December 2026 during gate-12 host task-owned solid-track integration.
+Updated 1 December 2026 during gate-12 concurrent-support qualification.
 The last completed delivery gate remains gate 10 at checkpoint **0.44**.
 
 **11 of 20 delivery gates verified (55%)**
@@ -41,10 +41,24 @@ A separate fixture walks from a lower deck onto its adjacent deck 1.5 units
 higher, then back down. It checks support identity and foot height in both
 directions, with no unresolved overlap or contact-limit hit during either
 transition. Win32 Release, Win32 Debug, Win32 Release AddressSanitizer and x64
-Release each pass **1,119 Team checks**. The authored elevator/barrier renderer
+Release each pass **1,123 Team checks**. The authored elevator/barrier renderer
 also passes 16 WARP captures per configuration (64 total); those captures
 exercise the existing rendered solid demo, not the raised-deck transition.
 This remains synthetic host physics, and Gate 12 remains unchecked.
+
+Concurrent support qualification now moves two adjacent decks together while
+the leader walks across their seam, then moves the decks at different rates and
+in opposite directions. The leader transfers to the arriving deck and follows
+only that support on later ticks, with no body limit or final overlap. A new
+host WARP scenario covers all four rosters at frames 60, 70, 80 and 100; it
+checks support identity before and after the handoff, rendered support anchors,
+three visible authored character models, clean shutdown and no void recovery,
+overlap or body limit. The 16 runs pass in Win32 Release, Win32 Debug, Win32
+Release AddressSanitizer and x64 Release (64 total) on Microsoft Basic Render
+Driver. Win32 Release full build and all **69 CTest groups** pass; the Team and
+two solid-render groups also pass in the other three configurations. This is
+synthetic host behavior and diagnostic rendering, not original SET movement,
+GPU-driver coverage or retail physics parity.
 
 Host task-owned solid tracks now stage bounded translating poses in a separate
 pre-physics task pass, publish them atomically with caller updates before Team
@@ -114,10 +128,10 @@ It requires the local reference DOL and Unicorn 2.1.4. Paired-single composition
 and vector transformation remain unverified; this adds verification tooling,
 not host gameplay behavior. Reports stay in ignored `build/rotation-scalar/`.
 
-**Gate 12 remains unchecked at 11/20.** Next: qualify support changes between
-concurrently moving supports, then continue broader blocked-carry and recovery
-behavior, crush damage/death policy, rotating platforms, character-specific
-shapes and material behavior.
+**Gate 12 remains unchecked at 11/20.** Next: qualify obstructed carry and
+mixed terrain/platform edges, then continue broader blocked-carry recovery,
+crush damage/death policy, rotating platforms, character-specific shapes,
+material behavior and integration with decoded original stage objects.
 [Contracts, verification history and remaining work](docs/STAGE_SOLIDS.md).
 
 **Static terrain now applies distinct surface filters for feet and bodies.**
