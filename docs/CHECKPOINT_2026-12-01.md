@@ -76,3 +76,17 @@ objects or rendering, so this is a verified partial slice, not Gate 12
 completion. The common host radius-4 body remains unchanged; the checklist is
 still **11/20 (55%)**. Continue tracing complete character dimensions and
 collision consumers before integrating player shapes or object response.
+
+## Reproducible center-write fragment check
+
+Added `scripts/verify_character_collision_centers.py`. It checks the local
+reference DOL SHA-1, requires Unicorn 2.1.4, and executes the bounded final
+center-write fragments for power, flight and speed with authored positions and
+already-rotated offsets. All **243 checks passed**: 81 per path. The JSON report
+is written under ignored `build/character-collision-centers/`.
+
+This verifier does not execute the rotation routine, action-dependent
+dimension selection, complete class updates, host gameplay, rendering or the
+whole game. It makes the earlier local center-write result reproducible; it
+does not close Gate 12 or alter the **11/20 (55%)** checklist. Continue with
+the original rotation output and complete character-shape/action trace.

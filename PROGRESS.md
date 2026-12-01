@@ -140,8 +140,13 @@ translation-only center checks. Two later center-writing paths were inspected;
 their rotation execution and complete action-dependent dimension changes remain
 unverified. These findings do not change the host sphere or complete gate 12.
 
-Follow-up on 1 December links all three class update paths and passes 243
-original final center-write checks. Another 54 cases verify rotation-helper
+The tracked `scripts/verify_character_collision_centers.py` now reproduces the
+three final center-write checks against the local DOL pinned by SHA-1: 243 cases,
+81 each for power, flight and speed. It executes only those bounded original
+PPC fragments with authored positions and already-rotated offsets; it does not
+verify rotation, action-dependent dimensions, complete class updates, host
+gameplay, rendering or retail behavior. Its report stays in ignored
+`build/character-collision-centers/`. Another 54 cases verify rotation-helper
 control flow with stubbed math dependencies. The installed emulator fails on
 the original paired-single transform, so rotation output remains unverified.
 See the checkpoint's follow-up section for exact limits and next steps.
