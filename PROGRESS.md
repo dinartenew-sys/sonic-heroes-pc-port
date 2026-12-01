@@ -1,6 +1,6 @@
 # Sonic Heroes Windows port progress
 
-Updated 30 November 2026 during gate-12 moving-solid work. The last
+Updated 1 December 2026 during gate-12 moving-solid work. The last
 completed delivery gate remains gate 10 at checkpoint **0.44**.
 
 **11 of 20 delivery gates verified (55%)**
