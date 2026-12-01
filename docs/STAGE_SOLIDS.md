@@ -271,24 +271,28 @@ mixed-path original-terrain route checks. Evidence stays local under
 
 ## Interacting deck and barrier fixture (1 December)
 
-The moving deck first raises its rider four units, then carries horizontally
-into a fixed authored barrier. This separates support acquisition from the
-blocked-carry check and avoids placing the rider in a closing vertical gap. The
-Team regression confirms the leader remains supported at the collision boundary,
-records wall contact, reaches no body work limit and has no final overlap. After
-both boxes are removed, the rider returns to the static terrain.
+The moving deck first raises its rider four units. It then travels right as the
+barrier moves left, bringing both boxes into contact with the supported rider.
+The Team regression confirms the leader remains supported at the collision
+boundary, records wall contact, reaches no body work limit and has no final
+overlap. After both boxes are removed, the rider returns to the static terrain.
+Another Team case sweeps a barrier across a rider on a stationary deck, checks
+the pushed position and support, then moves the barrier away and confirms the
+rider is not pulled or pushed a second time.
 
-The updated host and Team test build with the Visual Studio 18 2026 generator,
-Win32 Release; `stage_team_tests` passes **1,095 checks**. The full build and all
-**68 CTest groups** pass. The render regression passes all 16 four-roster WARP
-captures on Microsoft Basic Render Driver, with wall-contact, support,
-visibility, jump and removal assertions. Its three character meshes are
-authored triangle fixtures and the boxes are diagnostic host geometry. This is
-software-rendered host evidence, not a GPU-driver check, original game asset
-render, recovered SET behavior or retail compatibility result. Current local
-captures are under `build/managed-win32-vs2026/solid-render-Release/`.
+The updated host and Team test pass with the Visual Studio 18 2026 generator in
+Win32 Release, Win32 Debug, Win32 Release AddressSanitizer and x64 Release;
+`stage_team_tests` passes **1,098 checks** in each. The complete Win32 Release
+build and all **68 CTest groups** pass. The render regression passes all 16
+four-roster WARP captures in each configuration (64 captures total) on
+Microsoft Basic Render Driver, with wall-contact, support, visibility, jump
+and removal assertions. Its three character meshes are authored triangle
+fixtures and the boxes are diagnostic host geometry. This is software-rendered
+host evidence, not a GPU-driver check, original game asset render, recovered
+SET behavior or retail compatibility result. Captures remain under each
+configuration's `solid-render-Release/` or `solid-render-Debug/` build folder.
 
-This advances one interacting-solid scenario; it does not qualify general
+This advances two interacting-solid scenarios; it does not qualify general
 blocked carry, multiple moving supports, crush/death behavior or recovery.
 Gate 12 remains open.
 

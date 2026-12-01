@@ -837,12 +837,13 @@ void MovingSolidCases() {
 
     port::stage_solids::World interacting;
     const auto interactionDeck=interacting.Insert({0,-2,0},{32,2,32});
-    const auto barrier=interacting.Insert({25.5f,10,0},{4,10,5});
+    const auto barrier=interacting.Insert({45.5f,10,0},{4,10,5});
     Team elevatorRider({0,0,0,0,0,0,0},&floor,0,&interacting);
     for (std::uint64_t tick=0;tick<100;++tick) {
         const float rise=static_cast<float>(std::clamp<std::uint64_t>(tick,0,8))*.5f;
         const float travel=static_cast<float>(std::clamp<std::uint64_t>(tick,8,40)-8)*.625f;
-        interacting.Publish({{interactionDeck,{travel,-2+rise,0}}});
+        interacting.Publish({{interactionDeck,{travel,-2+rise,0}},
+                             {barrier,{45.5f-travel,10,0}}});
         elevatorRider.Step({});
     }
     const auto& stopped=elevatorRider.Snapshot();
@@ -860,6 +861,33 @@ void MovingSolidCases() {
     Check(returned && Near(elevatorRider.Snapshot().positions[0],{17.5f,0,0}) &&
           !elevatorRider.Snapshot().body_overlap[0],
           "Removing both interacting solids leaves the rider on terrain");
+
+    port::stage_solids::World counterMoving;
+    const auto movingDeck=counterMoving.Insert({0,-1.5f,0},{32,2,32});
+    const auto movingBarrier=counterMoving.Insert({35,10,0},{4,10,5});
+    Team counterMoved({0,10,0,0,0,0,0},&floor,0,&counterMoving);
+    for (unsigned tick=0;tick<30 && !counterMoved.Snapshot().ground_solid[0];++tick) {
+        counterMoving.Publish({}); counterMoved.Step({});
+    }
+    Check(counterMoved.Snapshot().ground_solid[0] &&
+          counterMoved.Snapshot().ground_solid[0]->id==movingDeck,
+          "Counter-moving wall fixture begins on a stationary support deck");
+    counterMoving.Publish({{movingDeck,{0,-1.5f,0}},{movingBarrier,{0,10,0}}});
+    counterMoved.Step({});
+    const auto& pushedByMovingWall=counterMoved.Snapshot();
+    Check(pushedByMovingWall.grounded[0] && pushedByMovingWall.ground_solid[0] &&
+          pushedByMovingWall.ground_solid[0]->id==movingDeck &&
+          std::abs(pushedByMovingWall.positions[0].x+8.001f)<.02f &&
+          std::abs(pushedByMovingWall.positions[0].y-.5f)<.02f &&
+          pushedByMovingWall.wall_contacts[0]>0 && pushedByMovingWall.body_limits==0 &&
+          !pushedByMovingWall.body_overlap[0],
+          "A moving wall pushes a deck-supported rider with no penetration or lost support");
+    counterMoving.Publish({{movingBarrier,{35,10,0}}}); counterMoved.Step({});
+    Check(counterMoved.Snapshot().ground_solid[0] &&
+          counterMoved.Snapshot().ground_solid[0]->id==movingDeck &&
+          std::abs(counterMoved.Snapshot().positions[0].x+8.001f)<.02f &&
+          !counterMoved.Snapshot().body_overlap[0],
+          "Wall retreat does not pull the supported rider or replay its previous push");
 
     port::collision::Resource slopeMesh;
     Platform(slopeMesh,-30,150,-45,1.5f);

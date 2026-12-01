@@ -23,29 +23,30 @@ Spring impacts now stop the original launch impulse at contact while retaining
 subsequent object pushes. Tests cover equivalent terrain/box walls, a moving
 wall, mid-frame deck landing and no momentum/carry replay on the next tick.
 
-The new authored interaction fixture lifts a rider four units, then carries the
-deck horizontally into a stationary barrier. The leader stays supported at the
-wall with no body-limit hit or final overlap; removing both boxes lets the
-rider return to terrain. This checks one bounded interaction path and does not
-implement crushing, death or general recovery.
+The authored interaction fixture raises its rider four units, then carries the
+deck right while a barrier moves left. The leader stays supported at the wall
+with no body-limit hit or final overlap; removing both boxes lets the rider
+return to terrain. A second case sweeps a moving wall across a rider on a
+stationary deck and back, checking that retreat does not pull the rider. These
+are bounded host fixtures and do not implement crushing, death or general
+recovery.
 
 Visual Studio 2026 Win32 Release builds the full tree and passes **68/68 CTest
-groups**. On this source, the Team suite passes **1,095 checks** and the
-interacting-solids renderer passes **16 WARP captures** across four rosters on
-Microsoft Basic Render Driver. Earlier gate-12 source checkpoints passed seven
-focused movement, collision, Session and rendering groups in Win32 Release,
-Debug, Release AddressSanitizer and x64 Release; the new interaction regression
-has only been rerun in Win32 Release. The earlier mixed-path Seaside route
-checks passed 896 per configuration with a distant box selecting that path;
-they do not qualify original moving-object behavior. Earlier logs are local
-under `build/surface-verification-current/ramp-carry-*`.
+groups**. The Team suite passes **1,098 checks**. Its focused Team execution and
+the interacting-solids renderer both pass in Win32 Release, Win32 Debug, Win32
+Release AddressSanitizer and x64 Release. The renderer passes **16 WARP
+captures per configuration** (64 total), across four rosters on Microsoft
+Basic Render Driver. The earlier mixed-path Seaside route checks passed 896
+per configuration with a distant box selecting that path; they do not qualify
+original moving-object behavior. Earlier logs are local under
+`build/surface-verification-current/ramp-carry-*`.
 
-The authored platform-and-barrier fixture covers all four rosters through
-travel, wall contact, jump, re-landing and removal with return to terrain. All
-three authored triangle models must be visible, foot anchors must match the
-rendered platform, and removed boxes must contribute zero pixels. This is
-host-authored physics and diagnostic rendering, not original SET behavior or
-retail parity.
+The authored platform-and-moving-barrier fixture covers all four rosters
+through travel, wall contact, jump, re-landing and removal with return to
+terrain. All three authored triangle models must be visible, foot anchors must
+match the rendered platform, and removed boxes must contribute zero pixels.
+This is host-authored physics and diagnostic rendering, not original SET
+behavior or retail parity.
 
 The [collision-shape source audit](docs/COLLISION_SHAPES.md) pins the generic
 GameCube record layout and range calculation. A hash-verified local executable

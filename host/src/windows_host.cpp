@@ -2576,7 +2576,7 @@ int Interactive(HINSTANCE instance, int show, const Options& options, Report& re
             if (!floor) throw std::runtime_error("Solid demo requires support below its locator");
             demoSolidOrigin={p.x,floor->y-2,p.z};
             demoSolid=stage->AddSolid(demoSolidOrigin,{32,2,32});
-            demoWall=stage->AddSolid({demoSolidOrigin[0]+25.5f,demoSolidOrigin[1]+12,demoSolidOrigin[2]},
+            demoWall=stage->AddSolid({demoSolidOrigin[0]+45.5f,demoSolidOrigin[1]+12,demoSolidOrigin[2]},
                                      {4,10,5});
         }
         RECT client = {};
@@ -2625,6 +2625,11 @@ int Interactive(HINSTANCE instance, int show, const Options& options, Report& re
                                 const float travel=static_cast<float>(std::clamp<std::uint64_t>(tick,68,100)-68)*.625f;
                                 position[0]+=travel; position[1]+=lift;
                                 solidUpdates.push_back({demoSolid,position});
+                                if (demoWall) {
+                                    auto wall=demoSolidOrigin;
+                                    wall[0]+=45.5f-travel; wall[1]+=12;
+                                    solidUpdates.push_back({demoWall,wall});
+                                }
                             }
                         }
                         stage->Tick(TeamInput(window, options, stage->Summary().frames),solidUpdates);
