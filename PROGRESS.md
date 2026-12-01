@@ -7,6 +7,14 @@ The last completed delivery gate remains gate 10 at checkpoint **0.44**.
 
 `███████████░░░░░░░░░ 55%`
 
+**Fresh baseline, 1 December:** A new Visual Studio 2026 Win32 Release
+configure and full build succeeded with MSVC 19.52.37029 and Windows SDK
+10.0.26100. All **69 CTest groups** passed. The host executable passed 16
+authored WARP runs for interacting solids, 16 for concurrent supports, and 28
+for surface rendering. These are software-rendered host fixtures and source
+tests; this reruns the existing checkpoint and closes no gate. Build logs and
+captures remain local under ignored `build/gate12-vs2026-baseline/`.
+
 **Moving solids are integrated with visible authored host fixtures.**
 Session publishes translating-box poses before Team movement. Members track
 stable platform support, receive swept carry only for the remaining time after
@@ -128,10 +136,14 @@ It requires the local reference DOL and Unicorn 2.1.4. Paired-single composition
 and vector transformation remain unverified; this adds verification tooling,
 not host gameplay behavior. Reports stay in ignored `build/rotation-scalar/`.
 
-**Gate 12 remains unchecked at 11/20.** Next: qualify obstructed carry and
-mixed terrain/platform edges, then continue broader blocked-carry recovery,
-crush damage/death policy, rotating platforms, character-specific shapes,
-material behavior and integration with decoded original stage objects.
+**Gate 12 remains unchecked at 11/20.** The current moving-solid tests cover
+terrain-wall carry, descent onto terrain, transfer onto a rising ramp and
+concurrent support handoffs. Remaining work includes general blocked-carry
+recovery, crush/death policy, rotating platforms, source-supported
+character-specific shapes and material behavior, plus integration with decoded
+original stage objects. Next, finish tracing original shape updates and their
+rotation math before choosing host character geometry; do not infer dimensions
+from model bounds or shared constructor names.
 [Contracts, verification history and remaining work](docs/STAGE_SOLIDS.md).
 
 **Static terrain now applies distinct surface filters for feet and bodies.**

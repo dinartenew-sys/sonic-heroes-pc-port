@@ -1,0 +1,65 @@
+# Gate 12 continuation checkpoint — 1 December 2026
+
+Resume in `C:\Users\dinar\SonicHeroesPCPort` on branch
+`codex/collision-surface-groundwork`, repository
+`dinartenew-sys/sonic-heroes-pc-port`. Read `AGENTS.md`, `PROGRESS.md`,
+`docs/STAGE_SOLIDS.md` and `docs/COLLISION_SHAPES.md` first.
+
+## User workflow and goal
+
+Only ChatGPT or Claude may make project progress; do not use DeepSeek or other
+AI agents. The active goal covers Gate 12 only. The goal manager allows one
+unfinished goal, so after Gate 12 is actually verified, create the next goal to
+continue through the remaining gates. Keep advancing that sequence through
+port acceptance. Do not mark Gate 12 complete until its whole definition of
+done is integrated and verified.
+
+The private GitHub issue is
+[Gate 12: player/object collision response and surface behavior](https://github.com/dinartenew-sys/sonic-heroes-pc-port/issues/1).
+It requires moving platforms, solid gameplay-object collision, source-supported
+character shapes, surface behavior, and push/pull response, with host execution
+and rendering in Win32 Release, Debug, Release AddressSanitizer and x64 Release.
+
+## Current checkpoint
+
+The fixed checklist remains **11/20 (55%)**; Gate 12 is open. The host has
+bounded translating AABB solids, support tracking/carry, terrain transfer,
+moving-wall response, task-owned translating tracks, and authored diagnostic
+render fixtures. Existing cases include terrain-wall carry, descending support
+transfer to terrain, horizontal transfer onto a rising ramp, adjacent-deck
+handoffs at different heights, and concurrent opposing support motion. These
+are synthetic host behaviors, not recovered original SET ownership or retail
+physics.
+
+A fresh Visual Studio 2026 Win32 Release configure/build passed. It used the
+Visual Studio 18 2026 generator, MSVC 19.52.37029 and Windows SDK 10.0.26100.
+All **69/69 CTest groups** passed. The host renderer passed 16 interacting-solid
+WARP runs, 16 concurrent-support WARP runs, and 28 surface WARP runs. These use
+software rendering and authored models/boxes. Logs and captures are local at
+`build/gate12-vs2026-baseline/`; they are not committed.
+
+The committed `scripts/verify_rotation_scalar.py` also passed against the
+locally supplied DOL whose SHA-1 is
+`9214426b8a3fb1d6fe3dcff09bcc1a959e1e04a8`: 65,536 sine entries, 24 lookups and
+28 replace-mode matrix cases. It does not qualify paired-single matrix
+composition or vector transforms. A local attempt to add combine-mode matrix
+cases faults in the original routine at `0x80195680`; that experiment was
+removed, and the committed verifier was restored and rerun successfully.
+
+## Remaining work
+
+The common radius-4 host sphere is still used for every member. Original
+character-shape and action-update evidence is incomplete, so do not replace it
+using model bounds, constructor class labels or unverified extracted values.
+Rotation output, complete action-dependent dimensions, material mapping,
+crush/death policy, rotating platforms, push/pull response and original SET
+ownership are also incomplete. Do not change the 11/20 bar for this checkpoint.
+
+Start with the original character-shape update trace in
+`docs/COLLISION_SHAPES.md` and `docs/CHECKPOINT_2026-11-30.md`. Resolve matrix
+composition/vector-transform evidence and action-dependent dimension branches,
+then implement only the host geometry and response supported by that evidence.
+For each integrated gate slice, build and run host execution/rendering checks
+in the four required Windows configurations. Keep `upstream/` read-only, the
+co-op workspace separate, and original assets, extracts, builds and captures
+out of commits.
