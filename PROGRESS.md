@@ -55,6 +55,12 @@ translation-only center checks. Two later center-writing paths were inspected;
 their rotation execution and complete action-dependent dimension changes remain
 unverified. These findings do not change the host sphere or complete gate 12.
 
+Follow-up on 1 December links all three class update paths and passes 243
+original final center-write checks. Another 54 cases verify rotation-helper
+control flow with stubbed math dependencies. The installed emulator fails on
+the original paired-single transform, so rotation output remains unverified.
+See the checkpoint's follow-up section for exact limits and next steps.
+
 **Gate 12 remains unchecked.** Next: more complex interacting solids and
 blocked carry, crush damage/death and general recovery, rotating platforms,
 character-specific shapes and material behavior.

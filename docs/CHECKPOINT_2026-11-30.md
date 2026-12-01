@@ -48,6 +48,42 @@ in this workspace, not supplied by cloning this checkpoint.
 
 ## Next bounded work
 
+### Follow-up evidence, 1 December 2026
+
+Local audits now identify the three class update paths. Four flight constructors
+store table 0x80249F18, whose +0xC entry is `fn_8007A83C`; its call at
+0x8007BEF4 reaches `fn_8007A2CC`. Four speed constructors store table
+0x8024D420, whose +0xC entry is `fn_80087030`; its call at 0x80087DC0 reaches
+`fn_80086818`. Four power constructors store table 0x80246898, whose +0xC
+entry is `fn_80070240`; its call at 0x800717DC reaches `fn_8006F86C`.
+The constructor table stores use object +0x18. These are static links;
+whole update dispatch has not been executed.
+
+`shape_update_liveness.py` checks 2,302 instructions in the flight/speed
+callers without finding direct clobbers of the saved argument registers.
+Calls still assume the nonvolatile-register ABI; callees were not all audited.
+`shape_center_write_oracle.py` passes 243 cases executing the three original
+final center-write fragments with authored already-rotated offsets. Neighboring
+record bytes stay unchanged. The power path also conditionally changes radius
+and height before rotation; those branches remain unqualified.
+
+`shape_rotation_calls.py` passes 54 original helper-body control-flow cases
+with instrumented trig, matrix and vector-transform stubs. It verifies -Y, X, Z
+angle order, matrix combine selectors 0/2/2, one-minus-cos and sin forwarding,
+cache reuse and the in-place one-vector transform arguments. It does not
+verify mathematical output, the prologue/epilogue or the complete update.
+
+`shape_rotation_probe.py` and `shape_paired_models.py` record a failed attempt
+to execute the original paired-single transform. The installed Unicorn 2.1.4
+raises a CPU exception at 0x80199484 with the tested 750 and two 750CL models.
+Changing CPU model did not resolve it. Do not count these probes as passing
+rotation checks or treat a stubbed transform as original execution.
+
+Next: independently qualify matrix construction and vector transformation, then
+the class/action-dependent dimension branches. The earlier instruction to find
+the power update path below is now satisfied by the static link above.
+All new scripts and reports remain in the ignored local evidence directory.
+
 Trace callers of `fn_8007A2CC` and `fn_80086818`, verify argument identities,
 and find the corresponding remaining roster update path. The latter function
 is inside local split object `auto_fn_800857AC_text.o`; an object can contain
