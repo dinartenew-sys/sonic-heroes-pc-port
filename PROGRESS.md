@@ -59,6 +59,12 @@ meaning remain unestablished; the common host sphere stays in use.
 Win32 configuration verified the added source pins and clean upstream checkout.
 No runtime code changed in this audit.
 
+A follow-up contact-response audit pins the generic collision reactors, the
+player support-hit selector and a player push-away routine. It identifies a
+player/object response path but does not map its hit categories to character
+body records or connect the reactor virtual calls to the host solid solver.
+This is source research only; Gate 12 remains unchecked at 11/20.
+
 The [30 November research checkpoint](docs/CHECKPOINT_2026-11-30.md) now records
 the parameter-table initialization chain and two form-9 overlap paths.
 Bounded original PPC fragments passed 216 overlap checks and 3,456 direct or

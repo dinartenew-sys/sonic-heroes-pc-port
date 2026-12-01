@@ -31,12 +31,40 @@ changes the native layout, and the original pointer must never be dereferenced
 by the host. These records also must not be mistaken for the static collision
 resource's triangle records or the authored translating-box representation.
 
+## Contact responders are a separate source path
+
+The pinned `CCL_REACTOR` declarations and definitions describe responses on a
+generic collision record. `TRANS` adds a translation and clears output pitch
+and roll; `TRANSROTS` adds a translation and sets pitch and roll; `TURNTABLE`
+adds translation, applies a yaw-driven horizontal offset around its stored
+direction and adjusts the returned angles; `PUSHPULL` accumulates the supplied
+position in its parameter vector and returns `CCL_REACTION_PUSHPULL`. These
+classes do not define a body's primitive, dimensions or surface material.
+
+`fn_8003CC18` selects a hit polygon from object types 4 and 5 when the player's
+collision/action flags allow it. `fn_80040860` refreshes the player collision
+block and selects an object hit. It forms a vector from the object/player
+position offset, replaces its y component with a constant, normalizes it and
+scales it by the negative player speed. It writes the push vector, velocity and
+yaw, then updates the action frame from that velocity. This establishes one
+reconstructed player/object response path, while the selected hit categories
+and its relation to the initialized character records remain unresolved.
+
+A symbol search of the pinned reconstructed C++ finds the reactor constructors
+and virtual `React` definitions, but no reconstructed call-through that links
+them to those player hit paths. The support selector returns an object and a
+polygon; it does not establish platform transform ownership or carry policy.
+Keep these APIs separate from character shape and terrain material decoding
+until their creation and dispatch paths are traced. The added source pins cover
+`c_colli_react.cpp`, `fn_8003CC18.cpp` and `fn_80040860.cpp`.
+
 ## Evidence still required before character integration
 
 1. Trace each character's initialization and action-dependent changes to the
    actual collision records. The generic initializer alone supplies no roster
    mapping, default dimensions, center convention or state transitions.
-2. Trace primitive dispatch and contact consumers. A range formula cannot
+2. Trace primitive dispatch and contact consumers, including the link between
+   generic reactor calls and player hit responses. A range formula cannot
    distinguish a capsule from another shape with the same bounding radius,
    or establish which record controls terrain response versus object hits.
 3. Validate any original table reads against the verified local executable's
