@@ -388,3 +388,42 @@ Consequence: unlike 9/9, this pair gives a real stand-on-top, head-bump and side
 push using a vertical extent, so a cylinder-like form-1 record is a candidate
 platform surface for characters. The host still has no verified mapping from
 in-game objects to form 1.
+
+## Pair handler 9/1, zero-push variant `fn_8002FD44` decoded (static, 3 December)
+
+Reference DOL `9214426b8a3fb1d6fe3dcff09bcc1a959e1e04a8`, hand-decoded. Used when
+the form-1 record's push byte (+2) is zero. Pool constants: 0.8, 0.2, 0.45.
+Arguments as in `fn_80039D48`: owner r28 / record r29 form 9, owner r30 / record
+r31 form 1.
+
+- **Shapes:** form 9 is treated as a vertical extent `[y - a, y + a]` with
+  horizontal radius a only (it does not read b or c here, unlike the non-zero
+  push variant). Form 1 uses horizontal radius a2 and half-height b2.
+  Centres are built with the same 9/9 helpers. There is no axis-selector global
+  in this variant.
+- **Horizontal gate:** squared horizontal-plus-vertical centre distance (the
+  distance helper result `f30`, which includes the Y difference) must be below
+  `(a1 + a2)^2`.
+- **Branch A, form 9 lands on form 1:** form-9 bottom below form-1 top and
+  below `0.8 * top2 + 0.2 * bottom2`. The form-9 owner's Y (+0x64) is raised by
+  `top2 - bottom1`; flags +0x08 on form 9, +0x02 on form 1. The push gating
+  (kind tables, 0x4000 pair rule and damage bit 0x10) runs from the form-9
+  owner's side. After that, if owner word +2 (a hit-list count) is at least 1
+  and the stored entry names these two owners and records, the entry's flags
+  gain 0x02. Meaning of that list not decoded.
+- **Branch B, form 1 lands on form 9:** form-1 bottom below form-9 top and
+  `0.8 * top1 + 0.2 * bottom1` below form-1 bottom, i.e. the form-1 bottom sits
+  in the upper fifth of form 9. The form-1 owner's Y is raised by
+  `top1 - bottom2`; flags +0x02 on form 9, +0x08 on form 1; gating runs from the
+  form-1 owner's side.
+- **Branch C, side push:** vertical spans overlap. Y is zeroed, the horizontal
+  direction normalised (fallback direction when its squared length is under
+  0.01), penetration is `(a1 + a2) - distance`, and each owner moves by
+  `dir * penetration * 0.45` in opposite directions in its own offset vector
+  (+0x60..0x68). The direction is stored on the form-9 owner at +0x54/+0x5C.
+  Both owners get flag 0x04. Unlike 9/9, the object table at 0x802AD0D0 is not
+  updated.
+
+Together with the non-zero variant, form 9 versus form 1 is a vertical-capsule
+style test with stand-on-top, head-bump and side response; the push byte only
+chooses which dimensions form 9 contributes (a, b, c versus a alone).
