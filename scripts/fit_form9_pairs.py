@@ -120,7 +120,73 @@ def _fit(dol, form, fn, seeds=(1, 2, 3), n=300, uses_prev=False):
                 if bad < 5: print("  mismatch", d9, dp, pos, prev, r["p9"], m)
     print("form 9/%d: %d mismatches of %d random cases" % (form, bad, tot))
 
-FITS = {2: lambda d: _fit(d, 2, model2),
+
+def fit4_side(dol, seeds=(1, 2, 3), n=100):
+    """9/4 fn_800383A4, side-entry sub-model only (mid-height point, previous position far
+    outside on the entry side, upright partner, harness mode word 0): the current x is
+    shifted by -b9 before testing; reaction when |x-b9| < a+a9 (x) or |z| < c+a9 (z); the
+    point is put on the face at +-(half-extent - 0.001) in that axis, the other horizontal
+    axis keeps its shifted value (x-b9 for a z push) and y becomes y-b9."""
+    bad = tot = 0
+    for seed in seeds:
+        random.seed(seed)
+        for _ in range(n):
+            a9, b9, c9 = (round(random.uniform(.3, 1.2), 2) for _ in range(3))
+            ap, bp, cp = round(random.uniform(1.2, 3), 2), round(random.uniform(1.3, 3), 2), round(random.uniform(1.2, 3), 2)
+            Hx, Hz = ap + a9, cp + a9
+            if Hx <= b9: continue
+            for ax, sg in ((0, 1), (0, -1), (2, 1), (2, -1)):
+                edge = (Hx + sg * b9) if ax == 0 else Hz        # |coord| limit on this side
+                lim = (Hx + b9) if (ax == 0 and sg > 0) else ((Hx - b9) if ax == 0 else Hz)
+                for frac, expect in ((0.97, True), (1.03, False)):
+                    pos = [0.0, 0.0, 0.0]; prev = [0.0, 0.0, 0.0]
+                    pos[ax] = sg * lim * frac; prev[ax] = sg * 12.0
+                    r = call(dol, 4, (a9, b9, c9), (ap, bp, cp), tuple(pos), tuple(prev))
+                    tot += 1
+                    got = r["f9"] != 0
+                    if ax == 0: want = (sg * (Hx - 0.001), -b9, 0.0)
+                    else: want = (-b9, -b9, sg * (Hz - 0.001))
+                    ok = got == expect and (not expect or all(abs(a - b) < 2e-3 for a, b in zip(r["p9"], want)))
+                    if not ok:
+                        bad += 1
+                        if bad < 5: print("  mismatch", (a9, b9, c9), (ap, bp, cp), ax, sg, frac, r["p9"], want, hex(r["f9"]))
+    print("form 9/4 side-entry sub-model: %d mismatches of %d probes" % (bad, tot))
+
+
+def fit6_targets(dol, seeds=(1, 2, 3), n=130):
+    """9/6 fn_800311CC, prev == current, upright partner, mode word 0. Partial fit only: the
+    reaction box (x in (-a, a+2*b9), |y| < b+a9, |z| < c+a9), the written face value and the
+    flag word for whichever axis the handler picks. The axis choice itself is NOT modelled
+    (it is not minimum penetration, nor centre-ray; see docs/COLLISION_SHAPES.md)."""
+    bad = tot = nores = 0
+    for seed in seeds:
+        random.seed(seed)
+        for _ in range(n):
+            d9 = tuple(round(random.uniform(.3, 1.2), 2) for _ in range(3))
+            dp = tuple(round(random.uniform(1.2, 3), 2) for _ in range(3))
+            a9, b9, _c = d9; ap, bp, cp = dp
+            p = (random.uniform(-ap - .6, ap + 2 * b9 + .6), random.uniform(-bp - a9 - .6, bp + a9 + .6),
+                 random.uniform(-cp - a9 - .6, cp + a9 + .6))
+            p = tuple(round(c, 2) for c in p)
+            inside = -ap < p[0] < ap + 2 * b9 and abs(p[1]) < bp + a9 and abs(p[2]) < cp + a9
+            if not inside and (-ap - .02 < p[0] < ap + 2 * b9 + .02 or abs(p[1]) > bp + a9 - .02 or abs(p[2]) > cp + a9 - .02) and                (-ap - .02 < p[0] < ap + 2 * b9 + .02 and abs(p[1]) < bp + a9 + .02 and abs(p[2]) < cp + a9 + .02):
+                continue                                          # skip rounding-edge cases
+            r = call(dol, 6, d9, dp, p, p)
+            tot += 1
+            ch = [abs(r["p9"][i] - p[i]) > 1e-4 for i in range(3)]
+            if not inside:
+                if r["f9"] != 0: bad += 1
+                continue
+            if not any(ch): nores += 1; continue
+            ax = ch.index(True); sg = 1 if r["p9"][ax] > p[ax] else -1
+            tgt = {(0, 1): ap + 2 * b9, (0, -1): -ap + 0.001, (1, 1): bp + a9 - 0.001, (1, -1): -(bp + a9 - 0.001),
+                   (2, 1): cp + a9 - 0.001, (2, -1): -(cp + a9 - 0.001)}[(ax, sg)]
+            fl = {(0, 1): 0x13, (0, -1): 0x19}.get((ax, sg), 0x15)
+            if abs(r["p9"][ax] - tgt) > 2e-3 or r["f9"] != fl or sum(ch) != 1: bad += 1
+    print("form 9/6 box+face-value+flags (axis choice not modelled): %d mismatches of %d probes, %d in-box probes with no response" % (bad, tot, nores))
+
+FITS = {6: fit6_targets, 4: fit4_side,
+        2: lambda d: _fit(d, 2, model2),
         3: lambda d: _fit(d, 3, model3, uses_prev=True),
         8: lambda d: _fit(d, 8, model8)}
 if __name__ == "__main__":
