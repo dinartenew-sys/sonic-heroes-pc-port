@@ -214,7 +214,7 @@ Gate 12 stays unchecked: broader moving-platform and solid-object qualification,
 character-specific shapes and material behavior remain open. No named
 ice/friction mapping or retail collision parity is claimed. The next milestone
 is qualification of blocked carry, crushing and mixed terrain/platform support
-transitions. Interpreter probes now also describe pair handlers 9/13 (one-sided slab) and 9/5 (sloped box top) on synthetic input; 9/12 is decoded on synthetic input (retail argument order, yaw-only frame, mirrored horizontal push and a vertical lift; no form-12 record found in DOL or stage REL init arrays, so its dimensions are unknown; no retail parity). The earlier
+transitions. Interpreter probes now also describe pair handlers 9/13 (one-sided slab) and 9/5 (sloped box top) on synthetic input; 9/12 is decoded on synthetic input (retail argument order, yaw-only frame, mirrored horizontal push and a vertical lift; no form-12 or form-13 record found in any DOL or stage REL init array (1,322 REL call sites scanned), so its dimensions are unknown and the handler may be unused; no retail parity). The earlier
 [pause checkpoint](docs/CHECKPOINT_2026-11-29.md) is retained as history.
 
 **Gate 10 is complete: playable teams, formations and movement.**

@@ -972,3 +972,32 @@ Static scan only; nothing was executed and no retail parity is claimed.
   here: either form 12 is set by a path the scan misses (an index-computed
   array or a copied record) or the 9/12 entry is unused in the retail game.
   Treat the fitted geometry as the handler's behaviour only.
+
+#### Follow-up: the unresolved REL call sites (3 December)
+
+Static scan again, rewritten as `scripts/scan_collision_init_forms.py`
+(replaces the earlier ad hoc scan; the "about 80 unresolved" figure above came
+from a resolver that required `addi r4,r4,..`). It finds `C_COLLI::Init` calls
+from the REL relocation tables and takes the array from the nearest preceding
+address relocation, whether module-relative or a DOL address.
+
+- 1,322 call sites across the stage modules: 1,192 with a fixed array, 128
+  that index the array (`mulli rX,48`), and 2 whose array pointer is loaded at
+  runtime (`stage09D.rel` at 0x86db8 and `stage40D.rel` at 0x70644).
+- Forms seen at the start of those arrays: 0, 1, 2, 3, 4, 5, 6, 7, 8 and 11.
+  **No array starts with or contains form 12 or 13.** Index-addressed arrays
+  have no known length, so they were read until the first impossible form
+  (above 13); a few stray values in direct arrays (33, 96, 99, 137) are
+  over-reads of one-record arrays whose call site passes a pointer variable
+  rather than a table.
+- Also sites that copy another object's array (for example a call that loads
+  `+0x28` of a global object) share records that originate from the same
+  static arrays and add no new forms.
+
+What remains unproven: (1) a form byte written at runtime by code not
+matched by the simple constant-store scan (for example copied from a computed
+value); (2) the 2 runtime-pointer sites; (3) that the 9/12 table entry is
+simply unused in the retail game. The static evidence favours (3) or (1) but
+does not separate them; only a runtime watch on record form bytes in an
+emulator or a trace of retail play could. Form 13 (handler 9/13) is in the
+same position, even though a retail slab was also decoded for it.
