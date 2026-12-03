@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <cstdint>
 
 namespace port::ccl_shapes {
 
@@ -15,5 +16,108 @@ struct RecordView {
 // ignore dimensions[1] and [2]. This does not dispatch forms or resolve hits.
 bool Form9Form9Overlap(const RecordView& first, const RecordView& second) noexcept;
 bool Form9Form0Overlap(const RecordView& first, const RecordView& second) noexcept;
+
+// ---------------------------------------------------------------------------
+// Form-9 pair responses (docs/COLLISION_SHAPES.md). Everything below is a
+// synthetic-interpreter expectation of the reference pair handlers, not retail
+// parity. Handlers 9/5, 9/12 and 9/13 are deliberately absent: no record of
+// form 12 or 13 exists in the reference data and 9/5 is not exactly decoded.
+// Positions are 32-bit floats and all serialized words are passed as explicit
+// fixed-width integers; no pointer-width structure is read from a record.
+
+struct Vec3 {
+    float x = 0, y = 0, z = 0;
+};
+struct Dims {
+    float a = 0, b = 0, c = 0; // record dimensions +0x14, +0x18, +0x1C
+};
+
+// Owner flag halfword (+8). Names are working names.
+inline constexpr std::uint16_t kFlagOverlap = 0x01;
+inline constexpr std::uint16_t kFlagBelow = 0x02;  // the other body is above this owner
+inline constexpr std::uint16_t kFlagSide = 0x04;
+inline constexpr std::uint16_t kFlagAbove = 0x08;  // this owner stands on the other body
+inline constexpr std::uint16_t kFlagPushed = 0x10; // the push passed the gating
+
+// Gating byte tables at 0x80241358 and 0x80241364, indexed by owner kind.
+inline constexpr std::array<std::uint8_t, 12> kPushTable1{0x01, 0x00, 0x02, 0x02, 0x04, 0x04,
+                                                           0x08, 0x08, 0xFF, 0x02, 0x00, 0x00};
+inline constexpr std::array<std::uint8_t, 12> kPushTable2{0x10, 0xFF, 0x20, 0x20, 0x40, 0x40,
+                                                           0x80, 0x80, 0x00, 0x80, 0x00, 0x00};
+
+// One side of a pair. kind is the owner halfword at +0; push_byte (+2),
+// damage_byte (+3) and word4 (+4) belong to this side's record.
+struct PushSide {
+    std::uint16_t kind = 0;
+    std::uint8_t push_byte = 0, damage_byte = 0;
+    std::uint32_t word4 = 0;
+};
+// True when `receiver` may be moved by `other`: table1[receiver kind] & other
+// push byte is non-zero; the 0x4000 pair rule (both word4 carry 0x4000 and the
+// other damage byte has 0x10) does not block; table2[other kind] & receiver
+// push byte is zero. A kind of 12 or more is outside both tables and refuses.
+bool PushAllowed(const PushSide& receiver, const PushSide& other) noexcept;
+
+// Result of a local-frame response. position is the form-9 centre in the
+// partner frame after the push. `unmodelled` marks a branch the documentation
+// does not yet pin down exactly; nothing is moved there.
+struct Contact {
+    bool reacted = false;
+    bool moved = false;
+    bool unmodelled = false;
+    Vec3 position{};
+    std::uint16_t form9_flags = 0, partner_flags = 0;
+};
+struct LocalInput {
+    Dims form9{}, partner{};
+    Vec3 position{}, previous{}; // form-9 centre and previous centre in the partner frame
+    PushSide receiver{}, other{}; // form-9 owner/record, partner owner/record
+};
+// Partner forms 2, 3, 4, 6, 7, 8 and 11 against an upright, unrotated partner at
+// the frame origin (rotation words and tilt-dependent branches are not modelled).
+// Exact parts: 9/2, 9/3, 9/8 (full), 9/6 and 9/4 (mode word 0, record flag bits
+// clear), 9/7 box variant, 9/11 cap contact. Not implemented: 9/4 and 9/6 other
+// modes, 9/7 edge variant, 9/11 wall contact. Other forms return unmodelled.
+Contact ResolveLocal(int partner_form, const LocalInput& input) noexcept;
+Contact Resolve92(const LocalInput& input) noexcept;
+Contact Resolve93(const LocalInput& input) noexcept;
+Contact Resolve94(const LocalInput& input) noexcept;
+Contact Resolve96(const LocalInput& input) noexcept;
+Contact Resolve97(const LocalInput& input, std::uint32_t partner_word4) noexcept;
+Contact Resolve98(const LocalInput& input) noexcept;
+Contact Resolve911(const LocalInput& input) noexcept;
+
+// Centre-based pairs (both owners world-space, no frame). Deltas are applied to
+// the owners by the caller; `applied` records whether the gating let that side move.
+struct SpherePair {
+    bool reacted = false;
+    Vec3 delta1{}, delta2{};
+    bool applied1 = false, applied2 = false;
+    std::uint16_t flags1 = 0, flags2 = 0;
+    bool second_side_exact = true; // false: 9/9 second-side scale is not reconciled
+};
+struct PairInput {
+    Vec3 center1{}, center2{};
+    Dims dims1{}, dims2{};
+    PushSide side1{}, side2{};
+};
+// 9/9: even-ish horizontal push, 0.49 of the penetration on each side.
+SpherePair Resolve99(const PairInput& input) noexcept;
+// 9/0: symmetric 0.49 push; a vertical direction when form-0 word4 has 0x10000000.
+SpherePair Resolve90(const PairInput& input) noexcept;
+// 9/10: measured trigger only (a + a9 - 0.1 radius); sets 0x01, moves nothing.
+SpherePair Resolve910(const PairInput& input) noexcept;
+
+// 9/1 against a vertical form-1 cylinder. zero_push false is fn_80039D48 with
+// landing and head bump only; its side contact returns unmodelled. zero_push true
+// is fn_8002FD44 (form-1 push byte zero): only the overlap gate is connected and
+// every response branch returns unmodelled (the static read is ambiguous).
+struct CylinderPair {
+    bool reacted = false, unmodelled = false;
+    Vec3 delta9{}, delta1{};
+    bool applied9 = false, applied1 = false;
+    std::uint16_t flags9 = 0, flags1 = 0;
+};
+CylinderPair Resolve91(const PairInput& input, bool zero_push) noexcept;
 
 } // namespace port::ccl_shapes

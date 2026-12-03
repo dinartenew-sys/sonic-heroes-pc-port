@@ -1294,3 +1294,37 @@ Reading: the sweep is skipped for team-driven formation moves and standby, which
 move the player along scripted paths, plus idle. This fits "skip body push-out when
 the team script drives the position"; it is an inference, not tested.
 Gate 12 remains 11/20.
+
+## Host connection of the decoded form-9 pair responses (synthetic)
+
+`port::ccl_shapes` (host/src/ccl_shapes.cpp) implements the decoded pair
+responses; `port::stage_ccl::World` (host/src/stage_ccl.cpp) holds host-authored
+upright, unrotated partner records; `Team::SetCclWorld` is an opt-in hook (null by
+default, so existing Team behavior is unchanged) that runs after each Team step
+against the three bodies (centre = feet + 4, radius 4) using the previous-feet
+position as the swept convention. Every expectation is a **synthetic**
+reading of the reference DOL (static reading plus the Gekko interpreter fits in
+`scripts/fit_form9_pairs.py`); retail parity is unverified. The golden file
+`tests/data/form9_pair_expectations.txt` is produced by
+`scripts/emit_form9_expectations.py` from those pure models (1250 cases, forms
+2, 3, 4, 6, 8; unstable cases within +-1.5e-3 jitter are dropped).
+
+Connected: push gating (table1/table2, the 0x4000 pair rule, kinds >= 12 refuse),
+owner flags 0x01/0x02/0x04/0x08/0x10, and 9/0, 9/1 (non-zero push: landing and
+head bump), 9/2, 9/3, 9/7 (box variant), 9/8, 9/9, 9/10 (trigger only), 9/11
+(cap contact), 9/6 axis choice and 9/4 landing and swept side push (mode 0,
+yaw 0, flag bits clear).
+
+Assumptions made explicit in code: 9/2 partner flag 0x10000000 is clear; 9/9 and
+9/0 coincident-centre fallback direction is (0,0,0.1); the 9/9 depth uses the
+horizontal distance with delta2 = -delta1 (second side not reconciled); the 9/7
+previous-position fallback uses horizontal length < 0.1; the Team's owner kind
+and push bytes are a caller-supplied host choice.
+
+Not implemented (returns `unmodelled` or is refused): 9/5, 9/12, 9/13 (no record of
+forms 12/13 exists in reference data); 9/4 and 9/6 other modes; 9/7 edge variant
+and radial fallback; 9/11 wall contact; 9/1 side contact and the zero-push variant
+(`fn_8002FD44`; only its overlap gate is connected, the landing conditions are
+ambiguous in the static read); rotated or tilted partners; the kind-0 object-table
+path; rotating platforms; crush policy; material mapping; SET ownership of records.
+Gate 12 remains 11/20.

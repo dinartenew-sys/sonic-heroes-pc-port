@@ -1,0 +1,273 @@
+// Synthetic expectations only: formulas from docs/COLLISION_SHAPES.md and the
+// Python models fitted against the reference DOL in a Gekko interpreter. None of
+// this is retail parity.
+#include "port/ccl_shapes.hpp"
+
+#include <cmath>
+#include <cstdio>
+#include <fstream>
+#include <iostream>
+#include <sstream>
+#include <stdexcept>
+#include <string>
+
+using namespace port::ccl_shapes;
+
+namespace {
+unsigned checks = 0;
+void Check(bool value, const char* message) {
+    ++checks;
+    if (!value) throw std::runtime_error(message);
+}
+bool Near(float a, float b, float tolerance = 2e-3f) { return std::fabs(a - b) <= tolerance; }
+bool NearV(const Vec3& v, float x, float y, float z, float tolerance = 2e-3f) {
+    return Near(v.x, x, tolerance) && Near(v.y, y, tolerance) && Near(v.z, z, tolerance);
+}
+
+// Receiver kind 2 with push byte 0, other kind 2 with push byte 2: allowed.
+const PushSide kRecv{2, 0, 0, 0};
+const PushSide kOther{2, 2, 0, 0};
+
+LocalInput Make(Dims f9, Dims partner, Vec3 pos, Vec3 prev) {
+    LocalInput in;
+    in.form9 = f9;
+    in.partner = partner;
+    in.position = pos;
+    in.previous = prev;
+    in.receiver = kRecv;
+    in.other = kOther;
+    return in;
+}
+
+void Gating() {
+    Check(PushAllowed({2, 0, 0, 0}, {2, 2, 0, 0}), "kind 2 receives a push-byte 2 other");
+    Check(!PushAllowed({2, 0, 0, 0}, {2, 1, 0, 0}), "table 1 refuses a mismatching push byte");
+    Check(!PushAllowed({1, 0, 0, 0}, {2, 0xFF, 0, 0}), "kind 1 never receives");
+    Check(PushAllowed({8, 0, 0, 0}, {2, 0x01, 0, 0}), "kind 8 accepts any non-zero push byte");
+    // Box kind 0 with form-9 push byte 0x10 is blocked by table 2, push byte 0 passes.
+    Check(!PushAllowed({2, 0x10, 0, 0}, {0, 2, 0, 0}), "table 2 blocks kind 0 against push byte 0x10");
+    Check(PushAllowed({2, 0x00, 0, 0}, {0, 2, 0, 0}), "table 2 passes push byte 0");
+    Check(!PushAllowed({2, 0, 0x00, 0x4000}, {2, 2, 0x10, 0x4000}), "0x4000 pair rule with damage bit 0x10 blocks");
+    Check(PushAllowed({2, 0, 0x00, 0x4000}, {2, 2, 0x10, 0}), "0x4000 pair rule needs both words");
+    Check(PushAllowed({2, 0, 0x00, 0x4000}, {2, 2, 0x00, 0x4000}), "0x4000 pair rule needs the damage bit");
+    Check(!PushAllowed({12, 0, 0, 0}, {2, 2, 0, 0}) && !PushAllowed({2, 0, 0, 0}, {13, 2, 0, 0}),
+          "kinds outside both tables refuse");
+}
+
+void Pair92_93_98() {
+    const Dims d9{0.8f, 1.0f, 0.5f}, dp{2.0f, 1.0f, 3.0f};
+    // 9/2: reaction extent a9 + a = 2.8, |y| < b9 + b = 2.
+    auto r = Resolve92(Make(d9, dp, {2.79f, 0, 0}, {9, 0, 0}));
+    Check(r.reacted && r.moved && NearV(r.position, 2.7f, 0, 0), "9/2 side push ends 0.1 inside a9 + a");
+    Check(r.form9_flags == 0x11 && r.partner_flags == 0x5, "9/2 side flags");
+    Check(!Resolve92(Make(d9, dp, {2.81f, 0, 0}, {9, 0, 0})).reacted, "9/2 outside misses");
+    r = Resolve92(Make(d9, dp, {0.3f, 1.5f, 0}, {0.3f, 9, 0}));
+    Check(r.moved && NearV(r.position, 0.3f, 2.0f, 0), "9/2 lands on the top face");
+    Check(r.form9_flags == 0x19 && r.partner_flags == 0x6, "9/2 landing flags");
+    r = Resolve92(Make(d9, dp, {0.3f, -1.5f, 0}, {0.3f, -9, 0}));
+    Check(r.moved && NearV(r.position, 0.3f, -2.0f, 0) && r.form9_flags == 0x11 && r.partner_flags == 0x4,
+          "9/2 landing on the underside");
+    r = Resolve92(Make(d9, dp, {2.6f, 1.5f, 0}, {9, 1.5f, 0}));
+    Check(r.reacted && !r.moved && r.form9_flags == 0x1 && r.partner_flags == 0x4, "9/2 ring reports flags only");
+
+    // 9/3: landing at T - 0.05 by previous y, side push to exactly R.
+    r = Resolve93(Make(d9, dp, {0.3f, 0.2f, 0}, {0.3f, 4, 0}));
+    Check(r.moved && NearV(r.position, 0.3f, 1.95f, 0) && r.form9_flags == 0x19 && r.partner_flags == 0x3,
+          "9/3 lands on top from above");
+    r = Resolve93(Make(d9, dp, {0.3f, 0.2f, 0}, {0.3f, 0, 0}));
+    Check(r.moved && NearV(r.position, 0.3f, -1.95f, 0) && r.form9_flags == 0x13 && r.partner_flags == 0x9,
+          "9/3 previous y of exactly zero goes down");
+    r = Resolve93(Make(d9, dp, {2.5f, 0.2f, 0}, {9, 0, 0}));
+    Check(r.moved && NearV(r.position, 2.8f, 0.2f, 0) && r.form9_flags == 0x11 && r.partner_flags == 0x5,
+          "9/3 side push to a9 + a");
+
+    // 9/8: capsule.
+    r = Resolve98(Make(d9, dp, {1.0f, 0.5f, 0}, {9, 0, 0}));
+    Check(r.moved && NearV(r.position, 2.8f, 0.5f, 0) && r.form9_flags == 0x11 && r.partner_flags == 0x5, "9/8 side");
+    r = Resolve98(Make(d9, dp, {0, 0.5f, 0}, {9, 0, 0}));
+    Check(r.moved && std::isnan(r.position.x) && std::isnan(r.position.y) && std::isnan(r.position.z),
+          "9/8 on the exact axis gives NaN in all coordinates (observed in the interpreter)");
+    r = Resolve98(Make(d9, dp, {0.3f, 1.4f, 0}, {9, 0, 0}));
+    Check(r.moved && r.form9_flags == 0x11 && r.partner_flags == 0x3, "9/8 top cap flags");
+    const float dx = r.position.x, dy = r.position.y - 1.0f;
+    Check(Near(std::sqrt(dx * dx + dy * dy + r.position.z * r.position.z), 2.8f), "9/8 cap places the point at R");
+    r = Resolve98(Make(d9, dp, {0.3f, -2.2f, 0}, {9, 0, 0}));
+    Check(r.moved && r.partner_flags == 0x9, "9/8 bottom cap flags");
+}
+
+void Pair97_911() {
+    const Dims d9{0.8f, 1.0f, 0.5f}, box{2.0f, 1.0f, 3.0f};
+    // Probe numbers from the 9/7 interpreter section.
+    auto r = Resolve97(Make(d9, box, {2.79f, 0, 0}, {9, 0, 0}), 0);
+    Check(r.moved && NearV(r.position, 2.8f, 0, 0), "9/7 side from x = 2.79");
+    r = Resolve97(Make(d9, box, {2.5f, 0, 0}, {9, 0, 0}), 0);
+    Check(r.moved && NearV(r.position, 2.8f, 0, 0) && r.form9_flags == 0x15 && r.partner_flags == 0x5, "9/7 side from x = 2.5");
+    r = Resolve97(Make(d9, box, {-2.5f, 0, 0}, {-9, 0, 0}), 0);
+    Check(r.moved && NearV(r.position, -2.8f, 0, 0), "9/7 side from x = -2.5");
+    Check(!Resolve97(Make(d9, box, {2.81f, 0, 0}, {9, 0, 0}), 0).reacted, "9/7 overlap ends at x = 2.8");
+    Check(!Resolve97(Make(d9, box, {0, 2.01f, 0}, {0, 9, 0}), 0).reacted, "9/7 overlap ends at y = 2.0");
+    r = Resolve97(Make(d9, box, {0.5f, 1.2f, 0.2f}, {0.5f, 4, 0.2f}), 0);
+    Check(r.moved && NearV(r.position, 0.5f, 1.95f, 0.2f) && r.form9_flags == 0x19 && r.partner_flags == 0x3,
+          "9/7 lands on top, final y 1.95 whatever the current y");
+    r = Resolve97(Make(d9, box, {0.5f, 1.2f, 0.2f}, {0.5f, -4, 0.2f}), 0);
+    Check(r.moved && NearV(r.position, 0.5f, -1.95f, 0.2f) && r.form9_flags == 0x13 && r.partner_flags == 0x9,
+          "9/7 previous y below the centre lands on the underside");
+    r = Resolve97(Make(d9, box, {1.0f, 0, 0}, {9, 0, 0}), 0x04000000u);
+    Check(r.reacted && r.unmodelled && !r.moved, "9/7 edge variant is reported as not implemented");
+
+    // 9/11: cap contact exact, wall contact not implemented.
+    const Dims cyl{2.0f, 1.0f, 0.5f};
+    r = Resolve911(Make({0.8f, 0, 0}, cyl, {0.3f, 1.4f, 0}, {0.3f, 4, 0}));
+    Check(r.moved && NearV(r.position, 0.3f, 1.75f, 0) && r.form9_flags == 0x19 && r.partner_flags == 0x3,
+          "9/11 top cap: y = b + a1 - 0.05");
+    r = Resolve911(Make({0.8f, 0, 0}, cyl, {0.3f, -1.4f, 0}, {0.3f, -4, 0}));
+    Check(r.moved && NearV(r.position, 0.3f, -1.75f, 0) && r.form9_flags == 0x13 && r.partner_flags == 0x9,
+          "9/11 bottom cap");
+    r = Resolve911(Make({0.8f, 0, 0}, cyl, {2.0f, 0.1f, 0}, {9, 0.1f, 0}));
+    Check(r.reacted && r.unmodelled && !r.moved, "9/11 wall contact is reported as not implemented");
+    Check(!Resolve911(Make({0.8f, 0, 0}, {2.0f, 1.0f, 1.5f}, {0.1f, 0.2f, 0}, {0.1f, 0.2f, 0})).reacted,
+          "9/11 inside the inner radius misses (d <= c - a1)");
+}
+
+void BlockedPushKeepsPosition() {
+    const Dims d9{0.8f, 1.0f, 0.5f}, dp{2.0f, 1.0f, 3.0f};
+    auto in = Make(d9, dp, {0.3f, 0.2f, 0}, {0.3f, 4, 0});
+    in.other = {0, 2, 0, 0};
+    in.receiver = {2, 0x10, 0, 0}; // table 2 for other kind 0 is 0x10
+    const auto r = Resolve93(in);
+    Check(r.reacted && !r.moved && NearV(r.position, 0.3f, 0.2f, 0), "a blocked push leaves the position");
+    Check((r.form9_flags & kFlagPushed) == 0, "a blocked push clears 0x10");
+    Check(r.form9_flags == 0x09, "the landing flag survives the block");
+}
+
+void Pair94_96() {
+    const Dims d9{0.8f, 0.5f, 0.4f}, dp{2.0f, 1.5f, 3.0f};
+    // 9/4 landing from above: y = bp + b9 - 0.01 = 1.99.
+    auto r = Resolve94(Make(d9, dp, {0.5f, 2.2f, 0.5f}, {0.5f, 4, 0.5f}));
+    Check(r.moved && Near(r.position.y, 1.99f) && r.form9_flags == 0x19 && r.partner_flags == 0x2, "9/4 top landing");
+    // Landing from below: y = -bp - b9 - 0.01 = -2.01.
+    r = Resolve94(Make(d9, dp, {0.5f, -2.0f, 0.5f}, {0.5f, -4, 0.5f}));
+    Check(r.moved && Near(r.position.y, -2.01f) && r.form9_flags == 0x13 && r.partner_flags == 0x8, "9/4 bottom landing");
+    // Side entry from +x at mid height: x = a_p + a9 - 0.001.
+    r = Resolve94(Make(d9, dp, {2.5f, 0.2f, 0}, {12, 0.2f, 0}));
+    Check(r.moved && NearV(r.position, 2.799f, 0.2f - 0.5f, 0) && r.form9_flags == 0x15 && r.partner_flags == 0x4,
+          "9/4 side push classification and result");
+    // 9/6 x- face from the left: x = -a_p + 0.001.
+    const Dims d6{0.6f, 0.5f, 0.4f}, p6{2.0f, 1.5f, 2.5f};
+    r = Resolve96(Make(d6, p6, {-1.5f, 0, 0}, {-9, 0, 0}));
+    Check(r.moved && Near(r.position.x, -1.999f) && r.form9_flags == 0x19, "9/6 x- face");
+}
+
+void SpherePairs() {
+    PairInput in;
+    in.dims1 = {1.0f, 0, 0};
+    in.dims2 = {1.0f, 0, 0};
+    in.side1 = {2, 2, 0, 0}; // both sides carry push byte 2 so each may receive
+    in.side2 = kOther;
+    in.center1 = {0.5f, 0.3f, 0};
+    auto s = Resolve99(in);
+    Check(s.reacted && s.applied1 && !s.second_side_exact, "9/9 reacts and marks the second side as not reconciled");
+    Check(Near(s.delta1.x, (2.0f - 0.5f) * 0.49f) && s.delta1.y == 0.0f, "9/9 horizontal 0.49 push on the first owner");
+    Check(s.flags1 == (kFlagOverlap | kFlagPushed), "9/9 flags");
+    in.center1 = {2.0f, 0, 0};
+    Check(!Resolve99(in).reacted, "9/9 exact tangency misses (strict compare)");
+
+    in.center1 = {0.5f, 1.0f, 0};
+    in.side2.word4 = 0;
+    auto z = Resolve90(in);
+    Check(z.reacted && Near(z.delta1.x, 1.5f * 0.49f) && Near(z.delta2.x, -1.5f * 0.49f), "9/0 symmetric push");
+    in.side2.word4 = 0x10000000u;
+    z = Resolve90(in);
+    Check(z.reacted && z.delta1.x == 0.0f && Near(z.delta1.y, (2.0f - 1.0f) * 0.49f), "9/0 vertical direction variant");
+
+    in.side2.word4 = 0;
+    in.center1 = {1.95f, 0, 0};
+    Check(!Resolve910(in).reacted, "9/10 trigger ends at a + a9 - 0.1");
+    in.center1 = {1.8f, 0, 0};
+    const auto t = Resolve910(in);
+    Check(t.reacted && t.flags1 == kFlagOverlap && !t.applied1 && t.delta1.x == 0.0f, "9/10 flag only, nothing moved");
+
+    in.center1 = {0.5f, 0, 0};
+    in.side1 = {2, 2, 0, 0};
+    in.side2 = {2, 0, 0, 0}; // side 1 sees push byte 0 and is refused
+    s = Resolve99(in);
+    Check(!s.applied1 && s.applied2 && s.flags1 == kFlagOverlap, "gating applies per side");
+}
+
+void CylinderPairs() {
+    PairInput in;
+    in.dims1 = {0.5f, 1.0f, 0.4f};
+    in.dims2 = {2.0f, 1.0f, 0};
+    in.side1 = kRecv;
+    in.side2 = kOther;
+    // push variant: landing needs the form-1 top inside the lower two fifths.
+    in.center1 = {0.5f, 1.8f, 0}; // bottom1 0.8, top1 2.8; top2 = 1.0
+    auto c = Resolve91(in, false);
+    Check(c.reacted && c.applied9 && Near(c.delta9.y, 1.0f - 0.8f - 0.01f) && (c.flags9 & kFlagAbove) && (c.flags1 & kFlagBelow),
+          "9/1 landing");
+    in.center1 = {0.5f, -1.5f, 0}; // bottom1 -2.5, top1 -0.5; bottom2 = -1
+    c = Resolve91(in, false);
+    Check(c.reacted && c.applied9 && Near(c.delta9.y, -1.0f + 0.01f + 0.5f) && (c.flags9 & kFlagBelow), "9/1 head bump");
+    // zero-push variant: gate only, every branch reported as not implemented.
+    in.dims1 = {0.5f, 0, 0};
+    in.center1 = {0.2f, 1.0f, 0};
+    c = Resolve91(in, true);
+    Check(c.reacted && c.unmodelled && !c.applied9 && c.delta9.y == 0.0f, "9/1 zero-push reports not implemented");
+    in.center1 = {5.0f, 0, 0};
+    Check(!Resolve91(in, true).reacted, "9/1 zero-push gate misses");
+}
+
+void GoldenFile(const char* path) {
+    std::ifstream file(path);
+    Check(file.good(), "golden expectation file is readable");
+    std::string line;
+    unsigned counts[16] = {};
+    unsigned moved[16] = {};
+    while (std::getline(file, line)) {
+        if (line.empty() || line[0] == '#') continue;
+        std::istringstream words(line);
+        int form;
+        float v[12];
+        std::string arrow;
+        std::string out[3];
+        int flags;
+        words >> form;
+        for (float& value : v) words >> value;
+        words >> arrow >> out[0] >> out[1] >> out[2] >> flags;
+        Check(!words.fail() && arrow == "->", "golden line parses");
+        const LocalInput in = Make({v[0], v[1], v[2]}, {v[3], v[4], v[5]}, {v[6], v[7], v[8]}, {v[9], v[10], v[11]});
+        const Contact r = ResolveLocal(form, in);
+        const float got[3] = {r.position.x, r.position.y, r.position.z};
+        for (int i = 0; i < 3; ++i) {
+            const bool nan = out[i] == "nan";
+            if (nan) Check(std::isnan(got[i]), "golden NaN coordinate");
+            else Check(std::fabs(got[i] - std::stof(out[i])) < 3e-3f, line.c_str());
+        }
+        if (flags >= 0) Check(r.form9_flags == flags, line.c_str());
+        ++counts[form];
+        if (r.moved) ++moved[form];
+    }
+    for (int form : {2, 3, 4, 6, 8}) {
+        Check(counts[form] >= 200, "golden file covers every connected pair");
+        Check(moved[form] >= 20, "golden file exercises responses for every connected pair");
+    }
+}
+} // namespace
+
+int main(int argc, char** argv) {
+    try {
+        Gating();
+        Pair92_93_98();
+        Pair97_911();
+        BlockedPushKeepsPosition();
+        Pair94_96();
+        SpherePairs();
+        CylinderPairs();
+        GoldenFile(argc > 1 ? argv[1] : "form9_pair_expectations.txt");
+    } catch (const std::exception& error) {
+        std::cerr << "ccl_response_tests failed: " << error.what() << " (after " << checks << " checks)\n";
+        return 1;
+    }
+    std::cout << "ccl_response_tests passed " << checks << " synthetic-expectation checks (not retail parity)\n";
+    return 0;
+}

@@ -5,6 +5,7 @@
 #include "port/stage_locator.hpp"
 #include "port/stage_surface.hpp"
 #include "port/stage_solids.hpp"
+#include "port/stage_ccl.hpp"
 
 #include <array>
 #include <cstdint>
@@ -72,6 +73,10 @@ struct State {
     std::array<std::uint16_t, 3> spring_no_control{};
     std::array<set_runtime::Vec3,3> spring_planar_velocity{};
     std::array<bool,3> spring_airborne{};
+    // Opt-in form-9 record response (SetCclWorld). Counts ticks per role; the
+    // flags are the last owner flag halfword. Synthetic expectation, not retail.
+    std::array<std::uint64_t,3> ccl_contacts{}, ccl_landings{}, ccl_unmodelled{};
+    std::array<std::uint16_t,3> ccl_flags{};
 };
 
 inline constexpr float kTargetHalfExtent = 3.0f;
@@ -91,6 +96,12 @@ public:
                   std::uint8_t roster = 0, const stage_solids::World* solids = nullptr);
     // Caller supplies one normalized pad sample per 60 Hz simulation tick.
     void Step(const input::PadStatus& normalized);
+    // Optional form-9 record world, null by default so existing behavior is
+    // unchanged. `body` is the team members' owner kind and push bytes, a host
+    // choice (the team has no recovered owner kind). Must outlive this team.
+    void SetCclWorld(const stage_ccl::World* world, ccl_shapes::PushSide body) noexcept {
+        ccl_ = world; ccl_body_ = body;
+    }
     // Task contact response: starts a directional impulse at the current feet.
     // Existing wall/ceiling/landing sweeps integrate it on subsequent ticks.
     void LaunchSpring(std::size_t role, stage_spring::Launch impulse);
@@ -101,6 +112,10 @@ private:
     const stage_ground::Ground* ground_;
     const stage_solids::World* solids_;
     bool solid_frame_ = false;
+    void StepCore(const input::PadStatus& normalized);
+    void ApplyCcl(const std::array<set_runtime::Vec3,3>& before);
+    const stage_ccl::World* ccl_ = nullptr;
+    ccl_shapes::PushSide ccl_body_{};
     void MoveWithSolids(std::size_t role, float vertical);
     void MoveSolidSegment(std::size_t role, stage_solids::Vector delta, stage_solids::Interval interval);
     std::array<set_runtime::Vec3, 3> spawn_positions_{};

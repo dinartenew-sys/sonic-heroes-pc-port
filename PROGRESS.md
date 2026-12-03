@@ -31,6 +31,20 @@ existing host-authored components; they do not visualize or validate the new
 predicate. This source slice does not complete Gate 12; the delivery checklist
 remains **11/20 (55%)** with its bar unchanged.
 
+**Form-9 pair response connection, 3 December (partial Gate 12, unchecked):**
+`port::ccl_shapes` now has host C++ for the decoded form-9 pair responses (push
+gating tables, owner flags, 9/0, 9/1 landing and head bump, 9/2, 9/3, 9/7 box
+variant, 9/8, 9/9, 9/10 trigger, 9/11 cap contact, 9/6 axis choice, 9/4 landing and
+swept side push), and `stage_ccl` plus an opt-in `Team::SetCclWorld` hook (off by
+default) apply them to the three team bodies against host-authored upright
+records. All expectations are **synthetic** (reference-DOL reading and interpreter
+fits, 1250 generated golden cases); retail parity is unverified. **Not
+implemented:** 9/5, 9/12, 9/13, 9/4 and 9/6 other modes, 9/7 edge variant, 9/11
+wall contact, 9/1 side contact and zero-push variant, rotated partners, rotating
+platforms, crush policy, material mapping, SET ownership of records. Gate 12 stays
+unchecked and the delivery checklist stays **11/20 (55%)**. Verification results:
+see the matrix line below.
+
 **Stage probe callback audit, 1 December:** The tracked
 `scripts/audit_stage_probe_callbacks.py` statically inspects the local DOL
 (SHA-1 checked). `fn_800E59D0` and `fn_800E57CC` are each passed twice, as the

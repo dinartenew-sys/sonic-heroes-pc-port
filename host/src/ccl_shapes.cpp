@@ -1,5 +1,8 @@
 #include "port/ccl_shapes.hpp"
 
+#include <cmath>
+#include <limits>
+
 namespace port::ccl_shapes {
 namespace {
 bool Overlap(const RecordView& first, const RecordView& second) noexcept {
@@ -26,6 +29,430 @@ bool Form9Form9Overlap(const RecordView& first, const RecordView& second) noexce
 
 bool Form9Form0Overlap(const RecordView& first, const RecordView& second) noexcept {
     return Overlap(first, second);
+}
+
+} // namespace port::ccl_shapes
+
+// ---------------------------------------------------------------------------
+// Form-9 pair responses. See docs/COLLISION_SHAPES.md. Synthetic-interpreter
+// expectations of the reference handlers, not retail parity.
+namespace port::ccl_shapes {
+namespace {
+
+constexpr float kNaN = std::numeric_limits<float>::quiet_NaN();
+
+float Sq(float v) noexcept { return v * v; }
+float Hyp(float x, float z) noexcept { return std::sqrt(x * x + z * z); }
+
+// Gate for a form-9 move: a blocked push leaves the position and drops 0x10.
+Contact Gate(Contact contact, const LocalInput& in) noexcept {
+    if (contact.reacted && contact.moved && !PushAllowed(in.receiver, in.other)) {
+        contact.position = in.position;
+        contact.moved = false;
+        contact.form9_flags = static_cast<std::uint16_t>(contact.form9_flags & ~kFlagPushed);
+    }
+    return contact;
+}
+
+Contact Start(const LocalInput& in) noexcept {
+    Contact c;
+    c.position = in.position;
+    return c;
+}
+
+Contact Move(Contact c, Vec3 position, std::uint16_t f9, std::uint16_t fp) noexcept {
+    c.reacted = true;
+    c.moved = true;
+    c.position = position;
+    c.form9_flags = f9;
+    c.partner_flags = fp;
+    return c;
+}
+
+Contact Flags(Contact c, std::uint16_t f9, std::uint16_t fp) noexcept {
+    c.reacted = true;
+    c.form9_flags = f9;
+    c.partner_flags = fp;
+    return c;
+}
+
+Contact Unmodelled(Contact c) noexcept {
+    c.reacted = true;
+    c.unmodelled = true;
+    return c;
+}
+
+Vec3 Horizontal(float x, float y, float z, float dx, float dz) noexcept { return {x + dx, y, z + dz}; }
+
+} // namespace
+
+bool PushAllowed(const PushSide& receiver, const PushSide& other) noexcept {
+    if (receiver.kind >= kPushTable1.size() || other.kind >= kPushTable1.size()) return false;
+    if ((kPushTable1[receiver.kind] & other.push_byte) == 0) return false;
+    if ((receiver.word4 & 0x4000u) != 0 && (other.word4 & 0x4000u) != 0 && (other.damage_byte & 0x10u) != 0)
+        return false;
+    if ((kPushTable2[other.kind] & receiver.push_byte) != 0) return false;
+    return true;
+}
+
+// 9/2 fn_80037490: cylinder. Partner record flag 0x10000000 assumed clear.
+Contact Resolve92(const LocalInput& in) noexcept {
+    Contact c = Start(in);
+    const float a9 = in.form9.a, b9 = in.form9.b, c9 = in.form9.c;
+    const float ap = in.partner.a, bp = in.partner.b;
+    const float x = in.position.x, y = in.position.y, z = in.position.z;
+    const float rho = Hyp(x, z), t = b9 + bp, r = a9 + ap;
+    if (!(rho < r && std::fabs(y) < t)) return c;
+    if (y * y < Sq(t - 3.0f)) {
+        const float s = r - rho - 0.1f;
+        if (rho * rho < 0.01f) return Gate(Move(c, {x, y, z + 0.1f * s}, 0x11, 0x5), in);
+        return Gate(Move(c, Horizontal(x, y, z, x / rho * s, z / rho * s), 0x11, 0x5), in);
+    }
+    if (rho < c9 + ap) {
+        const bool top = y > 0.0f;
+        return Gate(Move(c, {x, std::copysign(t, y), z}, top ? 0x19 : 0x11, top ? 0x6 : 0x4), in);
+    }
+    return Flags(c, 0x1, 0x4); // ring between c9 + a and a9 + a: flags only
+}
+
+// 9/3 fn_800361FC: cylinder, landing face from the previous local y.
+Contact Resolve93(const LocalInput& in) noexcept {
+    Contact c = Start(in);
+    const float a9 = in.form9.a, b9 = in.form9.b, c9 = in.form9.c;
+    const float ap = in.partner.a, bp = in.partner.b;
+    const float x = in.position.x, y = in.position.y, z = in.position.z;
+    const float rho = Hyp(x, z), t = b9 + bp, r = a9 + ap;
+    if (!(rho < r && std::fabs(y) < t)) return c;
+    if (rho < c9 + ap) {
+        const bool up = in.previous.y > 0.0f;
+        return Gate(Move(c, {x, up ? (t - 0.05f) : -(t - 0.05f), z}, up ? 0x19 : 0x13, up ? 0x3 : 0x9), in);
+    }
+    const float s = r - rho;
+    return Gate(Move(c, Horizontal(x, y, z, x / rho * s, z / rho * s), 0x11, 0x5), in);
+}
+
+// 9/8 fn_8002C4C4: capsule on the partner Y axis, half length b, radius a9 + a.
+Contact Resolve98(const LocalInput& in) noexcept {
+    Contact c = Start(in);
+    const float a9 = in.form9.a;
+    const float ap = in.partner.a, bp = in.partner.b;
+    const float x = in.position.x, y = in.position.y, z = in.position.z;
+    const float r = a9 + ap, rho2 = x * x + z * z;
+    if (!(rho2 < r * r)) return c;
+    if (std::fabs(y) <= bp) {
+        const float rho = std::sqrt(rho2);
+        if (rho == 0.0f) return Gate(Move(c, {kNaN, kNaN, kNaN}, 0x11, 0x5), in); // 0/0 on the exact axis
+        return Gate(Move(c, {x * r / rho, y, z * r / rho}, 0x11, 0x5), in);
+    }
+    float cy = 0.0f;
+    bool top = false;
+    if (rho2 + Sq(y - bp) < r * r) { cy = bp; top = true; }
+    else if (rho2 + Sq(y + bp) < r * r) { cy = -bp; }
+    else return c;
+    const float dy = y - cy;
+    const float s = r / std::sqrt(x * x + dy * dy + z * z);
+    return Gate(Move(c, {x * s, cy + dy * s, z * s}, 0x11, top ? 0x3 : 0x9), in);
+}
+
+// 9/6 fn_800311CC, mode word 0, upright partner, record flag bit clear.
+Contact Resolve96(const LocalInput& in) noexcept {
+    Contact c = Start(in);
+    const float a9 = in.form9.a, b9 = in.form9.b, c9 = in.form9.c;
+    const float ap = in.partner.a, bp = in.partner.b, cp = in.partner.c;
+    const float x = in.position.x, y = in.position.y, z = in.position.z;
+    const float px = in.previous.x, py = in.previous.y, pz = in.previous.z;
+    const float h = a9;
+    const float xc = b9 - x, xp = b9 - px;
+    const float f5 = xc - b9;
+    if (!(f5 > ap)) {
+        const float f2 = 0.6f * f5 + 0.4f * (xc + b9);
+        if (ap < f2 || ((xp - b9) > ap - 0.1f && xc < xp)) {
+            if (std::fabs(z) < c9 + cp && std::fabs(y) < c9 + bp) return Gate(Move(c, {-ap + 0.001f, y, z}, 0x19, 0), in);
+            return c;
+        }
+    }
+    const float f2 = xc + b9;
+    if (-ap < f2 && f2 < 2.0f - ap) {
+        if (std::fabs(z) < h + cp && std::fabs(y) < h + bp) return Gate(Move(c, {ap + 2.0f * b9, y, z}, 0x13, 0), in);
+        return c;
+    }
+    if (!(f2 > -ap && ap > f5)) return c;
+    const float e1 = h + cp, e2 = h + bp;
+    const bool curIn = std::fabs(z) < e1 && std::fabs(y) < e2;
+    const bool prevIn = std::fabs(pz) < e1 && std::fabs(py) < e2;
+    if (prevIn) {
+        if (!curIn) return c;
+        const float u = pz, v = py;
+        int r;
+        if (e1 > e2) {
+            const float g = u + e1 - e2;
+            if (-g > v && v > g) r = 0;
+            else {
+                const float hh = u - e1 + e2;
+                if (-hh < v && v < hh) r = 1;
+                else r = v < 0 ? 2 : 3;
+            }
+        } else {
+            const float g = v + e2 - e1;
+            if (-g > u && u > g) r = 2;
+            else {
+                const float hh = v - e2 + e1;
+                if (-hh < u && u < hh) r = 3;
+                else r = u < 0 ? 0 : 1;
+            }
+        }
+        if (r == 0) return Gate(Move(c, {x, y, -e1 + 0.001f}, 0x15, 0), in);
+        if (r == 1) return Gate(Move(c, {x, y, e1 - 0.001f}, 0x15, 0), in);
+        if (r == 2) return Gate(Move(c, {x, -e2 + 0.001f, z}, 0x15, 0), in);
+        return Gate(Move(c, {x, e2 - 0.001f, z}, 0x15, 0), in);
+    }
+    const float dz = z - pz, dy = y - py;
+    Vec3 out{x, y, z};
+    bool hit = false;
+    if (dz > 0.0f) {
+        const float fz = -e1;
+        if (pz <= fz && fz <= z) {
+            const float yi = py + (dy / dz) * (fz - pz);
+            if (-e2 <= yi && yi <= e2) { out.z = fz + 0.001f; hit = true; }
+        }
+    } else {
+        const float fz = e1;
+        if (z <= fz && fz <= pz && dz != 0.0f) {
+            const float yi = py + (dy / dz) * (fz - pz);
+            if (-e2 <= yi && yi <= e2) { out.z = fz - 0.001f; hit = true; }
+        }
+    }
+    if (dy > 0.0f) {
+        const float fy = -e2;
+        if (py <= fy && fy <= y && dy != 0.0f) {
+            const float zi = pz + (dz / dy) * (fy - py);
+            if (-e1 <= zi && zi <= e1) { out.y = fy + 0.001f; hit = true; }
+        }
+    } else {
+        const float fy = e2;
+        if (y <= fy && fy <= py && dy != 0.0f) {
+            const float zi = pz + (dz / dy) * (fy - py);
+            if (-e1 <= zi && zi <= e1) { out.y = fy - 0.001f; hit = true; }
+        }
+    }
+    if (!hit) return c;
+    return Gate(Move(c, out, 0x15, 0), in);
+}
+
+// 9/4 fn_800383A4: landing blocks and swept side-push classification only
+// (mode word 0, partner yaw 0, partner/record flag bits clear). Other cases that
+// the model leaves unclassified report no reaction; they are not "decoded no".
+Contact Resolve94(const LocalInput& in) noexcept {
+    Contact c = Start(in);
+    const float a9 = in.form9.a, b9 = in.form9.b, c9 = in.form9.c;
+    const float ap = in.partner.a, bp = in.partner.b, cp = in.partner.c;
+    const float x = in.position.x, y = in.position.y, z = in.position.z;
+    const float px = in.previous.x, py = in.previous.y, pz = in.previous.z;
+    const float X = x - b9, Z = z;
+    const float f7 = (X * X + Z * Z) - (px * px + pz * pz);
+    const float f19 = y - b9, f20 = y + b9, f4 = bp + b9 - 1.0f, PY = py + b9;
+    bool top = false;
+    if (f19 <= bp + 0.01f && PY >= f4 && std::fabs(X) < c9 + ap && std::fabs(Z) < c9 + cp) top = true;
+    else if (f7 < 0.0f && f19 <= bp + 1.0f && y >= f4 && PY >= f4 && std::fabs(X) < a9 + ap && std::fabs(Z) < a9 + cp)
+        top = true;
+    if (top) return Gate(Move(c, {x, y + bp - 0.01f - f19, z}, 0x19, 0x2), in);
+    if (f20 > -bp - 0.01f && (PY <= -f4 || (PY <= -bp && y <= -bp)) && std::fabs(X) < 0.99f * (a9 + ap) &&
+        std::fabs(Z) < 0.99f * (a9 + cp) && std::fabs(px) < 0.99f * (a9 + ap) && std::fabs(pz) < 0.99f * (a9 + cp))
+        return Gate(Move(c, {x, y - bp - 0.01f - f20, z}, 0x13, 0x8), in);
+    // swept side push
+    if (!(-bp - b9 + 0.3f < y && y < bp + b9 - 0.01f)) return c;
+    const float hx = ap + a9, hz = cp + a9;
+    char axis = 0;
+    float sign = 0;
+    if (std::fabs(px) < hx && std::fabs(pz) < hz) {
+        if (!(std::fabs(X) < hx && std::fabs(Z) < hz)) return c;
+        if (hx - std::fabs(px) < hz - std::fabs(pz)) { axis = 'x'; sign = px > 0 ? 1.0f : -1.0f; }
+        else { axis = 'z'; sign = pz > 0 ? 1.0f : -1.0f; }
+    } else {
+        float ent = -1e9f, ex = 1e9f;
+        const float s0[2] = {px, pz}, d[2] = {X - px, Z - pz}, h[2] = {hx, hz};
+        for (int i = 0; i < 2; ++i) {
+            if (d[i] == 0.0f) {
+                if (std::fabs(s0[i]) >= h[i]) return c;
+                continue;
+            }
+            float t1 = (-h[i] - s0[i]) / d[i], t2 = (h[i] - s0[i]) / d[i];
+            if (t1 > t2) { const float t = t1; t1 = t2; t2 = t; }
+            if (t1 > ent) { ent = t1; axis = i == 0 ? 'x' : 'z'; sign = d[i] > 0 ? -1.0f : 1.0f; }
+            if (t2 < ex) ex = t2;
+        }
+        if (!(ent < ex) || ent < 0.0f || ent > 1.0f) return c;
+    }
+    if (axis == 'x') return Gate(Move(c, {sign * (hx - 0.001f), y - b9, z}, 0x15, 0x4), in);
+    return Gate(Move(c, {X, y - b9, sign * (hz - 0.001f)}, 0x15, 0x4), in);
+}
+
+// 9/7 fn_80032ADC, box variant only (upright box, record flag 0x04000000 clear).
+Contact Resolve97(const LocalInput& in, std::uint32_t partner_word4) noexcept {
+    Contact c = Start(in);
+    const float a9 = in.form9.a, b9 = in.form9.b, c9 = in.form9.c;
+    const float a7 = in.partner.a, b7 = in.partner.b, c7 = in.partner.c;
+    const float x = in.position.x, y = in.position.y, z = in.position.z;
+    if (!(std::fabs(x) < a9 + a7 && std::fabs(y) < b9 + b7 && std::fabs(z) < a9 + c7)) return c;
+    if ((partner_word4 & 0x04000000u) != 0) return Unmodelled(c); // edge variant
+    const float f30 = c9, f29 = b9; // upright box
+    if (std::fabs(x) >= a7 + f30 || std::fabs(z) >= c7 + f30) {
+        float dx = x, dz = z;
+        if (Hyp(dx, dz) < 0.1f) { dx = in.previous.x; dz = in.previous.z; }
+        if (std::fabs(dx) < 0.001f && std::fabs(dz) < 0.001f) return Unmodelled(c); // radial fallback
+        if (std::fabs(dx) >= std::fabs(dz)) {
+            const float depth = (a9 + a7) - std::fabs(x);
+            return Gate(Move(c, {x + (dx > 0 ? depth : -depth), y, z}, 0x15, 0x5), in);
+        }
+        const float depth = (a9 + c7) - std::fabs(z);
+        return Gate(Move(c, {x, y, z + (dz > 0 ? depth : -depth)}, 0x15, 0x5), in);
+    }
+    const bool up = in.previous.y > 0.0f;
+    const float ny = b7 + f29 - 0.05f;
+    return Gate(Move(c, {x, up ? ny : -ny, z}, up ? 0x19 : 0x13, up ? 0x3 : 0x9), in);
+}
+
+// 9/11 fn_8002B11C: cap contact only; wall contact is not implemented.
+Contact Resolve911(const LocalInput& in) noexcept {
+    Contact c = Start(in);
+    const float a1 = in.form9.a;
+    const float a = in.partner.a, b = in.partner.b, cc = in.partner.c;
+    const float x = in.position.x, y = in.position.y, z = in.position.z;
+    const float d = Hyp(x, z);
+    if (!(d < a1 + a && d > cc - a1 && std::fabs(y) < b + a1)) return c;
+    if (std::fabs(y) > b - a1) {
+        const bool up = y > 0.0f;
+        const float ny = up ? (b + a1) - 0.05f : -(b + a1) + 0.05f;
+        return Gate(Move(c, {x, ny, z}, up ? 0x19 : 0x13, up ? 0x3 : 0x9), in);
+    }
+    return Unmodelled(c);
+}
+
+Contact ResolveLocal(int partner_form, const LocalInput& input) noexcept {
+    switch (partner_form) {
+    case 2: return Resolve92(input);
+    case 3: return Resolve93(input);
+    case 4: return Resolve94(input);
+    case 6: return Resolve96(input);
+    case 7: return Resolve97(input, 0);
+    case 8: return Resolve98(input);
+    case 11: return Resolve911(input);
+    default: {
+        Contact c;
+        c.position = input.position;
+        c.unmodelled = true;
+        return c;
+    }
+    }
+}
+
+namespace {
+struct Sep {
+    float dx, dy, dz, dist2;
+};
+Sep Separation(const PairInput& in) noexcept {
+    const float dx = in.center1.x - in.center2.x, dy = in.center1.y - in.center2.y, dz = in.center1.z - in.center2.z;
+    return {dx, dy, dz, dx * dx + dy * dy + dz * dz};
+}
+// Horizontal direction (y forced to 0). Squared length under 0.01 uses the
+// constant fallback (0, 0, 0.1); this is the documented constant, unnormalised.
+Vec3 HorizontalDir(const Sep& s, float& length) noexcept {
+    const float l2 = s.dx * s.dx + s.dz * s.dz;
+    if (l2 < 0.01f) { length = 0.0f; return {0.0f, 0.0f, 0.1f}; }
+    length = std::sqrt(l2);
+    return {s.dx / length, 0.0f, s.dz / length};
+}
+SpherePair Finish(SpherePair p, const PairInput& in, Vec3 d1, Vec3 d2) noexcept {
+    p.flags1 = p.flags2 = kFlagOverlap;
+    p.applied1 = PushAllowed(in.side1, in.side2);
+    p.applied2 = PushAllowed(in.side2, in.side1);
+    if (p.applied1) { p.delta1 = d1; p.flags1 |= kFlagPushed; }
+    if (p.applied2) { p.delta2 = d2; p.flags2 |= kFlagPushed; }
+    return p;
+}
+} // namespace
+
+SpherePair Resolve99(const PairInput& in) noexcept {
+    SpherePair p;
+    p.second_side_exact = false;
+    const Sep s = Separation(in);
+    const float r = in.dims1.a + in.dims2.a;
+    if (!(s.dist2 < r * r)) return p;
+    p.reacted = true;
+    float len;
+    const Vec3 dir = HorizontalDir(s, len);
+    const float k = (r - len) * 0.49f;
+    return Finish(p, in, {dir.x * k, 0, dir.z * k}, {-dir.x * k, 0, -dir.z * k});
+}
+
+SpherePair Resolve90(const PairInput& in) noexcept {
+    SpherePair p;
+    const Sep s = Separation(in);
+    const float r = in.dims1.a + in.dims2.a;
+    if (!(s.dist2 < r * r)) return p;
+    p.reacted = true;
+    Vec3 dir;
+    float len;
+    if ((in.side2.word4 & 0x10000000u) != 0) {
+        len = std::fabs(s.dy);
+        dir = s.dy * s.dy < 0.01f ? Vec3{0.0f, 0.0f, 0.1f} : Vec3{0.0f, s.dy / len, 0.0f};
+        if (s.dy * s.dy < 0.01f) len = 0.0f;
+    } else {
+        dir = HorizontalDir(s, len);
+    }
+    const float k = (r - len) * 0.49f;
+    return Finish(p, in, {dir.x * k, dir.y * k, dir.z * k}, {-dir.x * k, -dir.y * k, -dir.z * k});
+}
+
+SpherePair Resolve910(const PairInput& in) noexcept {
+    SpherePair p;
+    const Sep s = Separation(in);
+    const float r = in.dims1.a + in.dims2.a - 0.1f;
+    if (!(s.dist2 < r * r)) return p;
+    p.reacted = true;
+    p.flags1 = kFlagOverlap;
+    return p;
+}
+
+CylinderPair Resolve91(const PairInput& in, bool zero_push) noexcept {
+    CylinderPair out;
+    const float y9 = in.center1.y, y1 = in.center2.y;
+    const float hx = in.center1.x - in.center2.x, hz = in.center1.z - in.center2.z;
+    const float h2 = hx * hx + hz * hz;
+    const auto gate = [&](bool second) {
+        return second ? PushAllowed(in.side2, in.side1) : PushAllowed(in.side1, in.side2);
+    };
+    if (!zero_push) {
+        const float a1 = in.dims1.a, b1 = in.dims1.b, c1 = in.dims1.c, a2 = in.dims2.a, b2 = in.dims2.b;
+        const float bot1 = y9 - b1, top1 = y9 + b1, bot2 = y1 - b2, top2 = y1 + b2;
+        if (h2 < Sq(c1 + a2) && top2 > bot1 && top2 < 0.6f * bot1 + 0.4f * top1) {
+            out.reacted = true;
+            out.flags9 = out.flags1 = kFlagOverlap;
+            out.applied9 = gate(false);
+            if (out.applied9) { out.delta9.y = top2 - bot1 - 0.01f; out.flags9 |= kFlagAbove | kFlagPushed; out.flags1 |= kFlagBelow; }
+            return out;
+        }
+        if (h2 < Sq(a1 + a2) && top1 > bot2 && top1 < bot2 + 2.0f) {
+            out.reacted = true;
+            out.flags9 = out.flags1 = kFlagOverlap;
+            out.applied9 = gate(false);
+            if (out.applied9) { out.delta9.y = bot2 + 0.01f - top1; out.flags9 |= kFlagBelow | kFlagPushed; out.flags1 |= kFlagAbove; }
+            return out;
+        }
+        if (h2 < Sq(a1 + a2) && top1 > bot2 && bot1 < top2) { out.reacted = true; out.unmodelled = true; } // side contact
+        return out;
+    }
+    // fn_8002FD44 (form-1 push byte zero): only the gate is connected. The landing
+    // comparisons in the static read (0.8/0.2 weights) are ambiguous about which
+    // top and bottom they compare, and nothing checked them in the interpreter,
+    // so branches A, B and the side push are reported as not implemented.
+    const float a1 = in.dims1.a, a2 = in.dims2.a;
+    const float d2 = h2 + (y9 - y1) * (y9 - y1);
+    if (!(d2 < Sq(a1 + a2))) return out;
+    out.reacted = true;
+    out.unmodelled = true;
+    out.flags9 = out.flags1 = kFlagOverlap;
+    return out;
 }
 
 } // namespace port::ccl_shapes

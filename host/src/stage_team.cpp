@@ -510,6 +510,34 @@ bool Team::ConsumeCompanionJump(std::size_t role, Vec3 step) {
 }
 
 void Team::Step(const input::PadStatus& pad) {
+    const auto before = state_.positions;
+    StepCore(pad);
+    if (ccl_) ApplyCcl(before);
+}
+
+void Team::ApplyCcl(const std::array<Vec3,3>& before) {
+    for (std::size_t role = 0; role < 3; ++role) {
+        auto& p = state_.positions[role];
+        // Positions are feet; the form-9 centre is one body radius above.
+        const ccl_shapes::Vec3 centre{p.x, p.y + bodyRadius, p.z};
+        const ccl_shapes::Vec3 prev{before[role].x, before[role].y + bodyRadius, before[role].z};
+        const auto r = ccl_->Resolve(centre, prev, bodyRadius, ccl_body_);
+        state_.ccl_flags[role] = r.flags;
+        state_.ccl_unmodelled[role] += r.unmodelled ? 1 : 0;
+        if (!r.reacted && !r.moved) continue;
+        ++state_.ccl_contacts[role];
+        if (!r.moved) continue;
+        p = {r.position.x, r.position.y - bodyRadius, r.position.z};
+        // Standing on a record cancels downward speed; the next tick's gravity
+        // re-lands it, so grounded/support ownership is left to terrain and solids.
+        if ((r.flags & ccl_shapes::kFlagAbove) && state_.vertical_speed[role] < 0) {
+            state_.vertical_speed[role] = 0;
+            ++state_.ccl_landings[role];
+        }
+    }
+}
+
+void Team::StepCore(const input::PadStatus& pad) {
     air_planar_={};
     solid_frame_ = ground_ && solids_ &&
         (std::any_of(solids_->Bodies().begin(),solids_->Bodies().end(),[](const auto& b){return b.has_value();}) ||
