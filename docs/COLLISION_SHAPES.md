@@ -625,3 +625,94 @@ convention, or transpose once at the boundary.
 
 The owner matrix built by the pair handlers (translation from owner +0x60, then
 Y, Z, X rotations in mode 1) now has a verified meaning for 9/7 and 9/11.
+
+## Pair handler 9/7 `fn_80032ADC` run in the interpreter (3 December)
+
+The 1500-line body was driven with synthetic owners and records in the Gekko
+interpreter (`scripts/probe_pair_9_7.py`, built on `scripts/verify_matrix_helpers.py`)
+instead of being read line by line. Two table-driven approximations (sqrt at
+0x801991F4, reciprocal square root at 0x80199248, tables built at run time and
+absent from the static image) are replaced by exact math in the probe; the hit
+recorder and the sin/cos table run as in the image, and `fn_8003E2E4` (object
+table lookup) is a no-op. Results are source observations on synthetic inputs, not
+retail runtime parity. Roles: form-9 owner O9 / record R9, form-7 owner O7 /
+record R7.
+
+**Correction to the shared gating text above.** The two kind tables are not both
+"zero suppresses". Both listings (9/9 and 9/7) agree:
+
+1. `table1[kind of the receiving owner] & push byte of the other record` must be
+   **non-zero**, otherwise no push (0x80241358).
+2. The 0x4000 pair rule: if both records carry 0x4000 in their +4 word and the
+   other record's damage byte has its bit set, no push.
+3. `table2[kind of the other owner] & push byte of the receiving record` must be
+   **zero** (0x80241364). Then owner flag +8 gets 0x10 and the push is applied.
+
+Probe confirmation: receiving kind 2 with other push byte 2 passes table 1; box
+kind 0 with form-9 push byte 0x10 is blocked by table 2, push byte 0 passes. The
+owner flag word is a **halfword** at +8 (`lhz`/`sth`), not a 32-bit word.
+
+**Inputs the handler reads (box variant):**
+
+- Form-9 centre = owner +0x60 vector (+ record centre).
+- Reference position: for a non-zero owner kind it is the owner field at
+  +0x7C/+0x80/+0x84 (previous position); for kind 0 it is the object-table vector
+  selected by owner +0x78 (looked up through `fn_8003E2E4`). The handler takes
+  `reference - current`, rotates it into the box frame (rotation-only helper) and
+  adds the local current position, giving the **previous local position**.
+- Overlap test, per local axis: `|x| < a9 + a7`, `|y| < b9 + b7`, `|z| < a9 + c7`
+  (record dims a, b, c; a7, b7, c7 are the box half extents). Probe: box
+  (2, 1, 3), form 9 (0.8, 1.0, 0.5): overlap ends at x = 2.8 and at y = 2.0.
+- The box orientation matrix comes from record R7's angles (+0x24/+0x28/+0x2C).
+  The "tilt" test reads that **box matrix's local-Y element** (offset +0x14 of the
+  3x4 block), not the form-9 owner's rotation (the earlier outline said owner).
+  When its magnitude is at most 0.5 (box leaning more than 60 degrees) the
+  horizontal and vertical half-extents used below are `(f30, f29) = (b9, a9)`;
+  when the box is near upright they are `(c9, b9)`. (Earlier outline had these
+  as (a, b) / (c, a); the probe numbers favour this reading: with the upright box
+  the side branch begins at `|x| >= a7 + c9`, here 2.5.)
+
+**Box variant (record +4 mask 0x04000000 clear):**
+
+- **Side branch**, taken when `|x| >= a7 + f30` or `|z| >= c7 + f30`: one hit
+  record, flag 0x04 on both owners. Local direction is the current local
+  position, with the previous local position as fallback when it is shorter than
+  0.1. It is reduced to the dominant horizontal axis (X or Z, whichever
+  component is larger), normalised and rotated to world space (stored at O9
+  +0x54/+0x58/+0x5C). Push depth is `(a9 + a7) - |x|` along X or
+  `(a9 + c7) - |z|` along Z, applied **in full to the form-9 owner** (O7 only
+  receives the opposite push if the shared gating passes in the other direction).
+  Probe: form 9 at x = 2.79 or 2.5 ends exactly at x = 2.8 (`a9 + a7`); at
+  x = -2.5 it ends at -2.8. If both axis components are below the epsilon a radial
+  fallback using `a7^2 + c7^2` is used (not exercised).
+- **Vertical branch**, otherwise: one hit record. **The face is chosen by the sign
+  of the previous local Y**, not the current one: previous Y above the box centre
+  lands on top, at or below it lands on the underside. Final local Y is
+  `±(b7 + f29 - 0.05)` with the other axes unchanged, i.e. 1.95 for the probe
+  box and an upright form 9 whatever the current Y inside the overlap. Flags:
+  landing on top gives the form-9 owner 0x08 and the box owner 0x02; the
+  underside gives 0x02 and 0x08. Both include 0x01 (overlap) and, on the
+  receiving owner, 0x10 (push applied).
+- Rotated boxes: the same push is computed in the box frame and rotated back, so
+  a box turned 20 degrees about local Z pushes a standing character along the
+  tilted top (probe: form 9 at (0.5, 1.2, 0.2) above a box with Z angle 0x1000
+  ends at (0.105, 2.154, 0.2)). A box turned 90 degrees about X or Z is treated as
+  a wall: the push comes out along the box's own horizontal axis.
+
+**Edge variant (record +4 mask 0x04000000 set):** one hit record, flag 0x04 on
+both owners, direction from the current local position (fallback `(1, 0, 0)`),
+normalised, pushed by `(a9 + c7) - d` and rotated to world space. In the probe a
+form 9 at x = 1..2.5 is pushed along Z to z = 3.8 (`a9 + c7`), ignoring Y, i.e.
+this variant is a horizontal ejection from a bar-like shape, not a landing
+surface.
+
+**Consequence for the port.** The box handler is a swept test: landing versus
+bumping depends on where the character was last frame. A host port needs the
+previous-position field (owner +0x7C..0x84 or the object-table vector) as a
+first-class input, otherwise a surface that is entered from the side would
+snap to the top or bottom. The numbers above give a regression table for a
+future host implementation; they are not a claim about retail behaviour.
+
+Unverified: kind-0 owners through the object table (stubbed), the radial
+fallback, `fn_8003B7C8` hit-list contents (count stays 0 in the probe because
+the list array is not modelled), and the push applied to O7.

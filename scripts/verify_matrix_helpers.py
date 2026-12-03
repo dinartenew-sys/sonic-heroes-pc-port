@@ -67,6 +67,7 @@ class Cpu:
         self.r[2] = R2
         self.r[13] = 0x80432D60
         self.steps = 0
+        self.hooks = {}
 
     def rb(self, a):
         return self.mem.get(a, 0)
@@ -110,6 +111,10 @@ class Cpu:
         self.steps = 0
         while pc != STOP:
             self.steps += 1
+            if pc in self.hooks:
+                self.hooks[pc](self)
+                pc = self.lr
+                continue
             if self.steps > limit:
                 raise RuntimeError("step limit")
             pc = self.step(pc)
@@ -137,6 +142,8 @@ class Cpu:
             R[rd] = (((R[ra] if ra else 0)) + ((w & 0xFFFF) << 16)) & 0xFFFFFFFF
         elif op == 25:
             R[ra] = R[rd] | ((w & 0xFFFF) << 16)
+        elif op == 7:
+            R[rd] = (s32(R[ra]) * d) & 0xFFFFFFFF
         elif op == 24:
             R[ra] = R[rd] | (w & 0xFFFF)
         elif op == 32:
@@ -224,6 +231,12 @@ class Cpu:
                 nxt = self.ctr
             elif xo == 193:
                 pass  # crxor (crclr), condition bits unused here
+            elif xo == 449:
+                def getb(i):
+                    return (self.cr[i >> 2] >> (3 - (i & 3))) & 1
+                v = getb(ra) | getb(rb)
+                m = 1 << (3 - (rd & 3))
+                self.cr[rd >> 2] = (self.cr[rd >> 2] & ~m) | (m if v else 0)
             else:
                 raise NotImplementedError("op19 %d at %08x" % (xo, pc))
         elif op == 31:
@@ -250,33 +263,69 @@ class Cpu:
                 F[rd] = self.rf(self.ea(ra, 0) + R[rb] if ra else R[rb])
             elif xo == 0:
                 self.cmp((rd >> 2) & 7, s32(R[ra]), s32(R[rb]))
+            elif xo == 459:
+                R[rd] = (R[ra] // R[rb]) & 0xFFFFFFFF if R[rb] else 0
+            elif xo == 824:
+                R[ra] = (s32(R[rd]) >> rb) & 0xFFFFFFFF
+            elif xo == 24:
+                R[ra] = (R[rd] << (R[rb] & 63)) & 0xFFFFFFFF if not R[rb] & 32 else 0
+            elif xo == 536:
+                R[ra] = (R[rd] >> (R[rb] & 63)) if not R[rb] & 32 else 0
+            elif xo == 60:
+                R[ra] = R[rd] & ~R[rb] & 0xFFFFFFFF
+            elif xo == 124:
+                R[ra] = ~(R[rd] | R[rb]) & 0xFFFFFFFF
+            elif xo == 87:
+                R[rd] = self.rb(R[rb] + (R[ra] if ra else 0))
+            elif xo == 23:
+                R[rd] = self.r32(R[rb] + (R[ra] if ra else 0))
+            elif xo == 32:
+                self.cmp((rd >> 2) & 7, R[ra], R[rb])
+            elif xo == 954:
+                R[ra] = (R[rd] & 0xFF) - 256 if R[rd] & 0x80 else R[rd] & 0xFF
+                R[ra] &= 0xFFFFFFFF
             elif xo == 922:
                 R[ra] = s16(R[rd] & 0xFFFF) & 0xFFFFFFFF
             else:
                 raise NotImplementedError("op31 %d at %08x" % (xo, pc))
         elif op == 59 or op == 63:
             xo5 = (w >> 1) & 31
+            xo10 = (w >> 1) & 0x3FF
             rc = (w >> 6) & 31
             a, b, c = F[ra], F[rb], F[rc]
-            if op == 63 and ((w >> 1) & 0x3FF) in (72, 40, 264, 12):
-                x = (w >> 1) & 0x3FF
-                F[rd] = {72: b, 40: -b, 264: abs(b), 12: f32(b)}[x]
+            rn = f32 if op == 59 else (lambda x: x)
+            if op == 63 and xo10 in (72, 40, 264, 12, 0, 32, 15):
+                if xo10 == 12:
+                    F[rd] = f32(b)
+                elif xo10 in (0, 32):
+                    if a != a or b != b:
+                        self.cr[(rd >> 2) & 7] = 1
+                    else:
+                        self.cmp((rd >> 2) & 7, a, b)
+                elif xo10 == 15:
+                    F[rd] = struct.unpack(">d", struct.pack(">q", int(b)))[0]
+                else:
+                    F[rd] = {72: b, 40: -b, 264: abs(b)}[xo10]
+            elif op == 63 and xo5 == 26:
+                F[rd] = 1.0 / math.sqrt(b) if b > 0 else math.inf
+            elif op == 63 and xo5 == 23:
+                F[rd] = c if a >= 0 else b
             elif xo5 == 25:
-                F[rd] = f32(a * c)
+                F[rd] = rn(a * c)
             elif xo5 == 20:
-                F[rd] = f32(a - b)
+                F[rd] = rn(a - b)
             elif xo5 == 21:
-                F[rd] = f32(a + b)
+                F[rd] = rn(a + b)
             elif xo5 == 29:
-                F[rd] = f32(a * c + b)
+                F[rd] = rn(a * c + b)
             elif xo5 == 28:
-                F[rd] = f32(a * c - b)
+                F[rd] = rn(a * c - b)
             elif xo5 == 30:
-                F[rd] = f32(-(a * c - b))
+                F[rd] = rn(-(a * c - b))
             elif xo5 == 31:
-                F[rd] = f32(-(a * c + b))
+                F[rd] = rn(-(a * c + b))
             elif xo5 == 18:
-                F[rd] = f32(a / b)
+                F[rd] = rn(a / b)
             else:
                 raise NotImplementedError("op%d xo %d at %08x" % (op, xo5, pc))
         elif op in (56, 57, 60, 61):
