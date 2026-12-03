@@ -249,7 +249,8 @@ power-class Omega/Big/Vector have a state-dependent vertical extent. Not traced:
 what the link's kinds 3/4, `+0x628` values 3/5, `0x80091F54`/`0x80091FAC`/
 `0x800892A0` represent (likely dash/ball or carried states, unverified), the
 rotation output, and how terrain and objects consume form 9. The host sphere
-stays; Gate 12 remains 11/20.
+stays; Yawed 9/2, 9/3, 9/8 and 9/11 partners are connected through `Record::yaw`
+(see "Rotated partners and moving platforms" below). Gate 12 remains 11/20.
 
 ### Link-state helpers decoded (pinned source, checked against the DOL)
 
@@ -1293,7 +1294,8 @@ Same decode as above, with the formation-move lists in pinned comments:
 Reading: the sweep is skipped for team-driven formation moves and standby, which
 move the player along scripted paths, plus idle. This fits "skip body push-out when
 the team script drives the position"; it is an inference, not tested.
-Gate 12 remains 11/20.
+Yawed 9/2, 9/3, 9/8 and 9/11 partners are connected through `Record::yaw`
+(see "Rotated partners and moving platforms" below). Gate 12 remains 11/20.
 
 ## Host connection of the decoded form-9 pair responses (synthetic)
 
@@ -1325,6 +1327,74 @@ Not implemented (returns `unmodelled` or is refused): 9/5, 9/12, 9/13 (no record
 forms 12/13 exists in reference data); 9/4 and 9/6 other modes; 9/7 edge variant
 and radial fallback; 9/11 wall contact; 9/1 side contact and the zero-push variant
 (`fn_8002FD44`; only its overlap gate is connected, the landing conditions are
-ambiguous in the static read); rotated or tilted partners; the kind-0 object-table
-path; rotating platforms; crush policy; material mapping; SET ownership of records.
-Gate 12 remains 11/20.
+ambiguous in the static read); yawed 9/4, 9/6 and 9/7 partners and every tilted
+(X/Z) partner; any platform carry (none exists in the reference pair path);
+the kind-0 object-table path; crush policy; material mapping; SET ownership of records.
+Yawed 9/2, 9/3, 9/8 and 9/11 partners are connected through `Record::yaw`
+(see "Rotated partners and moving platforms" below). Gate 12 remains 11/20.
+
+## Rotated partners and moving platforms (static plus interpreter, 3 December)
+
+Reference DOL `9214426b8a3fb1d6fe3dcff09bcc1a959e1e04a8`; interpreter runs of
+`scripts/fit_form9_rotated.py` and `scripts/scan_owner_motion_fields.py`.
+Synthetic owners; not retail parity.
+
+**There is no carry in the pair path.** Reading `fn_80032ADC` (9/7) through its
+broad test and running 9/2, 9/3, 9/4, 9/6, 9/7, 9/8 and 9/11 with the partner
+owner's stored previous position (+0x7C/+0x80/+0x84) changed to an unrelated
+point (`fit_form9_rotated.py DOL carry`: 21 cases) gives byte-identical results.
+No handler reads the partner's previous position. The form-9 previous
+position is carried into the **current** partner frame, so a platform that moved
+or turned between frames is not tracked: a rider is only pushed out of the
+solid, never moved with it. A static scan of the text sections for
++0x60/+0x7C copy and delta patterns (407 functions touch those displacements,
+many of them unrelated structures) found no rider-carry routine reachable from
+the pair path; the scan is an indication, not a proof for the whole DOL. Pushes can
+apply to both owners under the shared gating, so a platform owner may itself be
+pushed by a character; the host keeps partner records fixed.
+
+**Frame construction (9/7, `0x80032ADC`..`0x80033164`).** Matrices are row-vector
+with translation in row 3 (+0x30). The owner pose (owner position and
+owner angles +0x6C/+0x70/+0x74, word values, 65536 per turn) transforms the
+record offset (+8/+0xC/+0x10) to the world centre. Record flag word (+4)
+bits: 0x20 world-space record (offset used as is), 0x8000 offset added to the owner position
+without rotation, 0x200 selects the owner rotation order (set: Y, Z, X; clear: Z,
+X, Y), 0x04000000 edge variant (known), 0x10000000 and 0x4000 (as before). The
+partner frame is then the centre translation, the conditional owner rotations, then the
+record angles (Y +0x28, Z +0x2C, X +0x24, `0x80195790` mode 1), inverted with
+`0x80195B5C`; the form-9 centre is moved to local space with `0x8019941C`
+and the previous position is rotated with the rotation-only helper `0x8019947C`.
+This **corrects** the earlier statement that the box matrix comes from the
+record angles alone: the owner angles take part unless 0x20 or 0x8000 is set.
+
+**Interpreter observations (partner at the origin, upright dims (2, 1, 3)):**
+- Single-axis checks: a point `local` is placed at `world = local * Rrow(axis,
+  +angle)` (`Rrow` the transpose of the column Rodrigues matrix of
+  `scripts/verify_matrix_helpers.rot_model`, i.e. for yaw `x' = c*x + s*z`,
+  `z' = -s*x + c*z`). The Y and Z conventions are unique; the X sign could
+  not be told apart by those probes.
+- Yaw: for 9/2, 9/3, 9/8 and 9/11 the result is the upright local-frame response
+  rotated by the same yaw, for every tested yaw, for owner yaw alone, record yaw alone and
+  their sum (the two angles add), with flags 0, 0x200, 0x8000 and 0x20
+  (`fit_form9_rotated.py DOL`, rows marked `Y`). 160 interpreter cases are in
+  `tests/data/form9_rotated_expectations.txt`
+  (`scripts/emit_form9_rotated_expectations.py`), run by `stage_ccl_tests`.
+- **Unresolved:** 9/7's side branch is not yaw-equivariant. For the local point
+  (2.5, 0.2, 0.3), which pushes to x = 2.8 upright, the 24-step sweep of the total yaw
+  (15 degree steps, any previous position, owner or record angle) gives side
+  push or top push in an irregular pattern (`STSSTSSTSTTSSTSSTSSTSSTS`); the
+  top-face cases of 9/7 and the others are equivariant. 9/4 and 9/6 are not
+  equivariant either (their swept classification is the open part). I do not
+  have the reason, so yawed 9/4, 9/6 and 9/7 are not modelled.
+- Tilted (X/Z) partners: for tilts of about 5 degrees the rotated-frame response
+  holds; at tilts of about 66, 110 and 275 degrees a side push turns into a push
+  along local Y. A world-vertical rule is present that I did not decode.
+  Three-axis composition order was not settled (candidates `XZY` or `XYZ`, in
+  the chain notation of `fit_form9_rotated.py`). Not implemented.
+
+**Host behaviour.** `port::stage_ccl::Record::yaw` (owner +0x70 plus record
++0x28, 16-bit units) rotates the form-9 position and previous position into the
+partner frame and the corrected position back (9/2, 9/3, 9/8, 9/11). A yawed 9/4, 9/6 or
+9/7 record is skipped and reported as `unmodelled`. There is no carry and
+the host's separate solid-body platform carry is unchanged. The form-9 body in
+that test is the host sphere (dims (radius, 0, 0)).

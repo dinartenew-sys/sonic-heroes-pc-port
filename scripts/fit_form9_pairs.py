@@ -17,11 +17,11 @@ def cpu_for(dol):
     return _cpu
 
 def call(dol, form, d9, dp, pos9, prev9, posp=(0, 0, 0), angp=(0, 0, 0), flagsp=0,
-         push9=0, pushp=1):
+         push9=0, pushp=1, ownangp=(0, 0, 0), prevp=None):
     """Partner at posp, form-9 at pos9 (world). Returns dict of new positions and flags."""
     c = cpu_for(dol)
     P.setup(c, form, tuple(pos9), tuple(posp), d9, dp, angp=angp, flagsp=flagsp,
-            push9=push9, pushp=pushp, prev9=tuple(prev9))
+            push9=push9, pushp=pushp, prev9=tuple(prev9), ownangp=ownangp, prevp=prevp)
     for k in range(0x90, 0x100):
         pass
     c.call(P.HANDLERS[form], [0, P.O9, P.A9, P.OP, P.AP], limit=600000)

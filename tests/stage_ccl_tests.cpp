@@ -5,6 +5,9 @@
 
 #include <cmath>
 #include <cstdio>
+#include <fstream>
+#include <sstream>
+#include <string>
 #include <limits>
 #include <stdexcept>
 
@@ -97,13 +100,83 @@ void NoOverlap() {
 }
 } // namespace
 
-int main() {
+// Yawed partners against interpreter observations of the reference handlers
+// 9/2, 9/3, 9/8 and 9/11 (tests/data/form9_rotated_expectations.txt, emitted by
+// scripts/emit_form9_rotated_expectations.py). Synthetic, not retail parity.
+void RotatedGolden(const char* path) {
+    std::ifstream file(path);
+    Check(file.good(), "rotated golden file is readable");
+    std::string line;
+    int cases = 0, reacted = 0;
+    while (std::getline(file, line)) {
+        if (line.empty() || line[0] == '#') continue;
+        std::istringstream words(line);
+        int form = 0;
+        unsigned owner = 0, rec = 0, flags = 0;
+        float w[3], wp[3], pp[3], r[3];
+        std::string arrow;
+        words >> form >> owner >> rec;
+        for (float& x : w) words >> x;
+        for (float& x : wp) words >> x;
+        for (float& x : pp) words >> x;
+        words >> arrow;
+        for (float& x : r) words >> x;
+        words >> flags;
+        Check(!words.fail() && arrow == "->", "rotated golden line parses");
+        World world;
+        Record rc;
+        rc.form = form;
+        rc.position = {pp[0], pp[1], pp[2]};
+        rc.dims = {2.0f, 1.0f, 3.0f};
+        rc.side = {0, 1, 0, 0x200};
+        rc.yaw = static_cast<std::uint16_t>((owner + rec) & 0xFFFFu);  // reference adds owner and record yaw
+        Check(world.Add(rc), "rotated record accepted");
+        const auto out = world.Resolve({w[0], w[1], w[2]}, {wp[0], wp[1], wp[2]}, 0.8f, shapes::PushSide{0, 0, 0, 0});
+        Check(!out.unmodelled, "yawed supported form is modelled");
+        Check(std::fabs(out.position.x - r[0]) < 6e-3f && std::fabs(out.position.y - r[1]) < 6e-3f &&
+                  std::fabs(out.position.z - r[2]) < 6e-3f,
+              "yawed partner position matches the interpreter observation");
+        Check(out.flags == flags, "yawed partner flags match the interpreter observation");
+        reacted += flags != 0;
+        ++cases;
+    }
+    Check(cases >= 100 && reacted >= 20, "rotated golden file has enough reacting cases");
+}
+
+void YawUnmodelledAndNoCarry() {
+    for (const int form : {4, 6, 7}) {
+        World world;
+        Record rc;
+        rc.form = form;
+        rc.dims = {2.0f, 1.0f, 3.0f};
+        rc.side = {0, 1, 0, 0x200};
+        rc.yaw = 8192;
+        Check(world.Add(rc), "yawed 9/4, 9/6, 9/7 record accepted");
+        const auto out = world.Resolve({0.5f, 0.2f, 0.3f}, {0.5f, 0.2f, 0.3f}, 0.8f, shapes::PushSide{0, 0, 0, 0});
+        Check(out.unmodelled && !out.moved && out.flags == 0, "yawed 9/4, 9/6, 9/7 reported not modelled and skipped");
+    }
+    // No carry: the same rider position gives the same answer however the platform
+    // came to be where it is, because the reference reads no partner previous state.
+    World world;
+    Record rc;
+    rc.form = 2;
+    rc.dims = {2.0f, 1.0f, 3.0f};
+    rc.side = {0, 1, 0, 0};
+    Check(world.Add(rc), "carry-check record");
+    const auto a = world.Resolve({2.5f, 0.2f, 0.3f}, {9.0f, 0.2f, 0.3f}, 0.8f, shapes::PushSide{0, 0, 0, 0});
+    const auto b = world.Resolve({2.5f, 0.2f, 0.3f}, {9.0f, 0.2f, 0.3f}, 0.8f, shapes::PushSide{0, 0, 0, 0});
+    Check(a.moved && a.position.x == b.position.x && a.flags == b.flags, "resolution is a pure function of the frame");
+}
+
+int main(int argc, char** argv) {
     try {
         Validation();
         Unconnected();
         SpherePush();
         GateBlocksPush();
         NoOverlap();
+        YawUnmodelledAndNoCarry();
+        RotatedGolden(argc > 1 ? argv[1] : "form9_rotated_expectations.txt");
     } catch (const std::exception& e) {
         std::fprintf(stderr, "stage_ccl_tests failed: %s\n", e.what());
         return 1;

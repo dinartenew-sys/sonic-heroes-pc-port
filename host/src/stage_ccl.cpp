@@ -13,6 +13,16 @@ bool SupportedForm(int form) noexcept {
     default: return false;
     }
 }
+bool YawSupported(int form) noexcept { return form == 2 || form == 3 || form == 8 || form == 11; }
+// 16-bit angle units to radians through double, so the result is the same for
+// every host float mode; the reference reads a float sine table instead.
+void YawSinCos(std::uint16_t yaw, float& s, float& c) noexcept {
+    const double t = static_cast<double>(yaw) * (6.283185307179586 / 65536.0);
+    s = static_cast<float>(std::sin(t));
+    c = static_cast<float>(std::cos(t));
+}
+Vec3 ToLocal(Vec3 d, float s, float c) noexcept { return {c * d.x - s * d.z, d.y, s * d.x + c * d.z}; }
+Vec3 ToWorld(Vec3 d, float s, float c) noexcept { return {c * d.x + s * d.z, d.y, -s * d.x + c * d.z}; }
 } // namespace
 
 bool World::Add(const Record& record) noexcept {
@@ -62,17 +72,24 @@ Result World::Resolve(Vec3 center, Vec3 previous, float radius, const PushSide& 
             continue;
         }
         // Local-frame partners: form-9 centre relative to the partner origin.
+        float ys = 0.0f, yc = 1.0f;
+        if (r.yaw != 0) {
+            if (!YawSupported(r.form)) { out.unmodelled = true; continue; }
+            YawSinCos(r.yaw, ys, yc);
+        }
         LocalInput in;
         in.form9 = mine; in.partner = r.dims;
         in.position = {pos.x - r.position.x, pos.y - r.position.y, pos.z - r.position.z};
         in.previous = {previous.x - r.position.x, previous.y - r.position.y, previous.z - r.position.z};
+        if (r.yaw != 0) { in.position = ToLocal(in.position, ys, yc); in.previous = ToLocal(in.previous, ys, yc); }
         in.receiver = body; in.other = r.side;
         const Contact c = r.form == 7 ? Resolve97(in, r.side.word4) : ResolveLocal(r.form, in);
         out.reacted |= c.reacted;
         out.unmodelled |= c.unmodelled;
         out.flags = static_cast<std::uint16_t>(out.flags | c.form9_flags);
         if (c.moved) {
-            pos = {c.position.x + r.position.x, c.position.y + r.position.y, c.position.z + r.position.z};
+            const Vec3 back = r.yaw != 0 ? ToWorld(c.position, ys, yc) : c.position;
+            pos = {back.x + r.position.x, back.y + r.position.y, back.z + r.position.z};
             out.moved = true;
         }
     }

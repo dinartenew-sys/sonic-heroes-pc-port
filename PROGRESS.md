@@ -40,10 +40,28 @@ default) apply them to the three team bodies against host-authored upright
 records. All expectations are **synthetic** (reference-DOL reading and interpreter
 fits, 1250 generated golden cases); retail parity is unverified. **Not
 implemented:** 9/5, 9/12, 9/13, 9/4 and 9/6 other modes, 9/7 edge variant, 9/11
-wall contact, 9/1 side contact and zero-push variant, rotated partners, rotating
+wall contact, 9/1 side contact and zero-push variant, tilted partners and yawed 4/6/7, rotating
 platforms, crush policy, material mapping, SET ownership of records. Gate 12 stays
-unchecked and the delivery checklist stays **11/20 (55%)**. Verification results:
-see the matrix line below.
+unchecked and the delivery checklist stays **11/20 (55%)**. Verification, 3 December:
+full builds (no compiler errors or warnings flagged) and **72/72 CTest groups**
+passed in Win32 Release, Win32 Debug, Win32 Release AddressSanitizer and x64
+Release. New groups: `form9_pair_response_synthetic_expectations` (5568 checks)
+and `stage_ccl_team_synthetic_expectations` (56 checks). These are synthetic
+expectations, not retail parity.
+
+**Rotated partners and moving platforms, 3 December (partial Gate 12, unchecked):**
+Static reading plus the interpreter show the reference DOL has **no rider carry**:
+the partner's previous position is never read, so a moving or rotating platform
+only affects a character through the response to the current overlap. Owner
+angles do take part in the partner frame. The host now models yawed partners
+(owner +0x70 plus record +0x28) for pair forms 9/2, 9/3, 9/8 and 9/11, where the
+interpreter shows exact yaw equivariance; 160 synthetic cases are in
+`tests/data/form9_rotated_expectations.txt` (CTest group
+`stage_ccl_team_synthetic_expectations`). Yawed 4/6/7 and tilted partners are
+flagged unmodelled (their behaviour is irregular or order-dependent). Checked in
+Win32 Release, Win32 Debug, x64 Release and Win32 Release ASan using the CTest
+subset `ccl|stage_team|form9` (4 groups each), not the full suite. Synthetic
+expectations, not retail parity. Gate 12 and **11/20 (55%)** are unchanged.
 
 **Stage probe callback audit, 1 December:** The tracked
 `scripts/audit_stage_probe_callbacks.py` statically inspects the local DOL

@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import verify_matrix_helpers as v
 
 HANDLERS = {0: 0x800308F0, 2: 0x80037490, 3: 0x800361FC, 4: 0x800383A4, 5: 0x800342CC,
-            6: 0x800311CC, 8: 0x8002C4C4, 10: 0x800282DC, 12: 0x800351F0, 13: 0x80032510}
+            6: 0x800311CC, 7: 0x80032ADC, 8: 0x8002C4C4, 11: 0x8002B11C, 10: 0x800282DC, 12: 0x800351F0, 13: 0x80032510}
 O9, OP = 0x82100000, 0x82110000
 A9, AP = 0x82101000, 0x82111000
 HL9, HLP = 0x82102000, 0x82112000
@@ -38,7 +38,7 @@ def install_hooks(cpu):
 
 
 def setup(cpu, form, pos9, posp, d9, dp, angp=(0, 0, 0), flagsp=0, k9=0, kp=0,
-          push9=0, pushp=1, prev9=None, prevp=None):
+          push9=0, pushp=1, prev9=None, prevp=None, ownangp=(0, 0, 0)):
     for o, arr, hl, pos, kind, prev in ((O9, A9, HL9, pos9, k9, prev9),
                                         (OP, AP, HLP, posp, kp, prevp)):
         for k in range(0x90):
@@ -59,6 +59,8 @@ def setup(cpu, form, pos9, posp, d9, dp, angp=(0, 0, 0), flagsp=0, k9=0, kp=0,
         for j in range(3):
             cpu.wf(rec + 0x14 + 4 * j, d[j])
             cpu.w32(rec + 0x24 + 4 * j, ang[j] & 0xFFFF)
+    for j in range(3):
+        cpu.w32(OP + 0x6C + 4 * j, ownangp[j] & 0xFFFF)
     cpu.prev9 = prev9 or pos9
     install_hooks(cpu)
 
