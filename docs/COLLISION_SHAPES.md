@@ -1178,3 +1178,119 @@ ignored `build/form12/`.
   code. This stays unproven for the computed-value stores (a register-built
   form byte) and for data outside the REL/DOL (for example anything loaded
   from other files); only a runtime watch on the form byte would close it.
+
+## Team modes 3, 4, 9, 12 and player fields +0x9B0, +0x628 (static, 3 December)
+
+Source: reference DOL `9214426b8a3fb1d6fe3dcff09bcc1a959e1e04a8`, listings by
+`scripts/ppc_dol_disasm.py` and ignored jump-table reads; pinned-source comments
+are cited where used. Everything here is static reading of the DOL on this
+checkout; no code was executed for these names, and nothing is retail parity.
+Names are working names in the port, not names from the game. Confidence is
+high (H), medium (M) or low (L).
+
+### Team mode (`+0x140` of the record at player `+0x9B8`)
+
+- **Formation group (H).** `fn_80091830` and `fn_80091FAC` (pinned source) fold
+  modes into three groups: A = {0, 4, 7, 10}, B = {1, 5, 6, 8, 11}, C = {2, 3, 9, 12}.
+  `fn_80089204` ties group C's modes 2 and 12 to player selectors 2, 5, 8, 11 (`+0x761`),
+  i.e. selector mod 3 equals 2, which the roster order recorded above makes the
+  power class. So **A = speed formation, B = flight formation, C = power
+  formation** (M: the selector-to-class step relies on the roster order only).
+- **Modes 0, 1, 2: base formation, one per group (H for the count, M for the
+  names).** Stored with a literal at `0x8012C368` (0), `0x800998CC` (1),
+  `0x80098D6C` and `0x8009A158` (2). The two mode-2 stores first copy the old mode to `+0x144`,
+  copy the current-member index `+0x3A` to `+0x3B` and clear `+0x148`.
+- **Mode 3: power-formation "team play" base (M).** Its only literal store is
+  `0x80099000`. The code at `0x80098FC0` picks a base mode from a table
+  (`0x8024FB00`, 12 entries): group A gives 0, B gives 1, C gives **3 when the
+  team phase `+0x154` equals 14 (0xE) and 2 otherwise**; out-of-range gives 13.
+  Consumers treat "mode 3, or mode 2 with more than one member (`+0x121`)" as the
+  same "plays as a team" state (`fn_800464AC`, `fn_80045D88`, `fn_80047384`, pinned
+  comments), and `fn_80091FAC` groups 3 with 2. Why phase 14 is "team play" is unknown.
+- **Mode 4: temporary regroup overlay (H for behaviour, M for the name).**
+  Stores at `0x800994D0`, `0x80099548`, `0x80099564`. Each saves the previous
+  mode to `+0x144`, writes 4 and clears `+0x148`; the first variant then
+  issues follower-state requests: member `+0x3A` gets request 0, every other
+  member gets request 5 unless its `+0x628` is 0x11 or 0x12. `fn_80091624`
+  (`0x80091624`) undoes it: it copies `+0x144` back to `+0x140` and re-derives
+  the group. Mode 4 sits in group A, so formation and group logic treat it as the
+  speed side, and `fn_80089204` lets it pass only for the leader rank (`+0x9B0` equals 0).
+  The smaller-radius rule (flight/power: `+0x628` is 3 or 5; speed: rank 0)
+  therefore applies **during the regroup overlay**, when followers hold request 5. What triggers
+  the overlay in play is not traced.
+- **Modes 10, 11, 12: base modes 0, 1, 2 entered under phase 0x13 (M).**
+  `0x80099028..0x8009906C`: when `+0x158` equals 19 (0x13) the new mode becomes
+  10 for base 0, 11 for base 1, 12 for base 2; base 3 stays 3. The same team
+  phase 0x13 is the "formation move" start used by `fn_800914A4`/`fn_80092DB8`.
+  So **12 is the power-formation base while a formation move is starting**, not
+  an independent mode. The matching store block at `0x800992D4..0x80099340` is the
+  same triple and is not separately explained. Name unconfirmed as formation-move.
+- **Modes 7, 8, 9: per-group alternates (L).** `0x80093E7C..0x80093E9C` maps the
+  current group (A to 7, B to 8, C to 9; a second block at `0x800999DC..0x80099A04`
+  does the same). The entry condition is inside the large team update
+  `fn_80093290` and was not decoded, so 9 is only "power-group alternate, written
+  by the group-to-mode map". The pinned `fn_80089204` treats 3 and 9 identically (rank 0).
+- **Modes 5 and 6: formation-follow modes (M).** `0x80093D7C`/`0x80093D88`: count
+  members whose `+0x628` is not 0x11/0x12 and whose action `+0x6F0` equals 4;
+  fewer than 2 gives 6, otherwise 5. `fn_8009AFF0` offsets the focus point along
+  the member facing in these modes, and `fn_8008A5C0` rotates followers by
+  slot times 0x5555 (mode 5) or faces them away from the leader (mode 6).
+- **Mode 13: none/idle sentinel (L).** Written by the fall-through at `0x80099010`
+  and `0x800988AC` and similar, no consumer found.
+
+Unknown for the port: the exact triggers of 4, 7, 8, 9 and the meaning of team
+phases `+0x154` 14 and 0x13 beyond the above. Connecting Team/solid response needs
+only: formation group A/B/C and "regroup overlay (mode 4)".
+
+### Player field `+0x9B0`: team rank (H)
+
+Writers: `0x80092C18/0x80092C48` (`fn_80092C00`), `0x800954E4/0x80095514` and
+`0x8009CB94/0x8009CBC4`, `0x8009DE20/0x8009DE2C` (initial). All do the same:
+the member at current-index `+0x3A` gets **0**, the following members, taken
+cyclically by `(+0x3A + j) mod count`, get 1, 2, ... So `+0x9B0` is the member's
+rank in the cycle starting at the controlled member (0 = controlled leader). Readers
+confirm it: `fn_800892A0` (true when 0), `fn_800892B0` (true when non-zero),
+`fn_80089204` (rank 0 required for modes 0, 1, 3-11 groups), `fn_800894A4` (rank
+plus 1 indexes `lbl_8024E440[group][variant][rank-1]`, rank 0 treated as 1), and
+`fn_8008A5C0`/`fn_8008FE1C` (slot times 0x5555 angle). Not the speed-class test
+alone: the host rule "speed reduced radius needs rank 0" stands.
+
+### Player field `+0x628`: follower state (H structure, M for names)
+
+Triple at `+0x628` (current), `+0x62C` (previous), `+0x630` (pending request,
+-1 none). `fn_800898F0` writes the request. `fn_80089524` (`0x80089540..`) applies
+it each update: previous = current, current = request, request = -1, then
+dispatches on the current value (jump table `0x8024DA4C`, 0..15; larger values do
+nothing here). Initial value (`0x8009DDEC..0x8009DE00`): 0 for the member `+0x3A`, 1 for the others.
+Mode set on entry by the dispatch: state 2 and 6 set `+0x6F0` to 0x29;
+8 sets 0x14, 9 sets 0x13, 10 sets 0x17, 11 sets 0x16, 12 sets 0x19, 13 sets 0x18,
+14 sets 0x3C, 15 sets 0x1B. States 8..13 are the "formation move" family
+(`fn_80089134`). Values with other roles:
+- **0 = controlled/leader state, 1 = ordinary follower** (`fn_8008915C` tests 0).
+- **3 and 5** reduce the player radius (flight/power class test above); 5 is
+  also the request every follower gets in the mode-4 overlay (M).
+- **0x11 (17) = excluded from team targeting (M).** `fn_800E22AC`, `fn_800E27D8`,
+  `fn_8008A3C4` refuse attack/wall direction/arrival; `fn_8008FBB8` targets another
+  player. **0x12 (18) = unavailable member (M):** skipped by leader selection
+  (`fn_80092AFC`, `fn_800929E0`, `fn_80092F58`), blocks `fn_800AAF64`. Which
+  game situation (down, offscreen, carried) causes 0x11/0x12 is not traced.
+- 4, 7: no entry found; the names of the rest are unknown.
+
+### Skipped modes of `fn_800E299C` (`+0x6F0` mode, not team mode)
+
+Same decode as above, with the formation-move lists in pinned comments:
+| Mode | Evidence | Working name | Conf. |
+| --- | --- | --- | --- |
+| 18 (0x12) | `fn_80089524` treats it as a no-op mode; `fn_8008FE1C` pairs it with 0x28 under team byte `+0x265`; `fn_800E0CC8` sends a slot in 0x12 or 0x28 to action 0x3D | team-managed standby | L |
+| 26 (0x1A) | in the 0x13..0x1B formation-mode set (`fn_80092DB8`); set at `0x80089BBC` when a follower is near and the speed is low | formation mode | M |
+| 27 (0x1B) | same set; state 15 maps to it; `fn_80044844` (`+0x639..` counters cleared) | formation mode (state 15) | M |
+| 28 (0x1C) | pinned `fn_8007A640`: "team state 1" | team-state-1 mode | L |
+| 31 (0x1F) | `fn_8008FBB8` switch case near other listed actions; no setter found | unknown | L |
+| 33, 42, 44, 45, 51 (0x21, 0x2A, 0x2C, 0x2D, 0x33) | `fn_80098528` lists 0x21, 0x2A..0x2D, 0x33, 0x55 as **formation-move modes** that block team blast; `fn_8004443C`/`fn_8004448C` set 0x2C/0x2D/0x2E | formation move | M |
+| 40 (0x28) | `fn_8008FE1C`, `fn_800E0CC8` as above (same pairing as 0x12) | team-managed standby | L |
+| 43 (0x2B) | idle (pinned `fn_80043BA4`) | idle | H |
+
+Reading: the sweep is skipped for team-driven formation moves and standby, which
+move the player along scripted paths, plus idle. This fits "skip body push-out when
+the team script drives the position"; it is an inference, not tested.
+Gate 12 remains 11/20.
