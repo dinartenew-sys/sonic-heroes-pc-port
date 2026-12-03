@@ -732,15 +732,91 @@ form-9 owner) and unresolved for 9/12.
 
 | Pair | Overlap extent (axis: dependence) | Response seen | Status |
 |---|---|---|---|
-| 9/2 | X, Z: `a + a9 - 0.1`; Y: `b + b9 - 0.1`; c unused | radial push out to `a + a9 - 0.1`; vertical landing at `+-(b + b9)` | cylinder-like partner; Y behaviour needs previous position |
-| 9/3 | same extents as 9/2 | landing at `+-(b + b9 - 0.05)`, flags 0x08/0x02 like 9/7 | cylinder extents with 9/7-style landing; needs side-branch read |
-| 9/4 | X: `a + a9 + ~1.0`; Y: `b + b9 - 0.0`; Z: `c + a9 - 0.1` | landing at `+-(b + b9 - 0.01)` | box-like, wider than 9/3; the extra horizontal margin is not explained |
-| 9/6 | X: `a + 1.9`, Y: `b + 0.7`, Z: `c + 0.7` (approx.) | landing at `+-1.8`, side to `c + 0.8` | seven hit records; not decoded |
-| 9/8 | X, Z: `a + a9 - 0.1`; Y: `a + b + a9 - 0.1` | horizontal rest at `a + a9`; vertical rest at `a + b + a9` | capsule: vertical segment of half length b, radius a. Exactly on the axis the emulation produces NaN (unguarded divide) |
+| 9/2 | exact formula below (3 December, second pass): reaction `rho < a9 + a` and `abs(y) < b9 + b` | side push to `a9 + a - 0.1`, landing at `+-(b9 + b)` | **decoded**, 0 mismatches on 900 random cases (upright partner) |
+| 9/3 | exact formula below: same reaction test as 9/2 | landing at `+-(b9 + b - 0.05)` by previous local y, side push to exactly `a9 + a` | **decoded**, 0 mismatches on 900 random cases (upright partner) |
+| 9/4 | (still measured, see "Remaining undecoded" below) X: `a + a9 + ~1.0`; Y: `b + b9 - 0.0`; Z: `c + a9 - 0.1` | landing at `+-(b + b9 - 0.01)` | box-like, wider than 9/3; the extra horizontal margin is not explained |
+| 9/6 | (still measured, see "Remaining undecoded" below) X: `a + 1.9`, Y: `b + 0.7`, Z: `c + 0.7` (approx.) | landing at `+-1.8`, side to `c + 0.8` | seven hit records; not decoded |
+| 9/8 | exact formula below: capsule, axis segment half length `b`, radius `a9 + a` | push out to exactly `a9 + a` from the nearest segment point | **decoded**, 0 mismatches on 900 random cases (upright partner); NaN on the exact axis |
 | 9/10 | all axes `a + a9 - 0.1` | flag 0x01 only, nothing moved | sphere trigger, no response |
 | 9/12 | see "Pair handlers 9/5, 9/12, 9/13" below | | partly decoded |
 | 9/13 | see section below | one-sided slab, pushed to `c9 + 0.4` | decoded in the probe |
 | 9/5 | see section below | sloped box top | decoded in the probe (earlier "none" was a probe filter and unhooked libm `tan`) |
+
+### Exact formulas for 9/2, 9/3 and 9/8 (3 December, second pass)
+
+Derived by reading the listings in `build/pairs/<addr>.lst` (local, ignored)
+and checked with `python -I scripts/fit_form9_pairs.py DOL fit 2|3|8`, which
+compares models against the Gekko interpreter on 900 randomized synthetic cases
+each (three seeds; dims 0.3 to 2 for the form-9 record, 0.5 to 3 for the
+partner, positions within +-4; the previous position is random too). All
+three report **0 mismatches**. Scope: synthetic interpreter observations, not
+retail parity; the partner is **upright with zero yaw and sits at the origin**
+(the code goes through a local-frame transform, the tilt-dependent branches
+are not exercised); form-9 record dims are `(a9, b9, c9)` (+0x14/+0x18/+0x1C),
+partner `(a, b, c)`. Position `(x, y, z)` is the form-9 centre in the partner
+frame, `rho = hypot(x, z)`. Responses move the form-9 owner; the push gating,
+flag half-words and the object-table update are the common ones from the 9/7
+section. Constants come from the small-data area: 0.0, 0.1, 1.0, 0.01, 3.0, 0.05.
+
+**9/2 `fn_80037490` (cylinder).** Reacts when `rho < a9 + a` and
+`abs(y) < b9 + b`; ORs 0x4 into the partner owner flags (form-9 flags 0x11/0x5
+for a side push).
+
+- Side push when `y^2 < (b9 + b - 3.0)^2`: `pos_h += n_h * (a9 + a - rho - 0.1)`
+  with `n_h = (x, z) / rho`. The factor is not clamped, so for `rho` in
+  `(R - 0.1, R)` the character is pulled inward. If `rho^2 < 0.01` the
+  direction falls back to `(0, 0, 1)` scaled by `0.1 * (R - rho - 0.1)`.
+  Horizontal components apply only when the partner record flag 0x10000000
+  is clear; y is always applied.
+- Else, if `rho < c9 + a`: landing, `y := sign(y) * (b9 + b)` (flags: top 0x19/0x6,
+  bottom 0x11/0x4).
+- Else (`rho` in `[c9 + a, a9 + a)`): nothing moves; flags 0x1 and 0x4 only.
+  This explains the earlier "no move" observation.
+
+**9/3 `fn_800361FC` (cylinder, swept).** Reacts under the same test as 9/2 with
+`T = b9 + b`.
+
+- If `rho < c9 + a`: landing, `y := +(T - 0.05)` when the previous local y is
+  positive, otherwise `-(T - 0.05)` (previous y of exactly 0 goes down).
+  Observed flags: top 0x19/0x3, bottom 0x13/0x9.
+- Else: side push to exactly `R = a9 + a`: `pos_h += n_h * (R - rho)` (no 0.1
+  bias, unlike 9/2). Flags 0x11/0x5.
+- The listing has swept-crossing comparisons, but the early `abs(y) < T` gate
+  makes them reduce to the landing case. A tilt-dependent branch (matrix element
+  against a constant) swaps which dimensions are used; not modelled.
+
+**9/8 `fn_8002C4C4` (capsule).** Segment on the partner axis of half length
+`b`, radius `R = a9 + a`.
+
+- Gate: `rho^2 < R^2`, otherwise nothing.
+- If `abs(y) <= b`: side push, `(x, z) *= R / rho`, y unchanged; ORs 0x4 into
+  the partner flags; flags 0x11/0x5. On the exact axis (`rho = 0`) the
+  normalisation is 0/0 and **all three coordinates become NaN**.
+- Else cap tests, **top first regardless of the sign of y**: if
+  `rho^2 + (y - b)^2 < R^2` the top sphere (centre `+b`) is used, otherwise if
+  `rho^2 + (y + b)^2 < R^2` the bottom one (centre `-b`), else nothing. The push
+  places the point at distance `R` from the chosen centre along the direction
+  to it. Flags top 0x11/0x3, bottom 0x11/0x9. A point below the segment whose
+  top-sphere distance is also under `R` is therefore pushed relative to the
+  **top** centre; this is what the earlier nearest-point model missed (11 of 300
+  cases).
+
+#### Remaining undecoded in this pass
+
+- **9/4 `fn_800383A4`** (1,641 lines): a global mode word (read from
+  `-27584(r13)`, values 0 to 5, default 0 in the probe) shifts the local box by
+  `b` along one of +-x, +-y or +-z (gravity-direction-like). With mode 0 and
+  dims `(0.8, 1.0, 0.5)` against `(2.0, 1.5, 3.0)`: top landing at
+  `y = b + b9 - 0.01`, flags 0x19/0x2; bottom landing at `-(b + b9) - 0.01`,
+  flags 0x13/0x8; side pushes to `+-(a + a9 - 0.001)` in x and
+  `+-(c + a9 - 0.001)` in z with an extra `-1.0` y shift (value equals `b9`),
+  flags 0x15/0x4. Landing occurs out to x = 3.5, which is the extra ~1.0
+  horizontal margin of the earlier table. The axis-selection logic and the
+  swept previous-position behaviour are **not** decoded.
+- **9/6 `fn_800311CC`**: seven hit records; X `a + 1.9`, Y `b + 0.7`, Z
+  `c + 0.7` and landing at +-1.8 are still only measured values.
+- Rotated or tilted partners for 9/2, 9/3 and 9/8, and the kind-0 owner path
+  through the object table, are not covered.
 
 Overall reading: the form-9 pair family is a set of shapes with the same
 two-table push gating (see the 9/7 section for its corrected polarity) and
