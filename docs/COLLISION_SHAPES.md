@@ -819,3 +819,47 @@ partner `(a,b,c) = (2,1,3)`, upright, previous position equal to current.
   formula and which argument is the oriented one remain open; this blocks a
   host implementation. Next step: trace register values at the quadratic and
   decode 0x80041B64.
+
+### 9/12 trace follow-up and `0x80041B64` (static plus interpreter, 3 December)
+
+`0x80041B64` is a six-entry slot lookup, not a shape helper. It compares its
+argument (owner +0x78, the owner index) against the six words at
+`0x80241C98` (values 1, 2, 3, 4, 5, 6) and returns the slot 0..5, or -1 when
+there is no match. 9/12 calls it twice (at `0x80035D38` and `0x80036094`).
+For a slot >= 0 the pushed owner's displacement is also added to
+`+0x48/+0x4C/+0x50` of the object at `0x802BD0D0[slot]`, so a pushed
+player-slot owner drags that second object along. `0x80041B64` does not
+affect the shape.
+
+Structure of `fn_800351F0` (from the listing and the trace): both records'
+offset vectors (+8..+0x10) are rotated by their owner angles and added to the
+owner positions; the relative vector is rotated into the first record's frame,
+giving a horizontal radius `rho = sqrt(x^2 + z^2)` (f31) and height `y`
+(stack +0x3C). A profile term is computed from the other record's `a` (+0x14)
+and `b` (+0x18): `f5 = k * b` with `k` from the constant pool (-32536(r2)),
+a closed-form quadratic root over `(a*k - ...)` when `a != f5` and a linear
+fallback when `a == f5`. Gates then compare it with `a` of the first record,
+`+-(b_first + b_second)` in y and `rho <= a_first + a_second`. On success it
+records hits (`0x8003B7C8`, `0x8003B97C`), ORs 0x01 into the flags, applies
+the same two-table push gating, and adds the offset (stack +0x20..0x28) to the
+pushed owner.
+
+Measured (owners passed swapped, form 9 `(0.8,1,0.5)`, partner `(2,1,3)`):
+
+- The push distance at the origin depends on form 9's `a` and `b` only (partner
+  a, b, c and form 9's c made no difference once the partner a >= 1.0; partner
+  a 0.5 gave no reaction). a=0.3,0.5,0.8,1.0,1.5 give 0.92, 1.6, 2.857, 4.0,
+  10.29; b=0.5,0.8,1,1.5,2 give 6.67, 3.2, 2.857, 2.584, 2.5. The value jumps
+  to the linear branch (1.0 at a=2.0, b=1), so `k` is 2.0.
+- Along Y the push falls linearly, 0.952 per unit, to 0 at y=3.0; along X it
+  falls by 0.381 per unit and changes side at x=0 (a one-sided push away from
+  the centre line). Any Z offset gave zero push with the reaction flags still
+  set (21/1).
+- Unswapped, it reacts at one grid point only, so the retail argument order is
+  the swapped one, but the closed form of the push distance is not fitted.
+
+Blocked: a host implementation needs the exact quadratic (the constant at
+-32536(r2) and the combination at 0x8003596C..0x80035994) written as a
+formula and checked at many points, plus real record dimensions from a form-12
+owner. This pass identified the helper and the data dependence only. Probe:
+`scripts/probe_form9_12.py`.
