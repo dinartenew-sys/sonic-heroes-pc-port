@@ -735,8 +735,8 @@ form-9 owner) and unresolved for 9/12.
 |---|---|---|---|
 | 9/2 | exact formula below (3 December, second pass): reaction `rho < a9 + a` and `abs(y) < b9 + b` | side push to `a9 + a - 0.1`, landing at `+-(b9 + b)` | **decoded**, 0 mismatches on 900 random cases (upright partner) |
 | 9/3 | exact formula below: same reaction test as 9/2 | landing at `+-(b9 + b - 0.05)` by previous local y, side push to exactly `a9 + a` | **decoded**, 0 mismatches on 900 random cases (upright partner) |
-| 9/4 | (partly decoded, see "Remaining undecoded" below) X: `a + a9 + ~1.0`; Y: `b + b9 - 0.0`; Z: `c + a9 - 0.1` | landing at `+-(b + b9 - 0.01)` | box-like, wider than 9/3; the extra horizontal margin is not explained |
-| 9/6 | (partly decoded, see "Remaining undecoded" below) X: `a + 2*b9`, Y: `b + a9`, Z: `c + a9` | landing at `+-1.8`, side to `c + 0.8` | seven hit records; not decoded |
+| 9/4 | landing rule exact below (yaw 0, mode 0); side pushes exact only for the side-entry case: x `|x - b9| < a + a9`, z `|z| < c + a9` | landing at `y = +-(b + b9) -+ 0.01` | **landing decoded**, 0 mismatches on 1,500 random cases; swept side-push classification not decoded |
+| 9/6 | exact structure below (mode 0, upright, partner flag bit clear): x- band, x+ band, then a yz wedge or swept face | x- face `-a + 0.001`, x+ face `a + 2*b9`, yz faces `+-(E - 0.001)` | **decoded**, 1 float-tie mismatch of 1,200 random cases |
 | 9/8 | exact formula below: capsule, axis segment half length `b`, radius `a9 + a` | push out to exactly `a9 + a` from the nearest segment point | **decoded**, 0 mismatches on 900 random cases (upright partner); NaN on the exact axis |
 | 9/10 | all axes `a + a9 - 0.1` | flag 0x01 only, nothing moved | sphere trigger, no response |
 | 9/12 | see "Pair handlers 9/5, 9/12, 9/13" below | | decoded on synthetic input (formula fitted, rotated frame and vertical push covered); no known retail source of form-12 records |
@@ -804,46 +804,67 @@ for a side push).
 
 #### Remaining undecoded in this pass
 
-- **9/4 `fn_800383A4`** (1,641 lines), partly decoded (3 December, third
-  pass; synthetic interpreter observations, upright partner, zero yaw, mode
-  word 0, not retail parity). Register roles: r27/r28 are the form-9 owner and
-  record, r29/r30 the partner. A global mode word (`-27584(r13)`, 0 to 5)
-  shifts the current point by `b9` along one axis; with mode 0 it is
-  `X = x - b9`, while y and z are unshifted. **This shift is the whole of the
-  earlier "~1.0 extra horizontal margin"**: the reaction test in x is
-  `|x - b9| < a_p + a9`, i.e. x in `(-(a_p + a9 - b9), a_p + a9 + b9)`, and in z
-  `|z| < c_p + a9`. Side-entry pushes (mid-height point, previous position far
-  outside on the entry side) are exact: an x push writes
-  `+-(a_p + a9 - 0.001)` with `y_out = y - b9` (flags 0x15 or 0x4 bits as
-  measured); a z push writes `z = +-(c_p + a9 - 0.001)`, `x_out = x - b9` (the
-  shifted X is written back raw) and `y_out = y - b9`. The new `fit 4` command
-  matches this side-entry sub-model with 0 mismatches of 2400 probes. Landings
-  write `y = +-(b_p + b9) -+ 0.01` with x and z unchanged (top: flags 0x19/0x2,
-  bottom 0x13/0x8); the rule that picks them is **not** decoded. What blocks
-  the closed form: the handler tests the previous-to-current *segment* (a point
-  outside the shifted box but whose segment crosses it still produces a push to
-  the entry face, e.g. cur (-1.63, 0, -1.4), prev (4.46, 4.8, -5.78)), and the
-  degenerate prev == cur case takes a separate branch with thresholds
-  (`y >= b_p - 1.0` for a top landing, independent of `b9`) that I could not
-  tie to the f17..f20 comparisons in the listing. A slab (Liang-Barsky) model of
-  the segment test still disagreed with the interpreter on about 107 of 300
-  random cases, so it is not claimed.
-- **9/6 `fn_800311CC`** (1,233 lines), partly decoded (same conditions, with
-  prev == cur). The listing has six lfs permutations selected by the same mode
-  word and seven hit-record calls. The reaction box is: x in `(-a_p, a_p + 2*b9)`
-  (the `b9` shift again; the old "`a + 1.9`" was `a + 2*b9` at `b9 = 1.0`),
-  `|y| < b_p + a9`, `|z| < c_p + a9` (the old "+0.7/+0.8" values are `a9`).
-  The face written for the chosen axis is exact: +x `a_p + 2*b9` (flags 0x13),
-  -x `-a_p + 0.001` (0x19), +-y `+-(b_p + a9 - 0.001)` and +-z
-  `+-(c_p + a9 - 0.001)` (all 0x15); only that one coordinate changes. The new
-  `fit 6` command checks box, face value and flags with 2 mismatches and 4
-  in-box no-response probes of 389 (rounding-edge cases not investigated).
-  What blocks the closed form: **the choice of axis is not decoded**. It is not
-  minimum penetration (with additive per-axis bias or without), nor the largest
-  extent-normalised offset from the box centre, which were all tried against 393
-  random in-box probes (about 100 wrong each); the selection lives in the
-  pairwise comparisons around `0x80031abc` to `0x80031c38`. Swept
-  (prev != cur) behaviour of 9/6 was not examined.
+- **9/4 `fn_800383A4`** (1,641 lines): the landing rule is decoded (3 December,
+  fourth pass; synthetic interpreter observations, partner yaw 0, mode word 0,
+  record flags clear, not retail parity). Roles: r27/r28 form-9 owner and
+  record, r29/r30 partner; locals `X = x - b9` (mode 0 shift; the whole of the
+  old "~1.0 horizontal margin"), `Z = z`, previous point `(px, pz)` **without**
+  the `b9` shift, `f19 = y - b9`, `PY = py + b9`, `f4 = b_p + b9 - 1`,
+  `f7 = X^2 + Z^2 - px^2 - pz^2` (current closer to the partner axis than the
+  previous point). The partner centre is at y = 0. Landing blocks are tried
+  top first:
+  - *Top* (writes `y = b_p + b9 - 0.01`, flags 0x19 on the form-9 owner, 0x2 on
+    the partner) when either (1) `f19 <= b_p + 0.01`, `PY >= f4`
+    (`PY >= b9` if the partner record word +32 is non-zero), `|X| < c9 + a_p` and
+    `|Z| < c9 + c_p`; or (2) record flag bit 0 clear, `f7 < 0`,
+    `f19 <= b_p + 1`, `y >= f4`, `PY >= f4`, `|X| < a9 + a_p`, `|Z| < a9 + c_p`.
+  - *Bottom* (writes `y = -b_p - b9 - 0.01`, flags 0x13/0x8) when
+    `y + b9 > -b_p - 0.01`, (`PY <= -f4` or (`PY <= -b_p` and `y <= -b_p`)),
+    and both the current `(X, Z)` and the previous `(px, pz)` are inside the
+    0.99-scaled box `|.| < 0.99 * (a9 + a_p)` by `0.99 * (a9 + c_p)`.
+  - Landing writes also depend on the owner-type tables at `0x80244...`
+    and record bytes (`3(r30)`), all at harness defaults here. x and z are
+    unchanged. Otherwise control reaches the side-push section (`0x80039028`
+    onward, signature-classified with `r0` 0 to 4).
+  `fit 4` checks this with **0 mismatches of 1,500** random cases (half with the
+  previous point near the current one; two float-boundary ties were seen at
+  other seeds and are not model errors) and the side-entry sub-model with 0 of
+  2,400 (x push `+-(a_p + a9 - 0.001)` with `y_out = y - b9`; z push
+  `+-(c_p + a9 - 0.001)` with `x_out = x - b9`, `y_out = y - b9`, flags 0x15).
+  **Not decoded:** the swept classification of the side-push section
+  (`0x80039028` to `0x80039cac`, roughly 20 sub-blocks on yaw-rotated vectors
+  built by `0x8019947c`/`0x800d7b00`): a point outside the shifted box whose
+  previous-to-current segment crosses it still produces a push to the entry
+  face. A slab (Liang-Barsky) model disagreed on about 107 of 300 cases, so only
+  the prev == cur side entry above is claimed. Nonzero yaw, modes 1 to 5 and
+  set flag bits are not covered.
+- **9/6 `fn_800311CC`** (1,233 lines): fully decoded for mode word 0, upright
+  partner and the partner record flag bit that enables the x/y intersection
+  writes clear (synthetic interpreter observations, not retail parity). Locals:
+  `Xc = b9 - x`, `Xp = b9 - px` (the mode-0 flipped and shifted x), `y`, `z`
+  current and previous. The listing has six lfs permutations selected by the
+  mode word. Blocks in order:
+  - *x- face (A)*: `f5 = Xc - b9`; skipped if `f5 > a_p`. With
+    `f2 = 0.6*f5 + 0.4*(Xc + b9)` it fires when `a_p < f2` or
+    (`Xp - b9 > a_p - 0.1` and `Xc < Xp`). If `|z| < c9 + c_p` and
+    `|y| < c9 + b_p` the result is `x = -a_p + 0.001` (flags 0x19); otherwise no
+    response.
+  - *x+ face (B)*: `f2 = Xc + b9`; if `-a_p < f2 < 2 - a_p` and
+    `|z| < a9 + c_p`, `|y| < a9 + b_p` the result is `x = a_p + 2*b9` (0x13);
+    otherwise no response.
+  - *yz section (C)*: needs `f2 > -a_p` and `a_p > f5`; `E1 = a9 + c_p`,
+    `E2 = a9 + b_p`. If the previous point is inside the yz box, the current
+    one must be too (else no response) and the previous `(z, y)` is classified by
+    a wedge (minimum penetration against `E1`/`E2` with the long axis offset by
+    `|E1 - E2|`) to z-, z+, y- or y+; the push writes `z = +-(E1 - 0.001)` or
+    `y = +-(E2 - 0.001)` (0x15). If the previous point is outside, the swept
+    faces are tried: z- (needs dz > 0 and `pz <= -E1 <= z` with the y crossing
+    inside `+-E2`), otherwise z+ at `+E1`; then y- (dy > 0, `py <= -E2 <= y`,
+    z crossing inside `+-E1`), otherwise y+ at `+E2`. A z push writes
+    `z = F +- 0.001` and a y push `y = F +- 0.001` (0x15).
+  `fit 6` gives 1 mismatch of 1,200 random cases (a float32 band-boundary tie at
+  `x = -a_p`). Not covered: modes 1 to 5, a set partner flag bit, tilted
+  partners.
 - Rotated or tilted partners for 9/2, 9/3 and 9/8, and the kind-0 owner path
   through the object table, are not covered.
 

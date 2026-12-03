@@ -153,39 +153,143 @@ def fit4_side(dol, seeds=(1, 2, 3), n=100):
     print("form 9/4 side-entry sub-model: %d mismatches of %d probes" % (bad, tot))
 
 
-def fit6_targets(dol, seeds=(1, 2, 3), n=130):
-    """9/6 fn_800311CC, prev == current, upright partner, mode word 0. Partial fit only: the
-    reaction box (x in (-a, a+2*b9), |y| < b+a9, |z| < c+a9), the written face value and the
-    flag word for whichever axis the handler picks. The axis choice itself is NOT modelled
-    (it is not minimum penetration, nor centre-ray; see docs/COLLISION_SHAPES.md)."""
-    bad = tot = nores = 0
+def model6(d9,dp,p,pv):
+    """returns (new_pos, flags) or None. mode 0, upright, partner flag bit clear."""
+    a9,b9,c9=d9;ap,bp,cp=dp
+    x,y,z=p; px,py,pz=pv
+    h=a9
+    Xc=b9-x; Xp=b9-px
+    f5=Xc-b9
+    if not (f5>ap):
+        f2=0.6*f5+0.4*(Xc+b9)
+        if ap<f2 or ((Xp-b9)>ap-0.1 and Xc<Xp):
+            if abs(z)<c9+cp and abs(y)<c9+bp: return ((-ap+0.001,y,z),0x19)
+            return None
+    f2=Xc+b9
+    if -ap<f2<2-ap:
+        if abs(z)<h+cp and abs(y)<h+bp: return ((ap+2*b9,y,z),0x13)
+        return None
+    if not (f2>-ap and ap>f5): return None
+    E1=h+cp;E2=h+bp
+    cur_in=abs(z)<E1 and abs(y)<E2
+    prev_in=abs(pz)<E1 and abs(py)<E2
+    if prev_in:
+        if not cur_in: return None
+        u,v=pz,py
+        if E1>E2:
+            g=u+E1-E2
+            if -g>v and v>g: r=0
+            else:
+                hh=u-E1+E2
+                if -hh<v and v<hh: r=1
+                else: r=2 if v<0 else 3
+        else:
+            g=v+E2-E1
+            if -g>u and u>g: r=2
+            else:
+                hh=v-E2+E1
+                if -hh<u and u<hh: r=3
+                else: r=0 if u<0 else 1
+        if r==0: return ((x,y,-E1+0.001),0x15)
+        if r==1: return ((x,y,E1-0.001),0x15)
+        if r==2: return ((x,-E2+0.001,z),0x15)
+        return ((x,E2-0.001,z),0x15)
+    # swept entry: prev outside the yz box
+    dz=z-pz; dy=y-py
+    out=[x,y,z]; hit=False
+    if dz>0:
+        Fz=-E1
+        if pz<=Fz<=z:
+            yi=py+(dy/dz)*(Fz-pz)
+            if -E2<=yi<=E2: out[2]=Fz+0.001;hit=True
+    else:
+        Fz=E1
+        if z<=Fz<=pz:
+            if dz!=0:
+                yi=py+(dy/dz)*(Fz-pz)
+                if -E2<=yi<=E2: out[2]=Fz-0.001;hit=True
+    if dy>0:
+        Fy=-E2
+        if py<=Fy<=y and dy!=0:
+            zi=pz+(dz/dy)*(Fy-py)
+            if -E1<=zi<=E1: out[1]=Fy+0.001;hit=True
+    else:
+        Fy=E2
+        if y<=Fy<=py and dy!=0:
+            zi=pz+(dz/dy)*(Fy-py)
+            if -E1<=zi<=E1: out[1]=Fy-0.001;hit=True
+    return (tuple(out),0x15) if hit else None
+
+def fit6(dol, seeds=(1, 2, 3), n=400):
+    """9/6 fn_800311CC exact model (mode word 0, upright partner, partner record flag bit
+    that enables the x/y intersection writes clear). Previous position is free."""
+    bad = tot = 0
     for seed in seeds:
         random.seed(seed)
         for _ in range(n):
             d9 = tuple(round(random.uniform(.3, 1.2), 2) for _ in range(3))
             dp = tuple(round(random.uniform(1.2, 3), 2) for _ in range(3))
-            a9, b9, _c = d9; ap, bp, cp = dp
-            p = (random.uniform(-ap - .6, ap + 2 * b9 + .6), random.uniform(-bp - a9 - .6, bp + a9 + .6),
-                 random.uniform(-cp - a9 - .6, cp + a9 + .6))
-            p = tuple(round(c, 2) for c in p)
-            inside = -ap < p[0] < ap + 2 * b9 and abs(p[1]) < bp + a9 and abs(p[2]) < cp + a9
-            if not inside and (-ap - .02 < p[0] < ap + 2 * b9 + .02 or abs(p[1]) > bp + a9 - .02 or abs(p[2]) > cp + a9 - .02) and                (-ap - .02 < p[0] < ap + 2 * b9 + .02 and abs(p[1]) < bp + a9 + .02 and abs(p[2]) < cp + a9 + .02):
-                continue                                          # skip rounding-edge cases
-            r = call(dol, 6, d9, dp, p, p)
+            ap, bp, cp = dp; a9, b9, c9 = d9
+            rnd = lambda: (random.uniform(-ap - 2, ap + 2 * b9 + 2), random.uniform(-bp - a9 - 2, bp + a9 + 2),
+                           random.uniform(-cp - a9 - 2, cp + a9 + 2))
+            p = tuple(round(c, 2) for c in rnd()); pv = tuple(round(c, 2) for c in rnd())
+            r = call(dol, 6, d9, dp, p, pv)
+            m = model6(d9, dp, p, pv)
             tot += 1
-            ch = [abs(r["p9"][i] - p[i]) > 1e-4 for i in range(3)]
-            if not inside:
-                if r["f9"] != 0: bad += 1
-                continue
-            if not any(ch): nores += 1; continue
-            ax = ch.index(True); sg = 1 if r["p9"][ax] > p[ax] else -1
-            tgt = {(0, 1): ap + 2 * b9, (0, -1): -ap + 0.001, (1, 1): bp + a9 - 0.001, (1, -1): -(bp + a9 - 0.001),
-                   (2, 1): cp + a9 - 0.001, (2, -1): -(cp + a9 - 0.001)}[(ax, sg)]
-            fl = {(0, 1): 0x13, (0, -1): 0x19}.get((ax, sg), 0x15)
-            if abs(r["p9"][ax] - tgt) > 2e-3 or r["f9"] != fl or sum(ch) != 1: bad += 1
-    print("form 9/6 box+face-value+flags (axis choice not modelled): %d mismatches of %d probes, %d in-box probes with no response" % (bad, tot, nores))
+            ok = (r["f9"] == 0) if m is None else (r["f9"] == m[1] and all(abs(a - b) < 2e-3 for a, b in zip(r["p9"], m[0])))
+            if not ok:
+                bad += 1
+                if bad < 5: print("  mismatch", d9, dp, p, pv, hex(r["f9"]), r["p9"], m)
+    print("form 9/6: %d mismatches of %d random cases" % (bad, tot))
 
-FITS = {6: fit6_targets, 4: fit4_side,
+def model4_land(d9,dp,p,pv,rec4=0,pflag=0):
+    """9/4 fn_800383A4 landing blocks only (top then bottom). Returns ('top'|'bot'|None, y_new). yaw 0, mode 0, cy=0."""
+    a9,b9,c9=d9;ap,bp,cp=dp
+    x,y,z=p;px,py,pz=pv
+    X=x-b9; Z=z; PX=px; PZ=pz
+    f7=(X*X+Z*Z)-(PX*PX+PZ*PZ)
+    f19=y-b9; f20=y+b9
+    f4=bp+b9-1.0
+    PY=py+b9
+    # A
+    def A():
+        if f19<=bp+0.01:
+            ok = (PY>=b9) if pflag else (PY>=f4)
+            if ok and abs(X)<c9+ap and abs(Z)<c9+cp: return True
+        if (rec4&1)==0 and f7<0 and f19<=bp+1.0 and y>=f4 and PY>=f4:
+            if abs(X)<a9+ap and abs(Z)<a9+cp: return True
+        return False
+    if A(): return ('top',y+bp-0.01-f19)
+    # B
+    if f20>-bp-0.01:
+        if PY<=-f4 or (PY<=-bp and y<=-bp):
+            if abs(X)<0.99*(a9+ap) and abs(Z)<0.99*(a9+cp):
+                if abs(PX)<0.99*(a9+ap) and abs(PZ)<0.99*(a9+cp):
+                    return ('bot',y-bp-0.01-f20)
+    return (None,None)
+
+def fit4_land(dol, seeds=(1, 2, 3), n=500):
+    """9/4 landing rule (mode word 0, partner yaw 0, flags clear). Side pushes are not
+    modelled here; a case counts as a landing only when just y changed with flags 0x19/0x13."""
+    bad = tot = 0
+    for seed in seeds:
+        rnd = random.Random(seed)
+        u = lambda a, b: round(rnd.uniform(a, b), 2)
+        for i in range(n):
+            d9 = (u(.3, 1), u(.3, 1), u(.3, 1)); dp = (u(1, 3), u(.5, 3), u(1, 3))
+            p = (u(-4, 4), u(-4, 4), u(-4, 4)); pv = (u(-4, 4), u(-4, 4), u(-4, 4))
+            if i % 2: pv = tuple(round(a + rnd.uniform(-.3, .3), 2) for a in p)
+            r = call(dol, 4, d9, dp, p, pv)
+            k, yn = model4_land(d9, dp, p, pv)
+            ychg = abs(r["p9"][1] - p[1]) > 1e-4 and abs(r["p9"][0] - p[0]) < 1e-4 and abs(r["p9"][2] - p[2]) < 1e-4
+            act = {0x19: "top", 0x13: "bot"}.get(r["f9"]) if ychg else None
+            tot += 1
+            if act != k or (k and abs(r["p9"][1] - yn) > 2e-3):
+                bad += 1
+                print("  mismatch", act, k, d9, dp, p, pv, r["p9"], yn)
+    print("form 9/4 landing: %d mismatches of %d random cases" % (bad, tot))
+
+FITS = {6: fit6, 4: lambda d: (fit4_side(d), fit4_land(d)),
         2: lambda d: _fit(d, 2, model2),
         3: lambda d: _fit(d, 3, model3, uses_prev=True),
         8: lambda d: _fit(d, 8, model8)}
