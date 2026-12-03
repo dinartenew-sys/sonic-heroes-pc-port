@@ -427,3 +427,37 @@ r31 form 1.
 Together with the non-zero variant, form 9 versus form 1 is a vertical-capsule
 style test with stand-on-top, head-bump and side response; the push byte only
 chooses which dimensions form 9 contributes (a, b, c versus a alone).
+
+## Pair handler 9/0 `fn_800308F0` decoded (static, 3 December)
+
+Reference DOL `9214426b8a3fb1d6fe3dcff09bcc1a959e1e04a8`, hand-decoded. Pool
+constants: 0.0, 0.01, 0.1, 0.49. Arguments as in the other form-9 handlers
+(owner r28 / record r29 form 9, owner r30 / record r31 form 0). The mask values
+below come from rlwinm fields decoded by hand.
+
+- **Shapes and test:** both records are spheres read through dim a only; the
+  distance helper at 0x800D71DC returns a value compared with `(a1 + a2)^2`.
+  Overlap calls `fn_8003B7C8` then `fn_8003B97C`.
+- **Direction:** normally the horizontal separation (X and Z, Y forced to 0),
+  with the fixed fallback direction when its squared length is below 0.01.
+  If the form-0 record's word at +4 has mask 0x10000000 set, the direction is
+  instead purely vertical: `(0, y1 - y2, 0)`, normalised the same way.
+- **Amount:** `((a1 + a2) - distance) * 0.49` along that direction, applied
+  symmetrically: added to owner r28 and subtracted from owner r30. Unlike 9/9,
+  there is no second 0.51 factor, so the split is even.
+- **Direction record:** the direction X and Z are stored at owner r28 +0x54 and
+  +0x5C only when the form-9 record's +4 word has mask 0x08 clear and the form-0
+  record's mask 0x04 is clear.
+- **Gating:** same kind tables, 0x4000 pair rule, damage bit 0x10 and flag bits
+  0x01/0x10 as the other pairs, evaluated once per side.
+- **Where the push lands:** only an owner whose kind (+0) is 0 and whose +0x78
+  index is positive has the push added to the object-table vector
+  (+0x48..0x50 of the entry in the pointer table at 0x802AD0D0, index
+  +0x78 minus one). Every other owner, and a kind-0 owner with no valid index,
+  gets it added to its own offset vector +0x60..0x68. Kind 0 is therefore the
+  class that owns a table-backed object (player or similar); this is inferred,
+  not confirmed by a name.
+
+Consequence for the host: form-9 versus form-0 and form-9 versus form-9 are
+spherical pushes, symmetric for 9/0 and nearly so for 9/9. Only form 1 gives a
+vertical stand-on-top response in the form-9 family decoded so far.
