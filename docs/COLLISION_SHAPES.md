@@ -735,7 +735,7 @@ form-9 owner) and unresolved for 9/12.
 |---|---|---|---|
 | 9/2 | exact formula below (3 December, second pass): reaction `rho < a9 + a` and `abs(y) < b9 + b` | side push to `a9 + a - 0.1`, landing at `+-(b9 + b)` | **decoded**, 0 mismatches on 900 random cases (upright partner) |
 | 9/3 | exact formula below: same reaction test as 9/2 | landing at `+-(b9 + b - 0.05)` by previous local y, side push to exactly `a9 + a` | **decoded**, 0 mismatches on 900 random cases (upright partner) |
-| 9/4 | landing rule exact below (yaw 0, mode 0); side pushes exact only for the side-entry case: x `|x - b9| < a + a9`, z `|z| < c + a9` | landing at `y = +-(b + b9) -+ 0.01` | **landing decoded**, 0 mismatches on 1,500 random cases; swept side-push classification not decoded |
+| 9/4 | landing rule exact below (yaw 0, mode 0); side pushes exact only for the side-entry case: x `|x - b9| < a + a9`, z `|z| < c + a9` | landing at `y = +-(b + b9) -+ 0.01` | **landing and swept side-push classification decoded** (0 mismatches on 1,500 and 3,167 random cases); yaw, modes 1 to 5 and flag bits not covered |
 | 9/6 | exact structure below (mode 0, upright, partner flag bit clear): x- band, x+ band, then a yz wedge or swept face | x- face `-a + 0.001`, x+ face `a + 2*b9`, yz faces `+-(E - 0.001)` | **decoded**, 1 float-tie mismatch of 1,200 random cases |
 | 9/8 | exact formula below: capsule, axis segment half length `b`, radius `a9 + a` | push out to exactly `a9 + a` from the nearest segment point | **decoded**, 0 mismatches on 900 random cases (upright partner); NaN on the exact axis |
 | 9/10 | all axes `a + a9 - 0.1` | flag 0x01 only, nothing moved | sphere trigger, no response |
@@ -831,13 +831,29 @@ for a side push).
   other seeds and are not model errors) and the side-entry sub-model with 0 of
   2,400 (x push `+-(a_p + a9 - 0.001)` with `y_out = y - b9`; z push
   `+-(c_p + a9 - 0.001)` with `x_out = x - b9`, `y_out = y - b9`, flags 0x15).
-  **Not decoded:** the swept classification of the side-push section
-  (`0x80039028` to `0x80039cac`, roughly 20 sub-blocks on yaw-rotated vectors
-  built by `0x8019947c`/`0x800d7b00`): a point outside the shifted box whose
-  previous-to-current segment crosses it still produces a push to the entry
-  face. A slab (Liang-Barsky) model disagreed on about 107 of 300 cases, so only
-  the prev == cur side entry above is claimed. Nonzero yaw, modes 1 to 5 and
-  set flag bits are not covered.
+  **Swept side-push classification (decoded, 3 December, fifth pass; synthetic
+  interpreter observations, yaw 0, mode word 0, flags clear, not retail parity):**
+  when no landing fires and `-b_p - b9 + 0.3 < y < b_p + b9 - 0.01` (the previous y
+  does not matter), the section pushes to one horizontal face of the box with
+  half extents `Hx = a_p + a9`, `Hz = c_p + a9`. The current point is
+  `(X, Z) = (x - b9, z)`, the previous one `(px, pz)` unshifted. Result is flags
+  0x15 (partner 0x4), x push `(+-(Hx - 0.001), y - b9, z)` or z push
+  `(x - b9, y - b9, +-(Hz - 0.001))`.
+  - Previous point inside the box (`|px| < Hx`, `|pz| < Hz`): the current point
+    must also be inside, else no push. The face is the one nearest the previous
+    point (smaller `H - |s|`), sign from the previous coordinate.
+  - Previous point outside: the segment previous -> `(X, Z)` must cross the box
+    (slab entry time in `[0, 1]`, entry before exit); the pushed face is the entry
+    face of the later-entering slab, so a point that tunnels all the way through
+    is still pushed back to the face it entered.
+  `fit 4` checks this with **0 mismatches of 3,167** random cases (5 seeds,
+  `model4_swept`; 833 further cases skipped because the landing rule fires or a
+  decision value is within 2e-3 of a boundary, where float rounding flips
+  results; seen ties: equal face distances, `PY` vs `f4`, `|Z|` vs `c9 + c_p`).
+  The sub-block structure in the listing (`0x80039028` to `0x80039cac`, with
+  `0x8003b7c8`/`0x8003b97c` response calls) was not traced line by line; the
+  rule is a fit to the interpreter, not a transcription. Nonzero yaw, modes 1 to
+  5 and set record flag bits remain uncovered.
 - **9/6 `fn_800311CC`** (1,233 lines): fully decoded for mode word 0, upright
   partner and the partner record flag bit that enables the x/y intersection
   writes clear (synthetic interpreter observations, not retail parity). Locals:

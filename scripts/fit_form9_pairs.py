@@ -289,7 +289,73 @@ def fit4_land(dol, seeds=(1, 2, 3), n=500):
                 print("  mismatch", act, k, d9, dp, p, pv, r["p9"], yn)
     print("form 9/4 landing: %d mismatches of %d random cases" % (bad, tot))
 
-FITS = {6: fit6, 4: lambda d: (fit4_side(d), fit4_land(d)),
+
+def model4_swept(d9, dp, p, pv):
+    """9/4 swept side-push classification (mode word 0, partner yaw 0, flags clear, no landing).
+    Returns 'x+','x-','z+','z-' (push to that face, written at the face minus 0.001) or None.
+    Horizontal half extents Hx = a_p + a9, Hz = c_p + a9; current point shifted X = x - b9.
+    y gate: -b_p - b9 + 0.3 < y < b_p + b9 - 0.01 (previous y does not matter).
+    Previous point (unshifted) inside the box: current must also be inside; the push goes to the
+    face nearest the previous point (smaller H - |s|; sign of the previous coordinate).
+    Previous outside: segment prev->(X, Z) must cross the box (slab entry t in [0,1]); the face
+    is the entry face of the later slab."""
+    a9, b9, c9 = d9; ap, bp, cp = dp
+    if not (-bp - b9 + 0.3 < p[1] < bp + b9 - 0.01): return None
+    Hx, Hz = ap + a9, cp + a9
+    X, Z = p[0] - b9, p[2]; px, pz = pv[0], pv[2]
+    if abs(px) < Hx and abs(pz) < Hz:
+        if not (abs(X) < Hx and abs(Z) < Hz): return None
+        return ("x" + ("+" if px > 0 else "-")) if Hx - abs(px) < Hz - abs(pz) else ("z" + ("+" if pz > 0 else "-"))
+    ent, ex, face = -1e9, 1e9, None
+    for ax, s0, d, H in (("x", px, X - px, Hx), ("z", pz, Z - pz, Hz)):
+        if d == 0:
+            if abs(s0) >= H: return None
+            continue
+        t1, t2 = (-H - s0) / d, (H - s0) / d
+        if t1 > t2: t1, t2 = t2, t1
+        if t1 > ent: ent, face = t1, ax + ("-" if d > 0 else "+")
+        ex = min(ex, t2)
+    if ent >= ex or ent < 0 or ent > 1: return None
+    return face
+
+def fit4_swept(dol, seeds=(1, 2, 3, 4, 5), n=800):
+    """Randomized check of model4_swept against the interpreter. Cases where the landing model
+    fires are skipped (landing is fitted separately); cases within 2e-3 of a decision boundary
+    (face tie, box edge, slab corner) are skipped because float rounding can flip them."""
+    bad = tot = skipped = 0
+    for seed in seeds:
+        rnd = random.Random(seed)
+        u = lambda a, b: round(rnd.uniform(a, b), 2)
+        for i in range(n):
+            a9, b9, c9 = u(.3, 1), u(.3, 1), u(.3, 1); dp = (u(1.2, 3), u(1.3, 3), u(1.2, 3)); d9 = (a9, b9, c9)
+            ap, bp, cp = dp; Hx, Hz = ap + a9, cp + a9
+            p = (u(-4, 4), u(-bp - 1.5, bp + 1.5), u(-4, 4))
+            pv = (u(-6, 6), u(-bp - 1.5, bp + 1.5), u(-6, 6)) if i % 2 else (u(-Hx, Hx), u(-bp - 1.5, bp + 1.5), u(-Hz, Hz))
+            if model4_land(d9, dp, p, pv)[0]: skipped += 1; continue
+            X, Z = p[0] - b9, p[2]
+            near = (abs(abs(X) - Hx) < 2e-3 or abs(abs(Z) - Hz) < 2e-3 or abs(abs(pv[0]) - Hx) < 2e-3
+                    or abs(abs(pv[2]) - Hz) < 2e-3 or abs((Hx - abs(pv[0])) - (Hz - abs(pv[2]))) < 2e-3
+                    or abs(p[1] - (-bp - b9 + 0.3)) < 2e-3 or abs(p[1] - (bp + b9 - 0.01)) < 2e-3)
+            near = near or abs(pv[1] - (bp - 1.0)) < 2e-3 or abs(pv[1] + bp - 1.0) < 2e-3 or abs(abs(X) - (c9 + ap)) < 2e-3 or abs(abs(Z) - (c9 + cp)) < 2e-3
+            if near: skipped += 1; continue
+            r = call(dol, 4, d9, dp, p, pv)
+            m = model4_swept(d9, dp, p, pv)
+            if r["f9"] == 0 and all(abs(a - b) < 1e-4 for a, b in zip(r["p9"], p)): act = None
+            elif r["f9"] == 0x15:
+                x2, z2 = r["p9"][0], r["p9"][2]
+                act = ("z" if abs(z2 - p[2]) > 1e-3 else "x") + ("+" if (z2 if abs(z2 - p[2]) > 1e-3 else x2) > 0 else "-")
+            else: act = "other%x" % r["f9"]
+            tot += 1
+            if act == m and m:
+                want = 1 if m[1] == "+" else -1
+                want = ((want * (Hx - 0.001), p[1] - b9, p[2]) if m[0] == "x" else (p[0] - b9, p[1] - b9, want * (Hz - 0.001)))
+                if any(abs(a - b) > 2e-3 for a, b in zip(r["p9"], want)): act = "pos" + act
+            if act != m:
+                bad += 1
+                if bad < 6: print("  mismatch", act, m, d9, dp, p, pv, r["p9"], hex(r["f9"]))
+    print("form 9/4 swept side-push classification: %d mismatches of %d random cases (%d skipped: landing or float ties)" % (bad, tot, skipped))
+
+FITS = {6: fit6, 4: lambda d: (fit4_side(d), fit4_land(d), fit4_swept(d)),
         2: lambda d: _fit(d, 2, model2),
         3: lambda d: _fit(d, 3, model3, uses_prev=True),
         8: lambda d: _fit(d, 8, model8)}
