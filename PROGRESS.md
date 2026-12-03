@@ -39,8 +39,9 @@ polygon-acceptance callback, to the original moving-sphere polygon sweep
 limit. An earlier draft's "+Y 250-unit floor query" figures are withdrawn
 because nothing reproduces them. A static trace of the first call site shows a player-class object passing its
 own position, a scaled displacement and a radius, which points to a body/wall
-sweep rather than a floor probe. Variant selection fields and floor/ceiling
-roles are unestablished; no host collision rule changed. Details in
+sweep rather than a floor probe. Callback choice depends on player fields `+0x6F0` (action 29) and
+`+0x6F6` low bits, and the tested point is only written from the object's own
+position. What those values mean and any floor/ceiling roles are unestablished; no host collision rule changed. Details in
 [`docs/CHECKPOINT_2026-12-01.md`](docs/CHECKPOINT_2026-12-01.md). Gate 12 stays
 unchecked at 11/20.
 
@@ -560,8 +561,8 @@ must be explained rather than silently changing the denominator.
 
 ## Next milestones
 
-1. Identify the selector fields (`+0x6F0`, `+0x6F6`) and the remaining writers of
-   the sweep point before changing support selection; then continue gate 12 player/object collision response and surface behavior,
+1. Name the actions behind the selector values, find the origin of the sweep
+   radius/scale and decode the point-transform helper before changing support selection; then continue gate 12 player/object collision response and surface behavior,
    including moving platforms, solid object collision and surface materials,
    with verified host execution and rendering. Then gate 13 interactive
    objects and gimmicks.

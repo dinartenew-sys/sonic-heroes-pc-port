@@ -140,3 +140,36 @@ action or character uses each variant, the origin of `f27`/`f31`, and any
 floor or ceiling query. The `lbl_803E7068` writers at `0x800E45B8`, `0x800E5674`,
 `0x800E5900` and `0x800E5A4C` are not yet traced. No host rule changed; Gate 12
 stays 11/20.
+
+### Selector fields and sweep-point writers (static)
+
+Scanning every halfword load/store in the DOL text with displacement `0x6F0`
+or `0x6F6` finds hundreds of sites across the player action handlers
+(`0x8003xxxx-0x8009xxxx`), so both are widely shared player-object fields, not
+fields private to the collision update. Small setter stubs such as
+`0x80043B18-0x80043B30` set `+0x6F6 |= 0x1000` and then store a literal (for
+example 61, 59, 58) into `+0x6F4`, after first skipping when `+0x6F4` already
+equals 63 and bit `0x1000` is set. Reading this as a "pending action request"
+is a **hypothesis**, not source-backed naming.
+
+Decoded selectors in the first call site (rotate-and-mask immediates decoded
+by hand):
+
+- `+0x6F0 == 29` selects `fn_800E55EC`.
+- Otherwise `(+0x6F6 & 3) == 0` selects `fn_800E59D0`; a nonzero value selects
+  `fn_800E57CC`.
+- `+0x6F6 & 0x2000` chooses how the displacement is built before the sweep:
+  clear normalizes the scaled direction when long enough; set uses the raw
+  components scaled by `f27`.
+
+`lbl_803E7068` is stored only at `0x800E3130-0x800E3150` and
+`0x800E45B8-0x800E45D8`, in the two enclosing functions. Both write object
+floats `+0x708/+0x70C/+0x710` plus a computed offset. The other references
+(`0x800E5674`, `0x800E5900` and `0x800E5A4C`, inside the callbacks) are reads
+passed to the point-transform helper `0x800D6F0C`. So no other code redefines
+the tested point.
+
+Still open: what actions 29 and the `+0x6F6` low bits denote, the source of
+`f27`/`f31`, the second site's displacement construction, and what
+`0x800D6F0C` computes. Floor and ceiling roles are not established. No host
+rule changed; Gate 12 remains 11/20.
