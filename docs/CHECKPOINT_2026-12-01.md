@@ -110,3 +110,33 @@ are at each call, or how the two callbacks map to floor, wall or ceiling
 handling. No host collision rule changed; the report is local under ignored
 `build/stage-probe-callbacks/`. Next: trace the setup of `lbl_803E7068` and the
 sweep arguments before touching host support selection.
+
+### Sweep argument trace (static, hand-decoded)
+
+`scripts/ppc_dol_disasm.py DOL START END` lists a DOL range (SHA-1 checked,
+limited opcode set) and was used for `0x800E3090-0x800E3680`. The first call
+site (`0x800E359C`) lies inside the unmatched `fn_800E2D84` (`0x800E2D84`,
+size `0x14C4`); the second (`0x800E4810`) inside `fn_800E4248`. Both use a
+player-like object in `r31`. Observed argument setup at the first site:
+
+| Call argument | Observed value |
+| --- | --- |
+| `r3` | global `lbl_8042C150` (the octree) |
+| `r4` | stack vector at `sp+152`; copied into `lbl_803E7074` |
+| `f1` | radius from `f31` |
+| `r5` | stack displacement at `sp+104`; its normalized form is stored in `lbl_803E705C` |
+| `r6` | result block at `sp+16` |
+| `r7` | `fn_800E55EC` when halfword `+0x6F0` equals 29, otherwise `fn_800E57CC` or `fn_800E59D0`, chosen by a bit test of halfword `+0x6F6` |
+
+The displacement is a normalized sweep vector scaled by `f27`, with a pooled
+fallback vector for near-zero length. `lbl_803E7068`, the point the callbacks
+test, is written at `0x800E3130-0x800E3150` as object floats at `+0x708..0x710`
+plus a computed offset. So the facing test is evaluated at the object's own
+position, and `lbl_803E705C`/`lbl_803E7074` supply the sweep direction and start
+for the `fn_800E55EC` variant. This is consistent with a **body/wall sweep**
+for a player-class object, which would contradict treating these callbacks as
+a stage floor probe. Not established: the meaning of `+0x6F0`/`+0x6F6`, which
+action or character uses each variant, the origin of `f27`/`f31`, and any
+floor or ceiling query. The `lbl_803E7068` writers at `0x800E45B8`, `0x800E5674`,
+`0x800E5900` and `0x800E5A4C` are not yet traced. No host rule changed; Gate 12
+stays 11/20.
