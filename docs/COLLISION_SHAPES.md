@@ -553,3 +553,49 @@ surface, an oriented upright cylinder or tube that a character can stand on
 against, or be pushed out of radially. A character is a sphere of radius a1 here
 (not a, b and c as in 9/1), and the push is one full vector per gated side, not
 an even split.
+
+## Pair handler 9/7 `fn_80032ADC` decoded in outline (static, 3 December)
+
+Reference DOL `9214426b8a3fb1d6fe3dcff09bcc1a959e1e04a8`, hand-decoded; listing
+`build/pairs/80032adc.lst` (ignored). Roles: form-9 owner r31 / record r28,
+form-7 owner r30 / record r29 (`mr r31,r4; mr r28,r5; mr r30,r6; mr r29,r7`).
+This is an outline; sub-branch arithmetic that I did not fully read is marked.
+
+- **Form 7 is an oriented box.** Its record has the same angle words (+0x24,
+  +0x28, +0x2C) and dims a (+0x14, local X), b (+0x18, local Y) and c (+0x1C,
+  local Z) as form 11. The form-9 centre is rotated into the box frame
+  (0x8019947C). Form 9 here is not a plain sphere: its record dims are
+  chosen as `(f30, f29) = (a, b)` normally, or `(c, a)` when the absolute value
+  of one rotation-matrix element of the form-9 owner is above 0.5 (a tilted
+  character), for the horizontal and vertical half-extents. The exact meaning of
+  that tilt substitution is not established.
+- **Broad test:** per-axis `|local offset| < form-9 extent + box half extent`
+  for all three axes, with the same strict-tangency exclusion seen in the other
+  handlers (an unordered compare folded with `cror`).
+- **Branch on the form-7 record word +4, mask 0x04000000:**
+  - set: edge or radial variant. One hit record, flag 0x04 on both owners, a
+    horizontal local direction with the 0.01 fallback `(1, 0, 0)`, and a push of
+    `(a1 + c2) - d` rotated back to world space. The normalised direction is
+    stored at form-9 owner +0x54/+0x58/+0x5C through 0x80199248 when the
+    squared length exceeds 25.0. Details of that last threshold are
+    approximate.
+  - clear: box variant below.
+- **Box variant, vertical branch:** local push `(b2 + f29) - y - 0.05` for a form 9
+  above the box centre or the mirrored value below, applied in full to each
+  gated side as in 9/11. Flags 0x08 (form 9) and 0x02 (box) only when the form-9
+  owner's tilt element is above 0.5 and the form-9 half-height equals the
+  record's c; the reverse flags are set when the form 9 is below. One hit
+  record.
+- **Box variant, side branch:** hit record with flag 0x04 on both owners, a
+  local direction projected onto the dominant horizontal axis (X or Z,
+  whichever the normalised direction is larger on), a push of
+  `(a1 + a2)` or `(a1 + c2)` minus that component, and rotation back to world
+  space. Applied through the shared gating, with object-table updates for kind 0
+  owners as in 9/9 and 9/0.
+- **Same shared gating:** kind tables at 0x80241358 and 0x80241364, the 0x4000
+  pair rule, damage bit 0x10, bits 0x01 and 0x10.
+
+Consequence: 9/7 is the box counterpart of the 9/11 cylinder: stand-on-top,
+head-bump and side contact against an oriented box whose half extents are the
+form-7 record's a, b and c. Standing flags need the form-9 character to be near
+upright.
