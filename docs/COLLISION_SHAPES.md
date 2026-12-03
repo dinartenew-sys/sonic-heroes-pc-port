@@ -250,3 +250,27 @@ what the link's kinds 3/4, `+0x628` values 3/5, `0x80091F54`/`0x80091FAC`/
 `0x800892A0` represent (likely dash/ball or carried states, unverified), the
 rotation output, and how terrain and objects consume form 9. The host sphere
 stays; Gate 12 remains 11/20.
+
+### Link-state helpers decoded (pinned source, checked against the DOL)
+
+The three helpers have reconstructed bodies in the pinned checkout. The
+second argument of each is the record at player `+0x9B8`, which the pinned
+source calls the team record; its word at `+0x140` is its mode.
+
+- `fn_800892A0(player)` returns 1 when the player word at `+0x9B0` is zero. The
+  speed-class smaller radius needs this, in addition to link mode 4.
+- `fn_80091F54(link, id)` returns 1 when the registered handle for `id`
+  (table `lbl_802AD070`) is among the link's active members (count at
+  `+0x39`, handles from `+0x134`). Power calls it with the player's byte `+0x760`.
+- `fn_80091FAC(link)` maps link mode to a group: modes 3, 9 and 12 return 2;
+  modes 4, 7 and 10 return 0; modes 5, 6, 8 and 11 return 1; modes 0-2 return
+  themselves.
+
+So the earlier guess that the link states are dash/ball/carried states is
+**wrong**: they are team-record modes. In the power class, Omega/Big/Vector
+vertical-extent changes apply when the player is a member and the link mode is
+3, 9 or 12 (mode 3 takes one constant set; 9 and 12 take the other). The reduced
+radius requires link mode 4 plus the class test. The meanings of team modes 3,
+4, 9 and 12, of player `+0x9B0`, and of player `+0x628` values 3 and 5 are
+**not** established; the pinned comments call mode 3 "team play" and mention
+formations, but name no gameplay state. No host rule changed; Gate 12 is 11/20.

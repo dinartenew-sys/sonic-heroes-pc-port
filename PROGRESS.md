@@ -572,8 +572,8 @@ must be explained rather than silently changing the denominator.
 
 ## Next milestones
 
-1. Decode the link-state tests behind those dimension changes and the terrain
-   consumer of form 9, then use the per-character sizes. Also identify the remaining skipped modes of `fn_800E299C` (only idle, 43, is named;
+1. Name the team modes (3, 4, 9, 12) and player fields (`+0x9B0`, `+0x628`) that
+   gate those dimension changes, and trace the terrain consumer of form 9, then use the per-character sizes. Also identify the remaining skipped modes of `fn_800E299C` (only idle, 43, is named;
    IDs 18, 26-28, 31, 33, 40, 42, 44, 45, 51 are not), via the per-class mode tables, relate its sweep
    radius (`5.0 + 0.5 * step length`) to the verified shape dimensions and confirm the class mapping, before changing support selection; then continue gate 12 player/object collision response and surface behavior,
    including moving platforms, solid object collision and surface materials,
