@@ -952,3 +952,23 @@ static read of the dispatcher; not retail evidence. Probe and fit:
 - Shape: a contact segment from `(0, +b)` to `(a, -b)` in the form-9 frame
   (a slanted, cone-like contact), with a mirrored horizontal push and, from
   below, a vertical lift. Use on real stages cannot be assumed from this.
+
+### Where form-12 records come from (static search, 3 December)
+
+Static scan only; nothing was executed and no retail parity is claimed.
+
+- **No form-12 record is passed to `C_COLLI::Init`.** Two scans of the
+  36 direct calls in `main.dol` and the relocation-resolved calls in the stage
+  REL modules (`scripts/scan_collision_init_forms.py`; `stage01D.rel`,
+  `stage03D.rel` ... `stage40D.rel`) read the initial form byte (+1) of each
+  record array. The DOL arrays hold forms 0, 1, 3, 8, 9, 10 and 11. The REL
+  arrays hold forms 0 to 8 and 11. Form 12 and 13 never appear.
+  About 80 REL call sites index the array with a computed offset or a
+  DOL-relative reference and were not fully resolved.
+- **No code constant-stores form 12.** No `li rN,12` followed by a byte store
+  to offset 1 exists in `main.dol` or any REL executable section within 40
+  instructions.
+- So the 9/12 dimensions `(a, b)` cannot be read from stage data or code
+  here: either form 12 is set by a path the scan misses (an index-computed
+  array or a copied record) or the 9/12 entry is unused in the retail game.
+  Treat the fitted geometry as the handler's behaviour only.
