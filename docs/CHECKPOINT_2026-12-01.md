@@ -173,3 +173,29 @@ Still open: what actions 29 and the `+0x6F6` low bits denote, the source of
 `f27`/`f31`, the second site's displacement construction, and what
 `0x800D6F0C` computes. Floor and ceiling roles are not established. No host
 rule changed; Gate 12 remains 11/20.
+
+### Helper, constants and scale origin (static)
+
+- The small-data bases set at `0x800054F0-0x800054FC` are `r2 = 0x80434FA0` and
+  `r13 = 0x80432D60`. Reading the constants used near the sweep:
+  `r2-27984 = 1.0`, `r2-27980 = 0.0`, `r2-27972 = 0.5`, `r2-27968 = 0.01`.
+  The pooled fallback sweep vector at `0x80239984` is `(0, 1, 0)`.
+- `0x800D6F0C` is the symbol `DistanceP2PL(point, plane, foot)`: it projects a
+  point onto the plane defined by a unit-length normal and a vertex. This agrees
+  with the pinned `fn_800E59D0` source. It is not an unknown transform.
+- In `fn_800E2D84` the first float argument is saved in `f31` after the
+  register-save prologue, so the sweep radius is the caller's first float
+  argument rather than a constant. The caller has not been traced.
+- `f27` starts at `0.0`, is then rewritten from a dot product of the object's own
+  vectors at `+0x80C..+0x814` (when `+0x6F6 & 0x2000` is set) or from a stack
+  vector component, is re-derived near `0x800E32B0-0x800E32CC` and
+  `0x800E3328-0x800E3348`, and is clamped to at most `1.0`. It scales the sweep
+  displacement, so the displacement is a derived, per-update quantity, not a
+  fixed constant. Other-object positions at `+0x5F0..+0x5F8` through pointers at
+  `+0x134/+0x138` also enter the vectors, so the update appears to involve
+  companion or target objects. That reading is a hypothesis.
+
+Still open: the callers that supply the radius, the exact meaning of the
+`f27` formula, `0x80195790`/`0x8019947C` (matrix helpers) and the second function
+`fn_800E4248`. The listing used here is local under ignored
+`build/stage-probe-callbacks/`. No host rule changed; Gate 12 remains 11/20.
