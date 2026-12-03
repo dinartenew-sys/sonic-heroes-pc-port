@@ -298,3 +298,51 @@ Source: reference DOL `9214426b8a3fb1d6fe3dcff09bcc1a959e1e04a8`, jump tables re
   speed class updates, so player records enter the C_COLLI list from there.
 - Not yet traced: the bodies of the thirteen handlers, so the actual response
   (push-out versus damage-only) of each pair is unknown.
+
+## Pair handler 9/9 `fn_8003A7B0` decoded (static, 3 December)
+
+Reference DOL `9214426b8a3fb1d6fe3dcff09bcc1a959e1e04a8`; hand-decoded with
+`scripts/ppc_dol_disasm.py` (its rlwinm masks decoded by hand). Constants read
+from the image: r2-relative pool values 0.0, 0.5099999905, 0.4900000095 and
+0.01. Arguments are (r3, owner1 r28, record1 r29, owner2 r30, record2 r31).
+
+- **World centre:** each record centre is the record centre (+8..+0x10) plus the
+  owner offset vector at owner+0x60..0x68. A record flag in the word at +4
+  (mask 0x20) uses the raw record centre; mask 0x8000 selects an
+  owner-rotated variant (rotation built from the owner angles at +0x6C/+0x70/+0x74
+  through helpers 0x80196050/0x80195790/0x8019941c). The matrix helpers are not
+  verified.
+- **Overlap test:** squared horizontal-plus-vertical centre distance is compared
+  with `(a1 + a2)^2`, where `a` is the record dimension at +0x14. This is a
+  sphere-sphere test using dimension a only, matching the earlier form-9
+  predicate finding. Overlap calls `fn_8003B7C8` (hit recording) and
+  `fn_8003B97C`.
+- **Response direction and depth:** the separation vector has its Y component
+  forced to 0.0, so the push is horizontal. If its squared length is below
+  0.01 the direction is the fixed constant (0, 0, 0.1-pool value) instead of a
+  normalised vector. Depth is `(a1 + a2)` minus the centre distance (an
+  frsqrte Newton sequence).
+- **Gating:** owner halfword +0 is an object kind. Two byte tables
+  (0x80241358 = 01 00 02 02 04 04 08 08 FF 02 00 00 and
+  0x80241364 = 10 FF 20 20 40 40 80 80 00 80 00 00, indexed by kind) are ANDed
+  with the other record's push byte (+2); a zero result suppresses the push.
+  Owner flag word +8 gets bit 0x01 on every overlap that reaches that point and
+  bit 0x10 when the push proceeds. A push is also suppressed when both records
+  have mask 0x4000 in their +4 word and the second record has damage-byte
+  (+3) bit 0x10.
+- **Effect:** the first owner receives `dir * depth * 0.49` and the second
+  receives the opposite sign, each added to the owner offset vector at +0x60 and,
+  when owner+0x78 is non-zero, to the vector at +0x48..0x50 of the object in the
+  pointer table at 0x802AD0D0 (index = owner+0x78 minus one). The second side
+  reads as `depth * 0.51` for that table update but multiplies the already
+  scaled `dir * depth * 0.49` by `0.51 * depth` for its own offset update. I
+  could not reconcile that asymmetry from the code alone; it is recorded as
+  observed, not as intended behaviour.
+- **9/0 `fn_800308F0`:** same shape (centre build, squared distance through
+  0x800D71DC against `(a1 + a2)^2`, same record flags and table gating), with
+  extra branches on owner kind 0 that are not decoded. 9/1 and the other pairs
+  are untraced.
+
+Consequence for the host: the original form-9 versus form-9 response is a
+mostly even horizontal push-apart between two spheres, not a vertical solid
+response. It does not give floors, ceilings or platform behaviour.
