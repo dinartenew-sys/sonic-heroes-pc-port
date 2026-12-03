@@ -346,3 +346,45 @@ from the image: r2-relative pool values 0.0, 0.5099999905, 0.4900000095 and
 Consequence for the host: the original form-9 versus form-9 response is a
 mostly even horizontal push-apart between two spheres, not a vertical solid
 response. It does not give floors, ceilings or platform behaviour.
+
+## Pair handler 9/1 `fn_80039D48` decoded (static, 3 December)
+
+Reference DOL `9214426b8a3fb1d6fe3dcff09bcc1a959e1e04a8`. Correction to the
+9/9 section above: the decoder's `or rA,rS,rB` operands print swapped, so the
+`or r27,r3,r27` family are `mr r27,r3` (prologue) and `mr r3,r27` (call set-up).
+That does not change any 9/9 finding. Pool constants used here: 0.6, 0.4, 0.01,
+2.0, 0.5, 0.1. Arguments: owner r28 / record r29 are the form-9 side (reads
+dims a, b, c at +0x14, +0x18, +0x1C); owner r30 / record r31 are the form-1 side
+(reads dims a, b). This handler runs when the form-1 record's push byte (+2) is
+non-zero; the zero-push variant `fn_8002FD44` is not decoded.
+
+- **Form-9 centre here:** the owner offset vector (+0x60..0x68), shifted by
+  minus or plus b along one axis chosen by a global word at 0x8042C1A0
+  (values 0..5 = -X, +X, -Y, +Y, -Z, +Z; other values leave the vector
+  unshifted). The record's own centre is not added. The meaning of that global
+  is not identified. The form-1 centre is built as in 9/9.
+- **Vertical spans:** form 9 occupies `[y - b, y + b]` and form 1 `[y2 - b2, y2 + b2]`
+  (assuming the default Y selection).
+- **Branch A, landing:** horizontal distance squared below `(c1 + a2)^2`, form-1
+  top above form-9 bottom, and form-1 top below `0.6 * bottom1 + 0.4 * top1`
+  (the lower two fifths of form 9). The form-9 owner is lifted by
+  `top2 - bottom1 - 0.01`, its fields +0x6C and +0x74 are zeroed, owner flag word
+  +8 gets 0x08 and the other owner 0x02.
+- **Branch B, head bump:** horizontal distance squared below `(a1 + a2)^2`,
+  form-9 top above form-1 bottom but below form-1 bottom plus 2.0. The form-9
+  owner is moved by `bottom2 + 0.01 - top1` (downward), flags: +0x02 on form 9,
+  +0x08 on form 1.
+- **Branch C, side contact:** vertical spans overlap and the 0.6/0.4 point lies
+  below the form-1 top. The separation vector has Y forced to 0; penetration is
+  `distance - a1 - a2`; contact only when negative. Both owners get flag 0x04; the
+  form-9 owner stores the horizontal direction at +0x54 and +0x5C and receives
+  a push scaled by `(penetration - 0.1)` and 0.5. The second-side split was not
+  read.
+- **Shared gating:** the same tables and bits as 9/9 (tables at 0x80241358 and
+  0x80241364, overlap bit 0x01, push bit 0x10), with flag bits 0x02/0x04/0x08 as
+  below/side/above contact reports.
+
+Consequence: unlike 9/9, this pair gives a real stand-on-top, head-bump and side
+push using a vertical extent, so a cylinder-like form-1 record is a candidate
+platform surface for characters. The host still has no verified mapping from
+in-game objects to form 1.
