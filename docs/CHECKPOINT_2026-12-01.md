@@ -223,8 +223,9 @@ on `+0x6F0 - 18` for values 18 to 51.
 `fn_80079C6C`, and `0x80087380` in `fn_80087030`. These sit beside the power
 (`0x8006FA58`), flight (`0x8007A338`) and speed (`0x80086868`) fragments already
 verified by `verify_character_collision_centers.py`, so the three call groups
-probably belong to those three character classes. That mapping is by address
-proximity only; no class table was decoded.
+probably belong to those three character classes. The 30 November checkpoint already records `fn_80087030` and `fn_80070240` as
+class-table entries for the speed and power constructors, which confirms those two
+groups. `fn_80079C6C` as the flight class is by address proximity only.
 
 Net finding: these routines are a per-class iterative body push-out of the
 player's own position (a sub-stepped sphere sweep whose radius grows with the
