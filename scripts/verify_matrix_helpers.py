@@ -142,6 +142,10 @@ class Cpu:
             R[rd] = (((R[ra] if ra else 0)) + ((w & 0xFFFF) << 16)) & 0xFFFFFFFF
         elif op == 25:
             R[ra] = R[rd] | ((w & 0xFFFF) << 16)
+        elif op == 27:
+            R[ra] = R[rd] ^ ((w & 0xFFFF) << 16)
+        elif op == 26:
+            R[ra] = R[rd] ^ (w & 0xFFFF)
         elif op == 7:
             R[rd] = (s32(R[ra]) * d) & 0xFFFFFFFF
         elif op == 24:
@@ -275,6 +279,8 @@ class Cpu:
                 R[ra] = R[rd] & ~R[rb] & 0xFFFFFFFF
             elif xo == 124:
                 R[ra] = ~(R[rd] | R[rb]) & 0xFFFFFFFF
+            elif xo == 104:
+                R[rd] = (-R[ra]) & 0xFFFFFFFF
             elif xo == 87:
                 R[rd] = self.rb(R[rb] + (R[ra] if ra else 0))
             elif xo == 23:
@@ -325,7 +331,7 @@ class Cpu:
             elif xo5 == 31:
                 F[rd] = rn(-(a * c + b))
             elif xo5 == 18:
-                F[rd] = rn(a / b)
+                F[rd] = rn(a / b) if b else math.copysign(math.inf, a) if a else math.nan
             else:
                 raise NotImplementedError("op%d xo %d at %08x" % (op, xo5, pc))
         elif op in (56, 57, 60, 61):

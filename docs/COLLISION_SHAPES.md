@@ -716,3 +716,41 @@ future host implementation; they are not a claim about retail behaviour.
 Unverified: kind-0 owners through the object table (stubbed), the radial
 fallback, `fn_8003B7C8` hit-list contents (count stays 0 in the probe because
 the list array is not modelled), and the push applied to O7.
+
+## Remaining form-9 pair handlers probed in the interpreter (3 December)
+
+`scripts/probe_form9_pairs.py` drives 9/2, 9/3, 9/4, 9/5, 9/6, 9/8, 9/10, 9/12
+and 9/13 the same way as the 9/7 probe (synthetic owners and records, the DOL's own
+code, sqrt tables replaced by exact math, `fn_8003E2E4` stubbed to return a chosen
+previous position). Overlap extents were measured along +X, +Y and +Z on a 0.1
+grid while one dimension at a time was scaled, so the numbers below are
+**measurements to within 0.1**, not decoded formulas. Form-9 dims are
+(a9, b9, c9) = (0.8, 1.0, 0.5); partner dims (a, b, c) = (2.0, 1.0, 3.0).
+Handlers receive (form-9 owner, form-9 record, partner owner, partner record);
+that order is confirmed for 9/2, 9/3, 9/4, 9/6, 9/8 and 9/10 (responses move the
+form-9 owner) and unresolved for 9/12.
+
+| Pair | Overlap extent (axis: dependence) | Response seen | Status |
+|---|---|---|---|
+| 9/2 | X, Z: `a + a9 - 0.1`; Y: `b + b9 - 0.1`; c unused | radial push out to `a + a9 - 0.1`; vertical landing at `+-(b + b9)` | cylinder-like partner; Y behaviour needs previous position |
+| 9/3 | same extents as 9/2 | landing at `+-(b + b9 - 0.05)`, flags 0x08/0x02 like 9/7 | cylinder extents with 9/7-style landing; needs side-branch read |
+| 9/4 | X: `a + a9 + ~1.0`; Y: `b + b9 - 0.0`; Z: `c + a9 - 0.1` | landing at `+-(b + b9 - 0.01)` | box-like, wider than 9/3; the extra horizontal margin is not explained |
+| 9/6 | X: `a + 1.9`, Y: `b + 0.7`, Z: `c + 0.7` (approx.) | landing at `+-1.8`, side to `c + 0.8` | seven hit records; not decoded |
+| 9/8 | X, Z: `a + a9 - 0.1`; Y: `a + b + a9 - 0.1` | horizontal rest at `a + a9`; vertical rest at `a + b + a9` | capsule: vertical segment of half length b, radius a. Exactly on the axis the emulation produces NaN (unguarded divide) |
+| 9/10 | all axes `a + a9 - 0.1` | flag 0x01 only, nothing moved | sphere trigger, no response |
+| 9/12 | reacts only in part of the grid; depends on partner a and c, and on a9 | pushes form 9 by several units | argument order and dimension use unresolved; calls 0x80041B64 |
+| 9/13 | none while previous position equals current; with a previous position offset it reacts | moves form 9 to a constant Z (0.9 in the probe) | swept test: subdivides the movement path; not decoded |
+| 9/5 | none found (flags 0, +-4 grid at 0.5, both argument orders, movement offsets) | none | needs conditions this probe does not supply |
+
+Overall reading: the form-9 pair family is a set of shapes with the same
+two-table push gating (see the 9/7 section for its corrected polarity) and
+the same previous-position convention. Spheres (9/9, 9/0, 9/10, 9/8 radially),
+a cylinder (9/2, 9/11), boxes (9/3, 9/4, 9/6, 9/7) and a capsule (9/8) are
+represented. Solid-ground-like surfaces are the box and cylinder handlers
+(9/2, 9/3, 9/4, 9/6, 9/7, 9/11) with landing on the top face, selected by
+previous position. Not established: why the box-like handlers differ, the
+semantic names of forms 2 to 6, 8, 12 and 13, and anything about forms
+above 13.
+
+Open items in this pass: 9/5 and 9/12 and 9/13 remain unexplained; every number
+above is for upright, axis-aligned partners and synthetic dimensions.
