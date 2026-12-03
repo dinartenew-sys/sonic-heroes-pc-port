@@ -214,7 +214,7 @@ Gate 12 stays unchecked: broader moving-platform and solid-object qualification,
 character-specific shapes and material behavior remain open. No named
 ice/friction mapping or retail collision parity is claimed. The next milestone
 is qualification of blocked carry, crushing and mixed terrain/platform support
-transitions. The earlier
+transitions. Interpreter probes now also describe pair handlers 9/13 (one-sided slab) and 9/5 (sloped box top) on synthetic input; 9/12's shape is still open (no retail parity). The earlier
 [pause checkpoint](docs/CHECKPOINT_2026-11-29.md) is retained as history.
 
 **Gate 10 is complete: playable teams, formations and movement.**

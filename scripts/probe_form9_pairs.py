@@ -29,7 +29,12 @@ def install_hooks(cpu):
     cpu.hooks[0x8003e2e4] = lookup_prev
     cpu.hooks[0x801991F4] = lambda c: c.f.__setitem__(1, v.f32(math.sqrt(c.f[1])) if c.f[1] > 0 else 0.0)
     cpu.hooks[0x80199248] = lambda c: c.f.__setitem__(1, v.f32(1.0 / math.sqrt(c.f[1])) if c.f[1] > 0 else 0.0)
-    cpu.hooks[0x801C8948] = lambda c: c.f.__setitem__(1, v.f32(math.sqrt(c.f[1])) if c.f[1] > 0 else 0.0)
+    # 0x801C8948 is libm ceil(double) (read from the DOL), not a square root;
+    # 9/5 and 9/13 use it to turn path length / 2.5 into a step count.
+    # 0x801C9278 is libm tan(double) (fdlibm layout, read from the DOL); 9/5 uses it
+    # for a slope. Replaced by exact math (its kernel needs run-time tables).
+    cpu.hooks[0x801C9278] = lambda c: c.f.__setitem__(1, math.tan(c.f[1]))
+    cpu.hooks[0x801C8948] = lambda c: c.f.__setitem__(1, float(math.ceil(c.f[1])))
 
 
 def setup(cpu, form, pos9, posp, d9, dp, angp=(0, 0, 0), flagsp=0, k9=0, kp=0,
@@ -95,6 +100,7 @@ def main():
         for swapped in (False, True):
             lines = []
             bad = False
+            changed = False
             for tag, d9, dp in variants:
                 row = []
                 for axis in ("+X", "-X", "+Y", "-Y", "+Z", "-Z"):
@@ -106,12 +112,15 @@ def main():
                         break
                     j = "XYZ".index(axis[1])
                     delta = [round(x, 2) for x in r["d9"]]
+                    if abs(r["d9"][j] - (0.3 if True else 0)) > 0.005 or any(abs(r["d9"][k]) > 0.005 for k in range(3) if k != j):
+                        changed = True
                     row.append("%s%s f=%x/%x" % (axis, delta, r["f9"], r["fp"]))
                 lines.append("  %-9s " % tag + " | ".join(row))
-            if any("f=0/0" not in l and "f=" in l for l in lines) or bad:
+            if any("f=0/0" not in l and "f=" in l for l in lines) or bad or changed:
                 print("  swapped=%s" % swapped)
                 print(chr(10).join(lines))
                 break
 
 
-main()
+if __name__ == "__main__":
+    main()

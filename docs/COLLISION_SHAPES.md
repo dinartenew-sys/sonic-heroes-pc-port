@@ -738,9 +738,9 @@ form-9 owner) and unresolved for 9/12.
 | 9/6 | X: `a + 1.9`, Y: `b + 0.7`, Z: `c + 0.7` (approx.) | landing at `+-1.8`, side to `c + 0.8` | seven hit records; not decoded |
 | 9/8 | X, Z: `a + a9 - 0.1`; Y: `a + b + a9 - 0.1` | horizontal rest at `a + a9`; vertical rest at `a + b + a9` | capsule: vertical segment of half length b, radius a. Exactly on the axis the emulation produces NaN (unguarded divide) |
 | 9/10 | all axes `a + a9 - 0.1` | flag 0x01 only, nothing moved | sphere trigger, no response |
-| 9/12 | reacts only in part of the grid; depends on partner a and c, and on a9 | pushes form 9 by several units | argument order and dimension use unresolved; calls 0x80041B64 |
-| 9/13 | none while previous position equals current; with a previous position offset it reacts | moves form 9 to a constant Z (0.9 in the probe) | swept test: subdivides the movement path; not decoded |
-| 9/5 | none found (flags 0, +-4 grid at 0.5, both argument orders, movement offsets) | none | needs conditions this probe does not supply |
+| 9/12 | see "Pair handlers 9/5, 9/12, 9/13" below | | partly decoded |
+| 9/13 | see section below | one-sided slab, pushed to `c9 + 0.4` | decoded in the probe |
+| 9/5 | see section below | sloped box top | decoded in the probe (earlier "none" was a probe filter and unhooked libm `tan`) |
 
 Overall reading: the form-9 pair family is a set of shapes with the same
 two-table push gating (see the 9/7 section for its corrected polarity) and
@@ -752,5 +752,70 @@ previous position. Not established: why the box-like handlers differ, the
 semantic names of forms 2 to 6, 8, 12 and 13, and anything about forms
 above 13.
 
-Open items in this pass: 9/5 and 9/12 and 9/13 remain unexplained; every number
+Open items in this pass (superseded by the next section for 9/5 and 9/13): every number
 above is for upright, axis-aligned partners and synthetic dimensions.
+
+## Pair handlers 9/5, 9/12 and 9/13 (static read plus interpreter, 3 December)
+
+Source observations on synthetic owners in the Gekko interpreter running the
+reference `main.dol` (SHA-1 9214426b8a3fb1d6fe3dcff09bcc1a959e1e04a8). Not
+retail runtime evidence. Probe: `scripts/probe_form9_shapes.py` (one
+interpreter reused); trace helper `scripts/trace_form9_pair.py`. The earlier
+"no reaction" for 9/5 came from two probe defects: libm `tan` (0x801C9278)
+was unhooked, giving inf, and position-only reactions were filtered out.
+`ceil` (0x801C8948) was previously mis-hooked as sqrt. Both are now exact.
+Dimensions for the numbers below: form 9 `(a9,b9,c9) = (0.8,1.0,0.5)`,
+partner `(a,b,c) = (2,1,3)`, upright, previous position equal to current.
+
+### 9/13 `fn_80032510`: one-sided slab in the partner frame
+
+- Hit region (stationary): X `|x| <= a + a9 - 0.1` (±2.7), Y from
+  `-(b + b9) + 0.1` (-2.9) to `b9 - 0.1` (0.9), Z from far below (about -29.5
+  at x=y=0, a swept subdivision limit) up to `c9 + 0.2` (0.7).
+- Response: form 9's partner-frame Z is set to `c9 + 0.4` (0.9) when it lies
+  below that plane inside the X/Y region; X and Y are untouched. Above the
+  plane nothing happens. So it is a one-way floor or gate along the partner's
+  local Z (a "walk through from behind, solid from the front" plate).
+- Extents scale with a9 (X) and b, b9 (Y, both sides); partner `c` changes
+  nothing; the plane height follows c9.
+- Previous position matters: when form 9 came from far across X, it is placed
+  on the side it came from (-0.5 at x from -8), i.e. a sweep test.
+- Partner rotation turns the frame (angle words at record +0x24/+0x28/+0x2C
+  rotate the slab normal); partner moving carries the plane.
+- No hit recording, no flag changes, record +4 flags 0x20/0x8000/0x200 and the
+  push-byte gating gave no difference in this probe.
+
+### 9/5 `fn_800342CC`: sloped box top (landing and head bump)
+
+- Hit region (stationary): X `|x| <= a + a9 - 0.1` limited; measured ±2.4 for
+  a=2, a9=0.8 (a9 widens X by +0.4 per +0.4... see probe), Y from `-(b + b9)
+  - 1` to `b + 0.0`, Z ±3.7 (grows with c, not a).
+- Landing: form 9 is lifted to y = `b9 + ...` =0.999 (flags 0x19 on the 9
+  side, 0x02 on the partner side, i.e. the usual ground contact pair).
+  Coming from below with previous y negative, it is not lifted; the head-bump
+  response sets 0x13/0x08 and leaves y at the contact (-0.3).
+- Tilt: only the record word at +0x2C changes the top surface. Angle 0x1000
+  slopes it (y = 0.667, 1.081, 1.496 at x = -1, 0, 1: slope about 0.414 =
+  tan 22.5 degrees); 0x2000 (45 degrees) lifts only at x=1 (1.827) and
+  rejects x<=0; 0x4000 gives a flat 1.999 (b + b9 plus ...); 0xF000 mirrors
+  0x1000. +0x24 and +0x28 had no effect. So the surface is a ramp whose angle
+  is the +0x2C Z-axis rotation word, with `tan` evaluated through libm.
+- Not resolved: the exact c- and a-dependence of extents beyond the table
+  probes (X grows with a and c9; Y with b and b9; Z with c and b9 is not
+  confirmed), and which record flag selects the head-bump branch. Flags
+  0x20/0x8000/0x200/0x02/0x08 on the partner record did not change results.
+
+### 9/12 `fn_800351F0`: partly decoded, argument order unresolved
+
+- Called as (form 9 first, partner second) it reacts only at one point of the
+  swept grid (form 9 at (0,-1,0): pushed to x=-2.0, flags 0x11/0x05).
+- Called with the two owners swapped it reacts everywhere inside |x|<=2.1,
+  y>=-1..2 and pushes the second owner along X to the side opposite the
+  centre, to x = `20/7 - (20/21)*y` at x=0 (2.857, 2.381, 1.905 at y=0,0.5,1;
+  3.81 at y=-1) and ±(2.1 to 2.7) off-centre, flags 0x15/0x01. The linear
+  dependence on y with slope b-related suggests a cone- or ellipse-like
+  quadratic, not a box.
+- It calls `0x80041B64` (a table or spatial helper not yet decoded). The shape
+  formula and which argument is the oriented one remain open; this blocks a
+  host implementation. Next step: trace register values at the quadratic and
+  decode 0x80041B64.
