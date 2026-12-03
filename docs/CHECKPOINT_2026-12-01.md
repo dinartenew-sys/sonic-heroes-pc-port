@@ -199,3 +199,35 @@ Still open: the callers that supply the radius, the exact meaning of the
 `f27` formula, `0x80195790`/`0x8019947C` (matrix helpers) and the second function
 `fn_800E4248`. The listing used here is local under ignored
 `build/stage-probe-callbacks/`. No host rule changed; Gate 12 remains 11/20.
+
+### Callers of the sweep functions (static)
+
+Both `fn_800E2D84` and `fn_800E4248` have exactly one direct caller,
+`fn_800E299C` (`0x800E299C`, size `0x3E8`), at `0x800E2D00` and `0x800E2CF0`.
+No function-pointer loads of either were found. The caller picks `fn_800E4248`
+when a word at `+0x140` of the object reached through `+0x9B8` equals 3, and
+`fn_800E2D84` otherwise.
+
+`fn_800E299C` passes the sweep radius in `f1` as
+`5.0 + 0.5 * length(v)`, where `v` is a stack vector with its Y component
+zeroed and `length` is `fn_801991B4`; the constants are read from the pooled
+values at `r2-27976` and `r2-27972`. It repeats the sweep call and stops after
+at most two passes, or earlier when the squared change in the object's
+`+0x708/+0x70C/+0x710` position falls to `0.01` or below. It returns at once
+if the global octree pointer is null, or if a status call (`fn_80018EA8`)
+succeeds and `+0x6F6` has bits `0x3` set, and it dispatches through a jump table
+on `+0x6F0 - 18` for values 18 to 51.
+
+`fn_800E299C` has five direct callers, all inside character action code:
+`0x80070954` in `fn_80070240`, `0x80079D6C`, `0x80079E1C` and `0x80079ED4` in
+`fn_80079C6C`, and `0x80087380` in `fn_80087030`. These sit beside the power
+(`0x8006FA58`), flight (`0x8007A338`) and speed (`0x80086868`) fragments already
+verified by `verify_character_collision_centers.py`, so the three call groups
+probably belong to those three character classes. That mapping is by address
+proximity only; no class table was decoded.
+
+Net finding: these routines are a per-class iterative body push-out of the
+player's own position (a sub-stepped sphere sweep whose radius grows with the
+step length), not a stage floor probe. Still open: the radius's role relative
+to the shape dimensions, what the jump table does for each action, and the
+`0x80195790`/`0x8019947C` helpers. No host rule changed; Gate 12 remains 11/20.

@@ -561,8 +561,9 @@ must be explained rather than silently changing the denominator.
 
 ## Next milestones
 
-1. Trace the callers that supply the sweep radius, the meaning of the scale
-   formula and the second sweep function, and name the actions behind the selector values, before changing support selection; then continue gate 12 player/object collision response and surface behavior,
+1. Decode the jump-table actions in the common caller `fn_800E299C` (an iterative
+   per-class body sweep whose radius is `5.0 + 0.5 * step length`), relate that
+   radius to the verified shape dimensions and confirm the class mapping, before changing support selection; then continue gate 12 player/object collision response and surface behavior,
    including moving platforms, solid object collision and surface materials,
    with verified host execution and rendering. Then gate 13 interactive
    objects and gimmicks.
