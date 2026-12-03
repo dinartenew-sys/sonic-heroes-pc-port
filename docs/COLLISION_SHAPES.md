@@ -863,3 +863,46 @@ Blocked: a host implementation needs the exact quadratic (the constant at
 formula and checked at many points, plus real record dimensions from a form-12
 owner. This pass identified the helper and the data dependence only. Probe:
 `scripts/probe_form9_12.py`.
+
+### 9/12 push formula fitted (3 December)
+
+Source observation from the interpreter on 400 random synthetic cases; not
+retail evidence. `scripts/fit_form9_12.py` compares a closed form with the
+handler (upright records, previous position equal to current, owners passed
+swapped): all 330 reacting cases agree within 0.0005 and the gate agrees in
+399 of 400.
+
+Roles (corrects the earlier loose wording above): the reference record
+(r28/r30, the "partner") defines the frame and the gate radius `A = +0x14`.
+The other record (r29/r31) supplies `(a, b) = (+0x14, +0x18)` and its owner
+is the one pushed; it moves by the negative of the computed vector. Constants
+from the pool: k = 2.0, 0.5, 0.05 and a 0.01 squared-distance threshold.
+
+In the reference frame, with `x, z` the horizontal offset of the pushed record
+from the reference record, `rho = hypot(x, z)`, and `y` the local height
+(the world-Y offset negated for an upright reference):
+
+- **Contact segment:** the straight line from `(rho 0, y +b)` to
+  `(rho a, y -b)`, slope `-2b / a`.
+- **Hit gate (second path):** `rho <= A + a` and `-(A + b) <= y <= A - b`.
+  A first path (distance to the segment foot under `A`, foot parameter above
+  zero, distance under `b`) adds a few more hit points; one such point
+  appeared in 400 random cases.
+- **Foot parameter:** `f6 = y + b`; if `a == 2b` then
+  `f30 = 0.5 * (f6 - rho - a)`, otherwise
+  `f30 = (4ab^2 + 2ab*f6 - rho*a^2) / (a^2 - 4b^2)`.
+- **Push:** a horizontal move of `rho - 2*f30` along the unit vector from the
+  pushed record toward the reference axis. When `rho^2 <= 0.01` the direction
+  falls back to the previous-position offset and, if that is also that small,
+  to +X (1,0,0). The vector is rotated back by the reference frame and
+  subtracted from the pushed owner (r31). Vertical position is unchanged. The
+  pushed owner therefore ends at local radius `-2*f30` on the opposite side of
+  the axis: a mirror, not a depenetration along the nearest surface.
+- **Responses:** hit recording `0x8003B7C8`/`0x8003B97C`, flag 0x01 on the
+  receiving owner, 0x04 and 0x10 under the shared two-table push gating, and
+  the slot drag of `0x80041B64` for owners whose index maps to a slot.
+- Not covered: rotated reference frames, the second push path
+  (`0x80035B90..0x80035E78`, a vertical push along local Y from the previous
+  position), real form-12 dimensions, and why a 2:1 `a:b` profile is used.
+  The mirror push looks implausible as a gameplay surface for these
+  synthetic dimensions, so retail use cannot be assumed from this fit.
