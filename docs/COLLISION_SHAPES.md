@@ -274,3 +274,27 @@ radius requires link mode 4 plus the class test. The meanings of team modes 3,
 4, 9 and 12, of player `+0x9B0`, and of player `+0x628` values 3 and 5 are
 **not** established; the pinned comments call mode 3 "team play" and mention
 formations, but name no gameplay state. No host rule changed; Gate 12 is 11/20.
+
+## Form-9 consumers: object-versus-object only (static, 3 December)
+
+Source: reference DOL `9214426b8a3fb1d6fe3dcff09bcc1a959e1e04a8`, jump tables read from the image.
+
+- `fn_80026490` dispatches on the form byte (+1) of two records. The first-level
+  table at 0x802414C4 (13 entries plus an out-of-range slot) sends form 9 to
+  0x800264DC, which indexes the second-level table at 0x8024148C by the other
+  record's form (bounds 0..13). Resulting form-9 pairs:
+  9/0 `fn_800308F0`, 9/1 `fn_80039D48` (push byte +2 non-zero) else `fn_8002FD44`,
+  9/2 `fn_80037490`, 9/3 `fn_800361FC`, 9/4 `fn_800383A4`, 9/5 `fn_800342CC`,
+  9/6 `fn_800311CC`, 9/7 `fn_80032ADC`, 9/8 `fn_8002C4C4`, 9/9 `fn_8003A7B0`,
+  9/10 `fn_800282DC` (operands swapped), 9/11 `fn_8002B11C`, 9/12 `fn_800351F0`,
+  9/13 `fn_80032510`.
+- No form value in 0..13 routes to a polygon or terrain handler. Form 9 is
+  therefore consumed only through C_COLLI object-versus-object tests. Terrain
+  contact is a separate path: the octree sweep with the plane-side callbacks
+  recorded earlier. Host stage collision must not reuse the form-9 overlap code.
+- `fn_80026490` has 32 call sites, all inside 0x80021A94..0x80026430 (the
+  form-pair wrapper family before it). `Entry__7C_COLLI` has 23 call sites; those
+  at 0x800718D0, 0x8007BFF4 and 0x80087EC0 lie inside the power, flight and
+  speed class updates, so player records enter the C_COLLI list from there.
+- Not yet traced: the bodies of the thirteen handlers, so the actual response
+  (push-out versus damage-only) of each pair is unknown.
