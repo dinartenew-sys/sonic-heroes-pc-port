@@ -561,8 +561,8 @@ must be explained rather than silently changing the denominator.
 
 ## Next milestones
 
-1. Identify what the twelve actions that skip the body sweep in `fn_800E299C`
-   (action IDs 18, 26-28, 31, 33, 40, 42-45, 51) represent, relate its sweep
+1. Identify the remaining skipped modes of `fn_800E299C` (only idle, 43, is named;
+   IDs 18, 26-28, 31, 33, 40, 42, 44, 45, 51 are not), via the per-class mode tables, relate its sweep
    radius (`5.0 + 0.5 * step length`) to the verified shape dimensions and confirm the class mapping, before changing support selection; then continue gate 12 player/object collision response and surface behavior,
    including moving platforms, solid object collision and surface materials,
    with verified host execution and rendering. Then gate 13 interactive

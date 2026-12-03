@@ -252,3 +252,25 @@ through the object's `+0x644` and `+0x64C` angle fields with `0x80195790`, and
 reads the object's `+0x9B8` link, all before the sweep. What the twelve skipped
 actions are is **not** established; no action names were decoded. No host rule
 changed and Gate 12 remains 11/20.
+
+### Attempt to identify the twelve sweep-skipped modes (partial)
+
+`+0x6F0` is a player **mode** (the pinned source calls `+0x6F4` the "motion" and
+`+0x6F6` the state flags). A scan of the DOL for a literal loaded into a
+register and stored to `+0x6F0` within eight instructions finds setters for only
+four of the twelve skipped modes:
+
+| Mode | Setter found | Evidence level |
+| --- | --- | --- |
+| 43 (`0x2B`) | `fn_80043BA4` | Pinned source comment: "idle mode 0x2B". It clears action flags and counters, so idle is skipped by the sweep. |
+| 27 (`0x1B`) | `fn_80044844`, `fn_80089524` | `fn_80044844` zeroes the `+0x639..+0x640` counters and calls `fn_8008A2D4`; role unnamed. |
+| 26 (`0x1A`) | `fn_800898F8` | Role unnamed; in the same region as the speed class. |
+| 18, 28, 31, 33, 40, 42, 44, 45, 51 | none found by this scan | Set through other paths, or by registers loaded further away. |
+
+(The mode values for 26 and 27 also appear as `0x6F4` motion stores elsewhere;
+those are a different field and are not counted.) So only idle is named by
+source. The others remain unidentified, and the idea that the skipped set means
+"states that must not push the body out" is not supported yet. A fuller pass
+needs the per-class mode tables read by the action dispatch tables.
+
+No host rule changed; Gate 12 remains 11/20.
