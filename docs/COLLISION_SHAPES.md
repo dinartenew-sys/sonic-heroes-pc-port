@@ -506,3 +506,50 @@ Reading, with that caveat:
   a decoded identity. The next decode target should be 9/7 or 9/11 (identical
   flag counts), since a form of that family is the likeliest solid or platform
   surface.
+
+## Pair handler 9/11 `fn_8002B11C` decoded (static, 3 December)
+
+Reference DOL `9214426b8a3fb1d6fe3dcff09bcc1a959e1e04a8`, hand-decoded; the
+listing is `build/pairs/8002b11c.lst` (ignored). Register roles here differ from
+the earlier handlers: form-9 owner r30 / record r28, form-11 owner r31 / record
+r29 (entry moves are `mr r30,r4; mr r28,r5; mr r31,r6; mr r29,r7`). Pool
+constants: 0.0, 0.01, 0.05, 0.5, 1.0.
+
+- **Form 11 is an oriented cylinder-like shape.** Its record carries three
+  angle words at +0x24, +0x28 and +0x2C (turned into a rotation by 0x800D7B00,
+  0x800D7AE4 and 0x80195790, then inverted by 0x80195B5C), plus dims a (+0x14),
+  b (+0x18) and c (+0x1C). Form 9 contributes its dim a (call it a1) only.
+- **Test:** the form-9 centre is moved into the form-11 local frame (0x8019941C).
+  The local horizontal distance is `d = sqrt(x^2 + z^2)`. A hit requires
+  `d < a1 + a`, `d > c - a1` and `|y| < b + a1`. So `a` and `c` bound a
+  ring-shaped horizontal region, `b` is a half-height along the local Y axis.
+  Which of `a` and `c` is the inner radius is not established from the code
+  alone; the arithmetic below is exact, the naming is not.
+- **Cap contact** (`|y| > b - a1`): local push `(0, (b + a1) - y - 0.05, 0)` for
+  `y > 0`, or `(0, -b - a1 - y + 0.05, 0)` for `y < 0`, rotated back to world
+  space (0x8019947C). It is added in full to the form-9 owner's offset vector
+  (+0x60..0x68, and to the object-table entry at 0x802AD0D0 when the owner is
+  kind 0 with a valid +0x78 index) and subtracted in full from the form-11
+  owner, each side gated separately by the same kind tables and bits as the
+  other pairs. Flags: form-9 owner +0x08 and form-11 owner +0x02 when the
+  centre of form 9 is above the form-11 centre, the reverse when below. The
+  flag step runs only if the absolute value of a rotation-matrix element (offset
+  296 in the local frame) is above 0.5, so a form-11 object tipped more than
+  about 60 degrees from upright reports no standing contact. A hit-list entry
+  in the form-9 owner at +0x14 gains bit 0x02 under the same record-mask rules
+  as the other handlers.
+- **Wall contact** (`|y| <= b - a1`): two branches split on `d` against
+  `c + a1`. Both use the local horizontal direction `(x, 0, z) / d` (fallback
+  `(1, 0, 0)` when its square is below 0.01), set flag 0x04 on the form-11
+  owner, and push radially: one by `(c - a1) - d` (negative, toward the axis) and
+  the other by `(a1 + a) - d` (away from the axis). The result is rotated back to
+  world space and applied with the same separate gating and sign convention as
+  the cap.
+- **Hit records:** three calls to `fn_8003B7C8`, one per branch.
+
+Consequence for the host: this is the first pair with a real platform-like
+surface, an oriented upright cylinder or tube that a character can stand on
+(flag 0x08 only when it is within about 60 degrees of upright), bump a head
+against, or be pushed out of radially. A character is a sphere of radius a1 here
+(not a, b and c as in 9/1), and the push is one full vector per gated side, not
+an even split.
