@@ -190,3 +190,30 @@ authored host rendering suites. Those rendering tests do not display this
 helper. Character dimensions, action changes, material mapping, moving and
 rotating object integration, and push/pull response remain unresolved. Gate 12
 stays unchecked; see PROGRESS.md for the exact checklist and verification state.
+
+## Initial per-character form-9 dimensions (static, 1 December 2026)
+
+`scripts/audit_character_shape_parameters.py` (hash-checked DOL, no execution)
+reproduces the construction-time dimensions of the first collision record:
+
+- The three arrays seen by `C_COLLI::Init` (power 6 records, flight 2, speed 4)
+  carry an identical first record: kind 0, form 9, attribute `0x420`, dimensions
+  placeholder `(4, 4, 0.65)`. The placeholders are then overwritten.
+- Each constructor stores its selector 0..11 into player `+0x761` and `+0x763`;
+  `fn_8003EE58` copies the 0x84-byte row of table `0x80241560` indexed by
+  `+0x763`, and `fn_8003FBD8` writes dimension a from row `+0x70`, b from row
+  `+0x80`, and c as `k1 * (a * k2)` with pooled factors `0.65` and `0.25`.
+- Using the roster order already recorded above, the table gives **six distinct
+  (a, b) pairs across the twelve characters**: Omega, Big, Vector, Cream and
+  Charmy each differ from the other seven, Rouge differs only in b, and the
+  remaining seven (including Sonic) share one pair. The form-9 predicates use
+  dimension a only, so Omega's, Big's and Vector's radii exceed, and Cream's
+  and Charmy's fall below, the host's common radius-4 sphere. The exact values
+  are in the ignored `build/shape-dims/character-shape-parameters.json`.
+
+Limits: these are construction-time values only. The class update paths
+(`fn_8007A2CC`, `fn_80086818`, `fn_8006F86C`) change radius and height
+conditionally, the form-9 center convention is the verified direct center, and
+how terrain and moving-object response consume the record is not traced. The
+host sphere remains in use; do not replace it with these numbers until the
+update branches and terrain consumer are qualified. Gate 12 stays 11/20.
