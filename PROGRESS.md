@@ -50,8 +50,9 @@ unchecked at 11/20.
 character's construction-time form-9 dimensions from the local DOL (SHA-1
 checked): twelve constructors, one parameter row each, **six distinct size
 pairs**. Omega, Big and Vector are larger than the host's common radius-4
-sphere; Cream and Charmy are smaller. These are initial values only, since
-original update code changes them by action. The host sphere is unchanged and
+sphere; Cream and Charmy are smaller. These are initial values only. The
+original class updates also switch radius to one smaller value in certain
+linked states and change the vertical extent for Charmy, Omega, Big and Vector. The host sphere is unchanged and
 Gate 12 stays 11/20. See [`docs/COLLISION_SHAPES.md`](docs/COLLISION_SHAPES.md);
 exact values stay in an ignored local report.
 
@@ -571,8 +572,8 @@ must be explained rather than silently changing the denominator.
 
 ## Next milestones
 
-1. Qualify the action-dependent dimension changes in the three class updates and
-   the terrain consumer of form 9, then use the per-character sizes. Also identify the remaining skipped modes of `fn_800E299C` (only idle, 43, is named;
+1. Decode the link-state tests behind those dimension changes and the terrain
+   consumer of form 9, then use the per-character sizes. Also identify the remaining skipped modes of `fn_800E299C` (only idle, 43, is named;
    IDs 18, 26-28, 31, 33, 40, 42, 44, 45, 51 are not), via the per-class mode tables, relate its sweep
    radius (`5.0 + 0.5 * step length`) to the verified shape dimensions and confirm the class mapping, before changing support selection; then continue gate 12 player/object collision response and surface behavior,
    including moving platforms, solid object collision and surface materials,

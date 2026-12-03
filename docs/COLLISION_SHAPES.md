@@ -217,3 +217,36 @@ conditionally, the form-9 center convention is the verified direct center, and
 how terrain and moving-object response consume the record is not traced. The
 host sphere remains in use; do not replace it with these numbers until the
 update branches and terrain consumer are qualified. Gate 12 stays 11/20.
+
+## Action-dependent dimension changes in the class updates (static)
+
+Instruction words at the dimension stores are asserted by
+`scripts/audit_character_shape_parameters.py`; the exact pooled values go to
+its ignored report. In all three update functions `r28` is the player, `r29` an
+action record (`lha 0(r29)` is its action id), `r30` the player block at
+`+0x760` (so `+0x138`/`+0x148` are the `+0x898`/`+0x8A8` parameters and
+`+0x258` is the `+0x9B8` link), and `r31` the record array (player `+0x38`).
+
+- **Dimension a (all three classes).** a is rewritten every update: it takes one
+  pooled smaller radius, **the same value in all three classes**, when the
+  linked object's `+0x140` equals 4 and a class test passes, and otherwise the
+  construction value from `+0x898`. The class test is: flight and power, player
+  `+0x628` equals 5 or 3 (and, for both, action id 54 also forces the smaller
+  value; flight adds action 55 with `+0x150 == 58`); speed, the result of
+  `fn_800892A0(link)` is nonzero. So a takes **two values per character**, not one.
+- **Dimension b and the center offset.** All classes build a vertical offset
+  `(0, +0x8A8, 0)`, rotate it with `fn_8003E9B4` and add the action position.
+  Flight changes it only for selector 11 (Charmy): the offset and b both become a
+  pooled constant plus `+0x8A8`. Speed never writes b. Power writes b equal to
+  the vertical offset on every path, replacing `+0x8A8` with a selector-specific
+  pooled addition only when two link helpers (`0x80091F54`, `0x80091FAC == 2`)
+  hold, for selectors 4 (Omega), 7 (Big) and 10 (Vector), with different
+  constants depending on whether the link's `+0x140` equals 3.
+- **Dimension c** is not written by these updates; it keeps the reset value.
+
+So the host needs at least a per-character radius with a "reduced" mode, and
+power-class Omega/Big/Vector have a state-dependent vertical extent. Not traced:
+what the link's kinds 3/4, `+0x628` values 3/5, `0x80091F54`/`0x80091FAC`/
+`0x800892A0` represent (likely dash/ball or carried states, unverified), the
+rotation output, and how terrain and objects consume form 9. The host sphere
+stays; Gate 12 remains 11/20.

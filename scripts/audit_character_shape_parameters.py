@@ -35,6 +35,18 @@ for ctor, idx in sorted(CTORS.items(), key=lambda kv: kv[1]):
     row = 0x80241560 + 0x84 * idx
     a, b = f32(row + 0x70), f32(row + 0x80)
     rows.append({"index": idx, "name": NAMES[idx], "constructor": hex(ctor), "dim_a": a, "dim_b": b, "dim_c": k1 * (a * k2)})
-text = json.dumps({"dol_sha1": SHA1, "k1": k1, "k2": k2, "characters": rows}, indent=1)
+# Pooled constants read by the three class update functions (r2-relative).
+CONST = {"flight_a_special": -30976, "flight_b_charmy_add": -30996, "speed_a_special": -30640,
+         "power_a_special": -31308, "power_b_idx4_a": -31364, "power_b_idx7_a": -31332,
+         "power_b_idx7_b": -31280, "power_b_idx10_a": -31308}
+# Instruction words that define the reconstructed branch structure.
+GUARDS = {0x8007A31C: 0xD01F0018, 0x8007A3C8: 0xD01F0014, 0x8007A3D4: 0xD01F0014,
+          0x800868D4: 0xD01F0014, 0x800868E0: 0xD01F0014, 0x8006F8C4: 0xD01F0014,
+          0x8006F8D0: 0xD01F0014, 0x8007A304: 0x2C00000B, 0x8006F928: 0x2C000007,
+          0x8006F934: 0x2C000004, 0x8006F940: 0x2C00000A}
+for a, w in GUARDS.items():
+    assert w32(a) == w, hex(a)
+update = {k: f32(r2 + v) for k, v in CONST.items()}
+text = json.dumps({"dol_sha1": SHA1, "k1": k1, "k2": k2, "characters": rows, "update_constants": update}, indent=1)
 if len(sys.argv) > 2: Path(sys.argv[2]).write_text(text)
 print(f"{len(rows)} constructor rows verified; distinct (a,b) pairs: {len({(r['dim_a'], r['dim_b']) for r in rows})}")
