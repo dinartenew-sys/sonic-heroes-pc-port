@@ -1001,3 +1001,38 @@ simply unused in the retail game. The static evidence favours (3) or (1) but
 does not separate them; only a runtime watch on record form bytes in an
 emulator or a trace of retail play could. Form 13 (handler 9/13) is in the
 same position, even though a retail slab was also decoded for it.
+
+#### Follow-up: runtime writers of the form byte and the two runtime-pointer sites (3 December)
+
+Static only; nothing was executed on retail data. Scratch scanners live in the
+ignored `build/form12/`.
+
+- **The two runtime-pointer sites are not new form sources.**
+  - `stage40D.rel` 0x70644: the array is static (a 4-record table in the data
+    section; every record has form 8 and the same dims) and only the count is
+    loaded at runtime (`lwz r5,0x170(r31)`). Records past the fourth are
+    zero-filled or unrelated data, so a count above 4 would read form 0 or
+    junk, not 12.
+  - `stage09D.rel` 0x86db8: a 3-record static array (forms 0, 3, 8) whose
+    record 1 is patched at runtime by a byte-wise copy of the first word from
+    another static record (form 3), then passed to Init. The patched value is
+    form 3 again.
+- **Stores to record offset +1 (`stb rS,1(rA)`).** 505 sites in the DOL and 571
+  in the stage/other REL code sections. Where the stored value is a visible
+  `li` constant (all DOL sites, then the REL ones), the values are 0, 1, 2, 3,
+  4, 5, 6, 7, 10, 14, 18, 32, 34, 51, 56..58, 67, 68, 84..86, 101, 102,
+  118, 119, 128, 255 and -1/-121. **None is 12 or 13.** The remaining sites
+  copy a byte from another record (`lbz` +1), reload a stack slot, or compute
+  the value in registers. Those copy forms that already exist; the 16 stack-slot
+  sequences in the DOL near 0x801603BC to 0x80160A08 look like a paired
+  record swap or sort and would only move existing forms around.
+- **Half/word stores at +0.** A scan of `sth`/`stw` at offset 0 with a constant
+  whose low or high byte is 12 or 13 found only three sites, all in
+  `movieD.rel` (not collision code), so they are not form writes.
+- **Conclusion (static).** No path in the DOL or the stage RELs that I could
+  find writes or copies a value of 12 or 13 into a collision record, and no
+  initial record has it. The pair-table entries for 9/12 and 9/13 look **unused
+  by retail data**; the decoded handlers are best read as dormant or leftover
+  code. This stays unproven for the computed-value stores (a register-built
+  form byte) and for data outside the REL/DOL (for example anything loaded
+  from other files); only a runtime watch on the form byte would close it.
