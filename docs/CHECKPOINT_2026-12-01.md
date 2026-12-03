@@ -90,3 +90,23 @@ dimension selection, complete class updates, host gameplay, rendering or the
 whole game. It makes the earlier local center-write result reproducible; it
 does not close Gate 12 or alter the **11/20 (55%)** checklist. Continue with
 the original rotation output and complete character-shape/action trace.
+
+## Stage probe callback audit (static, reproducible)
+
+`scripts/audit_stage_probe_callbacks.py` checks the local DOL SHA-1 and reads
+two scalars: `lbl_8042E254 = 0.0` and `lbl_8042E278 = 0.25`. It finds both
+pointer loads of `fn_800E59D0` (`0x800E3594`, `0x800E4808`) and of
+`fn_800E57CC` (`0x800E356C`, `0x800E47E4`). Each is followed within three
+instructions by a call to `0x80054900`, `OCTREE::DetectMovingSphereCollisionWithPolygons`.
+
+So these are polygon-acceptance callbacks of a **moving-sphere sweep**, in two
+paired call sites. `fn_800E59D0` accepts a polygon when the tested point is not
+behind its plane (dot product at least 0.0, with a 0.25 squared-distance
+bypass). It is not a slope threshold. Nothing here supports an earlier draft's
+"+Y 250-unit floor query" or `-0.087155` figure, which are withdrawn.
+
+Not established: what the sweep radius, direction and point (`lbl_803E7068`)
+are at each call, or how the two callbacks map to floor, wall or ceiling
+handling. No host collision rule changed; the report is local under ignored
+`build/stage-probe-callbacks/`. Next: trace the setup of `lbl_803E7068` and the
+sweep arguments before touching host support selection.

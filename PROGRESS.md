@@ -1,6 +1,6 @@
 # Sonic Heroes Windows port progress
 
-Updated 1 December 2026 after a source-backed form-9 overlap slice.
+Updated 1 December 2026 after source-backed form-9 and stage-probe audits.
 The last completed delivery gate remains gate 10 at checkpoint **0.44**.
 
 **11 of 20 delivery gates verified (55%)**
@@ -30,6 +30,17 @@ plus the existing stage surface and team render fixtures. Those render the
 existing host-authored components; they do not visualize or validate the new
 predicate. This source slice does not complete Gate 12; the delivery checklist
 remains **11/20 (55%)** with its bar unchanged.
+
+**Stage probe callback audit, 1 December:** The tracked
+`scripts/audit_stage_probe_callbacks.py` statically inspects the local DOL
+(SHA-1 checked). `fn_800E59D0` and `fn_800E57CC` are each passed twice, as the
+polygon-acceptance callback, to the original moving-sphere polygon sweep
+(`0x80054900`). `fn_800E59D0` is a plane-side test (threshold 0.0), not a slope
+limit. An earlier draft's "+Y 250-unit floor query" figures are withdrawn
+because nothing reproduces them. The sweep arguments and floor/wall role of each
+callback are unestablished; no host collision rule changed. Details in
+[`docs/CHECKPOINT_2026-12-01.md`](docs/CHECKPOINT_2026-12-01.md). Gate 12 stays
+unchecked at 11/20.
 
 **Moving solids are integrated with visible authored host fixtures.**
 Session publishes translating-box poses before Team movement. Members track
@@ -547,7 +558,8 @@ must be explained rather than silently changing the denominator.
 
 ## Next milestones
 
-1. Finish gate 12: player/object collision response and surface behavior,
+1. Trace the sweep arguments and floor/wall role of the two probe callbacks
+   before changing support selection; then continue gate 12 player/object collision response and surface behavior,
    including moving platforms, solid object collision and surface materials,
    with verified host execution and rendering. Then gate 13 interactive
    objects and gimmicks.
