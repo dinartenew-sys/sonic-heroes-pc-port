@@ -232,3 +232,23 @@ player's own position (a sub-stepped sphere sweep whose radius grows with the
 step length), not a stage floor probe. Still open: the radius's role relative
 to the shape dimensions, what the jump table does for each action, and the
 `0x80195790`/`0x8019947C` helpers. No host rule changed; Gate 12 remains 11/20.
+
+### Jump-table decode of `fn_800E299C` (static)
+
+The table is at `0x80255920` (34 words, for `+0x6F0` values 18 to 51), not
+the float pool I first misread. It has only two distinct targets:
+
+- `0x800E2A34`, which is `b 0x800E2D44`, the function epilogue: the sweep is
+  **skipped** for actions 18, 26, 27, 28, 31, 33, 40, 42, 43, 44, 45 and 51.
+- `0x800E2A38`, the normal path: the setup and sweep run for actions 19-25,
+  29, 30, 32, 34-39, 41 and 46-50.
+
+Values outside 18 to 51 also take the normal path (`bc` at `0x800E2A18` falls
+to `0x800E2A38`). So `fn_800E299C` is a skip-list, not a per-action
+dispatcher: twelve action IDs bypass the body sweep, everything else runs it.
+Action 29 is among those that run and also selects `fn_800E55EC` inside the
+sweep. The normal path first loads a pooled three-float vector, rotates it
+through the object's `+0x644` and `+0x64C` angle fields with `0x80195790`, and
+reads the object's `+0x9B8` link, all before the sweep. What the twelve skipped
+actions are is **not** established; no action names were decoded. No host rule
+changed and Gate 12 remains 11/20.
