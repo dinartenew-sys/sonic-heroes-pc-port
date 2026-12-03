@@ -461,3 +461,48 @@ below come from rlwinm fields decoded by hand.
 Consequence for the host: form-9 versus form-0 and form-9 versus form-9 are
 spherical pushes, symmetric for 9/0 and nearly so for 9/9. Only form 1 gives a
 vertical stand-on-top response in the form-9 family decoded so far.
+
+## Form-9 pair handler comparison (pattern census, 3 December)
+
+`python -I scripts/compare_form9_pair_handlers.py DOL [REPORT.json]` checks the DOL
+hash, lists each handler with `scripts/ppc_dol_disasm.py` and counts static
+patterns: calls to `fn_8003B7C8` (hit recording), float stores to an owner
+offset vector (+0x60/+0x64/+0x68 off a non-stack register), stores into an
+object-table entry (+0x48/+0x4C/+0x50 off r3), calls to the owner-rotation
+helper 0x80195790, and `ori r0,r0,imm` flag writes. These are counts of
+instruction patterns, not decoded behaviour, and an `ori` through another
+register is missed. Output (offset stores / table stores / hit calls):
+
+| Pair | Hits | Offset stores | Table stores | Note |
+|---|---|---|---|---|
+| 9/0 | 1 | 12 | 6 | decoded: symmetric sphere push |
+| 9/1 (push) | 3 | 4 | 4 | decoded: landing, head bump, side |
+| 9/1 (no push) | 3 | 8 | 0 | decoded |
+| 9/2 | 1 | 10 | 6 | oriented shape; also 0x8001F0xx geometry helpers |
+| 9/3 | 2 | 12 | 6 | two oriented shapes, flags 0x01..0x10 |
+| 9/4 | 8 | 6 | 5 | many hit records, flag 0x04 twelve times |
+| 9/5 | 3 | 5 | 5 | oriented, 0x8001Fxxx helpers, sqrt-style call 0x801C8948 |
+| 9/6 | 7 | 18 | 0 | no rotation calls, seven hit records |
+| 9/7 | 3 | 18 | 9 | largest oriented handler |
+| 9/8 | 1 | 6 | 3 | oriented, only flags 0x02/0x04/0x08 |
+| 9/9 | 1 | 6 | 6 | decoded: sphere push |
+| 9/10 | 3 | 0 | 0 | swapped operands; no offset or table stores, no flag ORs found |
+| 9/11 | 3 | 18 | 9 | oriented, same flag set as 9/7 |
+| 9/12 | 2 | 12 | 6 | oriented, calls 0x80041B64 |
+| 9/13 | 0 | 2 | 0 | no hit recording and no flag ORs found |
+
+Reading, with that caveat:
+
+- Every handler except 9/10 and 9/13 both records hits and moves an owner
+  offset, so form 9 has a physical response against forms 0..9, 11 and 12. The
+  physical ones with owner rotation (9/2, 9/3, 9/5, 9/7, 9/8, 9/11, 9/12) use
+  oriented partner shapes; 9/4 and 9/6 record many separate hits, which suggests
+  several sub-shapes or probes per partner.
+- 9/10 records hits but moves nothing and sets no flags, so it looks like a
+  trigger-only pair. 9/13 records no hit and writes an offset only twice, which
+  suggests a special case rather than a general collision.
+- Handlers 9/2, 9/3, 9/7, 9/8, 9/11 and 9/12 share a 24- or 18-rotation shape
+  of code, likely one oriented-box family; this is a code-shape resemblance, not
+  a decoded identity. The next decode target should be 9/7 or 9/11 (identical
+  flag counts), since a form of that family is the likeliest solid or platform
+  surface.

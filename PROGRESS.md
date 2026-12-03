@@ -573,7 +573,7 @@ must be explained rather than silently changing the denominator.
 ## Next milestones
 
 1. Name the team modes (3, 4, 9, 12) and player fields (`+0x9B0`, `+0x628`) that
-   gate those dimension changes, and trace the remaining form-9 pair handlers 9/2 to 9/8 and 9/10 to 9/13 (9/9 is decoded as an even horizontal sphere push; 9/1 decoded in both push variants as landing, head-bump and side contact; 9/0 as a symmetric sphere push; form 9 has no terrain route; it is object-versus-object only, see `docs/COLLISION_SHAPES.md`), then use the per-character sizes. Also identify the remaining skipped modes of `fn_800E299C` (only idle, 43, is named;
+   gate those dimension changes, and decode 9/7 or 9/11 (the oriented-box-like family; see the pattern census in `docs/COLLISION_SHAPES.md`) and then the rest of 9/2 to 9/8 and 9/10 to 9/13 (9/9 is decoded as an even horizontal sphere push; 9/1 decoded in both push variants as landing, head-bump and side contact; 9/0 as a symmetric sphere push; form 9 has no terrain route; it is object-versus-object only, see `docs/COLLISION_SHAPES.md`), then use the per-character sizes. Also identify the remaining skipped modes of `fn_800E299C` (only idle, 43, is named;
    IDs 18, 26-28, 31, 33, 40, 42, 44, 45, 51 are not), via the per-class mode tables, relate its sweep
    radius (`5.0 + 0.5 * step length`) to the verified shape dimensions and confirm the class mapping, before changing support selection; then continue gate 12 player/object collision response and surface behavior,
    including moving platforms, solid object collision and surface materials,
