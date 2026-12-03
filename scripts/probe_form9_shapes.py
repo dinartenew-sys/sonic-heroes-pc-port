@@ -19,13 +19,15 @@ CPU = None
 
 
 def call(form, pos, prev=None, d9=D9, dp=DP, angp=(0, 0, 0), flagsp=0, posp=(0, 0, 0), swapped=False,
-         push9=0, pushp=1, words=None):
+         push9=0, pushp=1, words=None, ang9=(0, 0, 0)):
     global CPU
     if CPU is None:
         CPU = v.Cpu(DOL)
         v.gen_sin_table(CPU)
     c = CPU
     P.setup(c, form, pos, posp, d9, dp, angp=angp, flagsp=flagsp, prev9=prev or pos, push9=push9, pushp=pushp)
+    for j in range(3):
+        c.w32(P.A9 + 0x24 + 4 * j, ang9[j] & 0xFFFF)
     args = [0, P.O9, P.A9, P.OP, P.AP] if not swapped else [0, P.OP, P.AP, P.O9, P.A9]
     c.call(P.HANDLERS[form], args, limit=600000)
     g = lambda o: tuple(round(c.rf(o + 0x60 + 4 * j), 3) for j in range(3))

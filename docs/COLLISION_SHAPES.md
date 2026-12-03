@@ -906,3 +906,49 @@ from the reference record, `rho = hypot(x, z)`, and `y` the local height
   position), real form-12 dimensions, and why a 2:1 `a:b` profile is used.
   The mirror push looks implausible as a gameplay surface for these
   synthetic dimensions, so retail use cannot be assumed from this fit.
+
+### 9/12 argument order, rotated frame and vertical push (3 December)
+
+Source observations from the Gekko interpreter on synthetic inputs and a
+static read of the dispatcher; not retail evidence. Probe and fit:
+`scripts/fit_form9_12_retail.py` (and a `ang9` option in
+`scripts/probe_form9_shapes.py`).
+
+- **Argument order settled.** `fn_80026490` keeps `r3..r7` unchanged and
+  indexes the first-level table with the form of the `r5` record (form 9) and
+  the second-level table with the form of the `r7` record (form 12). Entry 12
+  (0x800265A8) calls `0x800351F0` directly, with no swap (only 9/10 swaps). So
+  the retail order is `[_, form-9 owner, form-9 record, form-12 owner,
+  form-12 record]`. The handler's reference record (`r28`) is therefore the
+  **form-9** record: it sets the frame and the gate radius `A = +0x14`. The
+  **form-12** record supplies `(a, b) = (+0x14, +0x18)` and its owner (`r31`)
+  is the one moved by `-v`. The earlier probes used the swapped order, so the
+  form labels in the previous section were reversed; the geometry, gate and
+  formula are unchanged and were re-fitted in the retail order.
+- **Both owners can be pushed.** With the shared push gating satisfied on both
+  sides, the form-9 owner moves by `+v` and the form-12 owner by `-v` (equal
+  and opposite, checked at one point: 3.462, 1.154 each way). Fits compare the
+  form-12 owner with the form-9 push byte set and the form-12 push byte clear.
+- **Rotated frame:** only the yaw word at record `+0x28` of the reference
+  (form-9) record enters. With yaw words 0x0000, 0x4000 and 0x2000 the
+  closed form matches 62, 63 and 63 reacting random cases with worst error
+  0.0009 and no mismatch; the gate agrees except for one first-path hit per
+  run. The words at `+0x24` and `+0x2C` (pitch, roll) changed nothing at 0x1000
+  and 0x2000.
+- **Vertical push path (`0x80035B90..0x80035E78`).** Taken instead of the
+  horizontal push when the previous local height of the reference relative to
+  the pushed owner is below `-(A + b)` (prev y of -2.0 with `A + b = 2` still
+  takes the horizontal path; -4.0 takes the vertical one). The form-12 owner
+  then moves purely up by `dy = y + (A + b) - 0.05` (`y` the current local
+  height), ending 0.05 below the lower gate bound. Checked at eight
+  (A, a, b, y) points, all equal to the formula. Scanning previous heights up to
+  +4 never produced a downward vertical push, so the mirrored branch in the code
+  (for a flipped reference) is not exercised here.
+- **Form-12 dimensions are not in code.** A static scan of the DOL for a form
+  byte store of 12 (`li rN,12` then `stb rN,1(rM)` within eight instructions)
+  found nothing, so form-12 records are filled from stage/object data, not a
+  constructor in `main.dol`. Real `(a, b)` values need that data and are still
+  open, as is the reason for the 2:1 `a:b` profile.
+- Shape: a contact segment from `(0, +b)` to `(a, -b)` in the form-9 frame
+  (a slanted, cone-like contact), with a mirrored horizontal push and, from
+  below, a vertical lift. Use on real stages cannot be assumed from this.
