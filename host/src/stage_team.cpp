@@ -216,6 +216,11 @@ void Team::UpdateSurfaces() {
         if (ground_ && state_.grounded[role] && state_.ground_polygon[role])
             state_.ground_surface[role] = ground_->Describe(*state_.ground_polygon[role]);
         else state_.ground_surface[role].reset();
+        if (!materials_) continue;
+        state_.ground_material[role] = state_.ground_surface[role]
+            ? surface_material::Classify(state_.ground_surface[role]->attribute) : surface_material::Material{};
+        if (state_.ground_material[role].death) ++state_.death_surface_ticks[role];
+        if (state_.ground_material[role].water) ++state_.water_surface_ticks[role];
     }
 }
 

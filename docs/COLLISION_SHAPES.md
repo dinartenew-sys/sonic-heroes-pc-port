@@ -1449,3 +1449,53 @@ emitted and `DamageGolden` in `tests/ccl_response_tests.cpp` checks it.
 Not implemented: the three-pass-per-step repetition, the pair-loop word4 category
 filter, terrain re-sweep, wiring contact/damage into `Team` and stage crusher
 objects (SET ownership).
+
+## Material mapping: polygon attribute predicates (4 December)
+
+Scope: terrain POLYDATA attribute word at +0x18 (host `Resource::polygons[].attribute`),
+not the CCL_INFO record word at +4 (that is the form-9 pair world above).
+
+**The reference has no material enum.** The word is an opaque bit field and every
+consumer applies its own mask through a polygon-accept callback handed to the
+octree/sweep walkers. "Material mapping" is therefore a table of
+callback -> mask, not id -> behavior.
+
+Interpreter-verified (the real DOL callback instructions run in the Gekko
+interpreter on 1239 synthetic words incl. every single bit, 0 mismatches with the
+model; `scripts/probe_material_mapping.py`, golden
+`tests/data/material_mapping_expectations.txt`):
+
+| callback | accepts / returns true when |
+| --- | --- |
+| `fn_80056C38` | `attr & 0x10000` (death query) |
+| `fn_80056C50` | `attr & 0x2` (water query) |
+| `fn_80089490`, `fn_8008FDF4` | `(attr & 0x8002) == 0` |
+| `fn_8008FE08` | `(attr & 0x2) == 0` |
+| `fn_801354A4` | `(attr & 0x8080) == 0` |
+| `fn_8007DC44` | `(attr & 0xC002) == 0 && (attr & 0x80000)` |
+| `fn_800EBAF4` | `(attr & 0x8000) == 0` |
+
+The interpreter needed `andi.`/`andis.`, `and.`, `cntlzw` and `mfcr`; they were
+added to `scripts/verify_matrix_helpers.py` and the existing form-9 and
+hit-damage probes still show 0 mismatches.
+
+Static reading only (callers and octree choice; not executed): the water octree
+(`0x8042C154`, object/water set) forces floor attribute `0x2` on a hit; the death
+octree (`[r13-0x6c08]`) is queried with the 0x10000 callback; the stage octree
+(`0x8042C150`) feeds floor/body probes (`fn_800572EC` probe struct at player
++0x98C). Bit names (water 0x2, barrier 0x8000, death 0x10000, triangle-jump
+0x80000) come from these callers; 0x100 = wall comes from the editor only.
+`fn_8007D6D0` also reads the polygon normal against constants that read as zero
+in the static image here, so it was not modelled.
+
+Not found: any friction/slip, ice, slope-slide or speed-modifying consumer of
+any attribute bit (bits 0x1, 0x4-0x80, 0x100-0x4000 have no confirmed consumer),
+and the consequences of a death or water hit (kill/splash) are not decoded or
+applied.
+
+Host: `port/surface_material.hpp` (predicates + `Classify`), and
+`Team::EnableSurfaceMaterials(true)` (default off) which fills
+`State::ground_material` and `death_surface_ticks`/`water_surface_ticks` from the
+support polygon. It applies no kill, water or movement response. A water-attribute
+floor is rejected as support by `AcceptSupport` (as the reference callbacks do),
+so it never counts as ground (a team cannot even start on it). Test `surface_material_synthetic_expectations`.

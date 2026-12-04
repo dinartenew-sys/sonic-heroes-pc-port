@@ -4,6 +4,7 @@
 #include "port/set_runtime.hpp"
 #include "port/stage_locator.hpp"
 #include "port/stage_surface.hpp"
+#include "port/surface_material.hpp"
 #include "port/stage_solids.hpp"
 #include "port/stage_ccl.hpp"
 
@@ -77,6 +78,11 @@ struct State {
     // flags are the last owner flag halfword. Synthetic expectation, not retail.
     std::array<std::uint64_t,3> ccl_contacts{}, ccl_landings{}, ccl_unmodelled{};
     std::array<std::uint16_t,3> ccl_flags{};
+    // Opt-in (EnableSurfaceMaterials): decoded attribute bits of the support
+    // polygon and per-role tick counters. Observation only; no kill/water
+    // response is applied. Synthetic expectation, not retail parity.
+    std::array<surface_material::Material,3> ground_material{};
+    std::array<std::uint64_t,3> death_surface_ticks{}, water_surface_ticks{};
 };
 
 inline constexpr float kTargetHalfExtent = 3.0f;
@@ -102,6 +108,9 @@ public:
     void SetCclWorld(const stage_ccl::World* world, ccl_shapes::PushSide body) noexcept {
         ccl_ = world; ccl_body_ = body;
     }
+    // Opt-in classification of support surfaces by decoded attribute bits.
+    // Default off, so existing behavior and snapshots are unchanged.
+    void EnableSurfaceMaterials(bool on) noexcept { materials_ = on; }
     // Task contact response: starts a directional impulse at the current feet.
     // Existing wall/ceiling/landing sweeps integrate it on subsequent ticks.
     void LaunchSpring(std::size_t role, stage_spring::Launch impulse);
@@ -115,6 +124,7 @@ private:
     void StepCore(const input::PadStatus& normalized);
     void ApplyCcl(const std::array<set_runtime::Vec3,3>& before);
     const stage_ccl::World* ccl_ = nullptr;
+    bool materials_ = false;
     ccl_shapes::PushSide ccl_body_{};
     void MoveWithSolids(std::size_t role, float vertical);
     void MoveSolidSegment(std::size_t role, stage_solids::Vector delta, stage_solids::Interval interval);

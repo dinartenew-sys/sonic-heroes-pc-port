@@ -150,6 +150,10 @@ class Cpu:
             R[rd] = (s32(R[ra]) * d) & 0xFFFFFFFF
         elif op == 24:
             R[ra] = R[rd] | (w & 0xFFFF)
+        elif op == 28 or op == 29:
+            # andi. / andis.: always record into cr0
+            R[ra] = R[rd] & ((w & 0xFFFF) << (16 if op == 29 else 0))
+            self.cmp(0, s32(R[ra]), 0)
         elif op == 32:
             R[rd] = self.r32(self.ea(ra, d))
         elif op == 33:
@@ -265,6 +269,13 @@ class Cpu:
                 R[ra] = R[rd] | R[rb]
             elif xo == 28:
                 R[ra] = R[rd] & R[rb]
+                if w & 1:
+                    self.cmp(0, s32(R[ra]), 0)
+            elif xo == 19:
+                R[rd] = sum((self.cr[i] & 15) << (28 - 4 * i) for i in range(8))
+            elif xo == 26:
+                v = R[rd] & 0xFFFFFFFF
+                R[ra] = 32 - v.bit_length()
             elif xo == 266:
                 R[rd] = (R[ra] + R[rb]) & 0xFFFFFFFF
             elif xo == 40:

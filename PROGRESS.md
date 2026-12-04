@@ -63,6 +63,20 @@ Win32 Release, Win32 Debug, Win32 Release ASan and x64 Release with the full
 CTest suite: **72/72 passed, 0 failed in each of the four configurations**. Synthetic
 expectations, not retail parity. Gate 12 and **11/20 (55%)** are unchanged.
 
+**Material mapping decoded, 4 December (partial Gate 12, unchecked):** The reference
+has no material enum; a collision polygon's attribute word is an opaque bit field
+and each query applies its own mask. Eight polygon-accept callbacks (death
+`0x10000`, water `0x2`, support reject `0x8002`, sphere reject `0x8080`,
+triangle-jump `0xC002`+`0x80000`, body reject `0x8000`) were run from the real DOL in the
+interpreter on 1239 synthetic words with 0 mismatches
+(`scripts/probe_material_mapping.py`, golden
+`tests/data/material_mapping_expectations.txt`; synthetic, not retail parity).
+Host: `port/surface_material.hpp` and opt-in `Team::EnableSurfaceMaterials`
+(classification only). No friction, ice or slope-slide consumer was found, and
+death/water consequences are not decoded or applied; octree roles are static
+reading. SET ownership also remains. Gate 12 and **11/20 (55%)** are unchanged.
+Full CTest: **73/73 passed (72 plus the new `surface_material_synthetic_expectations`) in each of Win32 Release, Win32 Debug, Win32 Release ASan and x64 Release.**
+
 **Crush policy decoded, 3 December (partial Gate 12, unchecked):** The reference
 DOL has no crush rule: pair handlers move owners in place in sequence, so opposing
 pushes are last-writer-wins, unclamped and order dependent, and nothing ejects or
