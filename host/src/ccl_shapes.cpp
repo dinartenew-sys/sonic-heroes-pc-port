@@ -452,6 +452,58 @@ Contact Resolve913(const LocalInput& in) noexcept {
     return c;
 }
 
+// fn_800342CC (9/5), flat case decoded from the DOL (partner angle words zero, so tan = 0 and the frame
+// rotations are the identity). The same sweep as 9/13 walks from the previous to the current centre; each
+// point is lifted by the form-9 b9 and tested in the partner frame: |z| < c + a9 first, then the top landing
+// (|x| < a + c9, |z| < c + c9, b - 3 < y <= b), the head bump (|x| < a + c9, -b <= y + 2*b9 <= 3 - b) and the
+// side push (|x| < a + a9 and a window of the lifted y), with a 0.3-scaled push toward the wedge face.
+Contact Resolve915(const LocalInput& in) noexcept {
+    Contact c = Start(in);
+    const float a9 = in.form9.a, b9 = in.form9.b, c9 = in.form9.c;
+    const float pa = in.partner.a, pb = in.partner.b, pc = in.partner.c;
+    const float dx = in.position.x - in.previous.x, dy = in.position.y - in.previous.y, dz = in.position.z - in.previous.z;
+    float len = std::sqrt(dx * dx + (dy * dy + dz * dz));
+    float sx = 0.0f, sy = 0.0f, sz = 0.0f, slen = len;
+    if (len > 0.0f) {
+        const float inv = 1.0f / len;
+        sx = 2.5f * (dx * inv); sy = 2.5f * (dy * inv); sz = 2.5f * (dz * inv);
+    } else {
+        slen = 0.01f;
+    }
+    int n = static_cast<int>(std::ceil(slen / 2.5f));
+    const float f22 = pc + a9, hx = pa + a9, xa = pa + c9, zc = pc + c9;
+    const float lo = 2.0f + ((-pb) - a9), hi = (pb + a9) - 4.0f;
+    float px = in.previous.x, py = in.previous.y + b9, pz = in.previous.z;
+    for (int r = n; r > 0;) {
+        --r;
+        if (r > 0) { px += sx; py += sy; pz += sz; }
+        else { px = in.position.x; py = in.position.y + b9; pz = in.position.z; }
+        const float lx = px, ly = py, lz = pz;
+        if (!(-f22 < lz && lz < f22)) continue;
+        const float f15 = ly - b9, f17 = ly + b9;
+        if (-zc < lz && lz < zc && -xa < lx && lx < xa && (pb - 3.0f) < f15 && f15 <= pb) {
+            const float ny = in.position.y + ((pb - f15) - 0.001f);
+            return Gate(Move(c, {in.position.x, ny, in.position.z}, 0x19, 0x2), in);
+        }
+        if (-xa < lx && lx < xa && -pb <= f17 && f17 <= (-pb) + 3.0f) {
+            float ny = in.position.y;
+            if ((in.owner_flags & 0x8u) == 0) ny = in.position.y + (((-pb) - ly) - b9);
+            return Gate(Move(c, {in.position.x, ny, in.position.z}, 0x13, 0x8), in);
+        }
+        if (!(-hx < lx && lx < hx && ly < hi && ly > lo)) continue;
+        const float w1 = lz * hx, w2 = lx * f22;
+        const float s = w1 + w2, d = w1 - w2;
+        float vx = 0.0f, vz = 0.0f;
+        if (d > 0.0f) {
+            if (s > 0.0f) vz = 0.999f * f22 - lz; else vx = 0.999f * (-hx) - lx;
+        } else {
+            if (s < 0.0f) vz = 0.999f * (-f22) - lz; else vx = 0.999f * hx - lx;
+        }
+        return Gate(Move(c, {in.position.x + 0.3f * vx, in.position.y, in.position.z + 0.3f * vz}, 0x15, 0x4), in);
+    }
+    return c;
+}
+
 Contact ResolveLocal(int partner_form, const LocalInput& input) noexcept {
     switch (partner_form) {
     case 2: return Resolve92(input);
@@ -489,6 +541,7 @@ Contact ResolveLocal(int partner_form, const LocalInput& input) noexcept {
     case 8: return Resolve98(input);
     case 11: return Resolve911(input);
     case 13: return Resolve913(input);
+    case 5: return NoPartnerPush(Resolve915(input));
     default: {
         Contact c;
         c.position = input.position;

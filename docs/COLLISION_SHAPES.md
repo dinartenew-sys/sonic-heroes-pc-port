@@ -1880,3 +1880,17 @@ Modelled in this pass (all fitted against the interpreter):
 Explicit skips (reason): 9/5 (the response depends on the swept previous position and an x-dependent surface even at zero angles; too large for this pass; 16 retail records), 9/6 other modes (2 retail records, 0x04000000; mode-0 host rules still match the fuzz with these word4 bits), 9/3 with word4 `0x04000000` (no retail record), 9/13 and the dormant forms 12/13 (by instruction), yawed 9/11 wall, 9/8 with both bits, helper handlers 0x800298AC, 0x8002D338, 0x800268EC, 0x80029088, 0x8002A55C (not decoded; they appear only as unmodelled routes).
 
 Results: golden 93 scenes (2 new 9/11 wall scenes, 11 variant scenes added earlier) 0 mismatching, 19 skipped (before this pass 80 scenes, 25 skipped); fuzz 7000 0 of 440 (66 skipped, was 73); fuzz 41000 0 of 440 (67, was 78); random scenes 1000..1299 0 of 300 (77, was 92). Fresh seeds fuzz 90000 and 120000 show 3 mismatches (f4_9, f4_24, f1_28): these are 9/4 scenes with partner word4 0x1000 / 0x400 and a 9/1 scene; none enters a branch added in this pass, and they are unexplained.
+
+
+## Pair handler 9/5 decoded and modelled, flat case (4 December)
+
+`fn_800342CC` (size 0xF24) read from the DOL listing and fitted against the Gekko interpreter on synthetic scenes (not retail parity; it is not a 9/4 variant: the earlier attempt to route it through the 9/4 code gave mismatches and was reverted).
+Sweep prelude as in 9/13 (previous point from `fn_8003E2E4`, 2.5-unit steps, `ceil(len/2.5)` steps with a zero-length path counted as 0.01), then the current point once. Each point is lifted by form-9 `b9`; partner dims are `pa, pb, pc`, form-9 dims `a9, b9, c9`.
+First gate: `|lz| < pc + a9`. Then the first matching branch ends the walk:
+- Landing: `|lz| < pc + c9`, `|lx| < pa + c9`, `pb - 3 < y <= pb` (y of the unlifted point). New owner y = `y + ((pb - y_p) - 0.001)`; flags 0x19 / 0x2.
+- Head bump: `|lx| < pa + c9`, `-pb <= y + 2*b9 <= -pb + 3`. New y = `y + ((-pb - ly) - b9)` unless owner flag 0x08 is set (then y is kept); flags 0x13 / 0x8.
+- Side: `|lx| < pa + a9` and lifted `ly` in `(2 - pb - a9, pb + a9 - 4)` (non-empty only when `pb + a9 > 3`). The wedge is chosen by `s = lz*hx + lx*f22`, `d = lz*hx - lx*f22` (`hx = pa + a9`, `f22 = pc + a9`); the push `v` goes to the face with 0.999 scaling and position moves by `0.3 * v`; flags 0x15 / 0x4.
+The partner is never pushed. Host: `ccl_shapes::Resolve915` (`LocalInput::owner_flags` carries the form-9 owner flags), routed through `ResolveLocal`.
+Bounded as unmodelled: yawed or tilted frames and non-kind-0 owners (same harness limit as 9/13).
+Results: golden 93 scenes 0 mismatching, 19 skipped (unchanged); fuzz 7000 0 of 440 (44 skipped, was 66); fuzz 41000 0 of 440 (47, was 67); random scenes 1000..1299 0 of 300 (77); dense 9/5 set (400 scenes) 0 mismatches, 208 skipped; targeted side-branch set (400 scenes, large partner, owner near faces) 0 mismatches, 0 skipped, with 13 side pushes, 44 vertical moves and 343 flag-only reactions.
+

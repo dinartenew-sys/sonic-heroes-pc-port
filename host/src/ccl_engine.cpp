@@ -69,6 +69,7 @@ bool LocalForm(std::uint32_t handler, int& form) noexcept {
     case 0x80037490: form = 2; return true;
     case 0x800361FC: form = 3; return true;
     case 0x800383A4: form = 4; return true;
+    case 0x800342CC: form = 5; return true;
     case 0x800311CC: form = 6; return true;
     case 0x80032ADC: form = 7; return true;
     case 0x8002C4C4: form = 8; return true;
@@ -213,11 +214,11 @@ void Engine::HandlePair(Owner& a, std::size_t ia, Owner& b, std::size_t ib, Stat
             // record is world-space (word4 0x20, which drops the owner yaw from the placement above), and the
             // yawed 9/4, 9/6 and 9/7 frames are not modelled, so that combination is bounded as unmodelled.
             const bool hidden_owner_yaw = p2.yaw == 0 && second.owner->pose.angle_y != 0 &&
-                                          (local_form == 4 || local_form == 6 || local_form == 7 || local_form == 13);
+                                          (local_form == 4 || local_form == 5 || local_form == 6 || local_form == 7 || local_form == 13);
             // 9/13 reads its previous point through the position-history lookup (fn_8003E2E4) and ignores the
             // result flag; only kind-0 owners have an entry, other kinds leave a stale stack value, so they are
             // bounded as unmodelled.
-            if (hidden_owner_yaw || (local_form == 13 && first.owner->kind() != 0)) {
+            if (hidden_owner_yaw || ((local_form == 13 || local_form == 5) && first.owner->kind() != 0)) {
                 modelled = false;
             } else if (p2.yaw != 0) {
                 if (local_form != 2 && local_form != 3 && local_form != 8 && local_form != 11) {
@@ -231,13 +232,14 @@ void Engine::HandlePair(Owner& a, std::size_t ia, Owner& b, std::size_t ib, Stat
                 in.form9 = first.shape->dims; in.partner = second.shape->dims;
                 in.position = Sub(p1.position, p2.position);
                 in.previous = Sub(p1.previous, p2.position);
-                if (local_form == 4 || local_form == 6 || local_form == 13) {
+                if (local_form == 4 || local_form == 5 || local_form == 6 || local_form == 13) {
                     in.position = Sub(first.owner->pose.position, p2.position);
                     in.previous = Sub(first.owner->pose.previous, p2.position);
                 }
                 if (p2.yaw != 0) { in.position = ToLocal(in.position, ys, yc); in.previous = ToLocal(in.previous, ys, yc); }
                 in.receiver = s1; in.other = s2;
                 in.yawed = p2.yaw != 0;
+                in.owner_flags = first.owner->flags();
                 if (config_.trace) std::fprintf(stderr, "L form%d pos %g %g %g prev %g %g %g d9 %g %g %g dp %g %g %g yaw %x push %x/%x w4 %x\n", local_form, in.position.x, in.position.y, in.position.z, in.previous.x, in.previous.y, in.previous.z, in.form9.a, in.form9.b, in.form9.c, in.partner.a, in.partner.b, in.partner.c, p2.yaw, s1.push_byte, s2.push_byte, s2.word4);
                 const cs::Contact c = local_form == 7 ? cs::Resolve97(in, s2.word4) : cs::ResolveLocal(local_form, in);
                 if (c.unmodelled) {

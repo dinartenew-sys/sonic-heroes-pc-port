@@ -77,6 +77,7 @@ struct LocalInput {
     Vec3 position{}, previous{}; // form-9 centre and previous centre in the partner frame
     PushSide receiver{}, other{}; // form-9 owner/record, partner owner/record
     bool yawed = false;           // the partner frame is turned about Y (set by the caller)
+    std::uint16_t owner_flags = 0; // form-9 owner flag halfword before the call (9/5 head bump reads bit 0x08)
 };
 // Partner forms 2, 3, 4, 6, 7, 8 and 11 against an upright partner at the frame
 // origin (tilt is not modelled; yaw only for forms 2, 3, 8 and 11).
@@ -97,6 +98,7 @@ Contact Resolve96(const LocalInput& input) noexcept;
 Contact Resolve97(const LocalInput& input, std::uint32_t partner_word4) noexcept;
 Contact Resolve98(const LocalInput& input) noexcept;
 Contact Resolve911(const LocalInput& input) noexcept;
+Contact Resolve915(const LocalInput& input) noexcept; // swept flat slab (landing, head bump, side push), upright unyawed untilted partner
 Contact Resolve913(const LocalInput& input) noexcept; // one-sided swept slab, upright unyawed partner
 
 // Centre-based pairs (both owners world-space, no frame). Deltas are applied to
