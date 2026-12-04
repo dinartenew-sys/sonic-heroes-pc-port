@@ -182,6 +182,14 @@ void SpherePairs() {
     z = Resolve90(in);
     Check(z.reacted && z.delta1.x == 0.0f && Near(z.delta1.y, (2.0f - 1.0f) * 0.49f), "9/0 vertical direction variant");
 
+    // 9/10 as fn_800282DC: swept segment, radii a + a (no -0.1). Analytic cases; the formula itself is
+    // compared with the interpreter by scripts/probe_pair_910.py and the whole-frame goldens.
+    Check(Sweep910({0, 0, 0}, {-4, 0, 0}, 0.5f, 0.5f, {-2, 0.9f, 0}), "9/10 sweep: passes the sphere mid-segment");
+    Check(!Sweep910({0, 0, 0}, {-4, 0, 0}, 0.5f, 0.5f, {-2, 1.1f, 0}), "9/10 sweep: misses by the radius sum");
+    Check(Sweep910({0, 0, 0}, {-4, 0, 0}, 0.5f, 0.5f, {0.8f, 0, 0}), "9/10 sweep: end point inside");
+    Check(!Sweep910({0, 0, 0}, {-4, 0, 0}, 0.5f, 0.5f, {1.2f, 0, 0}), "9/10 sweep: beyond the end, not on the line segment");
+    Check(!Sweep910({1, 2, 3}, {1, 2, 3}, 0.5f, 0.5f, {1, 2, 3}), "9/10 sweep: zero length segment never hits");
+
     in.side2.word4 = 0;
     in.center1 = {1.95f, 0, 0};
     Check(!Resolve910(in).reacted, "9/10 trigger ends at a + a9 - 0.1");

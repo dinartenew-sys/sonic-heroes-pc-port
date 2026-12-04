@@ -168,14 +168,13 @@ void Engine::HandlePair(Owner& a, std::size_t ia, Owner& b, std::size_t ib, Stat
                     if (cp.applied1) second.owner->pose.position = Add(second.owner->pose.position, cp.delta1);
                 }
             } else if (route.handler == kHandler910) {
-                // Form-10 owner comes first; the form-9/0 body is the "1" side of the host helper.
-                cs::PairInput sw;
-                sw.center1 = in.center2; sw.center2 = in.center1;
-                sw.dims1 = in.dims2; sw.dims2 = in.dims1;
-                sw.side1 = in.side2; sw.side2 = in.side1;
-                c = cs::Resolve910(sw);
-                reacted = c.reacted;
-                add2 = c.flags1; add1 = c.flags2;
+                // fn_800282DC: the form-10 owner/record (first operand) sweeps from `start` to its owner
+                // position and is tested against the other record's sphere (interpreter-verified, synthetic).
+                const Vec3 cur = first.owner->pose.position;
+                Vec3 start{cur.x + 0.001f, cur.y, cur.z};
+                if (first.shape->word4 & cs::kWord4SweepStarted) start = first.shape->center;
+                else first.owner->SetWord4(first.index, first.shape->word4 | cs::kWord4SweepStarted);
+                reacted = cs::Sweep910(cur, start, first.shape->dims.a, second.shape->dims.a, p2.position);
             } else {
                 c = route.handler == kHandler90 ? cs::Resolve90(in) : cs::Resolve99(in);
                 reacted = c.reacted;

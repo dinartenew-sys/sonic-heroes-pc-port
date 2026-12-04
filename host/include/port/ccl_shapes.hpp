@@ -115,6 +115,15 @@ SpherePair Resolve99(const PairInput& input) noexcept;
 SpherePair Resolve90(const PairInput& input) noexcept;
 // 9/10: measured trigger only (a + a9 - 0.1 radius); sets 0x01, moves nothing.
 SpherePair Resolve910(const PairInput& input) noexcept;
+// 9/10 as fn_800282DC does it (interpreter-verified, synthetic): a swept-sphere segment test.
+// `cur` is the sweeping owner's position (+0x60), `start` the segment start (first-frame value
+// (cur.x + 0.001, cur.y, cur.z) or the sweeping record's centre once word4 0x40000000 is set),
+// `a_sweep`/`a_other` the records' 0x14 dimensions, `center` the other record's world centre.
+// Hit when the line through start and cur passes closer than a_sweep + a_other to the centre and
+// the closest point lies on the segment or an end point is that close. Moves nothing; a zero
+// length segment never hits (the reference divides 0 by 0).
+bool Sweep910(Vec3 cur, Vec3 start, float a_sweep, float a_other, Vec3 center) noexcept;
+inline constexpr std::uint32_t kWord4SweepStarted = 0x40000000; // set by 9/10 on its first call
 
 // 9/1 against a vertical form-1 cylinder. zero_push false is fn_80039D48 (push&1 variant),
 // zero_push true is fn_8002FD44 (form-1 push byte zero); both are fitted to the interpreter

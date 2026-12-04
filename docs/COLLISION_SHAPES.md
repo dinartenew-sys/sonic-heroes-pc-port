@@ -746,7 +746,7 @@ form-9 owner) and unresolved for 9/12.
 | 9/4 | landing rule exact below (yaw 0, mode 0); side pushes exact only for the side-entry case: x `|x - b9| < a + a9`, z `|z| < c + a9` | landing at `y = +-(b + b9) -+ 0.01` | **landing and swept side-push classification decoded** (0 mismatches on 1,500 and 3,167 random cases); yaw, modes 1 to 5 and flag bits not covered |
 | 9/6 | exact structure below (mode 0, upright, partner flag bit clear): x- band, x+ band, then a yz wedge or swept face | x- face `-a + 0.001`, x+ face `a + 2*b9`, yz faces `+-(E - 0.001)` | **decoded**, 1 float-tie mismatch of 1,200 random cases |
 | 9/8 | exact formula below: capsule, axis segment half length `b`, radius `a9 + a` | push out to exactly `a9 + a` from the nearest segment point | **decoded**, 0 mismatches on 900 random cases (upright partner); NaN on the exact axis |
-| 9/10 | all axes `a + a9 - 0.1` | flag 0x01 only, nothing moved | sphere trigger, no response |
+| 9/10 | **superseded (4 December, sixth pass):** swept segment test, see "9/10 decoded" below; the early 0.1-grid measurement of `a + a9 - 0.1` was a point-test approximation | hit recording only, nothing moved | decoded |
 | 9/12 | see "Pair handlers 9/5, 9/12, 9/13" below | | decoded on synthetic input (formula fitted, rotated frame and vertical push covered); no known retail source of form-12 records |
 | 9/13 | see section below | one-sided slab, pushed to `c9 + 0.4` | decoded in the probe |
 | 9/5 | see section below | sloped box top | decoded in the probe (earlier "none" was a probe filter and unhooked libm `tan`) |
@@ -1320,7 +1320,7 @@ reading of the reference DOL (static reading plus the Gekko interpreter fits in
 
 Connected: push gating (table1/table2, the 0x4000 pair rule, kinds >= 12 refuse),
 owner flags 0x01/0x02/0x04/0x08/0x10, and 9/0, 9/1 (non-zero push: landing and
-head bump), 9/2, 9/3, 9/7 (box variant), 9/8, 9/9, 9/10 (trigger only), 9/11
+head bump), 9/2, 9/3, 9/7 (box variant), 9/8, 9/9, 9/10 (swept segment, sixth pass), 9/11
 (cap contact), 9/6 axis choice and 9/4 landing and swept side push (mode 0,
 yaw 0, flag bits clear).
 
@@ -1795,3 +1795,31 @@ zero the engine is still NOT connected to `Team::SetCclWorld`.
 owners or records; yaw for forms 4/6/7; partner-owner flags for most local handlers; the 656
 cap beyond the stale-store quirk; connection to `Team::SetCclWorld` (nothing wires engine
 results into the world export). Gate 12 stays unchecked (11/20).
+
+**Sixth pass (4 December): 9/10 (`fn_800282DC`) decoded and modelled; 0 of 80 golden mismatches** (synthetic
+interpreter numbers, not retail parity). Read from the DOL listing and checked with
+`scripts/probe_pair_910.py` (direct handler calls, float32 model, 0 mismatches on 200 and 1500 random cases, 17 to 20 percent hits, both start modes). The handler receives the form-10 owner/record first (r4/r5) and the
+other owner/record second (r6/r7):
+- radius sum `R = rec5.a + rec7.a` (the +0x14 dimensions; no `-0.1`);
+- `cur` = first owner position (+0x60); `start` = the first record's centre (+8..+0x10, raw) when its word4
+  has `0x40000000`, otherwise `(cur.x + 0.001, cur.y, cur.z)` and the handler **sets word4 `0x40000000`** on that
+  record (a persistent side effect; nothing in this handler refreshes the centre);
+- sphere centre `C` = the second record placed as for every other handler (word4 0x20 raw, 0x8000 plus owner
+  position, otherwise rotated by the owner angles plus position);
+- `out` = the nearest point on the infinite line through `cur` with direction `cur - start`
+  (`fn_800D7044`, `t = dot(C - cur, d) / dot(d, d)`). No hit unless `dist(C, out) < R`. Then: hit if
+  `dot(cur - out, start - out) < 0` (nearest point on the segment), else if `dist(cur, C) < R`, else if
+  `dist(start, C) < R` (`fn_800D7218`: `(x*x + y*y) + z*z`, square root only above 0);
+- a hit calls `fn_8003B7C8` and `fn_8003B97C` (the generic contact and damage recording the engine already
+  does); nothing is moved and no flag is set by the handler itself. A zero-length segment divides 0 by 0 and
+  never hits.
+Host: `ccl_shapes::Sweep910` plus the engine route; the old `Resolve910` point test remains only for
+`stage_ccl`'s own world, which has no swept history. Counts, all against the Gekko interpreter running the real
+DOL: golden 1 -> 0 of 80 mismatching (25 skipped, unchanged); `random_scene` seeds 1089 and 1264 and the
+hit-count-only seed 1236 now match; `random_scene` 1000..1299 11 -> 8 mismatching (86 skipped, unchanged);
+fuzz base 41000 0 of 440 mismatching (141 skipped); default fuzz (base 7000) 0 of 440 mismatching (136 skipped). Still mismatching on
+`random_scene` (unchanged causes, not fixed): 9/4 position differences (1001, 1023, 1116, 1119), 9/0 partner
+move (1140), 9/4 form-9 word4 0x20 (1095), flag-only differences (1173), 9/1 with partner word4 0x08 where the
+interpreter makes no call (1255). Because mismatches are not zero the engine is still NOT connected to
+`Team::SetCclWorld`. Unexplained: the retail role of the 0.001 first-frame offset and which code refreshes the
+stored start centre, since `fn_800282DC` never writes it.

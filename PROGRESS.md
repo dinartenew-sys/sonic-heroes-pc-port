@@ -16,10 +16,10 @@ Done (host code and synthetic tests; source observations, not retail parity):
 - Polygon-attribute material mapping decoded and implemented.
 - SET object ownership and record lookup decoded and implemented.
 - The six pair loops of `fn_800215A8` decoded; an opt-in pair engine runs them and calls the pair handlers.
-- Engine versus the real DOL code on synthetic scenes: mismatches cut from 28 of 44 to about 1 of 80 golden scenes (round 3 pending final verification).
+- Engine versus the real DOL code on synthetic scenes: mismatches cut from 28 of 44 to **0 of 80 golden scenes** (25 skipped as unmodelled); pair handler 9/10 is now the decoded swept-sphere segment test instead of a point test.
 
 Remaining before Gate 12 can be checked:
-- One golden mismatch (seed 41), 11 of 300 `random_scene` fresh-seed mismatches (0 of 440 on the default fuzz and fuzz base 41000) and 25 golden / 86 fresh skipped scenes still differ from or are not covered by the interpreter. Synthetic interpreter numbers, not retail parity; the details are in the fifth pass of `docs/COLLISION_SHAPES.md`.
+- 8 of 300 `random_scene` fresh-seed mismatches (seeds 1001, 1023, 1095, 1116, 1119, 1140, 1173, 1255; 0 of 440 on the default fuzz and fuzz base 41000) and 25 golden / 86 fresh skipped scenes still differ from or are not covered by the interpreter. Synthetic interpreter numbers, not retail parity; the details are in the sixth pass of `docs/COLLISION_SHAPES.md`.
 - The engine is not yet connected to `Team::SetCclWorld`, so it does not drive the running game.
 - Death, water and kill consequences, a terrain re-sweep, yawed and tilted partners, real SET factory objects and per-character shapes.
 - Retail parity, which is currently unverified.
@@ -170,6 +170,7 @@ axis-select global), 9/3 landing flags, 9/4 and 9/6 and 9/11 tie rules, 9/8 half
 Full CTest after this pass: **77/77 in Win32 Release, Win32 Debug, Win32 Release ASan and x64 Release**. Still wrong: seeds 40, 41, 51, 73; unmodelled and bounded: 9/5, 9/12, 9/13, 9/11 wall, 9/7 edge, some 9/6 modes,
 non-form-9 pairs. Not connected to `Team::SetCclWorld`. Synthetic numbers, not retail parity. **11/20 (55%)** unchanged.
 **Pair engine fourth pass, 4 December (Gate 12 still unchecked):** the opt-in engine now has **1 mismatching and 25 skipped of 80 golden scenes** (was 4 and 25). Fixed: 9/4 and 9/6 previous-position store, world-space record previous position, 9/0 3-D depth. Remaining: seed 41 (9/10 is a swept-sphere test, host uses a point test). Default 440-scene fuzz: 0 mismatches; fresh seeds expose more (2 of 200 and 10 of 180), so the engine is not verified and stays unconnected to `Team::SetCclWorld`. Synthetic numbers, not retail parity. **11/20 (55%)** unchanged.
+After the 9/10 sweep (sixth pass) full CTest: **77/77 in all four configurations again**.
 Full CTest: **77/77 passed in each of Win32 Release, Win32 Debug, Win32 Release ASan and x64 Release** (76 baseline plus `ccl_engine_synthetic_expectations`). Re-run after the second pass (4 December): **77/77 in all four configurations again**.
 
 **Crush policy decoded, 3 December (partial Gate 12, unchecked):** The reference

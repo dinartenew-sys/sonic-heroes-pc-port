@@ -502,6 +502,31 @@ SpherePair Resolve910(const PairInput& in) noexcept {
     return p;
 }
 
+namespace {
+float Dist910(Vec3 a, Vec3 b) noexcept { // fn_800D7218: (x*x + y*y) + z*z, square root only above 0
+    const float dx = a.x - b.x, dy = a.y - b.y, dz = a.z - b.z;
+    const float xx = dx * dx, yy = dy * dy, zz = dz * dz;
+    const float s = zz + (xx + yy);
+    return s > 0.0f ? std::sqrt(s) : 0.0f;
+}
+} // namespace
+
+bool Sweep910(Vec3 cur, Vec3 start, float a_sweep, float a_other, Vec3 c) noexcept {
+    const float r = a_sweep + a_other;
+    const Vec3 d{cur.x - start.x, cur.y - start.y, cur.z - start.z};
+    const float dd = (d.z * d.z) + ((d.x * d.x) + (d.y * d.y));
+    if (!(dd != 0.0f)) return false;
+    volatile float num_v = (((c.z - cur.z) * d.z) + (((c.x - cur.x) * d.x) + ((c.y - cur.y) * d.y)));
+    const float t = num_v / dd;
+    const Vec3 out{cur.x + d.x * t, cur.y + d.y * t, cur.z + d.z * t};
+    if (!(Dist910(c, out) < r)) return false;
+    const float dot = ((cur.z - out.z) * (start.z - out.z)) +
+                      (((cur.x - out.x) * (start.x - out.x)) + ((cur.y - out.y) * (start.y - out.y)));
+    if (dot < 0.0f) return true;
+    if (Dist910(cur, c) < r) return true;
+    return Dist910(start, c) < r;
+}
+
 CylinderPair Resolve91(const PairInput& in, bool zero_push, int axis_select) noexcept {
     CylinderPair out;
     // fn_80039D48 reads the form-9 centre shifted by -b/+b along the axis picked by the global word
