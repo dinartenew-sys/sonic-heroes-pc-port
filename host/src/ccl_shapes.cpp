@@ -444,7 +444,6 @@ Contact Resolve911(const LocalInput& in) noexcept {
         const float ny = up ? (b + a1) - 0.05f : -(b + a1) + 0.05f;
         return Gate(Move(c, {x, ny, z}, up ? 0x19 : 0x13, up ? 0x3 : 0x9), in);
     }
-    if (in.yawed) { c.unmodelled = true; return c; } // interpreter seed 1115: yawed wall differs
     // Wall contact, upright frame (interpreter probe: d at or below c + a1 pushes outward to radius a1 + a, beyond
     // it the push goes inward to c - a1; the direction is (x, 0, z) / d, or (1, 0, 0) when d^2 < 0.01).
     // Flags 0x11 and 0x5 (the 0x04 on the form-11 owner).

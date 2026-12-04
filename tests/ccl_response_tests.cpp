@@ -137,7 +137,7 @@ void Pair97_911() {
     Check(r.moved && NearV(r.position, 0.0f, 0.1f, 2.8f), "9/11 wall: direction follows z");
     auto yawed = Make({0.8f, 0, 0}, cyl, {1.0f, 0.1f, 0}, {9, 0.1f, 0});
     yawed.yawed = true;
-    Check(Resolve911(yawed).unmodelled, "9/11 wall in a yawed frame is bounded as unmodelled");
+    Check(!Resolve911(yawed).unmodelled && Resolve911(yawed).moved, "9/11 wall in a yawed frame is the same local-frame rule");
     Check(!Resolve911(Make({0.8f, 0, 0}, {2.0f, 1.0f, 1.5f}, {0.1f, 0.2f, 0}, {0.1f, 0.2f, 0})).reacted,
           "9/11 inside the inner radius misses (d <= c - a1)");
 }

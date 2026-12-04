@@ -253,7 +253,28 @@ void Engine::HandlePair(Owner& a, std::size_t ia, Owner& b, std::size_t ib, Stat
                 in.owner_flags = first.owner->flags();
                 in.axis_mode = config_.form91_axis_select;
                 if (config_.trace) std::fprintf(stderr, "L form%d pos %g %g %g prev %g %g %g d9 %g %g %g dp %g %g %g yaw %x push %x/%x w4 %x\n", local_form, in.position.x, in.position.y, in.position.z, in.previous.x, in.previous.y, in.previous.z, in.form9.a, in.form9.b, in.form9.c, in.partner.a, in.partner.b, in.partner.c, p2.yaw, s1.push_byte, s2.push_byte, s2.word4);
-                const cs::Contact c = local_form == 7 ? cs::Resolve97(in, s2.word4) : cs::ResolveLocal(local_form, in);
+                cs::Contact c = local_form == 7 ? cs::Resolve97(in, s2.word4) : cs::ResolveLocal(local_form, in);
+                if (local_form == 11 && c.reacted && !c.unmodelled) {
+                    // fn_8002B11C runs the record and damage calls (fn_8003B7C8, fn_8003B97C) before its push gate,
+                    // so the gate sees the damage byte (|0x10) a damaged side just received (interpreter seed 1115).
+                    cs::PushSide g1 = s1, g2 = s2;
+                    std::uint16_t fl1 = first.owner->flags(), fl2 = second.owner->flags();
+                    const auto sim = [this](const cs::PushSide& atk, cs::PushSide& vic, std::uint16_t& vf, Owner& vo, const Body& ab, const Body& vb) {
+                        cs::DamageInput d;
+                        d.attacker = atk; d.victim = vic; d.victim_flags = vf; d.victim_hp = vb.hp;
+                        d.attacker_strength = ab.attack;
+                        d.kind_mask = vo.kind() < config_.damage_kind_mask.size() ? config_.damage_kind_mask[vo.kind()] : 0;
+                        d.same_team = config_.same_team ? config_.same_team(ab.object_id, vb.object_id) : false;
+                        const cs::DamageOutcome o = cs::ApplyDamage(d);
+                        if (o.damaged) { vf = o.victim_flags; vic.damage_byte = o.victim_damage_byte; }
+                    };
+                    sim(g1, g2, fl2, *second.owner, Bind(*first.owner), Bind(*second.owner));
+                    sim(g2, g1, fl1, *first.owner, Bind(*second.owner), Bind(*first.owner));
+                    if (g1.damage_byte != s1.damage_byte || g2.damage_byte != s2.damage_byte) {
+                        in.receiver = g1; in.other = g2;
+                        c = cs::ResolveLocal(local_form, in);
+                    }
+                }
                 if (c.unmodelled) {
                     modelled = false;
                 } else {
