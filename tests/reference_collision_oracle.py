@@ -18,7 +18,7 @@ import struct
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
-UPSTREAM_COMMIT = "2bef91384a8b4bf9ad3cec57b8e8bd0f06c0c208"
+UPSTREAM_COMMIT = "c1a87472d74ce6a82051d9340e4c4f1e32276c53"
 FORMAT = "sonic-heroes-collision-v1"
 MAX_BYTES = 16 * 1024 * 1024
 MAX_DUMP_BYTES = 128 * 1024 * 1024

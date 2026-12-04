@@ -62,6 +62,8 @@ public:
     void ForceRange(float range) noexcept { range_ = range; }
     // Pair handlers edit a record's damage byte (+3) in place; the range is not recomputed.
     void SetDamageByte(std::size_t i, std::uint8_t value) noexcept { shapes_[i].damage_byte = value; }
+    // 9/10 stores word4 bit 0x40000000 into the sweeping record on its first call.
+    void SetWord4(std::size_t i, std::uint32_t value) noexcept { shapes_[i].word4 = value; }
     // The reference re-runs CalcRange after SetCollisionParameter edits shapes.
     void EditShape(std::size_t i, const Shape& s) noexcept;
 private:

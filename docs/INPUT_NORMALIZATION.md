@@ -15,7 +15,7 @@ parity remain unverified.
 ## Source and compilation boundary
 
 The reference is `Jovinull/sonicheroes` commit
-`2bef91384a8b4bf9ad3cec57b8e8bd0f06c0c208`. The complete unchanged source
+`c1a87472d74ce6a82051d9340e4c4f1e32276c53`. The complete unchanged source
 `src/dolphin/pad/Padclamp.c` is textually included by `host/src/input.cpp` in
 the private implementation namespace `port::input::original`, inside an
 `extern "C"` block. It is therefore **compiled as C++ with C linkage**, not

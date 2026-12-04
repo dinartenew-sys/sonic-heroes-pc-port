@@ -7,7 +7,7 @@
 
 // Placement/count observations from the pinned revision-0 routines; collected
 // bitmap semantics from Jovinull/sonicheroes, MIT, copyright (c) 2026 Jovinull,
-// commit 2bef91384a8b4bf9ad3cec57b8e8bd0f06c0c208. See docs/STAGE_RINGS.md.
+// commit c1a87472d74ce6a82051d9340e4c4f1e32276c53. See docs/STAGE_RINGS.md.
 namespace port::stage_ring {
 namespace {
 float Float(const std::uint8_t* p) {

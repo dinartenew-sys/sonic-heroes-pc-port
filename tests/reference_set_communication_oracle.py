@@ -17,7 +17,7 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
-UPSTREAM_COMMIT = "2bef91384a8b4bf9ad3cec57b8e8bd0f06c0c208"
+UPSTREAM_COMMIT = "c1a87472d74ce6a82051d9340e4c4f1e32276c53"
 SOURCE_NAME = "src/game/RebuildCommunicateIdList__10TObjSetGenFUc.cpp"
 SOURCE_SHA256 = "b2745c19d341835e127abc727a911cf9530194caa8af545d0786481911b3cf9d"
 FORMAT = "sonic-heroes-set-communication-v1"

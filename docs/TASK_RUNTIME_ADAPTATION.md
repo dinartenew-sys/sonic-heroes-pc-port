@@ -1,7 +1,7 @@
 # Native Task semantic port: adaptation ledger
 
 This component adapts the contributor-written `src/game/Task.cpp` from
-Jovinull/sonicheroes, commit `2bef91384a8b4bf9ad3cec57b8e8bd0f06c0c208`, for
+Jovinull/sonicheroes, commit `c1a87472d74ce6a82051d9340e4c4f1e32276c53`, for
 native Win32 execution. Contributor source is MIT, copyright 2026 Jovinull.
 Retain the port's upstream license and narrow attribution notice when
 integrating this component. This is not a GameCube ABI object implementation,

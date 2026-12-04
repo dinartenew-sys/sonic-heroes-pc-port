@@ -15,8 +15,8 @@ floating-point and retail numerical parity remain unverified.
 ## Pinned source and ownership boundary
 
 The selected source is `Jovinull/sonicheroes` commit
-`2bef91384a8b4bf9ad3cec57b8e8bd0f06c0c208`,
-[`src/game/octree.cpp`](https://github.com/Jovinull/sonicheroes/blob/2bef91384a8b4bf9ad3cec57b8e8bd0f06c0c208/src/game/octree.cpp),
+`c1a87472d74ce6a82051d9340e4c4f1e32276c53`,
+[`src/game/octree.cpp`](https://github.com/Jovinull/sonicheroes/blob/c1a87472d74ce6a82051d9340e4c4f1e32276c53/src/game/octree.cpp),
 Git blob `3a7edf329a28854e96e67e0642fc1c505bb23472`, normalized SHA-256
 `37b6dc5c298b0270f63a05e1efcb815d610f87fd7784035574af91585f6578fe`.
 Its layout header has Git blob `bfbeada0ced82d4d2d89b8a5bed0214f0f094c87`.

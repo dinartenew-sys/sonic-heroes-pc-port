@@ -11,7 +11,7 @@ work toward gates 12 and 13; neither gate is complete.
 ## Source boundary
 
 Contributor-written source is pinned at
-`Jovinull/sonicheroes@2bef91384a8b4bf9ad3cec57b8e8bd0f06c0c208`, with normalized
+`Jovinull/sonicheroes@c1a87472d74ce6a82051d9340e4c4f1e32276c53`, with normalized
 SHA-256 hashes in `upstream.lock.json`. Attribution remains in `NOTICE.md` and
 `UPSTREAM_LICENSE.txt`. The reference checkout is unchanged.
 

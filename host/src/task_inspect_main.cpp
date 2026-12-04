@@ -447,7 +447,7 @@ std::string Report(const Diagnostic& diagnostic, const CountingServices& service
     output << std::boolalpha << "{\n\"format\":" << JsonString(kFormat)
            << ",\n\"passed\":" << diagnostic.passed
            << ",\n\"source_pin\":{\"repository\":\"https://github.com/Jovinull/sonicheroes\","
-              "\"commit\":\"2bef91384a8b4bf9ad3cec57b8e8bd0f06c0c208\","
+              "\"commit\":\"c1a87472d74ce6a82051d9340e4c4f1e32276c53\","
               "\"path\":\"src/game/Task.cpp\","
               "\"sha256_utf8_lf\":\"3cef6b7f7a5e4e67877b14037258679473d41f5563d1f345f929764fb648e505\"}"
            << ",\n\"adaptation\":\"native C++ semantic adaptation; authored diagnostic tasks; no GameCube ABI or gameplay claim\""

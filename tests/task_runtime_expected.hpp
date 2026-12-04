@@ -5,7 +5,7 @@
 
 namespace task_test_expectations {
 // Authored trace specifications derived directly from Task.cpp:449..482 at
-// Jovinull/sonicheroes 2bef91384a8b4bf9ad3cec57b8e8bd0f06c0c208.
+// Jovinull/sonicheroes c1a87472d74ce6a82051d9340e4c4f1e32276c53.
 // The fixture is parent -> [P -> C, S]. Labels beginning ~ denote the
 // most-derived destructor body; base destruction subsequently visits children.
 // This literal table is deliberately independent of the runtime implementation.

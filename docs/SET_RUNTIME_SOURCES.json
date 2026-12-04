@@ -3,7 +3,7 @@
   "proposed_milestone": "0.18",
   "upstream_repository": "https://github.com/Jovinull/sonicheroes",
   "upstream_target": "G9SE8P",
-  "upstream_commit": "2bef91384a8b4bf9ad3cec57b8e8bd0f06c0c208",
+  "upstream_commit": "c1a87472d74ce6a82051d9340e4c4f1e32276c53",
   "commit_verification": "Read .git/HEAD -> refs/heads/main and the ref content. This documentation task did not independently establish a clean Git working tree.",
   "claim_boundary": "Read source, configured metadata and frozen staged API; semantic native port design only. No GameCube build, matching comparison, native execution, retail run or asset read in this documentation task. Upstream Matching labels are not newly reproduced evidence. misc.cpp is NonMatching.",
   "normalization": "Strict UTF-8 decode, CRLF and lone CR replaced with LF, encode UTF-8 without adding/removing terminal newlines. Preserve raw-byte SHA-256 separately.",
@@ -430,8 +430,8 @@
       "source_root": "upstream",
       "role": "Main DOL symbol addresses/sizes; hashes only, no dump",
       "bytes": 1321072,
-      "sha256_bytes": "e7fa612b0a47e2c2c6259e1f7054cc4f5be1a2fb8036657b3e82eb4a5d01c37b",
-      "sha256_utf8_lf": "e7fa612b0a47e2c2c6259e1f7054cc4f5be1a2fb8036657b3e82eb4a5d01c37b"
+      "sha256_bytes": "d901e5047c565acd50cc80dd1ddea832e4937a9b97f7b63d24e105c378567b1b",
+      "sha256_utf8_lf": "d901e5047c565acd50cc80dd1ddea832e4937a9b97f7b63d24e105c378567b1b"
     },
     {
       "path": "config/G9SE8P/splits.txt",

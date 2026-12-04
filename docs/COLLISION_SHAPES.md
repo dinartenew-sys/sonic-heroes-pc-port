@@ -3,7 +3,7 @@
 Gate 12 still uses a host-authored four-unit sphere for every member. This
 audit does not establish original character dimensions or replace that sphere.
 Reference: Jovinull/sonicheroes commit
-`2bef91384a8b4bf9ad3cec57b8e8bd0f06c0c208`; source hashes are pinned in
+`c1a87472d74ce6a82051d9340e4c4f1e32276c53`; source hashes are pinned in
 [`upstream.lock.json`](../upstream.lock.json).
 
 ## What the reconstructed source establishes
@@ -365,7 +365,7 @@ That does not change any 9/9 finding. Pool constants used here: 0.6, 0.4, 0.01,
 2.0, 0.5, 0.1. Arguments: owner r28 / record r29 are the form-9 side (reads
 dims a, b, c at +0x14, +0x18, +0x1C); owner r30 / record r31 are the form-1 side
 (reads dims a, b). This handler runs when the form-1 record's push byte (+2) is
-non-zero; the zero-push variant `fn_8002FD44` is not decoded.
+non-zero; the zero-push variant `fn_8002FD44` is decoded in the third pass below; the centre statement here is superseded.
 
 - **Form-9 centre here:** the owner offset vector (+0x60..0x68), shifted by
   minus or plus b along one axis chosen by a global word at 0x8042C1A0
@@ -746,7 +746,7 @@ form-9 owner) and unresolved for 9/12.
 | 9/4 | landing rule exact below (yaw 0, mode 0); side pushes exact only for the side-entry case: x `|x - b9| < a + a9`, z `|z| < c + a9` | landing at `y = +-(b + b9) -+ 0.01` | **landing and swept side-push classification decoded** (0 mismatches on 1,500 and 3,167 random cases); yaw, modes 1 to 5 and flag bits not covered |
 | 9/6 | exact structure below (mode 0, upright, partner flag bit clear): x- band, x+ band, then a yz wedge or swept face | x- face `-a + 0.001`, x+ face `a + 2*b9`, yz faces `+-(E - 0.001)` | **decoded**, 1 float-tie mismatch of 1,200 random cases |
 | 9/8 | exact formula below: capsule, axis segment half length `b`, radius `a9 + a` | push out to exactly `a9 + a` from the nearest segment point | **decoded**, 0 mismatches on 900 random cases (upright partner); NaN on the exact axis |
-| 9/10 | all axes `a + a9 - 0.1` | flag 0x01 only, nothing moved | sphere trigger, no response |
+| 9/10 | **superseded (4 December, sixth pass):** swept segment test, see "9/10 decoded" below; the early 0.1-grid measurement of `a + a9 - 0.1` was a point-test approximation | hit recording only, nothing moved | decoded |
 | 9/12 | see "Pair handlers 9/5, 9/12, 9/13" below | | decoded on synthetic input (formula fitted, rotated frame and vertical push covered); no known retail source of form-12 records |
 | 9/13 | see section below | one-sided slab, pushed to `c9 + 0.4` | decoded in the probe |
 | 9/5 | see section below | sloped box top | decoded in the probe (earlier "none" was a probe filter and unhooked libm `tan`) |
@@ -1320,7 +1320,7 @@ reading of the reference DOL (static reading plus the Gekko interpreter fits in
 
 Connected: push gating (table1/table2, the 0x4000 pair rule, kinds >= 12 refuse),
 owner flags 0x01/0x02/0x04/0x08/0x10, and 9/0, 9/1 (non-zero push: landing and
-head bump), 9/2, 9/3, 9/7 (box variant), 9/8, 9/9, 9/10 (trigger only), 9/11
+head bump), 9/2, 9/3, 9/7 (box variant), 9/8, 9/9, 9/10 (swept segment, sixth pass), 9/11
 (cap contact), 9/6 axis choice and 9/4 landing and swept side push (mode 0,
 yaw 0, flag bits clear).
 
@@ -1330,7 +1330,7 @@ horizontal distance with delta2 = -delta1 (second side not reconciled); the 9/7
 previous-position fallback uses horizontal length < 0.1; the Team's owner kind
 and push bytes are a caller-supplied host choice.
 
-Not implemented (returns `unmodelled` or is refused): 9/5, 9/12, 9/13 (no record of
+Not implemented as of 3 December (returns `unmodelled` or is refused; the 4 December pair-engine sections below list what is still unmodelled and bounded): 9/5, 9/12, 9/13 (no record of
 forms 12/13 exists in reference data); 9/4 and 9/6 other modes; 9/7 edge variant
 and radial fallback; 9/11 wall contact; 9/1 side contact and the zero-push variant
 (`fn_8002FD44`; only its overlap gate is connected, the landing conditions are
@@ -1657,7 +1657,8 @@ slot or writing through an uninitialized pointer. The pair sequence is unaffecte
 avoid it, and an earlier statement that memory matched for ids 0..12 was weaker than
 claimed: it holds only for the quirk-free scene families above.
 
-**Static reading only.** `fn_800215A8` itself was not run: it calls ChangeWorld
+**Static reading only (the frame function's own steps).** The six loops L1..L6 were run
+from the DOL in the interpreter; the wrapper `fn_800215A8` itself was not run as a whole: it calls ChangeWorld
 `0x80052DD4`, sets `0x802AD060 = {0,-1,-1,-1}`, clears the target counters and first entry
 words for 8 slots, calls PushMatrixEx `0x8001F2EC`, L1..L6, PopMatrixEx `0x8001F2D4`, and
 then zeroes the kind counters (saving the kind-2/3 counts). A normal frame calls it **once**
@@ -1665,7 +1666,7 @@ per exec frame (`action.cpp` after `fn_80016BBC`); the earlier "three passes per
 was wrong: repeated calls appear only in restart/transition code.
 
 **Unverified / not done.** Retail parity; handler internals and how contacts, hit slots and
-damage are recorded through the pair path (the routes are not wired to the host resolvers);
+damage are recorded through the pair path (at the time of this section the routes were not wired to the host resolvers; the opt-in `ccl_engine` now wires them, with the remaining mismatches and skips listed in `PROGRESS.md`);
 whether handler choice depends on record bytes (not established); the stale-pointer quirk;
 the near-list cap 656; behaviour of the frame function; broad-phase coordinates beyond the
 synthetic scenes. Gate 12 stays unchecked (11/20).
@@ -1733,7 +1734,149 @@ These are scene-level numbers, not retail parity. Mismatch counts include cascad
 early in a scene changes later calls.
 **The engine is therefore still not a verified reproduction of the reference frame.**
 
+**Third pass (4 December): 4 mismatches and 25 skipped on the 80 golden scenes** (was 12 and 36).
+A 660-scene local fuzz (`scripts/probe_pair_fuzz.py`, output ignored; partner forms 1 to 13) gives
+**0 compared-and-mismatching and 205 skipped** for the same host code. Decoded or corrected against the
+interpreter (synthetic, not retail parity):
+- 9/1: both variants are connected. The form-9 centre is the owner position, not the record centre
+  (earlier text in this file saying otherwise is superseded). The zero-push variant
+  `fn_8002FD44` has three branches (A, B, C) and the non-zero-push variant has a side contact; the global
+  `0x8042C1A0` is an axis select (`form91_axis_select`, default 0). 9/2 cap contact never pushes the partner.
+- 9/3 landing: target height follows the previous local y sign; the reported face is up only when current y > 0 and previous y != 0 (a previous y of exactly zero stays down, as the older `ccl_response_tests` case requires). The older test "9/1 zero-push reports not implemented" was updated to "is modelled".
+- 9/4: top landing is `PY >= f4` (corrected 4 December, seed 1001; it was strict before); the swept side push needs 0 <= entry <= 1 and exit >= entry; the
+  form-9 centre is the owner position; partner word4 0x08 clears partner flags, 0x04 clears the form-9 side/above
+  bits, 0x04000000/0x10000000 select undecoded paths (skipped). Neither 9/4 nor 9/6 pushes the partner.
+- 9/6 first branch is strict (`f5 < ap`); owner position is the centre; partner word4 0x08 clears overlap.
+- 9/8 halves each move when both the form-9 and the partner move pass the gate (8 of 8 fuzz cases); same
+  word4 0x04000000/0x10000000 skip as 9/4.
+- 9/11 cap is inclusive (`|y| <= b + a1`).
+Still mismatching (seeds 40, 41, 51, 73): 9/4 0.5 y offset when the record centre is non-zero (seed 40);
+hit-list count (seed 41); 9/3 with a rotated (yaw 0xC000) frame (seed 51); 9/0 push on the partner,
+0.47/0.43 against the host's 0.64/0.79 (seed 73). Handlers bounded as unmodelled and explicitly not implemented:
+9/5, 9/12, 9/13 (no records of forms 12/13 in the reference data, 9/5 not exactly decoded), 9/11 wall contact,
+9/6 other modes, 9/7 edge/radial, 0x800298AC, 0x80032ADC, 0x8002D338, 0x80029088, 0x8002C4C4, 0x800268EC, and
+every non-form-9 pair. Because mismatches are not zero, the engine is NOT connected to `Team::SetCclWorld`.
+
+**Fourth pass (4 December): 1 mismatch and 25 skipped on the 80 golden scenes** (was 4 and 25).
+Fixed against the interpreter (synthetic, not retail parity): 9/4 and 9/6 store the corrected position
+as the owner's previous position (+0x7C) for kind != 0 owners; a world-space record has no previous record
+position, so handlers fall back to the owner's +0x7C; 9/0 depth uses the full 3-D centre distance with a
+horizontal direction (`k = 0.49 * (r - dist3D)`). Seed 41 remains: 9/10 (0x800282DC) is a swept-sphere
+segment test (previous to current owner position, closest point to the other record, radii sum), host models
+a point test. Fresh-seed checks beyond the fitted set still FAIL: 2 of 200 scenes (fuzz base 41000) and
+10 of 180 (`random_scene` seeds 1000..1299 subset run) mismatch; these are open, uninvestigated. The default
+fuzz (440 scenes) shows 0. Not connected to `Team::SetCclWorld` (mismatches are not zero).
+
+**Fifth pass (4 December): fresh-seed root causes** (synthetic interpreter numbers, not retail parity).
+Counts, all against the Gekko interpreter running the real DOL: fuzz base 41000 (440 scenes) 2 -> 0
+mismatching (141 skipped); `random_scene` seeds 1000..1299 (300 scenes) 18 -> 11 mismatching (86 skipped);
+80-scene golden 1 -> 1 (seed 41) with 25 skipped (the earlier "2 of 200 / 10 of 180" were counts on
+subsets; the numbers here are the full runs of the current files).
+- 9/1 non-zero push (`fn_80039D48`): the above/below reports (form-9 0x08, form-1 0x02, and the head-bump
+  mirror) are set whether or not the push is allowed; only the delta and the pushed flag 0x10 are gated
+  (fuzz 41000 f1_15, engine bug, fixed).
+- 9/3 with partner word4 0x04000000 selects another branch of `fn_800361FC` (interpreter z move -0.112 instead of
+  a landing, fuzz 41000 f3_38): bounded as unmodelled (explicit skip), not decoded.
+- Form-9 record word4 low bits act symmetrically to the partner bits (interpreter sweep over forms
+  2/3/4/6/7/8/11 x word4 bits {0,4,8,0xC} on both sides): in 9/4 form-9 0x04 clears the partner flags (like
+  partner 0x08) and form-9 0x08 clears the form-9 side/above bits (like partner 0x04); in 9/6 form-9 0x04 clears
+  the partner overlap bit. Forms 3, 7, 8, 11 show no effect. The fuzz generator never sets these bits on the
+  form-9 side, so only `random_scene` exercised them (fixed).
+- Tried and rejected: applying the same rule to 9/2 (form-9 0x08 or partner 0x04 clears the form-9 overlap)
+  fixes one sweep scene but breaks three others, so it is not in the engine.
+Still mismatching on `random_scene` 1000..1299 (11 seeds), classified but NOT fixed: 9/10 swept-segment test
+(1089, 1264, golden 41; host models a point test, hit counts differ); 9/4 position differences (1001, 1023,
+1116, 1119); 9/0 partner move (1140); 9/4 with form-9 word4 0x20 adds a partner bit the host sets (1095, one
+sample, bit not decoded); 9/1 with partner word4 0x08 where the interpreter makes no call at all yet its
+final flags differ (1255); flag-only differences in 1173; hit count only in 1236. Because mismatches are not
+zero the engine is still NOT connected to `Team::SetCclWorld`.
+
 **Static only / unverified.** Retail parity; the unmodelled handlers (non-form-9 pairs); tilted
 owners or records; yaw for forms 4/6/7; partner-owner flags for most local handlers; the 656
 cap beyond the stale-store quirk; connection to `Team::SetCclWorld` (nothing wires engine
 results into the world export). Gate 12 stays unchecked (11/20).
+
+**Sixth pass (4 December): 9/10 (`fn_800282DC`) decoded and modelled; 0 of 80 golden mismatches** (synthetic
+interpreter numbers, not retail parity). Read from the DOL listing and checked with
+`scripts/probe_pair_910.py` (direct handler calls, float32 model, 0 mismatches on 200 and 1500 random cases, 17 to 20 percent hits, both start modes). The handler receives the form-10 owner/record first (r4/r5) and the
+other owner/record second (r6/r7):
+- radius sum `R = rec5.a + rec7.a` (the +0x14 dimensions; no `-0.1`);
+- `cur` = first owner position (+0x60); `start` = the first record's centre (+8..+0x10, raw) when its word4
+  has `0x40000000`, otherwise `(cur.x + 0.001, cur.y, cur.z)` and the handler **sets word4 `0x40000000`** on that
+  record (a persistent side effect; nothing in this handler refreshes the centre);
+- sphere centre `C` = the second record placed as for every other handler (word4 0x20 raw, 0x8000 plus owner
+  position, otherwise rotated by the owner angles plus position);
+- `out` = the nearest point on the infinite line through `cur` with direction `cur - start`
+  (`fn_800D7044`, `t = dot(C - cur, d) / dot(d, d)`). No hit unless `dist(C, out) < R`. Then: hit if
+  `dot(cur - out, start - out) < 0` (nearest point on the segment), else if `dist(cur, C) < R`, else if
+  `dist(start, C) < R` (`fn_800D7218`: `(x*x + y*y) + z*z`, square root only above 0);
+- a hit calls `fn_8003B7C8` and `fn_8003B97C` (the generic contact and damage recording the engine already
+  does); nothing is moved and no flag is set by the handler itself. A zero-length segment divides 0 by 0 and
+  never hits.
+Host: `ccl_shapes::Sweep910` plus the engine route; the old `Resolve910` point test remains only for
+`stage_ccl`'s own world, which has no swept history. Counts, all against the Gekko interpreter running the real
+DOL: golden 1 -> 0 of 80 mismatching (25 skipped, unchanged); `random_scene` seeds 1089 and 1264 and the
+hit-count-only seed 1236 now match; `random_scene` 1000..1299 11 -> 8 mismatching (86 skipped, unchanged);
+fuzz base 41000 0 of 440 mismatching (141 skipped); default fuzz (base 7000) 0 of 440 mismatching (136 skipped). Still mismatching on
+`random_scene` (unchanged causes, not fixed): 9/4 position differences (1001, 1023, 1116, 1119), 9/0 partner
+move (1140), 9/4 form-9 word4 0x20 (1095), flag-only differences (1173), 9/1 with partner word4 0x08 where the
+interpreter makes no call (1255). Because mismatches are not zero the engine is still NOT connected to
+`Team::SetCclWorld`. Unexplained: the retail role of the 0.001 first-frame offset and which code refreshes the
+stored start centre, since `fn_800282DC` never writes it.
+
+## Pair engine root-cause pass for the 9/4 position differences (4 December, synthetic interpreter numbers)
+
+Scope: opt-in host pair engine versus the real DOL frame run in the Gekko interpreter on synthetic
+scenes. Not retail parity. Random-scene seeds 1000..1299 went from 8 of 300 mismatching to 0 of 300
+(skips 86 to 92). Golden 0 of 80 (25 skipped), fuzz 7000 0 of 440 (136 skipped), fuzz 41000 0 of 440
+(141 skipped) are unchanged.
+
+- 9/4 top landing ties: `PY >= f4` lands (seeds 1001, 1116, 1173). The earlier strict form was wrong.
+- 9/4 swept side push, previous point inside the box: when the two face distances are equal the axis
+  with the smaller half extent wins, x when those are equal (seed 1119, 1168, fuzz f4_14).
+- Form-9 record word4 0x08 or partner word4 0x04 drops mask 0x0E (not 0x0C) of the form-9 flags (seed 1095).
+- 9/1 non-zero-push side contact writes only the side flag, not overlap (seed 1255).
+- Unmodelled, listed skip: a world-space (word4 0x20) record whose partner owner has a non-zero yaw
+  turns the 9/4, 9/6 and 9/7 frames in the interpreter (seed 1023). Bounded as skip.
+- 9/0 `fn_800308F0` with a kind-0 owner: the pushed flag is set but the position is not moved
+  (seed 1140; a minimal sweep over word4, push byte, geometry and prev shows kind 2 is moved, kind 0 is not).
+  Empirical rule, mechanism not decoded; it matches every scene in all four golden sets.
+- Open caveat: the 9/1 above/below branches still set overlap; untested with partner word4 0x8.
+
+
+## Pair engine seventh pass: 9/12 host model (4 December)
+
+`ccl_shapes::Resolve912` and the engine's 9/12 branch model the decoded closed form on synthetic scenes:
+gate `rho <= A+a and -(A+b) <= y <= A-b` in the form-9 frame, horizontal mirrored push `d = rho - 2*f30`, and the vertical path when the previous local y is below `-(A+b)` (`dy = y + (A+b) - 0.05`, flags 0x01 plus 0x10 on a side that moved).
+Bounded as unmodelled (explicit skips, never silently passed): yawed records, and the band `rho <= A+a`, `A-b < y <= A+b`, where the interpreter also reacts through the undecoded distance-to-segment path (found via fuzz scene f12_28; a 60-case residue of hits outside both my gate and my segment guess shows the exact rule is still unknown).
+Results against the Gekko interpreter on synthetic scenes (not retail parity): golden 0 of 80 mismatching, 25 skipped; fuzz 7000 0 of 440 (100 skipped, was 136); fuzz 41000 0 of 440 (106, was 141); random scenes 1000..1299 0 of 300 (92); dense 9/12 set (400 scenes, base 90000) 0 mismatches, 84 skipped.
+Forms 12 and 13 have no records in retail data found by static scan, so 9/12 and 9/13 are probably dormant.
+Not attempted in this pass (explicit skips): 9/13 (disassembly dumped, undecoded), 9/5, 9/11 wall, 9/6 other modes, 9/7 edge, and the helpers 0x800298AC, 0x8002D338, 0x800268EC, 0x80029088, 0x8002A55C.
+
+
+## Pair handler 9/13 decoded and modelled (4 December)
+
+`fn_80032510` read from the DOL listing and fitted against the Gekko interpreter on synthetic scenes (not retail parity).
+It reads the previous form-9 point through the position-history lookup `fn_8003E2E4`, takes the delta to the current owner position, and walks the path in 2.5-unit steps: `ceil(len/2.5)` steps (a zero-length path counts as 0.01, one step), then the current point.
+Each point is lifted by form-9 `b9` and tested in the upright partner frame: `y+b9 > -b`, `y-b9 < b`, `x+a9 > -a`, `x-a9 < a`, `z-a9 < 0`, `z > -30` (partner `c` has no effect on the outcome).
+The first point inside the slab stops the walk: owner x is set to that point's x and z to `a9 + 0.1`; y is never stored. No flags, hits or push gating.
+Host: `ccl_shapes::Resolve913`, routed through `ResolveLocal` and the engine's local-frame branch using the owner position and owner previous position.
+Bounded as unmodelled: yawed or hidden-yaw frames, tilt, and non-kind-0 form-9 owners (the harness lookup only returns a previous point for kind-0 owners; other kinds leave a stale stack value).
+Results: golden 0 of 80 mismatching (25 skipped); fuzz 7000 0 of 440 (79 skipped, was 100); fuzz 41000 0 of 440 (84, was 106); random scenes 0 of 300 (92); dense 9/13 set (400 scenes, base 95000) 0 mismatches, 181 skipped.
+
+
+## Pair engine eighth pass: reach census and variant handlers (4 December, synthetic interpreter numbers)
+
+Scope: opt-in host pair engine versus the real DOL frame in the Gekko interpreter on synthetic scenes. Not retail parity.
+
+Census (source observation, counts only, `scripts/census_pair_reach.py`): static scan of the `C_COLLI::Init` call sites from the stage-module relocations; index-addressed arrays are read until the first form above 13. Records reached per partner form: 0:574, 1:109, 2:71, 3:112, 4:471, 5:16, 6:2, 7:130, 8:157, 11:15. Selector features among them: partner word4 `0x04000000` on 5 form-4, 2 form-6, 18 form-7 and 54 form-8 records; `0x10000000` on 16 form-4, 14 form-3 (all with a non-zero angle word) and 2 form-7 records; no form-3 record has `0x04000000`; all 15 form-11 records carry a non-zero angle word at +0x24. No asset bytes are recorded here.
+
+Modelled in this pass (all fitted against the interpreter):
+- 9/8 with partner word4 `0x04000000` (z kept, `z = copysign(sqrt(r^2 - x^2), z)`) and `0x10000000` (y from `bp + sqrt(r^2 - rho)`), flags 0x11 / 0x3, 0x5 or 0x9 by face; both bits together stay unmodelled. Randomised fit `scripts/fit_form9_8_variants.py`: 0 mismatches.
+- 9/4 swept side push with `0x04000000` (x axis skipped) and `0x10000000` (x and z kept, y pushed by `b9`).
+- 9/7 edge variant (partner word4 `0x04000000`): only z moves; with `R = a9 + c7`, side `s = -1` when previous z < -0.1 else +1, `u = s*z`, new `z = s*(u < 0 ? R + 2u : R)`, flags 0x15 / 0x5. 500 random cases, 0 mismatches. The radial fallback stays unmodelled.
+- 9/11 wall contact, upright frame: direction `(x, z)/d` (or +x when `d^2 < 0.01`), `d <= c + a1` pushes out to `a1 + a`, otherwise in to `c - a1`; flags 0x11 / 0x5. A yawed 9/11 frame is bounded as unmodelled (random seed 1115 differs; mechanism not decoded). Since every retail form-11 record carries an angle word, retail 9/11 wall reach is still mostly in the skipped yawed case.
+
+Explicit skips (reason): 9/5 (the response depends on the swept previous position and an x-dependent surface even at zero angles; too large for this pass; 16 retail records), 9/6 other modes (2 retail records, 0x04000000; mode-0 host rules still match the fuzz with these word4 bits), 9/3 with word4 `0x04000000` (no retail record), 9/13 and the dormant forms 12/13 (by instruction), yawed 9/11 wall, 9/8 with both bits, helper handlers 0x800298AC, 0x8002D338, 0x800268EC, 0x80029088, 0x8002A55C (not decoded; they appear only as unmodelled routes).
+
+Results: golden 93 scenes (2 new 9/11 wall scenes, 11 variant scenes added earlier) 0 mismatching, 19 skipped (before this pass 80 scenes, 25 skipped); fuzz 7000 0 of 440 (66 skipped, was 73); fuzz 41000 0 of 440 (67, was 78); random scenes 1000..1299 0 of 300 (77, was 92). Fresh seeds fuzz 90000 and 120000 show 3 mismatches (f4_9, f4_24, f1_28): these are 9/4 scenes with partner word4 0x1000 / 0x400 and a 9/1 scene; none enters a branch added in this pass, and they are unexplained.

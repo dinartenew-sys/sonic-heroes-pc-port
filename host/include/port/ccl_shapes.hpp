@@ -76,12 +76,19 @@ struct LocalInput {
     Dims form9{}, partner{};
     Vec3 position{}, previous{}; // form-9 centre and previous centre in the partner frame
     PushSide receiver{}, other{}; // form-9 owner/record, partner owner/record
+    bool yawed = false;           // the partner frame is turned about Y (set by the caller)
 };
-// Partner forms 2, 3, 4, 6, 7, 8 and 11 against an upright, unrotated partner at
-// the frame origin (rotation words and tilt-dependent branches are not modelled).
-// Exact parts: 9/2, 9/3, 9/8 (full), 9/6 and 9/4 (mode word 0, record flag bits
-// clear), 9/7 box variant, 9/11 cap contact. Not implemented: 9/4 and 9/6 other
-// modes, 9/7 edge variant, 9/11 wall contact. Other forms return unmodelled.
+// Partner forms 2, 3, 4, 6, 7, 8 and 11 against an upright partner at the frame
+// origin (tilt is not modelled; yaw only for forms 2, 3, 8 and 11).
+// Exact parts: 9/2, 9/3 (partner word4 without 0x04000000), 9/8 (full, including word4
+// 0x04000000 and 0x10000000), 9/6 and 9/4 (mode word 0, record flag bits clear; 9/4 also
+// with partner word4 0x04000000 or 0x10000000 in the swept side-push branch), 9/7 box
+// and edge variants, 9/11 cap contact and the upright-frame wall contact.
+// Not implemented (unmodelled): 9/6 other modes, 9/3 with word4 0x04000000, the 9/7
+// radial fallback, the 9/11 wall in a yawed frame, 9/5.
+// Tie rules fitted to the interpreter: 9/4 top landing and 9/6 first branch are strict,
+// 9/11 cap is inclusive. 9/8 halves each move when both sides move. For forms 4 and 6 the
+// caller passes the owner position (not the record centre) as the form-9 centre.
 Contact ResolveLocal(int partner_form, const LocalInput& input) noexcept;
 Contact Resolve92(const LocalInput& input) noexcept;
 Contact Resolve93(const LocalInput& input) noexcept;
@@ -90,6 +97,7 @@ Contact Resolve96(const LocalInput& input) noexcept;
 Contact Resolve97(const LocalInput& input, std::uint32_t partner_word4) noexcept;
 Contact Resolve98(const LocalInput& input) noexcept;
 Contact Resolve911(const LocalInput& input) noexcept;
+Contact Resolve913(const LocalInput& input) noexcept; // one-sided swept slab, upright unyawed partner
 
 // Centre-based pairs (both owners world-space, no frame). Deltas are applied to
 // the owners by the caller; `applied` records whether the gating let that side move.
@@ -98,31 +106,47 @@ struct SpherePair {
     Vec3 delta1{}, delta2{};
     bool applied1 = false, applied2 = false;
     std::uint16_t flags1 = 0, flags2 = 0;
+    bool unmodelled = false;
     bool second_side_exact = true; // false: 9/9 second-side scale is not reconciled
 };
 struct PairInput {
     Vec3 center1{}, center2{};
     Dims dims1{}, dims2{};
     PushSide side1{}, side2{};
+    Vec3 previous1{}, previous2{}; // previous record centres (used by 9/12 only)
 };
 // 9/9: even-ish horizontal push, 0.49 of the penetration on each side.
 SpherePair Resolve99(const PairInput& input) noexcept;
+// 9/12 fn_800351F0 (form-9 record first = reference frame, form-12 record second), upright frames only:
+// contact segment from (rho 0, +b) to (rho a, -b), mirror push of rho - 2*f30 along the horizontal direction.
+// `unmodelled` is set for the vertical-push path (previous local height below -(A + b)).
+SpherePair Resolve912(const PairInput& input) noexcept;
 // 9/0: symmetric 0.49 push; a vertical direction when form-0 word4 has 0x10000000.
 SpherePair Resolve90(const PairInput& input) noexcept;
 // 9/10: measured trigger only (a + a9 - 0.1 radius); sets 0x01, moves nothing.
 SpherePair Resolve910(const PairInput& input) noexcept;
+// 9/10 as fn_800282DC does it (interpreter-verified, synthetic): a swept-sphere segment test.
+// `cur` is the sweeping owner's position (+0x60), `start` the segment start (first-frame value
+// (cur.x + 0.001, cur.y, cur.z) or the sweeping record's centre once word4 0x40000000 is set),
+// `a_sweep`/`a_other` the records' 0x14 dimensions, `center` the other record's world centre.
+// Hit when the line through start and cur passes closer than a_sweep + a_other to the centre and
+// the closest point lies on the segment or an end point is that close. Moves nothing; a zero
+// length segment never hits (the reference divides 0 by 0).
+bool Sweep910(Vec3 cur, Vec3 start, float a_sweep, float a_other, Vec3 center) noexcept;
+inline constexpr std::uint32_t kWord4SweepStarted = 0x40000000; // set by 9/10 on its first call
 
-// 9/1 against a vertical form-1 cylinder. zero_push false is fn_80039D48 with
-// landing and head bump only; its side contact returns unmodelled. zero_push true
-// is fn_8002FD44 (form-1 push byte zero): only the overlap gate is connected and
-// every response branch returns unmodelled (the static read is ambiguous).
+// 9/1 against a vertical form-1 cylinder. zero_push false is fn_80039D48 (push&1 variant),
+// zero_push true is fn_8002FD44 (form-1 push byte zero); both are fitted to the interpreter
+// including the side contact. The caller passes the form-9 OWNER position as center1 (the
+// handlers ignore the record centre). axis_select mirrors global 0x8042C1A0 (-1: default).
+// Synthetic-interpreter fit, not retail parity.
 struct CylinderPair {
     bool reacted = false, unmodelled = false;
     Vec3 delta9{}, delta1{};
     bool applied9 = false, applied1 = false;
     std::uint16_t flags9 = 0, flags1 = 0;
 };
-CylinderPair Resolve91(const PairInput& input, bool zero_push) noexcept;
+CylinderPair Resolve91(const PairInput& input, bool zero_push, int axis_select = -1) noexcept;
 
 // ---------------------------------------------------------------------------
 // Contact recording and damage (fn_8003B7C8, fn_8003B97C). The reference has no

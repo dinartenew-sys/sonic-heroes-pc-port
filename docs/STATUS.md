@@ -449,7 +449,7 @@ signed status bytes, restored camera position and atomic rejection of invalid
 numeric state.
 
 The upstream lock records the normalized SHA-256 of the update and the separate
-slot creation source at `2bef91384a8b4bf9ad3cec57b8e8bd0f06c0c208`. The host
+slot creation source at `c1a87472d74ce6a82051d9340e4c4f1e32276c53`. The host
 uses standard square root arithmetic. RenderWare bit-level equivalence, slot
 creation and stage/player ownership remain open. Gameplay-camera Gate 11 stays
 unchecked and the delivery checklist remains 8/20.
@@ -1251,7 +1251,7 @@ component on Windows. It does not boot Sonic Heroes, display menus or load stage
 
 - Separate source/build workspace; no changes to the existing PC co-op project.
 - Pinned public reconstruction at
-  `2bef91384a8b4bf9ad3cec57b8e8bd0f06c0c208`, with commit, cleanliness and source
+  `c1a87472d74ce6a82051d9340e4c4f1e32276c53`, with commit, cleanliness and source
   hash checks. The upstream checkout remains unchanged.
 - Original reconstructed `matrix.cpp` compiled unchanged with six explicitly
   identified host math adapters and safe host stack access.

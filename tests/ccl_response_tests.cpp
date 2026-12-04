@@ -112,10 +112,16 @@ void Pair97_911() {
     r = Resolve97(Make(d9, box, {0.5f, 1.2f, 0.2f}, {0.5f, -4, 0.2f}), 0);
     Check(r.moved && NearV(r.position, 0.5f, -1.95f, 0.2f) && r.form9_flags == 0x13 && r.partner_flags == 0x9,
           "9/7 previous y below the centre lands on the underside");
-    r = Resolve97(Make(d9, box, {1.0f, 0, 0}, {9, 0, 0}), 0x04000000u);
-    Check(r.reacted && r.unmodelled && !r.moved, "9/7 edge variant is reported as not implemented");
+    // Edge variant (partner word4 0x04000000): only z moves; interpreter fit scripts/fit_form9_pairs.py edge probe.
+    r = Resolve97(Make(d9, box, {1.0f, 0, -1.0f}, {9, 0, 0}), 0x04000000u);
+    Check(r.reacted && r.moved && !r.unmodelled && NearV(r.position, 1.0f, 0, 1.8f) && r.form9_flags == 0x15 && r.partner_flags == 0x5,
+          "9/7 edge variant: z -> R + 2z on the near side");
+    r = Resolve97(Make(d9, box, {1.0f, 0, 1.0f}, {0, 0, -3.0f}), 0x04000000u);
+    Check(r.moved && NearV(r.position, 1.0f, 0, -1.8f), "9/7 edge variant: previous z below -0.1 mirrors the push");
+    r = Resolve97(Make(d9, box, {1.0f, 0, 0.5f}, {0, 0, -0.05f}), 0x04000000u);
+    Check(r.moved && NearV(r.position, 1.0f, 0, 3.8f), "9/7 edge variant: previous z of -0.05 keeps the + side");
 
-    // 9/11: cap contact exact, wall contact not implemented.
+    // 9/11: cap contact and the upright-frame wall contact.
     const Dims cyl{2.0f, 1.0f, 0.5f};
     r = Resolve911(Make({0.8f, 0, 0}, cyl, {0.3f, 1.4f, 0}, {0.3f, 4, 0}));
     Check(r.moved && NearV(r.position, 0.3f, 1.75f, 0) && r.form9_flags == 0x19 && r.partner_flags == 0x3,
@@ -123,8 +129,15 @@ void Pair97_911() {
     r = Resolve911(Make({0.8f, 0, 0}, cyl, {0.3f, -1.4f, 0}, {0.3f, -4, 0}));
     Check(r.moved && NearV(r.position, 0.3f, -1.75f, 0) && r.form9_flags == 0x13 && r.partner_flags == 0x9,
           "9/11 bottom cap");
-    r = Resolve911(Make({0.8f, 0, 0}, cyl, {2.0f, 0.1f, 0}, {9, 0.1f, 0}));
-    Check(r.reacted && r.unmodelled && !r.moved, "9/11 wall contact is reported as not implemented");
+    // Wall contact, upright frame (interpreter probe): d <= c + a1 pushes out to radius a1 + a along (x, z) / d.
+    r = Resolve911(Make({0.8f, 0, 0}, cyl, {1.0f, 0.1f, 0}, {9, 0.1f, 0}));
+    Check(r.reacted && r.moved && !r.unmodelled && NearV(r.position, 2.8f, 0.1f, 0) && r.form9_flags == 0x11 && r.partner_flags == 0x5,
+          "9/11 wall: pushed out to radius a1 + a");
+    r = Resolve911(Make({0.8f, 0, 0}, cyl, {0.0f, 0.1f, 0.5f}, {0, 0.1f, 9}));
+    Check(r.moved && NearV(r.position, 0.0f, 0.1f, 2.8f), "9/11 wall: direction follows z");
+    auto yawed = Make({0.8f, 0, 0}, cyl, {1.0f, 0.1f, 0}, {9, 0.1f, 0});
+    yawed.yawed = true;
+    Check(Resolve911(yawed).unmodelled, "9/11 wall in a yawed frame is bounded as unmodelled");
     Check(!Resolve911(Make({0.8f, 0, 0}, {2.0f, 1.0f, 1.5f}, {0.1f, 0.2f, 0}, {0.1f, 0.2f, 0})).reacted,
           "9/11 inside the inner radius misses (d <= c - a1)");
 }
@@ -175,10 +188,20 @@ void SpherePairs() {
     in.center1 = {0.5f, 1.0f, 0};
     in.side2.word4 = 0;
     auto z = Resolve90(in);
-    Check(z.reacted && Near(z.delta1.x, 1.5f * 0.49f) && Near(z.delta2.x, -1.5f * 0.49f), "9/0 symmetric push");
+    // The depth is r minus the full 3-D centre distance (interpreter, seed 73), the direction is horizontal.
+    const float d9 = (2.0f - std::sqrt(0.5f * 0.5f + 1.0f)) * 0.49f;
+    Check(z.reacted && Near(z.delta1.x, d9) && Near(z.delta2.x, -d9), "9/0 symmetric push");
     in.side2.word4 = 0x10000000u;
     z = Resolve90(in);
     Check(z.reacted && z.delta1.x == 0.0f && Near(z.delta1.y, (2.0f - 1.0f) * 0.49f), "9/0 vertical direction variant");
+
+    // 9/10 as fn_800282DC: swept segment, radii a + a (no -0.1). Analytic cases; the formula itself is
+    // compared with the interpreter by scripts/probe_pair_910.py and the whole-frame goldens.
+    Check(Sweep910({0, 0, 0}, {-4, 0, 0}, 0.5f, 0.5f, {-2, 0.9f, 0}), "9/10 sweep: passes the sphere mid-segment");
+    Check(!Sweep910({0, 0, 0}, {-4, 0, 0}, 0.5f, 0.5f, {-2, 1.1f, 0}), "9/10 sweep: misses by the radius sum");
+    Check(Sweep910({0, 0, 0}, {-4, 0, 0}, 0.5f, 0.5f, {0.8f, 0, 0}), "9/10 sweep: end point inside");
+    Check(!Sweep910({0, 0, 0}, {-4, 0, 0}, 0.5f, 0.5f, {1.2f, 0, 0}), "9/10 sweep: beyond the end, not on the line segment");
+    Check(!Sweep910({1, 2, 3}, {1, 2, 3}, 0.5f, 0.5f, {1, 2, 3}), "9/10 sweep: zero length segment never hits");
 
     in.side2.word4 = 0;
     in.center1 = {1.95f, 0, 0};
@@ -208,11 +231,12 @@ void CylinderPairs() {
     in.center1 = {0.5f, -1.5f, 0}; // bottom1 -2.5, top1 -0.5; bottom2 = -1
     c = Resolve91(in, false);
     Check(c.reacted && c.applied9 && Near(c.delta9.y, -1.0f + 0.01f + 0.5f) && (c.flags9 & kFlagBelow), "9/1 head bump");
-    // zero-push variant: gate only, every branch reported as not implemented.
+    // zero-push variant: fitted to the interpreter in the engine pass (see pair_engine golden);
+    // here only the gate and the fact that the branch is now modelled are checked.
     in.dims1 = {0.5f, 0, 0};
     in.center1 = {0.2f, 1.0f, 0};
     c = Resolve91(in, true);
-    Check(c.reacted && c.unmodelled && !c.applied9 && c.delta9.y == 0.0f, "9/1 zero-push reports not implemented");
+    Check(c.reacted && !c.unmodelled, "9/1 zero-push is modelled");
     in.center1 = {5.0f, 0, 0};
     Check(!Resolve91(in, true).reacted, "9/1 zero-push gate misses");
 }

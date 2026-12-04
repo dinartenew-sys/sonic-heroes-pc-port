@@ -16,7 +16,7 @@ The inputs were read in place from:
 
 No original file, decoded vertex array, polygon array, model, image or other original-data dump was staged. Only this authored report was written. No implementation, project, co-op workspace, upstream source, SDK or game download was changed or added.
 
-The local upstream branch reference and the project lock both identify `Jovinull/sonicheroes` commit `2bef91384a8b4bf9ad3cec57b8e8bd0f06c0c208`. Five important local source files were normalized from CRLF to LF and their Git blob hashes independently matched GitHub's exact pinned-file metadata:
+The local upstream branch reference and the project lock both identify `Jovinull/sonicheroes` commit `c1a87472d74ce6a82051d9340e4c4f1e32276c53`. Five important local source files were normalized from CRLF to LF and their Git blob hashes independently matched GitHub's exact pinned-file metadata:
 
 | Pinned upstream source | Git blob SHA-1 |
 | --- | --- |
@@ -30,7 +30,7 @@ The public editor reference is `igorseabra4/HeroesPowerPlant` commit `f5ac4e418a
 
 ## Serialized contract supported by the sources and inputs
 
-These files are a separate big-endian collision format, not RenderWare world chunks. The editor explicitly selects big-endian reads and verifies that the first word equals the input length. Its reader seeks to vertices at `vertexOffset + i*12` and polygons at `polygonOffset + i*32`. The upstream GameCube loader adds the file base to the three header offsets; a host reader must retain them as bounded offsets and must not cast their serialized values into native pointers. See [editor reader](https://github.com/igorseabra4/HeroesPowerPlant/blob/f5ac4e418a142b41d81b6f28f87dc97c37ba2954/HeroesPowerPlant/CollisionEditor/CollisionRenderer.cs#L80), [upstream file loader](https://github.com/Jovinull/sonicheroes/blob/2bef91384a8b4bf9ad3cec57b8e8bd0f06c0c208/src/game/fn_8004B920.cpp#L13), and [upstream structures](https://github.com/Jovinull/sonicheroes/blob/2bef91384a8b4bf9ad3cec57b8e8bd0f06c0c208/include/game/octree.h#L8).
+These files are a separate big-endian collision format, not RenderWare world chunks. The editor explicitly selects big-endian reads and verifies that the first word equals the input length. Its reader seeks to vertices at `vertexOffset + i*12` and polygons at `polygonOffset + i*32`. The upstream GameCube loader adds the file base to the three header offsets; a host reader must retain them as bounded offsets and must not cast their serialized values into native pointers. See [editor reader](https://github.com/igorseabra4/HeroesPowerPlant/blob/f5ac4e418a142b41d81b6f28f87dc97c37ba2954/HeroesPowerPlant/CollisionEditor/CollisionRenderer.cs#L80), [upstream file loader](https://github.com/Jovinull/sonicheroes/blob/c1a87472d74ce6a82051d9340e4c4f1e32276c53/src/game/fn_8004B920.cpp#L13), and [upstream structures](https://github.com/Jovinull/sonicheroes/blob/c1a87472d74ce6a82051d9340e4c4f1e32276c53/include/game/octree.h#L8).
 
 ### Header: exactly 0x28 bytes
 
@@ -47,11 +47,11 @@ These files are a separate big-endian collision format, not RenderWare world chu
 | `0x24` | BE u16 | Number of positions |
 | `0x26` | BE u16 | Number of nodes |
 
-The runtime constructor masks off the low twelve bits of the root-length float representation before deriving its X/Z grid, and uses the header depth parameter in `1 / (1 << maxDepth)`. It stores half-lengths in a 16-entry depth array. Stored node depth and the header parameter are therefore separate checks; equality is not a valid requirement for the inspected main file. See [constructor and grid calculations](https://github.com/Jovinull/sonicheroes/blob/2bef91384a8b4bf9ad3cec57b8e8bd0f06c0c208/src/game/octree.cpp#L18).
+The runtime constructor masks off the low twelve bits of the root-length float representation before deriving its X/Z grid, and uses the header depth parameter in `1 / (1 << maxDepth)`. It stores half-lengths in a 16-entry depth array. Stored node depth and the header parameter are therefore separate checks; equality is not a valid requirement for the inspected main file. See [constructor and grid calculations](https://github.com/Jovinull/sonicheroes/blob/c1a87472d74ce6a82051d9340e4c4f1e32276c53/src/game/octree.cpp#L18).
 
 ### Position: 0x0c bytes
 
-Three BE float32 components X/Y/Z. Polygon indices address this complete file-level array with unsigned 16-bit zero-based indices. The upstream collision routines load `vertexData[polygon->vertexIndexNo[0..2]]` in stored order. See [line query](https://github.com/Jovinull/sonicheroes/blob/2bef91384a8b4bf9ad3cec57b8e8bd0f06c0c208/src/game/octreeColli.cpp#L162).
+Three BE float32 components X/Y/Z. Polygon indices address this complete file-level array with unsigned 16-bit zero-based indices. The upstream collision routines load `vertexData[polygon->vertexIndexNo[0..2]]` in stored order. See [line query](https://github.com/Jovinull/sonicheroes/blob/c1a87472d74ce6a82051d9340e4c4f1e32276c53/src/game/octreeColli.cpp#L162).
 
 ### Polygon: 0x20 bytes
 
@@ -64,7 +64,7 @@ Three BE float32 components X/Y/Z. Polygon indices address this complete file-le
 | `0x1c` | BE u16 | Raw group index |
 | `0x1e` | 2 bytes | Reserved/padding bytes |
 
-Preserve the normal, raw attribute word and group independently. These are not RenderWare material indices. The editor writer emits four attribute bytes, then the group halfword and a zero halfword, corroborating the upstream structure. See [editor writer](https://github.com/igorseabra4/HeroesPowerPlant/blob/f5ac4e418a142b41d81b6f28f87dc97c37ba2954/HeroesPowerPlant/CollisionEditor/CollisionSystem.cs#L417) and [neighbor filtering](https://github.com/Jovinull/sonicheroes/blob/2bef91384a8b4bf9ad3cec57b8e8bd0f06c0c208/src/game/octreeColli.cpp#L100).
+Preserve the normal, raw attribute word and group independently. These are not RenderWare material indices. The editor writer emits four attribute bytes, then the group halfword and a zero halfword, corroborating the upstream structure. See [editor writer](https://github.com/igorseabra4/HeroesPowerPlant/blob/f5ac4e418a142b41d81b6f28f87dc97c37ba2954/HeroesPowerPlant/CollisionEditor/CollisionSystem.cs#L417) and [neighbor filtering](https://github.com/Jovinull/sonicheroes/blob/c1a87472d74ce6a82051d9340e4c4f1e32276c53/src/game/octreeColli.cpp#L100).
 
 ### Node: 0x20 bytes
 
@@ -81,9 +81,9 @@ Preserve the normal, raw attribute word and group independently. These are not R
 | `0x18` | u8 | Stored node depth |
 | `0x19` | 7 bytes | Reserved/padding bytes |
 
-The reference-count discriminator is essential. For one reference, the ID is `word & 0x7fff`. For two, the runtime reads low 15 bits first, then `(word >> 16) & 0x7fff`. For three or more, the field represents a list of BE u16 polygon IDs after file-relative pointer relocation. Do not mask external-list IDs with `0x7fff`, and do not interpret the inline word as an offset. All 2,224 two-reference nodes in the inspected main file have a high-bit marker in that word. The unpacking is explicit in [GetPolygonNoInTheNode](https://github.com/Jovinull/sonicheroes/blob/2bef91384a8b4bf9ad3cec57b8e8bd0f06c0c208/src/game/octreeColli.cpp#L17).
+The reference-count discriminator is essential. For one reference, the ID is `word & 0x7fff`. For two, the runtime reads low 15 bits first, then `(word >> 16) & 0x7fff`. For three or more, the field represents a list of BE u16 polygon IDs after file-relative pointer relocation. Do not mask external-list IDs with `0x7fff`, and do not interpret the inline word as an offset. All 2,224 two-reference nodes in the inspected main file have a high-bit marker in that word. The unpacking is explicit in [GetPolygonNoInTheNode](https://github.com/Jovinull/sonicheroes/blob/c1a87472d74ce6a82051d9340e4c4f1e32276c53/src/game/octreeColli.cpp#L17).
 
-Although upstream names the structure `OCTREE`, the observed branch layout splits X/Z into four children. `GetNodeFromPosition` uses child offsets 0..3 and X/Z comparisons. The editor names it a quadtree. This naming difference does not change the serialized layout. See [runtime traversal](https://github.com/Jovinull/sonicheroes/blob/2bef91384a8b4bf9ad3cec57b8e8bd0f06c0c208/src/game/octree.cpp#L68).
+Although upstream names the structure `OCTREE`, the observed branch layout splits X/Z into four children. `GetNodeFromPosition` uses child offsets 0..3 and X/Z comparisons. The editor names it a quadtree. This naming difference does not change the serialized layout. See [runtime traversal](https://github.com/Jovinull/sonicheroes/blob/c1a87472d74ce6a82051d9340e4c4f1e32276c53/src/game/octree.cpp#L68).
 
 ## Local aggregate observations
 
@@ -136,7 +136,7 @@ Do not require all polygons to be tree-referenced, all positions to lie inside t
 
 The editor's import shortcuts label byte patterns corresponding to water (`0x00000002`), death (`0x00010000`), wall (`0x00000100`), barrier (`0x00008000`) and triangle jump (`0x00080000`). These are primary editor conventions, not a demonstrated complete runtime material system. Preserve bits and groups verbatim and leave response policy unimplemented. See [editor flag shortcuts](https://github.com/igorseabra4/HeroesPowerPlant/blob/f5ac4e418a142b41d81b6f28f87dc97c37ba2954/HeroesPowerPlant/CollisionEditor/CollisionSystem.cs#L158).
 
-Runtime behavior is context dependent: one pinned predicate rejects `attribute & 0xC002`, requires `attribute & 0x80000`, and tests the stored normal against a direction. The object system also applies an `lattr_Ignore` mask. This supports retaining an opaque attribute bitfield rather than assigning one universal response per value. See [predicate](https://github.com/Jovinull/sonicheroes/blob/2bef91384a8b4bf9ad3cec57b8e8bd0f06c0c208/src/game/fn_8007D6D0.cpp#L19) and [object collision filter](https://github.com/Jovinull/sonicheroes/blob/2bef91384a8b4bf9ad3cec57b8e8bd0f06c0c208/src/game/object.cpp#L1432).
+Runtime behavior is context dependent: one pinned predicate rejects `attribute & 0xC002`, requires `attribute & 0x80000`, and tests the stored normal against a direction. The object system also applies an `lattr_Ignore` mask. This supports retaining an opaque attribute bitfield rather than assigning one universal response per value. See [predicate](https://github.com/Jovinull/sonicheroes/blob/c1a87472d74ce6a82051d9340e4c4f1e32276c53/src/game/fn_8007D6D0.cpp#L19) and [object collision filter](https://github.com/Jovinull/sonicheroes/blob/c1a87472d74ce6a82051d9340e4c4f1e32276c53/src/game/object.cpp#L1432).
 
 ### Input identities
 

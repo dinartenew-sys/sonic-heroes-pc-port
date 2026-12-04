@@ -17,8 +17,8 @@ relationship.
 ## Source boundary and exact replay policy
 
 The selected public reconstruction is `Jovinull/sonicheroes` commit
-`2bef91384a8b4bf9ad3cec57b8e8bd0f06c0c208`,
-[`RebuildCommunicateIdList__10TObjSetGenFUc.cpp`](https://github.com/Jovinull/sonicheroes/blob/2bef91384a8b4bf9ad3cec57b8e8bd0f06c0c208/src/game/RebuildCommunicateIdList__10TObjSetGenFUc.cpp),
+`c1a87472d74ce6a82051d9340e4c4f1e32276c53`,
+[`RebuildCommunicateIdList__10TObjSetGenFUc.cpp`](https://github.com/Jovinull/sonicheroes/blob/c1a87472d74ce6a82051d9340e4c4f1e32276c53/src/game/RebuildCommunicateIdList__10TObjSetGenFUc.cpp),
 Git blob `b5e75929d68beaf2cc119d1f1855d923f5383d79`, normalized SHA-256
 `b2745c19d341835e127abc727a911cf9530194caa8af545d0786481911b3cf9d`.
 The oracle verifies this source identity before original-data work. CMake

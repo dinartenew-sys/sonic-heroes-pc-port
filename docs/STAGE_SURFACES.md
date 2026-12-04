@@ -20,7 +20,7 @@ Gate 12 remains unchecked and the fixed checklist remains 11/20 (55%).
 ## Source evidence and its limits
 
 The reference is Jovinull/sonicheroes commit
-`2bef91384a8b4bf9ad3cec57b8e8bd0f06c0c208`. The following public contributor
+`c1a87472d74ce6a82051d9340e4c4f1e32276c53`. The following public contributor
 sources have normalized UTF-8/LF SHA-256 pins in
 [`upstream.lock.json`](../upstream.lock.json). They are read as source evidence;
 the diagnostic does not load a GameCube object or original callback at runtime.

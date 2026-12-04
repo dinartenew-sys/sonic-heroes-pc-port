@@ -53,7 +53,7 @@ capacities before publishing the stage. File indices never become native pointer
 
 The local G9SE8P revision-0 DOL has SHA-1
 `9214426b8a3fb1d6fe3dcff09bcc1a959e1e04a8`. The public symbol map from
-`Jovinull/sonicheroes` at `2bef91384a8b4bf9ad3cec57b8e8bd0f06c0c208` is
+`Jovinull/sonicheroes` at `c1a87472d74ce6a82051d9340e4c4f1e32276c53` is
 pinned in `upstream.lock.json`. The Win32 implementation was written from
 observations of these components. The repository contains no extracted instructions.
 

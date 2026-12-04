@@ -45,7 +45,7 @@ The eighteen hashes therefore do not cover every asset on the disc.
 
 ## Observed checks, 16 November 2026
 
-At pinned upstream commit `2bef91384a8b4bf9ad3cec57b8e8bd0f06c0c208`, the
+At pinned upstream commit `c1a87472d74ce6a82051d9340e4c4f1e32276c53`, the
 actual extracted North American reference passed the header and all eighteen
 configured hashes. Separate ignored stand-ins confirmed that missing files
 fail, one corrupted executable fails with seventeen remaining matches, and a

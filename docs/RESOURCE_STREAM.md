@@ -1,7 +1,7 @@
 # Native RenderWare chunk metadata
 
 Reference: Jovinull/sonicheroes commit
-`2bef91384a8b4bf9ad3cec57b8e8bd0f06c0c208`.
+`c1a87472d74ce6a82051d9340e4c4f1e32276c53`.
 
 ## Reconstructed code and host services
 

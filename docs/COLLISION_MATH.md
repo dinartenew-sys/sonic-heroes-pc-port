@@ -105,7 +105,7 @@ that does not change the supported API or establish those paths' correctness.
 ## Source identity and limits
 
 The upstream pin is `Jovinull/sonicheroes` commit
-`2bef91384a8b4bf9ad3cec57b8e8bd0f06c0c208`. The integration owner independently
+`c1a87472d74ce6a82051d9340e4c4f1e32276c53`. The integration owner independently
 verified clean HEAD and the audited Git blobs. Project configuration checks
 the clean upstream commit and CRLF-to-LF normalized source SHA-256 values in
 `upstream.lock.json` before compiling the existing file:

@@ -16,8 +16,8 @@ floating-point or retail numerical parity.
 ## Source and host query contract
 
 The upstream pin is `Jovinull/sonicheroes` commit
-`2bef91384a8b4bf9ad3cec57b8e8bd0f06c0c208`. The selected original source is
-[`src/game/calc_colli.cpp`](https://github.com/Jovinull/sonicheroes/blob/2bef91384a8b4bf9ad3cec57b8e8bd0f06c0c208/src/game/calc_colli.cpp),
+`c1a87472d74ce6a82051d9340e4c4f1e32276c53`. The selected original source is
+[`src/game/calc_colli.cpp`](https://github.com/Jovinull/sonicheroes/blob/c1a87472d74ce6a82051d9340e4c4f1e32276c53/src/game/calc_colli.cpp),
 Git blob `b5b78dc1498d01356ae350402241437e2ee2f94d`, normalized SHA-256
 `5a589e2d90900d50dcd4935dea251528016f93812a0200306e90ff1f5595028e`.
 Its `clIntersectTriangle` uses one-sided determinant rejection at

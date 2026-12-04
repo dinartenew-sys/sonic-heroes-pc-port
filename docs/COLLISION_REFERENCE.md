@@ -10,7 +10,7 @@ HeroesPowerPlant, or original traversal and response behavior.
 ## Corroborating primary source
 
 The primary reference is `Jovinull/sonicheroes` at pinned commit
-`2bef91384a8b4bf9ad3cec57b8e8bd0f06c0c208`. These four files were independently
+`c1a87472d74ce6a82051d9340e4c4f1e32276c53`. These four files were independently
 read in the local read-only upstream checkout on 18 November 2026. Their
 CRLF-to-LF-normalized Git blob identities match the readiness audit:
 
@@ -21,15 +21,15 @@ CRLF-to-LF-normalized Git blob identities match the readiness audit:
 | `src/game/octreeColli.cpp` | `3ddb3f111e06c338d2fa7c5df0961ec3477ccd20` |
 | `src/game/fn_8004B920.cpp` | `506340345e431906a1c57c535b27866dba88395d` |
 
-The [structures](https://github.com/Jovinull/sonicheroes/blob/2bef91384a8b4bf9ad3cec57b8e8bd0f06c0c208/include/game/octree.h)
-and [size assertions and constructor](https://github.com/Jovinull/sonicheroes/blob/2bef91384a8b4bf9ad3cec57b8e8bd0f06c0c208/src/game/octree.cpp)
+The [structures](https://github.com/Jovinull/sonicheroes/blob/c1a87472d74ce6a82051d9340e4c4f1e32276c53/include/game/octree.h)
+and [size assertions and constructor](https://github.com/Jovinull/sonicheroes/blob/c1a87472d74ce6a82051d9340e4c4f1e32276c53/src/game/octree.cpp)
 support a 40-byte header, 32-byte node, 32-byte polygon and 12-byte position.
 The native GameCube pointer members occupy serialized 32-bit fields.
-The [stage loader](https://github.com/Jovinull/sonicheroes/blob/2bef91384a8b4bf9ad3cec57b8e8bd0f06c0c208/src/game/fn_8004B920.cpp)
+The [stage loader](https://github.com/Jovinull/sonicheroes/blob/c1a87472d74ce6a82051d9340e4c4f1e32276c53/src/game/fn_8004B920.cpp)
 adds the file base to the three fixed-table offsets. This oracle retains
 bounded offsets and never casts them to native pointers.
 
-[`GetPolygonNoInTheNode`](https://github.com/Jovinull/sonicheroes/blob/2bef91384a8b4bf9ad3cec57b8e8bd0f06c0c208/src/game/octreeColli.cpp)
+[`GetPolygonNoInTheNode`](https://github.com/Jovinull/sonicheroes/blob/c1a87472d74ce6a82051d9340e4c4f1e32276c53/src/game/octreeColli.cpp)
 establishes the compact-reference discriminator: zero references produce an
 empty list; one uses `word & 0x7fff`; two use that value first and then
 `(word >> 16) & 0x7fff`; three or more use an external u16 list. The oracle

@@ -10,7 +10,7 @@ This is partial work toward delivery gate 13; the checklist is now 11/20 (55%).
 ## Source boundary
 
 Contributor-written reconstruction is pinned at
-`Jovinull/sonicheroes@2bef91384a8b4bf9ad3cec57b8e8bd0f06c0c208`. Normalized source
+`Jovinull/sonicheroes@c1a87472d74ce6a82051d9340e4c4f1e32276c53`. Normalized source
 hashes are in `upstream.lock.json`; attribution and its MIT license remain in
 `NOTICE.md` and `UPSTREAM_LICENSE.txt`.
 

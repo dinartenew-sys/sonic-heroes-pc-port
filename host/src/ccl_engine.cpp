@@ -12,7 +12,7 @@ using ccl_shapes::Vec3;
 namespace cs = ccl_shapes;
 
 constexpr std::uint32_t kHandler90 = 0x800308F0, kHandler99 = 0x8003A7B0, kHandler910 = 0x800282DC,
-                        kHandler91 = 0x8002FD44;
+                        kHandler91 = 0x8002FD44, kHandler912 = 0x800351F0;
 
 struct Placed {
     Vec3 position{};
@@ -41,7 +41,9 @@ Placed Place(const Owner& o, const Shape& s) noexcept {
     Vec3 c = s.center;
     if (s.word4 & ccl_owner::kWord4WorldSpace) {
         p.position = c;
-        p.previous = c;
+        // A world-space record has no previous record position; the handlers fall back to the owner's
+        // previous position (+0x7C), not the record centre (interpreter, seed 51).
+        p.previous = o.pose.previous;
         return p;
     }
     if (oy) {
@@ -71,6 +73,7 @@ bool LocalForm(std::uint32_t handler, int& form) noexcept {
     case 0x80032ADC: form = 7; return true;
     case 0x8002C4C4: form = 8; return true;
     case 0x8002B11C: form = 11; return true;
+    case 0x80032510: form = 13; return true;
     default: return false;
     }
 }
@@ -127,10 +130,12 @@ void Engine::HandlePair(Owner& a, std::size_t ia, Owner& b, std::size_t ib, Stat
             std::uint16_t f1, f2; Vec3 q1, q2; bool* modelled; const Engine* e;
             ~CallTrace() {
                 if (!on) return;
-                std::fprintf(stderr, "T %08x %u.%zu/%u.%zu %s flags %x>%x %x>%x move %g %g %g | %g %g %g\n", handler, bd1->handle - 1, s1.index,
+                std::fprintf(stderr, "T %08x %u.%zu/%u.%zu %s flags %x>%x %x>%x move %g %g %g | %g %g %g w4 %x/%x yaw %x/%x\n", handler, bd1->handle - 1, s1.index,
                              bd2->handle - 1, s2.index, *modelled ? "ok" : "UNMODELLED", f1, s1.owner->flags(), f2, s2.owner->flags(),
                              s1.owner->pose.position.x - q1.x, s1.owner->pose.position.y - q1.y, s1.owner->pose.position.z - q1.z,
-                             s2.owner->pose.position.x - q2.x, s2.owner->pose.position.y - q2.y, s2.owner->pose.position.z - q2.z);
+                             s2.owner->pose.position.x - q2.x, s2.owner->pose.position.y - q2.y, s2.owner->pose.position.z - q2.z,
+                             static_cast<unsigned>(s1.shape->word4), static_cast<unsigned>(s2.shape->word4),
+                             static_cast<unsigned>(s1.shape->angle_y), static_cast<unsigned>(s2.shape->angle_y));
             }
         };
         const cs::PushSide s1 = PushOf(*first.owner, *first.shape), s2 = PushOf(*second.owner, *second.shape);
@@ -142,6 +147,26 @@ void Engine::HandlePair(Owner& a, std::size_t ia, Owner& b, std::size_t ib, Stat
         int local_form = 0;
         if (p1.tilted || p2.tilted) {
             modelled = false;
+        } else if (route.handler == kHandler912 && !(route.swapped) && first.shape->form == 9) {
+            // 9/12: reference frame is the form-9 record; only upright, unyawed frames are modelled.
+            if (p1.yaw != 0 || p2.yaw != 0) {
+                modelled = false;
+            } else {
+                cs::PairInput in;
+                in.center1 = p1.position; in.center2 = p2.position;
+                in.previous1 = p1.previous; in.previous2 = p2.previous;
+                in.dims1 = first.shape->dims; in.dims2 = second.shape->dims;
+                in.side1 = s1; in.side2 = s2;
+                const cs::SpherePair c = cs::Resolve912(in);
+                if (c.unmodelled) {
+                    modelled = false;
+                } else {
+                    reacted = c.reacted;
+                    add1 = c.flags1; add2 = c.flags2;
+                    if (c.applied1) first.owner->pose.position = Add(first.owner->pose.position, c.delta1);
+                    if (c.applied2) second.owner->pose.position = Add(second.owner->pose.position, c.delta2);
+                }
+            }
         } else if (route.handler == kHandler90 || route.handler == kHandler99 || route.handler == kHandler910 ||
                    route.handler == kHandler91) {
             cs::PairInput in;
@@ -152,7 +177,9 @@ void Engine::HandlePair(Owner& a, std::size_t ia, Owner& b, std::size_t ib, Stat
             if (route.handler == kHandler91) {
                 // fn_80039D48 (form-1 push byte bit 0 set) only for 9/1 with owner A as the form-9 body.
                 const bool zero_push = !(fa == 9 && fb == 1 && (second.shape->push_byte & 1));
-                const cs::CylinderPair cp = cs::Resolve91(in, zero_push);
+                // fn_80039D48 uses the form-9 owner offset vector (+0x60), not the record centre.
+                if (!zero_push) in.center1 = first.owner->pose.position;
+                const cs::CylinderPair cp = cs::Resolve91(in, zero_push, config_.form91_axis_select);
                 if (cp.unmodelled) {
                     modelled = false;
                 } else {
@@ -162,24 +189,37 @@ void Engine::HandlePair(Owner& a, std::size_t ia, Owner& b, std::size_t ib, Stat
                     if (cp.applied1) second.owner->pose.position = Add(second.owner->pose.position, cp.delta1);
                 }
             } else if (route.handler == kHandler910) {
-                // Form-10 owner comes first; the form-9/0 body is the "1" side of the host helper.
-                cs::PairInput sw;
-                sw.center1 = in.center2; sw.center2 = in.center1;
-                sw.dims1 = in.dims2; sw.dims2 = in.dims1;
-                sw.side1 = in.side2; sw.side2 = in.side1;
-                c = cs::Resolve910(sw);
-                reacted = c.reacted;
-                add2 = c.flags1; add1 = c.flags2;
+                // fn_800282DC: the form-10 owner/record (first operand) sweeps from `start` to its owner
+                // position and is tested against the other record's sphere (interpreter-verified, synthetic).
+                const Vec3 cur = first.owner->pose.position;
+                Vec3 start{cur.x + 0.001f, cur.y, cur.z};
+                if (first.shape->word4 & cs::kWord4SweepStarted) start = first.shape->center;
+                else first.owner->SetWord4(first.index, first.shape->word4 | cs::kWord4SweepStarted);
+                reacted = cs::Sweep910(cur, start, first.shape->dims.a, second.shape->dims.a, p2.position);
             } else {
                 c = route.handler == kHandler90 ? cs::Resolve90(in) : cs::Resolve99(in);
                 reacted = c.reacted;
                 add1 = c.flags1; add2 = c.flags2;
-                if (c.applied1) first.owner->pose.position = Add(first.owner->pose.position, c.delta1);
-                if (c.applied2) second.owner->pose.position = Add(second.owner->pose.position, c.delta2);
+                // Interpreter (seed 1140 and a minimal variant sweep): a kind-0 owner gets the pushed flag from
+                // fn_800308F0 but its position is not moved by the 9/0 push (kind 2 owners are moved).
+                if (c.applied1 && !(route.handler == kHandler90 && first.owner->kind() == 0))
+                    first.owner->pose.position = Add(first.owner->pose.position, c.delta1);
+                if (c.applied2 && !(route.handler == kHandler90 && second.owner->kind() == 0))
+                    second.owner->pose.position = Add(second.owner->pose.position, c.delta2);
             }
         } else if (LocalForm(route.handler, local_form) && first.shape->form == 9) {
             float ys = 0.0f, yc = 1.0f;
-            if (p2.yaw != 0) {
+            // Interpreter (seed 1023): 9/4 turns the frame by the partner owner's yaw (+0x70) even when the
+            // record is world-space (word4 0x20, which drops the owner yaw from the placement above), and the
+            // yawed 9/4, 9/6 and 9/7 frames are not modelled, so that combination is bounded as unmodelled.
+            const bool hidden_owner_yaw = p2.yaw == 0 && second.owner->pose.angle_y != 0 &&
+                                          (local_form == 4 || local_form == 6 || local_form == 7 || local_form == 13);
+            // 9/13 reads its previous point through the position-history lookup (fn_8003E2E4) and ignores the
+            // result flag; only kind-0 owners have an entry, other kinds leave a stale stack value, so they are
+            // bounded as unmodelled.
+            if (hidden_owner_yaw || (local_form == 13 && first.owner->kind() != 0)) {
+                modelled = false;
+            } else if (p2.yaw != 0) {
                 if (local_form != 2 && local_form != 3 && local_form != 8 && local_form != 11) {
                     modelled = false;
                 } else {
@@ -191,8 +231,13 @@ void Engine::HandlePair(Owner& a, std::size_t ia, Owner& b, std::size_t ib, Stat
                 in.form9 = first.shape->dims; in.partner = second.shape->dims;
                 in.position = Sub(p1.position, p2.position);
                 in.previous = Sub(p1.previous, p2.position);
+                if (local_form == 4 || local_form == 6 || local_form == 13) {
+                    in.position = Sub(first.owner->pose.position, p2.position);
+                    in.previous = Sub(first.owner->pose.previous, p2.position);
+                }
                 if (p2.yaw != 0) { in.position = ToLocal(in.position, ys, yc); in.previous = ToLocal(in.previous, ys, yc); }
                 in.receiver = s1; in.other = s2;
+                in.yawed = p2.yaw != 0;
                 if (config_.trace) std::fprintf(stderr, "L form%d pos %g %g %g prev %g %g %g d9 %g %g %g dp %g %g %g yaw %x push %x/%x w4 %x\n", local_form, in.position.x, in.position.y, in.position.z, in.previous.x, in.previous.y, in.previous.z, in.form9.a, in.form9.b, in.form9.c, in.partner.a, in.partner.b, in.partner.c, p2.yaw, s1.push_byte, s2.push_byte, s2.word4);
                 const cs::Contact c = local_form == 7 ? cs::Resolve97(in, s2.word4) : cs::ResolveLocal(local_form, in);
                 if (c.unmodelled) {
@@ -204,6 +249,10 @@ void Engine::HandlePair(Owner& a, std::size_t ia, Owner& b, std::size_t ib, Stat
                         Vec3 delta = Sub(c.position, in.position);
                         if (p2.yaw != 0) delta = ToWorld(delta, ys, yc);
                         first.owner->pose.position = Add(first.owner->pose.position, delta);
+                        // 9/4 and 9/6 also store the corrected position as the owner's previous position
+                        // (+0x7C); 16 of 16 moves each in the interpreter, no other handler does.
+                        // Kind-0 owners read the position-history lookup instead of +0x7C, so it is unaffected.
+                        if ((local_form == 4 || local_form == 6) && first.owner->kind() != 0) first.owner->pose.previous = first.owner->pose.position;
                     }
                     if (c.partner_moved) {
                         Vec3 pd = c.partner_delta;

@@ -72,7 +72,7 @@ by this host solver.
 The new solver is independently authored in `host/src/stage_body.cpp`; it does
 not compile or modify the moving-collision unit. The observed source and header
 are pinned in `upstream.lock.json` at
-`2bef91384a8b4bf9ad3cec57b8e8bd0f06c0c208`. The contributor attribution in
+`c1a87472d74ce6a82051d9340e4c4f1e32276c53`. The contributor attribution in
 `NOTICE.md` applies to the reference source. Existing support queries continue
 to execute the unchanged pinned `clDetectLS2T` through its checked host bridge.
 No GameCube arithmetic parity or retail player collision equivalence is claimed.

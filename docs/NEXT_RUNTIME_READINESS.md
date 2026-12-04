@@ -1,7 +1,7 @@
 # Next original runtime component audit
 
 Audit date: 2026-11-21. Reference: `Jovinull/sonicheroes` commit
-`2bef91384a8b4bf9ad3cec57b8e8bd0f06c0c208`. This is a read-only source audit
+`c1a87472d74ce6a82051d9340e4c4f1e32276c53`. This is a read-only source audit
 with small compile-only probes, following the native collision-tree milestone.
 No new gameplay feature was implemented. No original asset, executable, SDK
 archive, extracted code or vector dump was read or staged. The port, upstream

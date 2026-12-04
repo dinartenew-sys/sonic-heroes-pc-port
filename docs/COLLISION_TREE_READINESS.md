@@ -10,7 +10,7 @@ physics. Retail numerical/runtime parity remains unverified.
 ## Source boundary and identity
 
 The reference is `Jovinull/sonicheroes` commit
-`2bef91384a8b4bf9ad3cec57b8e8bd0f06c0c208`. The Win32 bridge compiles the
+`c1a87472d74ce6a82051d9340e4c4f1e32276c53`. The Win32 bridge compiles the
 pinned `src/game/octree.cpp` directly. For x64, CMake checks the pinned
 source hash, then generates a build-directory copy with four updated layout
 size checks. Both builds compile the same original function bodies in the

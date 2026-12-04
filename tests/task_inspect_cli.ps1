@@ -25,7 +25,7 @@ function InvokeInspect([string[]]$Arguments){
 function ValidateReport([int]$Cycles){
     $result=Get-Content -LiteralPath $report -Raw|ConvertFrom-Json
     Check ($result.format -ceq 'sonic-heroes-windows-task-v1' -and $result.passed -and $result.cycles -eq $Cycles -and $result.failures.Count -eq 0) 'Task report schema, status, cycles or failures differ.'
-    Check ($result.source_pin.commit -ceq '2bef91384a8b4bf9ad3cec57b8e8bd0f06c0c208' -and $result.source_pin.path -ceq 'src/game/Task.cpp' -and $result.source_pin.sha256_utf8_lf -ceq '3cef6b7f7a5e4e67877b14037258679473d41f5563d1f345f929764fb648e505') 'Task report source pin differs.'
+    Check ($result.source_pin.commit -ceq 'c1a87472d74ce6a82051d9340e4c4f1e32276c53' -and $result.source_pin.path -ceq 'src/game/Task.cpp' -and $result.source_pin.sha256_utf8_lf -ceq '3cef6b7f7a5e4e67877b14037258679473d41f5563d1f345f929764fb648e505') 'Task report source pin differs.'
     Check ($result.adaptation -ceq 'native C++ semantic adaptation; authored diagnostic tasks; no GameCube ABI or gameplay claim' -and $result.authored_task_count -eq 5 -and $result.initial_sentinel_and_roots -eq 12) 'Task report omitted its authored/native scope.'
     Check ($result.task_storage_api -ceq 'real Microsoft CRT _aligned_malloc/_aligned_free' -and $result.clock_api -ceq 'real Windows QueryPerformanceCounter/QueryPerformanceFrequency') 'Task report host-service identity differs.'
     Check ($result.timing_units -ceq 'host elapsed microseconds; not FPS or retail timing units' -and $result.allocation_scope -ceq 'native task object storage only; not an all-process leak check') 'Task report overstates timing or allocation scope.'
