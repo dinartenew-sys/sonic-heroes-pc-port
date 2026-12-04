@@ -59,9 +59,22 @@ interpreter shows exact yaw equivariance; 160 synthetic cases are in
 `tests/data/form9_rotated_expectations.txt` (CTest group
 `stage_ccl_team_synthetic_expectations`). Yawed 4/6/7 and tilted partners are
 flagged unmodelled (their behaviour is irregular or order-dependent). Checked in
-Win32 Release, Win32 Debug, x64 Release and Win32 Release ASan using the CTest
-subset `ccl|stage_team|form9` (4 groups each), not the full suite. Synthetic
+Win32 Release, Win32 Debug, Win32 Release ASan and x64 Release with the full
+CTest suite: **72/72 passed, 0 failed in each of the four configurations**. Synthetic
 expectations, not retail parity. Gate 12 and **11/20 (55%)** are unchanged.
+
+**Crush policy decoded, 3 December (partial Gate 12, unchecked):** The reference
+DOL has no crush rule: pair handlers move owners in place in sequence, so opposing
+pushes are last-writer-wins, unclamped and order dependent, and nothing ejects or
+kills a squeezed character. Harm comes only from attack-level damage
+(`fn_8003B97C`) and contact recording (`fn_8003B7C8`), now host C++ in
+`port::ccl_shapes` (`ApplyDamage`, `RecordContact`) with synthetic tests; the
+order dependence is pinned in `stage_ccl_tests`. The local reference main.dol was
+briefly overwritten by an outside process, then restored and hash-verified; the
+interpreter damage golden `tests/data/hit_damage_expectations.txt` (1500 rows) is
+emitted from it. Full CTest: **72/72 passed in each of Win32 Release, Win32 Debug,
+Win32 Release ASan and x64 Release.** Gate 12 and
+**11/20 (55%)** are unchanged; material mapping and SET ownership remain.
 
 **Stage probe callback audit, 1 December:** The tracked
 `scripts/audit_stage_probe_callbacks.py` statically inspects the local DOL

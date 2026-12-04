@@ -230,7 +230,13 @@ class Cpu:
         elif op == 19:
             xo = (w >> 1) & 0x3FF
             if xo == 16:
-                nxt = self.lr
+                # blr and conditional returns (bnelr and similar); ctr forms are not used
+                take = True
+                if not (rd & 16):
+                    bit = (self.cr[ra >> 2] >> (3 - (ra & 3))) & 1
+                    take = bit == ((rd >> 3) & 1)
+                if take:
+                    nxt = self.lr
             elif xo == 528:
                 nxt = self.ctr
             elif xo == 193:

@@ -455,4 +455,40 @@ CylinderPair Resolve91(const PairInput& in, bool zero_push) noexcept {
     return out;
 }
 
+
+void RecordContact(ContactList& list, const PushSide& self, const PushSide& other,
+                   std::int16_t self_slot, std::int16_t other_slot, std::uint32_t other_owner) noexcept {
+    if ((self.word4 & 8u) || (other.word4 & 4u)) return;
+    list.flags = static_cast<std::uint16_t>(list.flags | kFlagOverlap);
+    for (auto& e : list.entries) {
+        if (e.other_slot == -1) {
+            e = {self_slot, other_slot, other_owner};
+            ++list.count;
+            return;
+        }
+    }
+}
+
+DamageOutcome ApplyDamage(const DamageInput& in) noexcept {
+    DamageOutcome out;
+    out.victim_flags = in.victim_flags;
+    out.victim_damage_byte = in.victim.damage_byte;
+    out.victim_hp = in.victim_hp;
+    if (!(in.victim.word4 & 0x400u)) return out;
+    const int level = in.attacker.damage_byte & 3;
+    const int defense = (in.victim.damage_byte & 0xC) >> 2;
+    if (level <= defense) return out;
+    if (!(in.kind_mask & in.attacker.damage_byte)) return out;
+    const auto team_kind = [](std::uint16_t k) { return k <= 1 || k == 9; };
+    if (team_kind(in.victim.kind) && team_kind(in.attacker.kind) && in.same_team) return out;
+    if ((in.victim_flags & 0x80) && (in.victim_flags & 0x20)) return out;
+    out.damaged = true;
+    out.victim_flags = static_cast<std::uint16_t>(in.victim_flags | 0x20);
+    out.victim_damage_byte = static_cast<std::uint8_t>(in.victim.damage_byte | 0x10);
+    if (in.victim.word4 & 0x20000u) return out;
+    const int drop = (in.victim.word4 & 0x800u) ? 1 : in.attacker_strength;
+    out.victim_hp = static_cast<std::int16_t>(static_cast<std::uint16_t>(in.victim_hp - drop));
+    return out;
+}
+
 } // namespace port::ccl_shapes

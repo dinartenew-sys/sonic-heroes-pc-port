@@ -217,6 +217,85 @@ void CylinderPairs() {
     Check(!Resolve91(in, true).reacted, "9/1 zero-push gate misses");
 }
 
+// Hit recording and damage: synthetic model of fn_8003B7C8 / fn_8003B97C (verified
+// against the interpreter by scripts/probe_hit_damage.py on the reference DOL
+// before the local copy was overwritten; the kind table is supplied here).
+void HitAndDamage() {
+    const PushSide a{2, 1, 0x02, 0}, b{2, 1, 0x00, 0};
+    ContactList la, lb;
+    for (int i = 0; i < 10; ++i) RecordContact(la, a, b, static_cast<std::int16_t>(i), 0, 7);
+    Check(la.count == 8 && (la.flags & kFlagOverlap), "full contact list drops entries but keeps the flag");
+    RecordContact(lb, PushSide{2, 1, 0, 0x08}, b, 0, 0, 7);
+    Check(lb.count == 0 && lb.flags == 0, "word4 0x08 skips recording");
+    RecordContact(lb, a, PushSide{2, 1, 0, 0x04}, 0, 0, 7);
+    Check(lb.count == 0 && lb.flags == 0, "other word4 0x04 skips recording");
+
+    DamageInput in;
+    in.attacker = {2, 0, 0x12, 0}; in.victim = {3, 0, 0x04, 0x400};
+    in.victim_hp = 10; in.attacker_strength = 3; in.kind_mask = 0x10;
+    auto o = ApplyDamage(in);
+    Check(o.damaged && o.victim_hp == 7 && (o.victim_flags & 0x20) && (o.victim_damage_byte & 0x10), "damage applies");
+    in.attacker.damage_byte = 0x00;  // a solid with a zero damage byte never damages
+    Check(!ApplyDamage(in).damaged, "zero damage byte never damages");
+    in.attacker.damage_byte = 0x12; in.victim.damage_byte = 0x08;
+    Check(!ApplyDamage(in).damaged, "defense not below attack level blocks");
+    in.victim.damage_byte = 0x04; in.victim.word4 = 0x800 | 0x400;
+    Check(ApplyDamage(in).victim_hp == 9, "word4 0x800 costs one HP");
+    in.victim.word4 = 0x20000 | 0x400;
+    o = ApplyDamage(in);
+    Check(o.damaged && o.victim_hp == 10, "word4 0x20000 keeps HP");
+    in.victim.word4 = 0x400; in.victim_flags = 0xA0;
+    Check(!ApplyDamage(in).damaged, "guarded and already damaged victim ignored");
+    in.victim_flags = 0; in.attacker.kind = 0; in.victim.kind = 1; in.same_team = true;
+    Check(!ApplyDamage(in).damaged, "same team kinds 0/1/9 ignored");
+    in.victim.kind = 3;
+    Check(ApplyDamage(in).damaged, "same team is irrelevant for other victim kinds");
+}
+
+// Interpreter-derived damage rows (scripts/probe_hit_damage.py on the pinned DOL,
+// attacker A -> victim B). Synthetic expectations, not retail parity.
+void DamageGolden(const char* path) {
+    static const std::uint8_t table[12] = {32, 32, 64, 64, 128, 128, 0, 0, 0, 32, 0, 0};
+    std::ifstream file(path);
+    Check(file.good(), "damage golden file is readable");
+    std::string line;
+    int team[27] = {};
+    unsigned rows = 0, effects = 0;
+    while (std::getline(file, line)) {
+        if (line.rfind("# team ", 0) == 0) {
+            std::istringstream w(line.substr(7));
+            std::string kv;
+            while (w >> kv) {
+                const auto c = kv.find(':');
+                const int n = std::stoi(kv.substr(0, c));
+                if (n >= -3 && n < 24) team[n + 3] = std::stoi(kv.substr(c + 1));
+            }
+            continue;
+        }
+        if (line.empty() || line[0] == '#') continue;
+        std::istringstream w(line);
+        long v[12], g[6];
+        std::string bar;
+        for (long& x : v) w >> x;
+        w >> bar;
+        for (long& x : g) w >> x;
+        Check(!w.fail() && bar == "|", "damage golden line parses");
+        DamageInput in;
+        in.attacker = {static_cast<std::uint16_t>(v[0]), 0, static_cast<std::uint8_t>(v[8]), static_cast<std::uint32_t>(v[10])};
+        in.victim = {static_cast<std::uint16_t>(v[1]), 0, static_cast<std::uint8_t>(v[9]), static_cast<std::uint32_t>(v[11])};
+        in.victim_flags = static_cast<std::uint16_t>(v[3]);
+        in.victim_hp = static_cast<std::int16_t>(v[5]);
+        in.attacker_strength = static_cast<std::int16_t>(v[4]);
+        in.kind_mask = v[1] < 12 ? table[v[1]] : 0;
+        in.same_team = team[v[6] + 3] == team[v[7] + 3];
+        const DamageOutcome o = ApplyDamage(in);
+        Check(o.victim_flags == g[0] && o.victim_damage_byte == g[1] && o.victim_hp == g[2], line.c_str());
+        ++rows;
+        effects += o.damaged;
+    }
+    Check(rows >= 1000 && effects >= 20, "damage golden file has enough effective cases");
+}
+
 void GoldenFile(const char* path) {
     std::ifstream file(path);
     Check(file.good(), "golden expectation file is readable");
@@ -263,6 +342,8 @@ int main(int argc, char** argv) {
         Pair94_96();
         SpherePairs();
         CylinderPairs();
+        HitAndDamage();
+        DamageGolden(argc > 2 ? argv[2] : "hit_damage_expectations.txt");
         GoldenFile(argc > 1 ? argv[1] : "form9_pair_expectations.txt");
     } catch (const std::exception& error) {
         std::cerr << "ccl_response_tests failed: " << error.what() << " (after " << checks << " checks)\n";

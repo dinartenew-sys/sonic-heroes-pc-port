@@ -1329,7 +1329,9 @@ and radial fallback; 9/11 wall contact; 9/1 side contact and the zero-push varia
 (`fn_8002FD44`; only its overlap gate is connected, the landing conditions are
 ambiguous in the static read); yawed 9/4, 9/6 and 9/7 partners and every tilted
 (X/Z) partner; any platform carry (none exists in the reference pair path);
-the kind-0 object-table path; crush policy; material mapping; SET ownership of records.
+the kind-0 object-table path; material mapping; SET ownership of records. Crush: the
+reference has no crush rule (see "Crush and squeeze policy" below); only its emergent
+order dependence and the contact/damage routines are modelled.
 Yawed 9/2, 9/3, 9/8 and 9/11 partners are connected through `Record::yaw`
 (see "Rotated partners and moving platforms" below). Gate 12 remains 11/20.
 
@@ -1398,3 +1400,52 @@ partner frame and the corrected position back (9/2, 9/3, 9/8, 9/11). A yawed 9/4
 9/7 record is skipped and reported as `unmodelled`. There is no carry and
 the host's separate solid-body platform carry is unchanged. The form-9 body in
 that test is the host sphere (dims (radius, 0, 0)).
+
+## Crush and squeeze policy (static plus interpreter, 3 December)
+
+Reference DOL `9214426b8a3fb1d6fe3dcff09bcc1a959e1e04a8` (read statically and run in
+the Gekko interpreter by `scripts/probe_hit_damage.py` while the local copy still
+had that hash). Synthetic owners; **not retail parity.**
+
+**The reference has no explicit crush rule.** `fn_800215A8` (three calls per step
+from `fn_80019034`) runs six sequential passes over the pair loop `fn_80021848`
+(sphere broad phase, per-record word4 category table at 0x8024137C, word4 bit
+0x10 skip, kind push tables). Each pair handler writes the owner position (+0x60)
+and flag halfword (+8) directly. There is no accumulation buffer, no clamp, no
+relaxation and no pass that compares opposing pushes. Consequences, all emergent:
+
+- Opposing pushes from two records in one frame apply one after the other; the
+  later handler overrides the earlier one (last writer wins), so the result
+  depends on record order. A body between two solids ends up inside one of them.
+- Pushes are not bounded; terrain is not re-swept after pair pushes within a step.
+- The push flag (+8 bit 0x10), the 0x4000 pair rule and the damage byte (+3)
+  gate who may be moved (`PushAllowed`); none of them triggers a kill or eject.
+- Nothing ejects, kills or ignores a squeezed character by itself.
+
+**Damage is the only harm path**, and it is attack-based, not pressure-based.
+`fn_8003B7C8` records a contact in an 8-entry list at owner+0x14 (free when byte 1
+is 0xFF), bumps the count at +2 and sets +8 bit 0x01 even when the list is full;
+it skips when the own word4 has 0x08 or the other has 0x04. `fn_8003B97C` damages
+the victim when its word4 has 0x400, the attacker damage byte level (`&3`) exceeds
+the defence (`(b&0xC)>>2`), the kind table at 0x80241370 (indexed by victim kind)
+ANDed with the attacker damage byte is non-zero, the pair is not same-team for
+kinds 0/1/9 (via `fn_800419BC`), and the victim is not already damaged and guarded
+(0x20 and 0x80). It then sets flag 0x20 and damage byte |= 0x10; HP drops by 1
+(word4 0x800), is kept (word4 0x20000) or drops by the attacker's +4. A solid with
+a zero damage byte therefore never damages.
+
+Interpreter finding: 3000 damage cases and 1500 hit-list cases matched the Python
+models with 0 mismatches (after making the interpreter honour BO/BI on `bclr`;
+form-9 golden output was unchanged by that fix).
+
+Host: `RecordContact` and `ApplyDamage` in `port::ccl_shapes` (the kind-table mask
+and same-team result are caller inputs). After the local DOL was restored to the
+pinned hash, `tests/data/hit_damage_expectations.txt` (1500 interpreter rows, 120
+effective of 3000 generated; kind table `32 32 64 64 128 128 0 0 0 32 0 0`) was
+emitted and `DamageGolden` in `tests/ccl_response_tests.cpp` checks it.
+`stage_ccl::World::Resolve` already applies records in insertion order;
+`OpposingPushesAreOrderDependent` in `tests/stage_ccl_tests.cpp` pins that.
+
+Not implemented: the three-pass-per-step repetition, the pair-loop word4 category
+filter, terrain re-sweep, wiring contact/damage into `Team` and stage crusher
+objects (SET ownership).

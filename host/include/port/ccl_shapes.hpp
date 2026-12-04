@@ -120,4 +120,47 @@ struct CylinderPair {
 };
 CylinderPair Resolve91(const PairInput& input, bool zero_push) noexcept;
 
+// ---------------------------------------------------------------------------
+// Contact recording and damage (fn_8003B7C8, fn_8003B97C). The reference has no
+// crush rule: pair handlers move owners in place and these two routines are the
+// only damage path. Synthetic expectation of an interpreter model; not retail
+// parity. The kind table at 0x80241370 is passed in as `kind_mask` by the caller
+// (its values are not recorded here); the team lookup fn_800419BC is `same_team`.
+struct ContactEntry {
+    std::int16_t slot = -1, other_slot = -1; // free when other_slot is -1 (byte 0xFF)
+    std::uint32_t other_owner = 0;           // opaque owner id, not a pointer
+};
+struct ContactList {
+    static constexpr int capacity = 8;
+    std::array<ContactEntry, capacity> entries{};
+    std::uint16_t count = 0;
+    std::uint16_t flags = 0; // owner flag halfword (+8)
+};
+// Records the contact in `list` for owner side `self` against `other`. Skipped
+// when self word4 has 0x08 or other word4 has 0x04. The overlap flag is set even
+// when the 8-entry list is full (the entry is then dropped).
+void RecordContact(ContactList& list, const PushSide& self, const PushSide& other,
+                   std::int16_t self_slot, std::int16_t other_slot, std::uint32_t other_owner) noexcept;
+
+struct DamageInput {
+    PushSide attacker, victim;       // damage_byte: attack level (&3) / defense ((&0xC)>>2)
+    std::uint16_t victim_flags = 0;  // owner flag halfword; 0x20 damaged, 0x80 guard
+    std::int16_t victim_hp = 0;
+    std::int16_t attacker_strength = 0; // attacker owner +4
+    std::uint8_t kind_mask = 0;      // table[victim.kind], 0 when kind >= 12
+    bool same_team = false;
+};
+struct DamageOutcome {
+    bool damaged = false;
+    std::uint16_t victim_flags = 0;
+    std::uint8_t victim_damage_byte = 0;
+    std::int16_t victim_hp = 0;
+};
+// Needs victim word4 0x400, attack level above defense, kind_mask & attacker
+// damage byte non-zero, not same-team when both kinds are 0, 1 or 9, and not an
+// already damaged guarded (0x80 and 0x20) victim. Then flag 0x20 and damage byte
+// 0x10 are set; HP drops by 1 (word4 0x800), by attacker strength, or not at all
+// (word4 0x20000). A solid with a zero damage byte never satisfies this.
+DamageOutcome ApplyDamage(const DamageInput& input) noexcept;
+
 } // namespace port::ccl_shapes

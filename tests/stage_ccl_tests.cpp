@@ -168,6 +168,21 @@ void YawUnmodelledAndNoCarry() {
     Check(a.moved && a.position.x == b.position.x && a.flags == b.flags, "resolution is a pure function of the frame");
 }
 
+// No crush rule exists in the reference: opposing pushes apply in sequence to the
+// running position, nothing is clamped and nothing damages. The result therefore
+// depends on record order. Synthetic expectation, not retail parity.
+void OpposingPushesAreOrderDependent() {
+    const Record left = Sphere(-3.0f, 0, 0, 1), right = Sphere(3.0f, 0, 0, 1);
+    World a, b;
+    Check(a.Add(left) && a.Add(right) && b.Add(right) && b.Add(left), "opposing records accepted");
+    const shapes::PushSide body{0, 0, 0, 0};
+    const auto ra = a.Resolve({0, 0, 0}, {0, 0, 0}, 1.0f, body);
+    const auto rb = b.Resolve({0, 0, 0}, {0, 0, 0}, 1.0f, body);
+    Check(ra.reacted && rb.reacted && ra.moved && rb.moved, "both opposing pushes react");
+    Check(ra.position.x != rb.position.x, "final position depends on record order (last writer wins)");
+    Check(std::fabs(ra.position.x) < 1e3f && !ra.unmodelled, "no accumulation blow-up and no crush flag");
+}
+
 int main(int argc, char** argv) {
     try {
         Validation();
@@ -176,6 +191,7 @@ int main(int argc, char** argv) {
         GateBlocksPush();
         NoOverlap();
         YawUnmodelledAndNoCarry();
+        OpposingPushesAreOrderDependent();
         RotatedGolden(argc > 1 ? argv[1] : "form9_rotated_expectations.txt");
     } catch (const std::exception& e) {
         std::fprintf(stderr, "stage_ccl_tests failed: %s\n", e.what());
