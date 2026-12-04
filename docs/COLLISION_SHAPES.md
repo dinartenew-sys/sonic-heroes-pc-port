@@ -1329,7 +1329,7 @@ and radial fallback; 9/11 wall contact; 9/1 side contact and the zero-push varia
 (`fn_8002FD44`; only its overlap gate is connected, the landing conditions are
 ambiguous in the static read); yawed 9/4, 9/6 and 9/7 partners and every tilted
 (X/Z) partner; any platform carry (none exists in the reference pair path);
-the kind-0 object-table path; material mapping; SET ownership of records. Crush: the
+the kind-0 object-table path; material mapping and the owner lifecycle (see "SET ownership"); the SET-ID to object-class factory. Crush: the
 reference has no crush rule (see "Crush and squeeze policy" below); only its emergent
 order dependence and the contact/damage routines are modelled.
 Yawed 9/2, 9/3, 9/8 and 9/11 partners are connected through `Record::yaw`
@@ -1499,3 +1499,68 @@ Host: `port/surface_material.hpp` (predicates + `Classify`), and
 support polygon. It applies no kill, water or movement response. A water-attribute
 floor is rejected as support by `AcceptSupport` (as the reference callbacks do),
 so it never counts as ground (a team cannot even start on it). Test `surface_material_synthetic_expectations`.
+
+## SET ownership of collision records (4 December 2026)
+
+**Owner = the C_COLLI object embedded in each placed object** (usually at object
++0x28): +0 u16 kind, +2 u16 hit count, +8 u16 flags, +0xA u16 record count, +0xC float
+range, +0x10 record array (0x30-byte CCL_INFO), +0x14 hit slots (8 x 8 bytes),
++0x60 position, +0x6C/+0x70/+0x74 angles, +0x7C previous position. The "owner
++0x70" of the earlier sections is this yaw. Lifecycle, executed in the Gekko
+interpreter on the real DOL with the allocator (`0x800575C8`), memmove
+(`0x801C0290`), delete (`0x80057578`/`0x800575F4`), reactor destructor
+(`0x800B1EA4`) and the table-driven runtime sqrt (`0x801991F4`, whose table is
+filled at run time) hooked. `scripts/probe_set_ownership.py DOL check`: **71 rows,
+0 mismatches** (synthetic interpreter numbers, not retail parity).
+
+| Stage | Function | Result (interpreter-verified) |
+| --- | --- | --- |
+| construct | `__ct__7C_COLLIFv` `0x8003C618` | plain stores: no records, counts 0 (static reading) |
+| register shapes | `Init` `0x8003C200` | copies `count*0x30` bytes to a private array, flags `\|= 0x8000` (`\|= 0x40` for kinds 2, 3, 7), stores kind and count, clears, `CalcRange`; returns -1 when the allocation fails |
+| range | `CalcRange` `0x80021384` | max over records of `\|centre\| + extent`, then `1.01 * max`, or 25.0 when max < 0.1. Extent per form: 0 -> a; 8 -> a+b; 1, 2, 3, 10, 11 -> `sqrt(a^2+b^2)`; others -> `sqrt(a^2+b^2+c^2)` |
+| each frame | `Entry` `0x8003BC38` | hit count 0, flags `&= ~0x13F`, record byte 3 `&= ~0x10`, hit slots reset (bytes 0/1 = 0xFF, +2 `&= ~3`, +4 = 0); then kind 0..9 appends the owner to that kind's list unless the cap is reached (the append is silently dropped); kinds above 9 are cleared only |
+| not running | `ClearInfo` `0x8003BE78` | same clearing, no registration |
+| frame reset | `fn_800215A8` | zeroes all ten kind counters after the pair loops, saving the kind-2 and kind-3 counts to the counters at r13+0x9430/0x9432 (consumer not examined) |
+| free | `__dt__7C_COLLIFv` `0x8003C52C` | per record: decrement the shared reactor refcount (+0x20), destroy the reactor at <= 0 and clear the slot; delete the array when flags has 0x8000; delete the object when the delete argument is > 0. It never touches the lists, which are rebuilt each frame |
+
+Per-kind lists (from the `Entry` jump table at `0x80241534`): kind 0 list
+`0x8029D740` cap 16; 1 `0x8029D780` 128; 2 `0x8029D980` 128; 3 `0x8029DB80` 128;
+4 `0x8029DD80` 256; 5 `0x8029E180` 128; 6 `0x8029E380` 128; 7 `0x8029E580` 128;
+8 `0x8029E780` 256; 9 `0x8029EB80` 16. The interpreter fills each list to its cap
+(5200 random objects, 300 per kind in the golden) with the extra entries dropped.
+
+**Who creates, updates and frees.** The placed object's own constructor
+(TObject ctor, C_COLLI ctor, then `Init(info, count, kind)`), its per-frame Exec
+(game running and parent alive: `prePos = pos`, copy the parent's position and
+angles, then `Entry`; otherwise `ClearInfo`; the bobsleigh volume is the pattern),
+an optional "SetCollisionParameter" step that edits record angles and calls
+`CalcRange` again (jump panel), and its destructor. Objects that skip `Entry` in a
+frame are absent from every pair loop that frame (static reading of the six loops
+at `0x80021848`..`0x8002461C`, which read the lists only).
+
+**Owner kind and bytes.** Both are caller literals in `Init` (kind) and in the
+record data (form byte 1, push byte 2, damage byte 3, word4 +4); nothing derives
+them. A survey of literal `Init` calls in the matched upstream sources (static
+reading, 38 call sites, not every object class): kind 4 x 22 (switch, target,
+reel, weight ext, laser fence, collision volumes, o_s01 objects), kind 3 x 12
+(most enemies, gadget bomb), kind 1 x 4 (effects, bobsleigh attack), kind 5 x 1
+(case object, 7 records). The bobsleigh volume passes the kind at run time.
+
+**Host (opt-in).** `port/ccl_owner.hpp`: `Owner` (Init, ClearInfo, EditShape,
+Free), `Registry` (Entry, BeginFrame, per-kind caps, saved kind-2/3 counts),
+`UpdateFromParent` (the Exec pattern) and `ExportToWorld`, which turns listed
+owners into `stage_ccl::World` records for `Team::SetCclWorld`. World centre =
+owner position + record centre rotated by the owner yaw; word4 0x20 uses the raw
+centre, 0x8000 adds it unrotated; the record yaw is the owner yaw (unless 0x20 or
+0x8000) plus record +0x28. Records with X/Z tilt (owner or record) are skipped and
+counted, and records with word4 bit 0x10 are skipped (static reading of the pair
+loops). Nothing connects it by default. Test `set_ownership_synthetic_expectations`
+(`tests/data/set_ownership_expectations.txt`).
+
+**Unverified / not done.** The pair loops (which kind pairs run, the word4
+category table at `0x8024137C`, the sphere broad phase, three passes per step) are
+static reading and not executed here; the host does not filter by kind pair, the
+caller selects kinds with a mask. Which stage SET IDs create which object classes
+and records is not decoded (the host has no object factory). Host limit of 16
+records per owner. The runtime sqrt table accuracy is unknown (the probe uses an
+exact sqrt).

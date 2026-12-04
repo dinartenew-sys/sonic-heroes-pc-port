@@ -77,6 +77,33 @@ death/water consequences are not decoded or applied; octree roles are static
 reading. SET ownership also remains. Gate 12 and **11/20 (55%)** are unchanged.
 Full CTest: **73/73 passed (72 plus the new `surface_material_synthetic_expectations`) in each of Win32 Release, Win32 Debug, Win32 Release ASan and x64 Release.**
 
+**SET ownership decoded, 4 December (partial Gate 12, unchecked):** A placed object
+owns its collision records through the C_COLLI object embedded in it: the
+constructor calls `Init(info, count, kind)` (private record copy, flags `0x8000`,
+`0x40` for kinds 2, 3, 7, range from `CalcRange`, -1 on allocation failure); each
+frame, after the object updates its pose, it calls `Entry` (clear transient flags and hit
+slots, append to the per-kind list of kinds 0..9 with caps 16/128/128/128/256/128/128/128/256/16,
+extra entries dropped) or `ClearInfo` (no registration); the frame function
+zeroes the lists and the destructor releases reactor refcounts and the array. These
+stages ran from the real DOL in the Gekko interpreter on synthetic objects:
+`scripts/probe_set_ownership.py` shows 71 rows and 0 mismatches, golden
+`tests/data/set_ownership_expectations.txt` (synthetic interpreter numbers, not retail
+parity). Owner kind and the push/damage/word4 bytes are caller literals (a partial
+static survey of 38 upstream `Init` calls: kind 4 x22, kind 3 x12, kind 1 x4, kind 5 x1).
+Static reading only: the six pair loops and their kind pairs, the word4 category
+table, and the SET-ID to object-class factory are not executed. Host (opt-in, off by default):
+`port/ccl_owner.hpp` (`Owner`, `Registry`, `UpdateFromParent`, `ExportToWorld` into
+`stage_ccl::World` for `Team::SetCclWorld`; tilted records skipped and counted).
+**Gate 12 assessment (unchecked, 11/20 stays):** met: sphere/box/cylinder pair
+responses 9/0-9/4, 9/6-9/11 for upright and yawed 9/2, 9/3, 9/8, 9/11 partners
+(synthetic); hit damage and contact recording; crush decoded (no rule); material predicates
+decoded; owner lifecycle decoded and modelled. Missing: 9/5, 9/12, 9/13, yawed 9/4, 9/6, 9/7,
+tilted partners, carry on rotating or moving platforms (none exists in the pair path, so
+moving riders are unresolved), the pair-loop category filter and three passes per step,
+terrain re-sweep, death/water/kill consequences, per-character shapes, wiring of real
+SET objects (no factory) and contact/damage into `Team`, and any retail parity.
+Full CTest: **74/74 passed in each of Win32 Release, Win32 Debug, Win32 Release ASan and x64 Release** (73 baseline plus `set_ownership_synthetic_expectations`).
+
 **Crush policy decoded, 3 December (partial Gate 12, unchecked):** The reference
 DOL has no crush rule: pair handlers move owners in place in sequence, so opposing
 pushes are last-writer-wins, unclamped and order dependent, and nothing ejects or
