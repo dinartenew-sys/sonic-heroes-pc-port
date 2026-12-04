@@ -79,6 +79,8 @@ Full CTest: **73/73 passed (72 plus the new `surface_material_synthetic_expectat
 
 **SET record to object entry lookup, 4 December (partial Gate 12, unchecked):** The reference matches a SET record's ID halfword (`+0x28`) against the ID halfword (`+0x1C`) of each registered object entry in list order and calls that entry's create hook; this is verified in the interpreter on synthetic tables (47 rows, 0 mismatches, not retail parity) and modelled opt-in in `port/set_factory.hpp`. How the entry list is filled, the spawn conditions and the create hooks are not decoded, and no real stage object is wired in. Gate 12 and **11/20 (55%)** are unchanged.
 
+Verification of the lookup checkpoint: full ctest in four configurations passed (Win32 Release 75/75, Win32 Debug 75/75, Win32 Release ASan 76/76, x64 Release 76/76; counts differ because another session added a test mid-run).
+
 **SET ownership decoded, 4 December (partial Gate 12, unchecked):** A placed object
 owns its collision records through the C_COLLI object embedded in it: the
 constructor calls `Init(info, count, kind)` (private record copy, flags `0x8000`,
@@ -136,6 +138,8 @@ interpreter damage golden `tests/data/hit_damage_expectations.txt` (1500 rows) i
 emitted from it. Full CTest: **72/72 passed in each of Win32 Release, Win32 Debug,
 Win32 Release ASan and x64 Release.** Gate 12 and
 **11/20 (55%)** are unchanged; material mapping and SET ownership remain.
+
+**Matrix on merged `main`, 4 December:** Full CTest on `main` (`origin/main` 0e88632, containing the merged crush-policy, pair-loop and SET lookup work, PRs #11, #12 and #13): **76/76 groups passed in each of Win32 Release, Win32 Debug, Win32 Release ASan and x64 Release.** These are host builds with synthetic interpreter-derived expectations, not retail parity. No gate changed; **11/20 (55%)** is unchanged.
 
 **Stage probe callback audit, 1 December:** The tracked
 `scripts/audit_stage_probe_callbacks.py` statically inspects the local DOL
