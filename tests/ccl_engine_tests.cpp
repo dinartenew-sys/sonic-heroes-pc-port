@@ -297,13 +297,14 @@ int main(int argc, char** argv) {
     try {
         Check(argc >= 2, "usage: ccl_engine_tests <expectations>");
         g_trace = argc >= 3 && std::string(argv[2]) == "trace";
+        const bool report_only = argc >= 3 && std::string(argv[2]) == "report"; // unpinned: print the per-scene result
         const Golden g = Parse(argv[1]);
-        Check(g_trace || static_cast<int>(g.scenes.size()) == kExpectedScenes, "scene count");
+        Check(g_trace || report_only || static_cast<int>(g.scenes.size()) == kExpectedScenes, "scene count");
         if (!g.quirk_owners.empty()) Quirk(g);
         const Totals t = RunScenes(g, true);
         std::printf("ccl_engine_tests: %d scenes, %d compared-and-mismatching, %d skipped (unmodelled handler), %d checks\n",
                     t.scenes, t.mismatches, t.skipped, checks);
-        if (kExpectedMismatches >= 0) {
+        if (kExpectedMismatches >= 0 && !report_only) {
             Check(t.mismatches == kExpectedMismatches, "mismatch count changed");
             Check(t.skipped == kExpectedSkipped, "skipped count changed");
         }

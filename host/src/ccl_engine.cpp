@@ -152,7 +152,9 @@ void Engine::HandlePair(Owner& a, std::size_t ia, Owner& b, std::size_t ib, Stat
             if (route.handler == kHandler91) {
                 // fn_80039D48 (form-1 push byte bit 0 set) only for 9/1 with owner A as the form-9 body.
                 const bool zero_push = !(fa == 9 && fb == 1 && (second.shape->push_byte & 1));
-                const cs::CylinderPair cp = cs::Resolve91(in, zero_push);
+                // fn_80039D48 uses the form-9 owner offset vector (+0x60), not the record centre.
+                if (!zero_push) in.center1 = first.owner->pose.position;
+                const cs::CylinderPair cp = cs::Resolve91(in, zero_push, config_.form91_axis_select);
                 if (cp.unmodelled) {
                     modelled = false;
                 } else {

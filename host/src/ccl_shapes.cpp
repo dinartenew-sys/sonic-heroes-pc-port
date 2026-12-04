@@ -435,10 +435,18 @@ SpherePair Resolve910(const PairInput& in) noexcept {
     return p;
 }
 
-CylinderPair Resolve91(const PairInput& in, bool zero_push) noexcept {
+CylinderPair Resolve91(const PairInput& in, bool zero_push, int axis_select) noexcept {
     CylinderPair out;
-    const float y9 = in.center1.y, y1 = in.center2.y;
-    const float hx = in.center1.x - in.center2.x, hz = in.center1.z - in.center2.z;
+    // fn_80039D48 reads the form-9 centre shifted by -b/+b along the axis picked by the global word
+    // at 0x8042C1A0 (0..5 = -X +X -Y +Y -Z +Z); fn_8002FD44 does not shift. A negative axis_select
+    // means no shift (earlier host behaviour).
+    Vec3 c9 = in.center1;
+    if (!zero_push && axis_select >= 0 && axis_select <= 5) {
+        const float b = in.dims1.b, sg = (axis_select & 1) ? b : -b;
+        (axis_select < 2 ? c9.x : axis_select < 4 ? c9.y : c9.z) += sg;
+    }
+    const float y9 = c9.y, y1 = in.center2.y;
+    const float hx = c9.x - in.center2.x, hz = c9.z - in.center2.z;
     const float h2 = hx * hx + hz * hz;
     const auto gate = [&](bool second) {
         return second ? PushAllowed(in.side2, in.side1) : PushAllowed(in.side1, in.side2);
@@ -460,19 +468,66 @@ CylinderPair Resolve91(const PairInput& in, bool zero_push) noexcept {
             if (out.applied9) { out.delta9.y = bot2 + 0.01f - top1; out.flags9 |= kFlagBelow | kFlagPushed; out.flags1 |= kFlagAbove; }
             return out;
         }
-        if (h2 < Sq(a1 + a2) && top1 > bot2 && bot1 < top2) { out.reacted = true; out.unmodelled = true; } // side contact
+        if (h2 < Sq(a1 + a2) && top1 > bot2 && bot1 < top2) {
+            // Side contact (interpreter-fitted): the form-9 owner moves along the horizontal direction by
+            // half of (a1 + a2 - distance - 0.1); the form-1 owner does not move. Flags 0x04 on both.
+            out.reacted = true;
+            out.flags9 = out.flags1 = kFlagOverlap | kFlagSide;
+            Vec3 dir{0.0f, 0.0f, 0.1f};
+            float pen = a1 + a2;
+            if (h2 >= 0.01f) {
+                const float len = std::sqrt(h2);
+                dir = {hx / len, 0.0f, hz / len};
+                pen = a1 + a2 - len;
+            }
+            out.applied9 = gate(false);
+            if (out.applied9) {
+                const float k = 0.5f * (pen - 0.1f);
+                out.delta9 = {dir.x * k, 0.0f, dir.z * k};
+                out.flags9 |= kFlagPushed;
+            }
+        }
         return out;
     }
-    // fn_8002FD44 (form-1 push byte zero): only the gate is connected. The landing
-    // comparisons in the static read (0.8/0.2 weights) are ambiguous about which
-    // top and bottom they compare, and nothing checked them in the interpreter,
-    // so branches A, B and the side push are reported as not implemented.
-    const float a1 = in.dims1.a, a2 = in.dims2.a;
-    const float d2 = h2 + (y9 - y1) * (y9 - y1);
-    if (!(d2 < Sq(a1 + a2))) return out;
+    // fn_8002FD44 (form-1 push byte zero), interpreter-fitted. The form-9 side is a sphere of
+    // radius a with vertical extent +-a. Horizontal gate only. A: the sphere floor is inside the
+    // cylinder top 20 percent band (bot1 < top2, bot1 > 0.8 top2 + 0.2 bot2): the form-9 owner
+    // rises by top2 - bot1. B: the same from below (top1 > bot2, 0.8 top1 + 0.2 bot1 < bot2): the
+    // form-1 owner rises by top1 - bot2. Otherwise a vertical overlap gives a side push: the
+    // form-9 owner moves dir * 0.45 * penetration, the form-1 owner by -dir * 1.0.
+    const float a1 = in.dims1.a, a2 = in.dims2.a, b2 = in.dims2.b;
+    if (!(h2 < Sq(a1 + a2))) return out;
+    const float bot1 = y9 - a1, top1 = y9 + a1, bot2 = y1 - b2, top2 = y1 + b2;
+    if (!(bot1 < top2 && top1 > bot2)) return out;
     out.reacted = true;
-    out.unmodelled = true;
     out.flags9 = out.flags1 = kFlagOverlap;
+    if (bot1 > 0.8f * top2 + 0.2f * bot2) {
+        out.applied9 = gate(false);
+        out.flags1 |= kFlagBelow;
+        out.flags9 |= kFlagAbove;
+        if (out.applied9) { out.delta9.y = top2 - bot1; out.flags9 |= kFlagPushed; }
+        return out;
+    }
+    if (0.8f * top1 + 0.2f * bot1 < bot2) {
+        out.applied1 = gate(true);
+        out.flags9 |= kFlagBelow;
+        out.flags1 |= kFlagAbove;
+        if (out.applied1) { out.delta1.y = top1 - bot2; out.flags1 |= kFlagPushed; }
+        return out;
+    }
+    Vec3 dir{0.0f, 0.0f, 0.1f};
+    float pen = a1 + a2;
+    if (h2 >= 0.01f) {
+        const float len = std::sqrt(h2);
+        dir = {hx / len, 0.0f, hz / len};
+        pen = a1 + a2 - len;
+    }
+    out.flags9 |= kFlagSide;
+    out.flags1 |= kFlagSide;
+    out.applied9 = gate(false);
+    out.applied1 = gate(true);
+    if (out.applied9) { out.delta9 = {dir.x * pen * 0.45f, 0.0f, dir.z * pen * 0.45f}; out.flags9 |= kFlagPushed; }
+    if (out.applied1) { out.delta1 = {-dir.x, 0.0f, -dir.z}; out.flags1 |= kFlagPushed; }
     return out;
 }
 
