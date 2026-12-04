@@ -18,6 +18,7 @@ Done (host code and synthetic tests; source observations, not retail parity):
 - The six pair loops of `fn_800215A8` decoded; an opt-in pair engine runs them and calls the pair handlers.
 - Engine versus the real DOL code on synthetic scenes: mismatches cut from 28 of 44 to **0 of 80 golden scenes** (25 skipped as unmodelled); pair handler 9/10 is now the decoded swept-sphere segment test instead of a point test.
 - Pair handler 9/12 now modelled for unyawed frames (horizontal and vertical push); yawed frames and a band above its gate stay explicit skips. Synthetic interpreter numbers: golden 0 of 80, fuzz 7000 and 41000 0 of 440 each (skips 100 and 106, were 136 and 141). 9/13, 9/5 and the other groups are not done. Not retail parity; gate bar stays 11/20.
+- Pair handler 9/13 decoded from the DOL listing and modelled for kind-0 owners with unyawed, untilted partners (swept one-sided slab). Synthetic interpreter numbers: golden 0 of 80, fuzz 7000 and 41000 0 of 440 each (skips 79 and 84, were 100 and 106). Not retail parity; gate bar stays 11/20.
 - Root-cause pass on 9/4 position differences (4 December): random scenes 1000..1299 now 0 of 300 mismatching (was 8; 92 skipped as unmodelled); golden 0 of 80, fuzz 7000 and 41000 0 of 440 each. Synthetic interpreter numbers, not retail parity. The engine stays unconnected to the live team code.
 
 Remaining before Gate 12 can be checked:

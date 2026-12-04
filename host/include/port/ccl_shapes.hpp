@@ -94,6 +94,7 @@ Contact Resolve96(const LocalInput& input) noexcept;
 Contact Resolve97(const LocalInput& input, std::uint32_t partner_word4) noexcept;
 Contact Resolve98(const LocalInput& input) noexcept;
 Contact Resolve911(const LocalInput& input) noexcept;
+Contact Resolve913(const LocalInput& input) noexcept; // one-sided swept slab, upright unyawed partner
 
 // Centre-based pairs (both owners world-space, no frame). Deltas are applied to
 // the owners by the caller; `applied` records whether the gating let that side move.

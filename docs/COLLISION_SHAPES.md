@@ -1852,3 +1852,14 @@ Bounded as unmodelled (explicit skips, never silently passed): yawed records, an
 Results against the Gekko interpreter on synthetic scenes (not retail parity): golden 0 of 80 mismatching, 25 skipped; fuzz 7000 0 of 440 (100 skipped, was 136); fuzz 41000 0 of 440 (106, was 141); random scenes 1000..1299 0 of 300 (92); dense 9/12 set (400 scenes, base 90000) 0 mismatches, 84 skipped.
 Forms 12 and 13 have no records in retail data found by static scan, so 9/12 and 9/13 are probably dormant.
 Not attempted in this pass (explicit skips): 9/13 (disassembly dumped, undecoded), 9/5, 9/11 wall, 9/6 other modes, 9/7 edge, and the helpers 0x800298AC, 0x8002D338, 0x800268EC, 0x80029088, 0x8002A55C.
+
+
+## Pair handler 9/13 decoded and modelled (4 December)
+
+`fn_80032510` read from the DOL listing and fitted against the Gekko interpreter on synthetic scenes (not retail parity).
+It reads the previous form-9 point through the position-history lookup `fn_8003E2E4`, takes the delta to the current owner position, and walks the path in 2.5-unit steps: `ceil(len/2.5)` steps (a zero-length path counts as 0.01, one step), then the current point.
+Each point is lifted by form-9 `b9` and tested in the upright partner frame: `y+b9 > -b`, `y-b9 < b`, `x+a9 > -a`, `x-a9 < a`, `z-a9 < 0`, `z > -30` (partner `c` has no effect on the outcome).
+The first point inside the slab stops the walk: owner x is set to that point's x and z to `a9 + 0.1`; y is never stored. No flags, hits or push gating.
+Host: `ccl_shapes::Resolve913`, routed through `ResolveLocal` and the engine's local-frame branch using the owner position and owner previous position.
+Bounded as unmodelled: yawed or hidden-yaw frames, tilt, and non-kind-0 form-9 owners (the harness lookup only returns a previous point for kind-0 owners; other kinds leave a stale stack value).
+Results: golden 0 of 80 mismatching (25 skipped); fuzz 7000 0 of 440 (79 skipped, was 100); fuzz 41000 0 of 440 (84, was 106); random scenes 0 of 300 (92); dense 9/13 set (400 scenes, base 95000) 0 mismatches, 181 skipped.

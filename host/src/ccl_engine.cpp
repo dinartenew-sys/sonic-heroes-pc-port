@@ -73,6 +73,7 @@ bool LocalForm(std::uint32_t handler, int& form) noexcept {
     case 0x80032ADC: form = 7; return true;
     case 0x8002C4C4: form = 8; return true;
     case 0x8002B11C: form = 11; return true;
+    case 0x80032510: form = 13; return true;
     default: return false;
     }
 }
@@ -212,8 +213,11 @@ void Engine::HandlePair(Owner& a, std::size_t ia, Owner& b, std::size_t ib, Stat
             // record is world-space (word4 0x20, which drops the owner yaw from the placement above), and the
             // yawed 9/4, 9/6 and 9/7 frames are not modelled, so that combination is bounded as unmodelled.
             const bool hidden_owner_yaw = p2.yaw == 0 && second.owner->pose.angle_y != 0 &&
-                                          (local_form == 4 || local_form == 6 || local_form == 7);
-            if (hidden_owner_yaw) {
+                                          (local_form == 4 || local_form == 6 || local_form == 7 || local_form == 13);
+            // 9/13 reads its previous point through the position-history lookup (fn_8003E2E4) and ignores the
+            // result flag; only kind-0 owners have an entry, other kinds leave a stale stack value, so they are
+            // bounded as unmodelled.
+            if (hidden_owner_yaw || (local_form == 13 && first.owner->kind() != 0)) {
                 modelled = false;
             } else if (p2.yaw != 0) {
                 if (local_form != 2 && local_form != 3 && local_form != 8 && local_form != 11) {
@@ -227,7 +231,7 @@ void Engine::HandlePair(Owner& a, std::size_t ia, Owner& b, std::size_t ib, Stat
                 in.form9 = first.shape->dims; in.partner = second.shape->dims;
                 in.position = Sub(p1.position, p2.position);
                 in.previous = Sub(p1.previous, p2.position);
-                if (local_form == 4 || local_form == 6) {
+                if (local_form == 4 || local_form == 6 || local_form == 13) {
                     in.position = Sub(first.owner->pose.position, p2.position);
                     in.previous = Sub(first.owner->pose.previous, p2.position);
                 }

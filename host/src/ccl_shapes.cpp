@@ -168,11 +168,35 @@ Contact Resolve98Single(const LocalInput& in) noexcept;
 Contact Resolve98(const LocalInput& in) noexcept {
     // 0x04000000 and 0x10000000 on the partner record select other branches of fn_8002C4C4 (they move
     // the pair along different axes); they are not decoded and are reported as unmodelled.
-    if ((in.other.word4 & 0x14000000u) != 0) {
+    const std::uint32_t axis = in.other.word4 & 0x14000000u;
+    if (axis == 0x14000000u) { // both bits together: not decoded
         Contact u;
         u.position = in.position;
         u.unmodelled = true;
         return u;
+    }
+    if (axis != 0) {
+        // Interpreter-fitted (scripts/fit_form9_8_variants.py, 1800 random cases, 0 mismatches): same
+        // reaction gate as the capsule, but the push is along one axis only. 0x04000000 moves z to
+        // sign(z) * sqrt(R^2 - x^2); 0x10000000 moves y to +-(bp + sqrt(R^2 - rho)) (rho, not rho^2),
+        // signed by y inside the shaft and by the hit cap outside it. The form-9 flags are 0x11 and the
+        // partner flags 0x5 inside the shaft, 0x3 above and 0x9 below it.
+        Contact c = Start(in);
+        const float r = in.form9.a + in.partner.a, bp = in.partner.b;
+        const float x = in.position.x, y = in.position.y, z = in.position.z;
+        const float rho2 = x * x + z * z;
+        if (!(rho2 < r * r)) return c;
+        int face = 0; // 0 shaft, 1 top cap, -1 bottom cap
+        if (std::fabs(y) > bp) {
+            if (rho2 + Sq(y - bp) < r * r) face = 1;
+            else if (rho2 + Sq(y + bp) < r * r) face = -1;
+            else return c;
+        }
+        const std::uint16_t pf = face == 0 ? 0x5 : (face > 0 ? 0x3 : 0x9);
+        if (axis == 0x04000000u) return HalveWhenBothMove(Gate(Move(c, {x, y, std::copysign(std::sqrt(r * r - x * x), z)}, 0x11, pf), in), in);
+        const float mag = bp + std::sqrt(r * r - std::sqrt(rho2));
+        const float sgn = face == 0 ? y : static_cast<float>(face);
+        return HalveWhenBothMove(Gate(Move(c, {x, std::copysign(mag, sgn), z}, 0x11, pf), in), in);
     }
     return HalveWhenBothMove(Resolve98Single(in), in);
 }
@@ -311,17 +335,20 @@ Contact Resolve94(const LocalInput& in) noexcept {
     const float hx = ap + a9, hz = cp + a9;
     char axis = 0;
     float sign = 0;
+    // Partner word4 0x04000000 forces the z axis (hypothesis from the interpreter, checked by the golden and
+    // fuzz scenes); 0x10000000 keeps the reaction but leaves x and z where they are (only y - b9 moves).
+    const bool force_z = (in.other.word4 & 0x04000000u) != 0, keep_xz = (in.other.word4 & 0x10000000u) != 0;
     if (std::fabs(px) < hx && std::fabs(pz) < hz) {
         if (!(std::fabs(X) < hx && std::fabs(Z) < hz)) return c;
         // Equal face distances go to the axis with the smaller half extent, x when they are equal (the same wedge
         // structure as 9/6; interpreter seeds 1119 (x), fuzz 41000 f4_14 (z)).
         const float dxf = hx - std::fabs(px), dzf = hz - std::fabs(pz);
-        if (dxf < dzf || (dxf == dzf && hx <= hz)) { axis = 'x'; sign = px > 0 ? 1.0f : -1.0f; }
+        if (!force_z && (dxf < dzf || (dxf == dzf && hx <= hz))) { axis = 'x'; sign = px > 0 ? 1.0f : -1.0f; }
         else { axis = 'z'; sign = pz > 0 ? 1.0f : -1.0f; }
     } else {
         float ent = -1e9f, ex = 1e9f;
         const float s0[2] = {px, pz}, d[2] = {X - px, Z - pz}, h[2] = {hx, hz};
-        for (int i = 0; i < 2; ++i) {
+        for (int i = force_z ? 1 : 0; i < 2; ++i) {
             if (d[i] == 0.0f) {
                 if (std::fabs(s0[i]) >= h[i]) return c;
                 continue;
@@ -333,6 +360,7 @@ Contact Resolve94(const LocalInput& in) noexcept {
         }
         if (ex < ent || ent < 0.0f || ent > 1.0f) return c; // tangent entry==exit still hits (interpreter, fuzz f4_11, f4_54)
     }
+    if (keep_xz) return Gate(Move(c, {x, y - b9, z}, 0x15, 0x4), in);
     if (axis == 'x') return Gate(Move(c, {sign * (hx - 0.001f), y - b9, z}, 0x15, 0x4), in);
     return Gate(Move(c, {X, y - b9, sign * (hz - 0.001f)}, 0x15, 0x4), in);
 }
@@ -378,6 +406,39 @@ Contact Resolve911(const LocalInput& in) noexcept {
     return Unmodelled(c);
 }
 
+// fn_80032510 (9/13), decoded from the DOL: the path from the previous to the current form-9 centre is
+// walked in 2.5-unit steps (ceil(len/2.5) steps, a zero-length path counts as 0.01), each point lifted by
+// the form-9 b and tested in the upright partner frame; the first point inside the one-sided slab
+// (x-a9 < a, x+a9 > -a, y+b9 > -b, y-b9 < b, -30 < z < a9) sets x to that point's x and z to a9+0.1; y is not stored.
+Contact Resolve913(const LocalInput& in) noexcept {
+    Contact c;
+    c.position = in.position;
+    const float a9 = in.form9.a, b9 = in.form9.b, a = in.partner.a, b = in.partner.b;
+    const float dx = in.position.x - in.previous.x, dy = in.position.y - in.previous.y, dz = in.position.z - in.previous.z;
+    float len = std::sqrt(dx * dx + (dy * dy + dz * dz));
+    float sx = 0.0f, sy = 0.0f, sz = 0.0f, slen = len;
+    if (len > 0.0f) {
+        const float inv = 1.0f / len;
+        sx = 2.5f * (dx * inv); sy = 2.5f * (dy * inv); sz = 2.5f * (dz * inv);
+    } else {
+        slen = 0.01f;
+    }
+    int n = static_cast<int>(std::ceil(slen / 2.5f));
+    float px = in.previous.x, py = in.previous.y + b9, pz = in.previous.z;
+    for (int r = n; r >= 0;) {
+        --r;
+        if (r > 0) { px += sx; py += sy; pz += sz; }
+        else { px = in.position.x; py = in.position.y + b9; pz = in.position.z; }
+        const float f2 = pz - a9;
+        if (py + b9 > -b && py - b9 < b && px + a9 > -a && px - a9 < a && f2 < 0.0f && pz > -30.0f) {
+            c.moved = true;
+            c.position = {px, in.position.y, a9 + 0.1f}; // y is never stored by the handler
+            return c;
+        }
+    }
+    return c;
+}
+
 Contact ResolveLocal(int partner_form, const LocalInput& input) noexcept {
     switch (partner_form) {
     case 2: return Resolve92(input);
@@ -397,12 +458,6 @@ Contact ResolveLocal(int partner_form, const LocalInput& input) noexcept {
         // Partner word4 0x04 drops the form-9 side/above bits (0x0C), and 0x04000000 / 0x10000000
         // select other code paths of the handler (they move or skip differently) that are not
         // modelled, so they are bounded as unmodelled instead of guessed.
-        if ((input.other.word4 & 0x14000000u) != 0) {
-            Contact u;
-            u.position = input.position;
-            u.unmodelled = true;
-            return u;
-        }
         Contact c = NoPartnerPush(Resolve94(input));
         // The form-9 record bits act symmetrically (interpreter word4 sweep): form-9 0x04 behaves like
         // partner 0x08, form-9 0x08 like partner 0x04.
@@ -420,6 +475,7 @@ Contact ResolveLocal(int partner_form, const LocalInput& input) noexcept {
     case 7: return Resolve97(input, 0);
     case 8: return Resolve98(input);
     case 11: return Resolve911(input);
+    case 13: return Resolve913(input);
     default: {
         Contact c;
         c.position = input.position;
