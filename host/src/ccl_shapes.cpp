@@ -353,7 +353,7 @@ Contact Resolve94Body(const LocalInput& in) noexcept {
         const float s0[2] = {px, pz}, d[2] = {X - px, Z - pz}, h[2] = {hx, hz};
         for (int i = force_z ? 1 : 0; i < 2; ++i) {
             if (d[i] == 0.0f) {
-                if (std::fabs(s0[i]) >= h[i]) return c;
+                if (std::fabs(s0[i]) > h[i]) return c;
                 continue;
             }
             float t1 = (-h[i] - s0[i]) / d[i], t2 = (h[i] - s0[i]) / d[i];

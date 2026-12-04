@@ -1963,5 +1963,14 @@ With partner word4 0x04000000 the host moved the owner while the interpreter did
 `f4_39`). All three had the path outside the x half extent hx = a_p + a9 at both ends. Treating x as a full slab
 constraint broke many scenes, so the narrow rule is kept: forced-z returns no reaction when |px| > hx and |X| > hx (strict;
 `f4_0` has px exactly on hx and does react). Results: seeds 60000/60001/60003 0 mismatches; seed 70000 (mode 0) 0;
-standard goldens unchanged. Open: seed 70002 (mode 2) `f4_59`, partner word4 0x1000, owner on the x boundary, the
-interpreter reacts (flags 0x15 / 0x05) and the host does not. Synthetic interpreter scenes, not retail parity.
+standard goldens unchanged. Seed 70002 (mode 2) `f4_59` was open here and is resolved below.
+Synthetic interpreter scenes, not retail parity.
+
+### 9/4 side push starting exactly on the slab face (interpreter, 4 December)
+
+`f4_59` (mode 2, partner word4 0x1000, owner x exactly on a_p + a9): varying one field at a time showed the reaction does
+not depend on the previous x and word4 0x1000 is irrelevant. After the mode shift the previous x lies exactly on the slab
+face with zero x velocity, and the interpreter treats that as touching (flags 0x25 / 0x05, no move). The host's parallel-axis
+rejection used `|s0| >= h`; it is now `|s0| > h` (the face itself is inside). Making the inside-start end test
+inclusive too broke many scenes and was reverted. Results: seed 70002 0 mismatches, all other 9/4 sets and standard goldens unchanged.
+Synthetic interpreter scenes, not retail parity.
