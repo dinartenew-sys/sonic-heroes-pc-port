@@ -1842,3 +1842,13 @@ scenes. Not retail parity. Random-scene seeds 1000..1299 went from 8 of 300 mism
   (seed 1140; a minimal sweep over word4, push byte, geometry and prev shows kind 2 is moved, kind 0 is not).
   Empirical rule, mechanism not decoded; it matches every scene in all four golden sets.
 - Open caveat: the 9/1 above/below branches still set overlap; untested with partner word4 0x8.
+
+
+## Pair engine seventh pass: 9/12 host model (4 December)
+
+`ccl_shapes::Resolve912` and the engine's 9/12 branch model the decoded closed form on synthetic scenes:
+gate `rho <= A+a and -(A+b) <= y <= A-b` in the form-9 frame, horizontal mirrored push `d = rho - 2*f30`, and the vertical path when the previous local y is below `-(A+b)` (`dy = y + (A+b) - 0.05`, flags 0x01 plus 0x10 on a side that moved).
+Bounded as unmodelled (explicit skips, never silently passed): yawed records, and the band `rho <= A+a`, `A-b < y <= A+b`, where the interpreter also reacts through the undecoded distance-to-segment path (found via fuzz scene f12_28; a 60-case residue of hits outside both my gate and my segment guess shows the exact rule is still unknown).
+Results against the Gekko interpreter on synthetic scenes (not retail parity): golden 0 of 80 mismatching, 25 skipped; fuzz 7000 0 of 440 (100 skipped, was 136); fuzz 41000 0 of 440 (106, was 141); random scenes 1000..1299 0 of 300 (92); dense 9/12 set (400 scenes, base 90000) 0 mismatches, 84 skipped.
+Forms 12 and 13 have no records in retail data found by static scan, so 9/12 and 9/13 are probably dormant.
+Not attempted in this pass (explicit skips): 9/13 (disassembly dumped, undecoded), 9/5, 9/11 wall, 9/6 other modes, 9/7 edge, and the helpers 0x800298AC, 0x8002D338, 0x800268EC, 0x80029088, 0x8002A55C.
