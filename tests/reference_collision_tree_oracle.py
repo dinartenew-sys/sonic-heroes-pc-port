@@ -20,7 +20,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 FORMAT = "sonic-heroes-collision-tree-query-v1"
-UPSTREAM_COMMIT = "2bef91384a8b4bf9ad3cec57b8e8bd0f06c0c208"
+UPSTREAM_COMMIT = "c1a87472d74ce6a82051d9340e4c4f1e32276c53"
 SOURCE_SHA256 = "37b6dc5c298b0270f63a05e1efcb815d610f87fd7784035574af91585f6578fe"
 NODE_FIELDS = ("number", "parent", "first_child", "neighbors", "reference_count",
                "raw_reference_word", "grid_x", "grid_z", "depth", "reserved", "references")

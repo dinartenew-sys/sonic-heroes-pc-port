@@ -37,7 +37,7 @@ frame can retry.
 ## Check against the reference
 
 The source and registry evidence uses Jovinull/sonicheroes at
-`2bef91384a8b4bf9ad3cec57b8e8bd0f06c0c208`. CMake checks the source hashes in
+`c1a87472d74ce6a82051d9340e4c4f1e32276c53`. CMake checks the source hashes in
 `upstream.lock.json`. The local revision-0 DOL and each REL are hash-checked
 before emulation. The two scan functions in the DOL have these SHA-256 digests.
 

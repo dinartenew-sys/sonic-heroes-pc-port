@@ -15,7 +15,7 @@ serialized list/type pair being nonzero is not the runtime membership test.
 ## Pinned source and actual ownership
 
 The reference is `Jovinull/sonicheroes` commit
-`2bef91384a8b4bf9ad3cec57b8e8bd0f06c0c208`. The selected file is
+`c1a87472d74ce6a82051d9340e4c4f1e32276c53`. The selected file is
 `src/game/RebuildCommunicateIdList__10TObjSetGenFUc.cpp`. Its source defines the
 native record/generator views and one complete C-linkage function, whose
 configured source identifier is `0x80059434`, size `0xf8`.

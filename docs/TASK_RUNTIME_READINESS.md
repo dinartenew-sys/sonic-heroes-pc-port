@@ -1,7 +1,7 @@
 # Native Task/TObject runtime audit, version 2
 
 Date: 22 November 2026. Reference: public reconstructed GameCube G9SE8P source,
-`Jovinull/sonicheroes` commit `2bef91384a8b4bf9ad3cec57b8e8bd0f06c0c208`.
+`Jovinull/sonicheroes` commit `c1a87472d74ce6a82051d9340e4c4f1e32276c53`.
 Target proposal: the separate Win32 Windows port at
 `C:\Users\dinar\SonicHeroesPCPort`.
 

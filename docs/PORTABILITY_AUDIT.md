@@ -1,7 +1,7 @@
 # Initial portability audit
 
 Reference: `Jovinull/sonicheroes` commit
-`2bef91384a8b4bf9ad3cec57b8e8bd0f06c0c208`, inspected 16 November 2026.
+`c1a87472d74ce6a82051d9340e4c4f1e32276c53`, inspected 16 November 2026.
 Upstream remains read-only. The existing Windows/co-op installation was not
 changed by this project.
 

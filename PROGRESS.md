@@ -7,6 +7,8 @@ The last completed delivery gate remains gate 10 at checkpoint **0.44**.
 
 `███████████░░░░░░░░░ 55%`
 
+**Upstream re-pin, 4 December (no gate change, 11/20 stays):** `upstream/` and `upstream.lock.json` moved from `2bef9138...` to `c1a87472d74ce6a82051d9340e4c4f1e32276c53` (Jovinull/sonicheroes PR #694; 286 commits, 287 files, nothing edited in `upstream/`). Of the 102 hash-pinned files only `config/G9SE8P/symbols.txt` changed (new SHA-256 `d901e504...`, updated in the lock and the SET/TASK source manifests); `fetch-upstream.ps1` and `verify-reference.ps1` pass (102 hashes, 18/18 reference inputs). Licence text is identical. None of the collision sources we decoded (`C_COLLI`, `fn_800215A8`, `fn_8003B97C`, `fn_8003B7C8`, `fn_80026490`, pair handlers, `fn_800E299C`, octree/calc_colli files) or their symbols changed; only renames of unrelated code (TMD5, TDes, memory card, Bobsleigh, PLAYERWK ctor/dtor) plus `fn_8003EC84` now documented as `PlayerMaster::KeepPlayerPosition` (behaviour unchanged). Verified: full CTest **77/77 in each of Win32 Release, Win32 Debug, Win32 Release ASan and x64 Release**. Source observation only, not retail parity.
+
 **Fresh baseline, 1 December:** A new Visual Studio 2026 Win32 Release
 configure and full build succeeded with MSVC 19.52.37029 and Windows SDK
 10.0.26100. All **69 CTest groups** passed. The host executable passed 16

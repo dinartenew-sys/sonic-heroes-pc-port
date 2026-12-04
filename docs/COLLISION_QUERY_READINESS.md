@@ -29,7 +29,7 @@ moving-sphere response or player physics.
 ## Source and evidence
 
 The reference pin is `Jovinull/sonicheroes` commit
-`2bef91384a8b4bf9ad3cec57b8e8bd0f06c0c208`, already established by the project.
+`c1a87472d74ce6a82051d9340e4c4f1e32276c53`, already established by the project.
 Files were read directly under the local ignored `upstream/` checkout. Git
 repository commands were denied in this audit's filesystem context, so current
 HEAD/clean-state verification remains the integration owner's separate check.
@@ -46,9 +46,9 @@ Line references in this report refer to the pinned files. Primary entry points:
 | `src/game/octreeColli.cpp` | 216 | `DetectAxisYCollisionWithPolygons`, `0x80055ef4` | Same tree/flag dependencies, `AxisY`, encoded-name Y helper |
 
 Addresses are identifiers from `config/G9SE8P/symbols.txt`, not callable Windows
-addresses. The [triangle source](https://github.com/Jovinull/sonicheroes/blob/2bef91384a8b4bf9ad3cec57b8e8bd0f06c0c208/src/game/calc_colli.cpp#L255),
-[tree query source](https://github.com/Jovinull/sonicheroes/blob/2bef91384a8b4bf9ad3cec57b8e8bd0f06c0c208/src/game/octreeColli.cpp#L138),
-and [native structures](https://github.com/Jovinull/sonicheroes/blob/2bef91384a8b4bf9ad3cec57b8e8bd0f06c0c208/include/game/octree.h#L5)
+addresses. The [triangle source](https://github.com/Jovinull/sonicheroes/blob/c1a87472d74ce6a82051d9340e4c4f1e32276c53/src/game/calc_colli.cpp#L255),
+[tree query source](https://github.com/Jovinull/sonicheroes/blob/c1a87472d74ce6a82051d9340e4c4f1e32276c53/src/game/octreeColli.cpp#L138),
+and [native structures](https://github.com/Jovinull/sonicheroes/blob/c1a87472d74ce6a82051d9340e4c4f1e32276c53/include/game/octree.h#L5)
 are the relevant public reference boundaries.
 
 ## Primitive ABI and observable contract
@@ -247,7 +247,7 @@ be invented to force this runtime reconstruction to fit.
 `configure.py:1267–1268` marks both octree units `Matching`, while their source
 comments describe inferred unit boundaries and native reconstruction.
 `configure.py:3350` also marks `calc_colli.cpp` `Matching`. The narrower upstream
-[constant-order report](https://github.com/Jovinull/sonicheroes/blob/2bef91384a8b4bf9ad3cec57b8e8bd0f06c0c208/docs/calc-colli-constant-order.md)
+[constant-order report](https://github.com/Jovinull/sonicheroes/blob/c1a87472d74ce6a82051d9340e4c4f1e32276c53/docs/calc-colli-constant-order.md)
 says all eight instruction bodies match but compiler-owned scalar constants
 require a guarded object-pool permutation. The original source/compiler detail
 behind that pool order is unknown. The GC build rule runs

@@ -17,7 +17,7 @@ dependencies, not implied achievements.
 ## Source and representation
 
 The reference is `Jovinull/sonicheroes` commit
-`2bef91384a8b4bf9ad3cec57b8e8bd0f06c0c208`, MIT, copyright 2026 Jovinull.
+`c1a87472d74ce6a82051d9340e4c4f1e32276c53`, MIT, copyright 2026 Jovinull.
 `upstream.lock.json` pins normalized hashes for `obj_group_query.cpp`,
 `switch_update.cpp`, `switch_ctor.cpp`, `switch_object.cpp` and
 `switch_assets.cpp`. Existing spring/ring sources and stage01D symbol hashes

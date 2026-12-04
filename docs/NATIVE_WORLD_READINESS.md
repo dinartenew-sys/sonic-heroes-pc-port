@@ -12,7 +12,7 @@ An initial host execution decoded all 63 resources without format failures. Its 
 
 ## Source boundaries
 
-The pinned reconstruction at `2bef91384a8b4bf9ad3cec57b8e8bd0f06c0c208` remains unchanged. Its `fn_8015C3A4.cpp` corroborates attribute binding: per-stream data pointer, byte stride, GX descriptor type, `GXSetVtxDesc`, `GXSetVtxAttrFmt`, and `GXSetArray`. Other reconstructed native readers include skin/raster paths with unrelated layouts and unresolved types; they must not be relabelled as a proven world decoder or executed as portable host code.
+The pinned reconstruction at `c1a87472d74ce6a82051d9340e4c4f1e32276c53` remains unchanged. Its `fn_8015C3A4.cpp` corroborates attribute binding: per-stream data pointer, byte stride, GX descriptor type, `GXSetVtxDesc`, `GXSetVtxAttrFmt`, and `GXSetArray`. Other reconstructed native readers include skin/raster paths with unrelated layouts and unresolved types; they must not be relabelled as a proven world decoder or executed as portable host code.
 
 New code lives in `host/include/port/native_world.hpp` and `host/src/native_world.cpp`. It reuses the project's validated RW chunk inspection boundary and returns the existing static `model::Model`. The standard portable reader in `world.cpp` stays separate. Renderer texture lookup can use the existing material-name path; parsing does not choose a camera, normalize positions, implement collision, or reproduce the GX render pipeline.
 

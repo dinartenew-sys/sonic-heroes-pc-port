@@ -7,7 +7,7 @@
 
 // Semantic adaptation of contributor-written Task.cpp, Jovinull/sonicheroes,
 // MIT, copyright (c) 2026 Jovinull, pinned at
-// 2bef91384a8b4bf9ad3cec57b8e8bd0f06c0c208. See TASK_RUNTIME_ADAPTATION.md.
+// c1a87472d74ce6a82051d9340e4c4f1e32276c53. See TASK_RUNTIME_ADAPTATION.md.
 // This file uses native C++ objects and host services, not GameCube ABI data.
 
 namespace port::tasks {

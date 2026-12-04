@@ -473,7 +473,7 @@ std::string Exercise(sr::StageSetRuntime& set, sr::SlotId slot,
     out.imbue(std::locale::classic());
     out.precision((std::numeric_limits<float>::max_digits10));
     out << std::boolalpha << "{\n\"format\":" << JsonString(kFormat) << ",\n\"passed\":true,"
-        << "\n\"source_commit\":\"2bef91384a8b4bf9ad3cec57b8e8bd0f06c0c208\","
+        << "\n\"source_commit\":\"c1a87472d74ce6a82051d9340e4c4f1e32276c53\","
         << "\n\"factory\":\"sample2\",\n\"activation_policy\":\"explicit host factory; existing condition bit 1 required; no serialized mapping\","
         << "\n\"scope\":\"native semantic adaptation of TObjSetObj and TObjSample2; no running stage or GameCube ABI claim\","
         << "\n\"range_input_policy\":\"authored owned player history centered on selected placement; no live players\","

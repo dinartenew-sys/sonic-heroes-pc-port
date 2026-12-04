@@ -1,7 +1,7 @@
 # Independent authored Task runtime validation
 
 Reference: public reconstructed `src/game/Task.cpp`,
-Jovinull/sonicheroes commit `2bef91384a8b4bf9ad3cec57b8e8bd0f06c0c208`.
+Jovinull/sonicheroes commit `c1a87472d74ce6a82051d9340e4c4f1e32276c53`.
 The independent source audit is `TASK_RUNTIME_READINESS.md`. Expected
 traces were specified before the native runtime header/implementation was
 available. No game asset, recorded gameplay, proprietary SDK or retail vector

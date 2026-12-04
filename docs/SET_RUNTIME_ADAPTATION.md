@@ -6,7 +6,7 @@ integration completed gate 8; see `PROGRESS.md` for current gate status and
 
 Source/design checkpoint: 22 November 2026, proposed milestone 0.18. Reference:
 `Jovinull/sonicheroes`, GameCube `G9SE8P`, commit
-`2bef91384a8b4bf9ad3cec57b8e8bd0f06c0c208`.
+`c1a87472d74ce6a82051d9340e4c4f1e32276c53`.
 
 This design joins the bounded SET reader, the existing communication rebuild
 and the native Task runtime with the available `TObjSetObj` lifecycle/range

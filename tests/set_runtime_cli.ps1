@@ -57,7 +57,7 @@ try{
         Check ((InvokeInspect $arguments) -eq 0) ('SET scenario failed: '+(Get-Content $stderr -Raw))
         $r=Get-Content -LiteralPath $report -Raw|ConvertFrom-Json
         Check ($r.format -ceq 'sonic-heroes-windows-set-runtime-v1' -and $r.passed -and $r.slot -eq 499 -and $r.ticks -eq $ticks) 'SET diagnostic schema or requested scenario differs.'
-        Check ($r.source_commit -ceq '2bef91384a8b4bf9ad3cec57b8e8bd0f06c0c208' -and $r.factory -ceq 'sample2') 'Original source pin/factory differs.'
+        Check ($r.source_commit -ceq 'c1a87472d74ce6a82051d9340e4c4f1e32276c53' -and $r.factory -ceq 'sample2') 'Original source pin/factory differs.'
         Check ($r.activation_policy -ceq 'explicit host factory; existing condition bit 1 required; no serialized mapping' -and $r.scope -ceq 'native semantic adaptation of TObjSetObj and TObjSample2; no running stage or GameCube ABI claim' -and $r.range_input_policy -ceq 'authored owned player history centered on selected placement; no live players') 'SET diagnostic omitted its explicit host input/activation scope.'
         Check ($r.native_task_allocations -eq 13 -and $r.native_task_frees -eq 13 -and $r.native_task_outstanding -eq 0 -and $r.native_task_invalid_frees -eq 0 -and $r.set_live_tasks_final -eq 0 -and $r.set_work_bytes_final -eq 0) 'Actual native task/work ownership did not balance.'
         Check ($r.counter_frequency_hz -gt 0 -and $r.counter_samples -eq 2*($ticks+6) -and $r.timing_units -ceq 'host elapsed microseconds, not FPS or original units') 'SET scenario did not use the expected actual QPC samples.'

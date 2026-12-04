@@ -33,7 +33,7 @@ step and duration are host choices. The original stage camera resources remain
 undecoded and retail camera parity is unverified.
 
 The source files are pinned by `upstream.lock.json` at commit
-`2bef91384a8b4bf9ad3cec57b8e8bd0f06c0c208`. The focused Win32 test
+`c1a87472d74ce6a82051d9340e4c4f1e32276c53`. The focused Win32 test
 `camera_slot_tests` checks smoothing, eye and look branches, the distance
 threshold, counter and timer bounds, output status, restored position and
 invalid-state rejection.
