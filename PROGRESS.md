@@ -1,11 +1,307 @@
 # Sonic Heroes Windows port progress
 
-Updated 25 November 2026 after verifying the completed playable-team
-foundation. Current tested checkpoint **0.44**.
+Updated 1 December 2026 after source-backed form-9 and stage-probe audits.
+The last completed delivery gate remains gate 10 at checkpoint **0.44**.
 
 **11 of 20 delivery gates verified (55%)**
 
 `███████████░░░░░░░░░ 55%`
+
+**Fresh baseline, 1 December:** A new Visual Studio 2026 Win32 Release
+configure and full build succeeded with MSVC 19.52.37029 and Windows SDK
+10.0.26100. All **69 CTest groups** passed. The host executable passed 16
+authored WARP runs for interacting solids, 16 for concurrent supports, and 28
+for surface rendering. These are software-rendered host fixtures and source
+tests; this reruns the existing checkpoint and closes no gate. Build logs and
+captures remain local under ignored `build/gate12-vs2026-baseline/`.
+
+**Partial Gate 12 slice, 1 December:** Added a host-side implementation of the
+verified form-9/form-9 and form-9/form-0 overlap predicates. It compares the
+three-dimensional center distance strictly against the sum of dimension zero;
+exact tangency is excluded, and dimensions one and two are ignored on these
+paths. The helper is not connected to character records, stage movement,
+moving-object response or rendering. The common host body sphere is unchanged.
+
+The new helper's target build and 13-case executable passed in Win32 Release,
+Win32 Debug, Win32 Release AddressSanitizer and x64 Release. A full Visual
+Studio 2026 Win32 Release build and **70/70 CTest groups** passed. The complete
+suite includes 16 interacting-solid and 16 concurrent-support WARP captures,
+plus the existing stage surface and team render fixtures. Those render the
+existing host-authored components; they do not visualize or validate the new
+predicate. This source slice does not complete Gate 12; the delivery checklist
+remains **11/20 (55%)** with its bar unchanged.
+
+**Form-9 pair response connection, 3 December (partial Gate 12, unchecked):**
+`port::ccl_shapes` now has host C++ for the decoded form-9 pair responses (push
+gating tables, owner flags, 9/0, 9/1 landing and head bump, 9/2, 9/3, 9/7 box
+variant, 9/8, 9/9, 9/10 trigger, 9/11 cap contact, 9/6 axis choice, 9/4 landing and
+swept side push), and `stage_ccl` plus an opt-in `Team::SetCclWorld` hook (off by
+default) apply them to the three team bodies against host-authored upright
+records. All expectations are **synthetic** (reference-DOL reading and interpreter
+fits, 1250 generated golden cases); retail parity is unverified. **Not
+implemented:** 9/5, 9/12, 9/13, 9/4 and 9/6 other modes, 9/7 edge variant, 9/11
+wall contact, 9/1 side contact and zero-push variant, tilted partners and yawed 4/6/7, rotating
+platforms, crush policy, material mapping, SET ownership of records. Gate 12 stays
+unchecked and the delivery checklist stays **11/20 (55%)**. Verification, 3 December:
+full builds (no compiler errors or warnings flagged) and **72/72 CTest groups**
+passed in Win32 Release, Win32 Debug, Win32 Release AddressSanitizer and x64
+Release. New groups: `form9_pair_response_synthetic_expectations` (5568 checks)
+and `stage_ccl_team_synthetic_expectations` (56 checks). These are synthetic
+expectations, not retail parity.
+
+**Rotated partners and moving platforms, 3 December (partial Gate 12, unchecked):**
+Static reading plus the interpreter show the reference DOL has **no rider carry**:
+the partner's previous position is never read, so a moving or rotating platform
+only affects a character through the response to the current overlap. Owner
+angles do take part in the partner frame. The host now models yawed partners
+(owner +0x70 plus record +0x28) for pair forms 9/2, 9/3, 9/8 and 9/11, where the
+interpreter shows exact yaw equivariance; 160 synthetic cases are in
+`tests/data/form9_rotated_expectations.txt` (CTest group
+`stage_ccl_team_synthetic_expectations`). Yawed 4/6/7 and tilted partners are
+flagged unmodelled (their behaviour is irregular or order-dependent). Checked in
+Win32 Release, Win32 Debug, Win32 Release ASan and x64 Release with the full
+CTest suite: **72/72 passed, 0 failed in each of the four configurations**. Synthetic
+expectations, not retail parity. Gate 12 and **11/20 (55%)** are unchanged.
+
+**Material mapping decoded, 4 December (partial Gate 12, unchecked):** The reference
+has no material enum; a collision polygon's attribute word is an opaque bit field
+and each query applies its own mask. Eight polygon-accept callbacks (death
+`0x10000`, water `0x2`, support reject `0x8002`, sphere reject `0x8080`,
+triangle-jump `0xC002`+`0x80000`, body reject `0x8000`) were run from the real DOL in the
+interpreter on 1239 synthetic words with 0 mismatches
+(`scripts/probe_material_mapping.py`, golden
+`tests/data/material_mapping_expectations.txt`; synthetic, not retail parity).
+Host: `port/surface_material.hpp` and opt-in `Team::EnableSurfaceMaterials`
+(classification only). No friction, ice or slope-slide consumer was found, and
+death/water consequences are not decoded or applied; octree roles are static
+reading. SET ownership also remains. Gate 12 and **11/20 (55%)** are unchanged.
+Full CTest: **73/73 passed (72 plus the new `surface_material_synthetic_expectations`) in each of Win32 Release, Win32 Debug, Win32 Release ASan and x64 Release.**
+
+**SET ownership decoded, 4 December (partial Gate 12, unchecked):** A placed object
+owns its collision records through the C_COLLI object embedded in it: the
+constructor calls `Init(info, count, kind)` (private record copy, flags `0x8000`,
+`0x40` for kinds 2, 3, 7, range from `CalcRange`, -1 on allocation failure); each
+frame, after the object updates its pose, it calls `Entry` (clear transient flags and hit
+slots, append to the per-kind list of kinds 0..9 with caps 16/128/128/128/256/128/128/128/256/16,
+extra entries dropped) or `ClearInfo` (no registration); the frame function
+zeroes the lists and the destructor releases reactor refcounts and the array. These
+stages ran from the real DOL in the Gekko interpreter on synthetic objects:
+`scripts/probe_set_ownership.py` shows 71 rows and 0 mismatches, golden
+`tests/data/set_ownership_expectations.txt` (synthetic interpreter numbers, not retail
+parity). Owner kind and the push/damage/word4 bytes are caller literals (a partial
+static survey of 38 upstream `Init` calls: kind 4 x22, kind 3 x12, kind 1 x4, kind 5 x1).
+Static reading only: the six pair loops and their kind pairs, the word4 category
+table, and the SET-ID to object-class factory are not executed. Host (opt-in, off by default):
+`port/ccl_owner.hpp` (`Owner`, `Registry`, `UpdateFromParent`, `ExportToWorld` into
+`stage_ccl::World` for `Team::SetCclWorld`; tilted records skipped and counted).
+**Gate 12 assessment (unchecked, 11/20 stays):** met: sphere/box/cylinder pair
+responses 9/0-9/4, 9/6-9/11 for upright and yawed 9/2, 9/3, 9/8, 9/11 partners
+(synthetic); hit damage and contact recording; crush decoded (no rule); material predicates
+decoded; owner lifecycle decoded and modelled. Missing: 9/5, 9/12, 9/13, yawed 9/4, 9/6, 9/7,
+tilted partners, carry on rotating or moving platforms (none exists in the pair path, so
+moving riders are unresolved), the pair-loop category filter and three passes per step,
+terrain re-sweep, death/water/kill consequences, per-character shapes, wiring of real
+SET objects (no factory) and contact/damage into `Team`, and any retail parity.
+Full CTest: **74/74 passed in each of Win32 Release, Win32 Debug, Win32 Release ASan and x64 Release** (73 baseline plus `set_ownership_synthetic_expectations`).
+
+**Crush policy decoded, 3 December (partial Gate 12, unchecked):** The reference
+DOL has no crush rule: pair handlers move owners in place in sequence, so opposing
+pushes are last-writer-wins, unclamped and order dependent, and nothing ejects or
+kills a squeezed character. Harm comes only from attack-level damage
+(`fn_8003B97C`) and contact recording (`fn_8003B7C8`), now host C++ in
+`port::ccl_shapes` (`ApplyDamage`, `RecordContact`) with synthetic tests; the
+order dependence is pinned in `stage_ccl_tests`. The local reference main.dol was
+briefly overwritten by an outside process, then restored and hash-verified; the
+interpreter damage golden `tests/data/hit_damage_expectations.txt` (1500 rows) is
+emitted from it. Full CTest: **72/72 passed in each of Win32 Release, Win32 Debug,
+Win32 Release ASan and x64 Release.** Gate 12 and
+**11/20 (55%)** are unchanged; material mapping and SET ownership remain.
+
+**Stage probe callback audit, 1 December:** The tracked
+`scripts/audit_stage_probe_callbacks.py` statically inspects the local DOL
+(SHA-1 checked). `fn_800E59D0` and `fn_800E57CC` are each passed twice, as the
+polygon-acceptance callback, to the original moving-sphere polygon sweep
+(`0x80054900`). `fn_800E59D0` is a plane-side test (threshold 0.0), not a slope
+limit. An earlier draft's "+Y 250-unit floor query" figures are withdrawn
+because nothing reproduces them. A static trace of the first call site shows a player-class object passing its
+own position, a scaled displacement and a radius, which points to a body/wall
+sweep rather than a floor probe. Callback choice depends on player fields `+0x6F0` (action 29) and
+`+0x6F6` low bits, and the tested point is only written from the object's own
+position. What those values mean and any floor/ceiling roles are unestablished; no host collision rule changed. Details in
+[`docs/CHECKPOINT_2026-12-01.md`](docs/CHECKPOINT_2026-12-01.md). Gate 12 stays
+unchecked at 11/20.
+
+**Character shape dimensions, 1 December:** The tracked
+`scripts/audit_character_shape_parameters.py` statically reproduces each
+character's construction-time form-9 dimensions from the local DOL (SHA-1
+checked): twelve constructors, one parameter row each, **six distinct size
+pairs**. Omega, Big and Vector are larger than the host's common radius-4
+sphere; Cream and Charmy are smaller. These are initial values only. The
+original class updates also switch radius to one smaller value in certain
+linked states and change the vertical extent for Charmy, Omega, Big and Vector. The host sphere is unchanged and
+Gate 12 stays 11/20. See [`docs/COLLISION_SHAPES.md`](docs/COLLISION_SHAPES.md);
+exact values stay in an ignored local report.
+
+**Moving solids are integrated with visible authored host fixtures.**
+Session publishes translating-box poses before Team movement. Members track
+stable platform support, receive swept carry only for the remaining time after
+landing, detach on jump/spring/removal, and respond to moving-wall pushes.
+Blocked slope steps retain verified terrain support. Final body penetration is
+reported separately from contact-budget exhaustion; a small, bounded correction
+can recover a reopened gap without replaying object movement.
+
+Platform carry now sweeps feet against terrain in every direction and transfers
+support at contact. This prevents descent through a floor and horizontal carry
+under a rising ramp. Later moving-wall impacts still resolve in that frame.
+
+Spring impacts now stop the original launch impulse at contact while retaining
+subsequent object pushes. Tests cover equivalent terrain/box walls, a moving
+wall, mid-frame deck landing and no momentum/carry replay on the next tick.
+
+The authored interaction fixture raises its rider four units, then carries the
+deck right while a barrier moves left. The leader stays supported at the wall
+with no body-limit hit or final overlap; removing both boxes lets the rider
+return to terrain. A second case sweeps a moving wall across a rider on a
+stationary deck and back, checking that retreat does not pull the rider. These
+are bounded host fixtures and do not implement crushing, death or general
+recovery.
+
+A focused Team regression starts on one of two overlapping, level decks,
+walks across the seam, verifies that the saved support identity changes, then
+moves the newly selected deck. The rider follows that deck by 20 units while
+remaining supported, which checks that the departed deck's transform is not
+replayed. This is a synthetic host qualification case.
+
+A separate fixture walks from a lower deck onto its adjacent deck 1.5 units
+higher, then back down. It checks support identity and foot height in both
+directions, with no unresolved overlap or contact-limit hit during either
+transition. Win32 Release, Win32 Debug, Win32 Release AddressSanitizer and x64
+Release each pass **1,123 Team checks**. The authored elevator/barrier renderer
+also passes 16 WARP captures per configuration (64 total); those captures
+exercise the existing rendered solid demo, not the raised-deck transition.
+This remains synthetic host physics, and Gate 12 remains unchecked.
+
+Concurrent support qualification now moves two adjacent decks together while
+the leader walks across their seam, then moves the decks at different rates and
+in opposite directions. The leader transfers to the arriving deck and follows
+only that support on later ticks, with no body limit or final overlap. A new
+host WARP scenario covers all four rosters at frames 60, 70, 80 and 100; it
+checks support identity before and after the handoff, rendered support anchors,
+three visible authored character models, clean shutdown and no void recovery,
+overlap or body limit. The 16 runs pass in Win32 Release, Win32 Debug, Win32
+Release AddressSanitizer and x64 Release (64 total) on Microsoft Basic Render
+Driver. Win32 Release full build and all **69 CTest groups** pass; the Team and
+two solid-render groups also pass in the other three configurations. This is
+synthetic host behavior and diagnostic rendering, not original SET movement,
+GPU-driver coverage or retail physics parity.
+
+Host task-owned solid tracks now stage bounded translating poses in a separate
+pre-physics task pass, publish them atomically with caller updates before Team
+movement, and advance their cursors in the original Exec pass after movement.
+The host elevator/barrier demo uses this task path. Session regressions cover
+moving support, duplicate-update rejection without cursor consumption, retry,
+track completion and removal. In Win32 Release, Debug, Release AddressSanitizer
+and x64 Release, the focused task runtime, Team, Session and solid-render CTest
+groups passed. Runtime passed **2,263 checks** and Team passed **1,119 checks**
+in each configuration; the Win32 Release Session log reports **13 checks** and
+its CTest group passed in all four configurations. Each configuration passed
+all 16 WARP captures (64 total). The full Win32 Release build and **68/68 CTest
+groups** passed. This verifies host-authored translation tracks and task ordering only;
+it does not establish original SET ownership or behavior, concurrent moving
+support transitions, rotation, crushing policy or retail parity.
+
+Visual Studio 2026 Win32 Release built the full tree and passed **68/68 CTest
+groups**, including host execution and rendering. The Team suite passes
+**1,119 checks** in Win32 Release, Win32 Debug, Win32 Release AddressSanitizer
+and x64 Release. The interacting-solids renderer also passes in all four
+configurations, with **16 WARP captures per configuration** (64 total) across
+four rosters on Microsoft Basic Render Driver. The earlier mixed-path Seaside
+route checks passed 896 per configuration with a distant box selecting that
+path; they do not qualify original moving-object behavior. Earlier logs are
+local under `build/surface-verification-current/ramp-carry-*`.
+
+The authored platform-and-moving-barrier fixture covers all four rosters
+through travel, wall contact, jump, re-landing and removal with return to
+terrain. All three authored triangle models must be visible, foot anchors must
+match the rendered platform, and removed boxes must contribute zero pixels.
+This is host-authored physics and diagnostic rendering, not original SET
+behavior or retail parity.
+
+The [collision-shape source audit](docs/COLLISION_SHAPES.md) pins the generic
+GameCube record layout and range calculation. A hash-verified local executable
+scan also links twelve candidate constructors to three shared record arrays
+and one creation dispatcher. Constructor texture references resolve the roster
+selectors; shared class names alone do not. All twelve constructors call a
+reset helper that rewrites the first record's three dimensions from player
+state and pooled constants. The state origins, primitive dispatch and contact
+meaning remain unestablished; the common host sphere stays in use.
+Win32 configuration verified the added source pins and clean upstream checkout.
+No runtime code changed in this audit.
+
+A follow-up contact-response audit pins the generic collision reactors, the
+player support-hit selector and a player push-away routine. It identifies a
+player/object response path but does not map its hit categories to character
+body records or connect the reactor virtual calls to the host solid solver.
+This is source research only; Gate 12 remains unchecked at 11/20.
+
+The [30 November research checkpoint](docs/CHECKPOINT_2026-11-30.md) now records
+the parameter-table initialization chain and two form-9 overlap paths.
+Bounded original PPC fragments passed 216 overlap checks and 3,456 direct or
+translation-only center checks. Two later center-writing paths were inspected;
+their rotation execution and complete action-dependent dimension changes remain
+unverified. These findings do not change the host sphere or complete gate 12.
+
+The tracked `scripts/verify_character_collision_centers.py` now reproduces the
+three final center-write checks against the local DOL pinned by SHA-1: 243 cases,
+81 each for power, flight and speed. It executes only those bounded original
+PPC fragments with authored positions and already-rotated offsets; it does not
+verify rotation, action-dependent dimensions, complete class updates, host
+gameplay, rendering or retail behavior. Its report stays in ignored
+`build/character-collision-centers/`. Another 54 cases verify rotation-helper
+control flow with stubbed math dependencies. The installed emulator fails on
+the original paired-single transform, so rotation output remains unverified.
+See the checkpoint's follow-up section for exact limits and next steps.
+
+The reusable scalar rotation verifier now passes all 65,536 original sine-table
+entries, 24 original lookup checks and 28 original replace-mode matrix cases.
+It requires the local reference DOL and Unicorn 2.1.4. Paired-single composition
+and vector transformation remain unverified; this adds verification tooling,
+not host gameplay behavior. Reports stay in ignored `build/rotation-scalar/`.
+
+**Gate 12 remains unchecked at 11/20.** The current moving-solid tests cover
+terrain-wall carry, descent onto terrain, transfer onto a rising ramp and
+concurrent support handoffs. Remaining work includes general blocked-carry
+recovery, crush/death policy, rotating platforms, source-supported
+character-specific shapes and material behavior, plus integration with decoded
+original stage objects. Next, finish tracing original shape updates and their
+rotation math before choosing host character geometry; do not infer dimensions
+from model bounds or shared constructor names.
+[Contracts, verification history and remaining work](docs/STAGE_SOLIDS.md).
+
+**Static terrain now applies distinct surface filters for feet and bodies.**
+Foot probes and swept landings skip polygon flags `0x8000` and `0x2`; body
+wall/ceiling sweeps skip only `0x8000`. Other bits remain uninterpreted.
+Reports expose each supported member's raw surface attributes, group and
+geometric normal, clearing those values in the air. These are narrow
+source-observed predicates adapted to the existing host movement policy.
+[Surface behavior and limits](docs/STAGE_SURFACES.md).
+
+Win32 Release, Debug, Release AddressSanitizer and x64 Release at source
+commit `f8b2e22` each passed **65/65 CTest groups** and **896 original-terrain
+traversal checks**. Focused suites passed 748 ground checks and 195 body checks.
+The new surface harness passed 28 WARP runs per configuration (112 total),
+covering four authored rosters, excluded floor overlays, dash-through-wall and
+flight-through-ceiling comparisons, support metadata and clean task shutdown.
+All **28 Win32/x64 Release capture pairs are byte-identical**. The corrected
+ceiling capture visibly contains all three authored models. No sanitizer
+diagnostic was reported. [Local evidence](build/surface-verification-current/).
+
+Gate 12 stays unchecked: broader moving-platform and solid-object qualification,
+character-specific shapes and material behavior remain open. No named
+ice/friction mapping or retail collision parity is claimed. The next milestone
+is qualification of blocked carry, crushing and mixed terrain/platform support
+transitions. Pair handlers 9/2, 9/3 and 9/8 now have exact formulas (reaction tests, push targets, landing offsets, flag bits, 9/8's NaN on the exact axis) matching the interpreter on 900 randomized synthetic cases each (upright partner; `scripts/fit_form9_pairs.py`); 9/6 is now exact for mode 0 (x- band, x+ band, then a yz wedge or swept face; 1 float-tie mismatch of 1,200) and 9/4's landing rule is exact (top and bottom blocks, 0 of 1,500; side-entry push 0 of 2,400); 9/4's swept side-push classification is now exact too (0 of 3,167 random cases; face nearest the previous point when it starts inside, else the slab entry face; y gate `-b_p - b9 + 0.3 < y < b_p + b9 - 0.01`); only nonzero yaw, modes 1 to 5 and set record flag bits remain undecoded for form 9 (see `docs/COLLISION_SHAPES.md`), all synthetic interpreter observations, no retail parity. Interpreter probes now also describe pair handlers 9/13 (one-sided slab) and 9/5 (sloped box top) on synthetic input; 9/12 is decoded on synthetic input (retail argument order, yaw-only frame, mirrored horizontal push and a vertical lift; no form-12 or form-13 record found in any DOL or stage REL init array (1,322 REL call sites scanned), so its dimensions are unknown; no store of 12 or 13 to a record's form byte was found in the DOL or REL code and the two runtime-pointer Init sites only reuse forms 3 and 8, so the 9/12 and 9/13 handlers look unused in retail, still static evidence only; no retail parity). The earlier
+[pause checkpoint](docs/CHECKPOINT_2026-11-29.md) is retained as history.
 
 **Gate 10 is complete: playable teams, formations and movement.**
 All four story rosters dispatch each of the twelve characters to its own
@@ -318,7 +614,7 @@ not add a delivery gate.
 | Game runtime integration | The task foundation and first Sample2 object work; player/enemy classes and the action loop still need integration. |
 | Object loading and behavior | The stage session runs switches, grouped directional springs and stationary ring pickups. Moving rings/parents, original graphics/sound and other interactive object classes remain unfinished. |
 | Playable teams and camera | Gate 10 checked: four rosters, three formation families, position-preserving handoffs with a six-tick transition, a focus-blended follow camera, per-character action dispatch and terrain movement are verified. Character-specific combat, enemy reactions and special formation gates remain under gates 13, 14 and 19. |
-| Gameplay collision | Feet support slopes and diagonal landings; a common body sphere responds to static walls and ceilings, and rotated swept foot triggers activate springs. Moving platforms, character-specific shapes, solid objects and surface behavior remain open. |
+| Gameplay collision | Feet support slopes and swept landings; a common sphere handles terrain and authored translating solids. Platform carry, spring impacts, surface masks and bounded local overlap recovery are tested. Rotating solids, character-specific shapes, material responses and crush damage remain open. |
 | Game startup and stage flow | Menus, integrated stage loading, checkpoints, deaths, goals, results and progression are not running in this port. |
 | Other game systems | Audio, saving, cutscenes and the rest of the original runtime need host implementations and integration. |
 | Complete game coverage | All content, graphics/control options, performance, packaging and end-to-end compatibility testing remain after the first playable stage. |
@@ -362,7 +658,8 @@ must be explained rather than silently changing the denominator.
 
 ## Next milestones
 
-1. Finish gate 12: player/object collision response and surface behavior,
+1. The team modes (3, 4, 9, 12) and player fields `+0x9B0` (team rank, 0 = controlled member) and `+0x628` (follower state) are now named statically with confidence levels in `docs/COLLISION_SHAPES.md` (modes 7/8/9 triggers, the causes of follower states 0x11/0x12 and the skipped mode 0x1F stay open); next, trace those open triggers and use the 9/7 results (an oriented box surface; landing face chosen by the previous-frame local height, side push to the face; recorded in `docs/COLLISION_SHAPES.md`, run by emulation of the DOL code on synthetic inputs; 9/11 is an oriented cylinder-like surface; the oriented family, whose rotation and vector helpers are now verified by emulation; see the pattern census in `docs/COLLISION_SHAPES.md`) and then the exact formulas for 9/2 to 9/4, 9/6, 9/8 (9/4 now fully decoded for yaw 0, mode 0; extents were measured by emulation, see `docs/COLLISION_SHAPES.md`) (9/9 is decoded as an even horizontal sphere push; 9/1 decoded in both push variants as landing, head-bump and side contact; 9/0 as a symmetric sphere push; form 9 has no terrain route; it is object-versus-object only, see `docs/COLLISION_SHAPES.md`), then use the per-character sizes. The skipped modes of `fn_800E299C` are classed as formation-move/standby modes (idle 43 confirmed; others medium or low confidence), relate its sweep
+   radius (`5.0 + 0.5 * step length`) to the verified shape dimensions and confirm the class mapping, before changing support selection; then continue gate 12 player/object collision response and surface behavior,
    including moving platforms, solid object collision and surface materials,
    with verified host execution and rendering. Then gate 13 interactive
    objects and gimmicks.

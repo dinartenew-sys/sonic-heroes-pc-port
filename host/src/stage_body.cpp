@@ -139,6 +139,7 @@ Motion Move(const stage_ground::Ground& ground, const Vector& center, const Vect
         unsigned overlapCount = 0;
         bool trapped = false;
         for (const auto id : candidates) {
+            if (!stage_surface::AcceptBody(ground.Resource().polygons[id].attribute)) continue;
             const auto& ids = ground.Resource().polygons[id].indices;
             const D a = Wide(ground.Resource().positions[ids[0]]), b = Wide(ground.Resource().positions[ids[1]]),
                     c = Wide(ground.Resource().positions[ids[2]]);

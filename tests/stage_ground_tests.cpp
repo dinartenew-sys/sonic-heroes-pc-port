@@ -1,4 +1,5 @@
 #include "port/stage_ground.hpp"
+#include "port/stage_team.hpp"
 #include "port/collision_math.hpp"
 
 #include <algorithm>
@@ -76,6 +77,58 @@ void Surfaces() {
     Reject([&]{ g.Probe(1,1.e10f,3,1.e10f,0); });
     Reject([&]{ g.Candidates(1,0,0,2); });
 }
+void SurfaceFlags() {
+    for (const std::uint32_t flag : {0u,2u,0x8000u,0x8002u,0x80000000u,0xffff7ffdu}) {
+        Resource r;
+        Horizontal(r,0,0,0);
+        Horizontal(r,0,2,0);
+        r.polygons[0].attribute = 0x40000000;
+        r.polygons[0].group = 0x8123;
+        r.polygons[1].attribute = flag;
+        r.polygons[1].group = 0xffff;
+        const Ground g(std::move(r));
+        const bool excluded = flag==2 || flag==0x8000 || flag==0x8002;
+        const auto probe = g.Probe(1,3,1,0,4);
+        const auto sweep = g.SweepSupport({1,3,1},{1,-1,1});
+        Check(probe && sweep && probe->polygon==(excluded?0u:1u) && sweep->polygon==probe->polygon,
+              "Flagged upper support must not hide lower valid support");
+        Check(probe->y==(excluded?0.f:2.f) && sweep->fraction==(excluded?.75f:.25f),
+              "Filtered support preserves earliest valid crossing");
+        Check(probe->surface.attribute==(excluded?0x40000000u:flag) &&
+              probe->surface.group==(excluded?0x8123u:0xffffu) &&
+              sweep->surface.attribute==probe->surface.attribute &&
+              sweep->surface.group==probe->surface.group && probe->surface.normal==Vector{0,1,0},
+              "Support metadata preserves unsigned bits and geometric normal");
+        const auto obstruction = g.FirstObstruction({1,3,1},{1,-1,1});
+        Check(obstruction && obstruction->polygon==1 && obstruction->fraction==.25f,
+              "Surface response flags do not filter geometric visibility");
+        Reject([&]{ (void)g.Describe(2); });
+    }
+    Resource slope;
+    Add(slope,{0,0,0},{0,0,4},{4,4,0});
+    Add(slope,{0,0,0},{0,0,0},{0,0,0});
+    const Ground incline(std::move(slope));
+    const auto normal=incline.Describe(0).normal;
+    Check(std::abs(normal[0]+std::sqrt(.5f))<1e-6f && std::abs(normal[1]-std::sqrt(.5f))<1e-6f && normal[2]==0,
+          "Surface metadata derives slope normal from geometry rather than stored normal");
+    Check(incline.Describe(1).normal==Vector{}, "Degenerate surface has finite zero normal");
+    Resource floor;
+    Add(floor,{-100,0,-100},{-100,0,100},{100,0,100});
+    Add(floor,{-100,0,-100},{100,0,100},{100,0,-100});
+    for (auto& p : floor.polygons) { p.attribute=0x80000000; p.group=0xffff; }
+    const Ground ground(std::move(floor));
+    port::stage_team::Team team({0,0,0,0,0,0,0},&ground);
+    for (const auto& s : team.Snapshot().ground_surface)
+        Check(s && s->attribute==0x80000000 && s->group==0xffff, "Team publishes spawn support metadata");
+    port::input::PadStatus jump; jump.buttons=port::input::kButtonA;
+    team.Step(jump);
+    Check(!team.Snapshot().ground_surface[0], "Jump clears support metadata in the same tick");
+    for (unsigned i=0;i<40;++i) team.Step({});
+    Check(team.Snapshot().ground_surface[0].has_value(), "Landing restores selected support metadata");
+    team.LaunchSpring(0,{{0,3,0},2});
+    Check(!team.Snapshot().ground_surface[0], "Task spring launch clears metadata immediately");
+}
+
 void CameraObstructions() {
     Resource r;
     // Save the far wall first. Both sides of the nearer wall must block.
@@ -138,6 +191,7 @@ void ExhaustiveComparison() {
 int main() {
     try {
         Surfaces();
+        SurfaceFlags();
         CameraObstructions();
         ExhaustiveComparison();
         std::cout << "Stage ground: " << checks << " checks passed\n";

@@ -1,0 +1,84 @@
+# Synthetic expectations from the collision-owner lifecycle run in the Gekko interpreter
+# (scripts/probe_set_ownership.py): synthetic interpreter numbers, not retail parity.
+# kinds/caps/counter offsets come from Entry (0x8003BC38) jump table disassembly.
+kind 0 list 0x8029D740 counter 0x9428 cap 16
+kind 1 list 0x8029D780 counter 0x942A cap 128
+kind 2 list 0x8029D980 counter 0x942C cap 128
+kind 3 list 0x8029DB80 counter 0x942E cap 128
+kind 4 list 0x8029DD80 counter 0x9434 cap 256
+kind 5 list 0x8029E180 counter 0x9436 cap 128
+kind 6 list 0x8029E380 counter 0x9438 cap 128
+kind 7 list 0x8029E580 counter 0x943A cap 128
+kind 8 list 0x8029E780 counter 0x943C cap 256
+kind 9 list 0x8029EB80 counter 0x943E cap 16
+init_fail_ret 4294967295
+cap 0 300 16
+cap 1 300 128
+cap 2 300 128
+cap 3 300 128
+cap 4 300 256
+cap 5 300 128
+cap 6 300 128
+cap 7 300 128
+cap 8 300 256
+cap 9 300 16
+cap 10 300 0
+cap 11 300 0
+frame_saved 5 5 0 0 0 0 0 0 0 0 0 0
+init 2 0 0 0 0 3 0 0 8040 3.0300
+init 2 0 3 4 0 2 0 0 8040 7.0700
+init 2 1 0 0 0 3 4 5 8040 5.0500
+init 2 2 0 1 0 3 4 5 8040 6.0600
+init 2 3 1 2 2 0 0 0 8040 3.0300
+init 2 4 0 0 0 3 4 5 8040 7.1418
+init 2 5 1 0 0 3 4 5 8040 8.1518
+init 2 6 0 0 0 0 0 0 8040 25.0000
+init 2 7 0 3 4 1 1 1 8040 6.7994
+init 2 8 3 4 0 2 1 0 8040 8.0800
+init 2 9 0 0 0 3 4 5 8040 7.1418
+init 2 9 0 0 0 0 0 0 8040 25.0000
+init 2 10 0 0 0 3 4 5 8040 5.0500
+init 2 11 6 8 0 3 4 5 8040 15.1500
+init 2 12 0 0 0 3 4 5 8040 7.1418
+init 4 0 0 0 0 3 0 0 8000 3.0300
+init 4 0 3 4 0 2 0 0 8000 7.0700
+init 4 1 0 0 0 3 4 5 8000 5.0500
+init 4 2 0 1 0 3 4 5 8000 6.0600
+init 4 3 1 2 2 0 0 0 8000 3.0300
+init 4 4 0 0 0 3 4 5 8000 7.1418
+init 4 5 1 0 0 3 4 5 8000 8.1518
+init 4 6 0 0 0 0 0 0 8000 25.0000
+init 4 7 0 3 4 1 1 1 8000 6.7994
+init 4 8 3 4 0 2 1 0 8000 8.0800
+init 4 9 0 0 0 3 4 5 8000 7.1418
+init 4 9 0 0 0 0 0 0 8000 25.0000
+init 4 10 0 0 0 3 4 5 8000 5.0500
+init 4 11 6 8 0 3 4 5 8000 15.1500
+init 4 12 0 0 0 3 4 5 8000 7.1418
+init 9 0 0 0 0 3 0 0 8000 3.0300
+init 9 0 3 4 0 2 0 0 8000 7.0700
+init 9 1 0 0 0 3 4 5 8000 5.0500
+init 9 2 0 1 0 3 4 5 8000 6.0600
+init 9 3 1 2 2 0 0 0 8000 3.0300
+init 9 4 0 0 0 3 4 5 8000 7.1418
+init 9 5 1 0 0 3 4 5 8000 8.1518
+init 9 6 0 0 0 0 0 0 8000 25.0000
+init 9 7 0 3 4 1 1 1 8000 6.7994
+init 9 8 3 4 0 2 1 0 8000 8.0800
+init 9 9 0 0 0 3 4 5 8000 7.1418
+init 9 9 0 0 0 0 0 0 8000 25.0000
+init 9 10 0 0 0 3 4 5 8000 5.0500
+init 9 11 6 8 0 3 4 5 8000 15.1500
+init 9 12 0 0 0 3 4 5 8000 7.1418
+dtor True 0 1 0 1 arr
+dtor True 0 2 1 0 arr
+dtor True 1 1 0 1 arr,obj
+dtor True 1 2 1 0 arr,obj
+dtor True 3 1 0 1 arr,obj
+dtor True 3 2 1 0 arr,obj
+dtor False 0 1 0 1 
+dtor False 0 2 1 0 
+dtor False 1 1 0 1 obj
+dtor False 1 2 1 0 obj
+dtor False 3 1 0 1 obj
+dtor False 3 2 1 0 obj

@@ -63,6 +63,7 @@ is not in this tree; it is preserved unverified on `wip/stage-route-20261125`
 - [STAGE_TEAM.md](STAGE_TEAM.md) — team controls, formations, handoffs and role actions.
 - [STAGE_FOLLOW.md](STAGE_FOLLOW.md) — companion traversal and jump following.
 - [STAGE_BODY.md](STAGE_BODY.md) — body sweep, walls and ceilings.
+- [STAGE_SURFACES.md](STAGE_SURFACES.md) — static support/body attribute filters, contact metadata and rendered fixtures.
 - [STAGE_SPRINGS.md](STAGE_SPRINGS.md) — directional spring launches.
 - [STAGE_RINGS.md](STAGE_RINGS.md) — stationary ring pickups.
 - [STAGE_SWITCHES.md](STAGE_SWITCHES.md) — switch plates and group activation.

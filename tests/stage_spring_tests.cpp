@@ -371,6 +371,32 @@ void DirectionalTeam() {
     Check(s.wall_contacts[0] && s.positions[0].x < 8.001f && s.vertical_speed[0] == 0 &&
           s.spring_planar_velocity[0].x == 0 && s.positions[0].y > 7,
           "Oblique body sweep hits wall at the time of contact and stops impulse");
+    port::stage_solids::World distant;
+    distant.Insert({500,0,0},{1,1,1});
+    Team mixedImpact({0,0,0,0,0,0,0},&wall,0,&distant);
+    mixedImpact.LaunchSpring(0,{{10,10,0},10});
+    distant.Publish({}); mixedImpact.Step({});
+    const auto& mixed=mixedImpact.Snapshot();
+    // The static solver stops .01 units short; the mixed solver retains the
+    // exact contact time so continuing object motion remains coherent.
+    Check(Near(mixed.positions[0].x,8) && Near(mixed.positions[0].y,7.8f) &&
+          std::hypot(mixed.positions[0].x-s.positions[0].x,mixed.positions[0].y-s.positions[0].y)<.011f &&
+          mixed.vertical_speed[0]==0 && mixed.spring_planar_velocity[0].x==0,
+          "Mixed-world spring impact stops at contact instead of sliding the remaining impulse");
+    port::stage_solids::World solidWall;
+    const auto box=solidWall.Insert({13,40,0},{1,50,100});
+    Team boxImpact({0,0,0,0,0,0,0},&floor,0,&solidWall);
+    boxImpact.LaunchSpring(0,{{10,10,0},10}); solidWall.Publish({}); boxImpact.Step({});
+    Check(Near(boxImpact.Snapshot().positions[0].x,mixed.positions[0].x) &&
+          Near(boxImpact.Snapshot().positions[0].y,mixed.positions[0].y),
+          "Solid-box spring impact matches the equivalent static terrain wall");
+    Team pushed({0,0,0,0,0,0,0},&floor,0,&solidWall);
+    pushed.LaunchSpring(0,{{10,10,0},10});
+    solidWall.Publish({{box,{3,40,0}}}); pushed.Step({});
+    Check(Near(pushed.Snapshot().positions[0].x,-2) && Near(pushed.Snapshot().positions[0].y,3.9f) &&
+          pushed.Snapshot().vertical_speed[0]==0 && pushed.Snapshot().spring_planar_velocity[0].x==0 &&
+          !pushed.Snapshot().body_overlap[0],
+          "Spring momentum stops but the wall continues pushing until frame end");
     for (int tick=0;tick<50;++tick) impacted.Step({});
     Check(impacted.Snapshot().grounded[0] && impacted.Snapshot().landings == 1 &&
           impacted.Snapshot().body_limits == 0,"Wall impact resumes gravity and lands");
@@ -389,6 +415,26 @@ void DirectionalTeam() {
           Near(crossing.Snapshot().positions[0].x,108.f+12.f*6.75f/10.5f) &&
           crossing.Snapshot().ground_polygon[0].value() >= 2,
           "Directional landing catches a two-unit plank crossed between frame endpoints");
+
+    auto lowGeometry=Floor();
+    for (auto& position:lowGeometry.positions) position[1]-=100;
+    lowGeometry.bounds_min[1]=lowGeometry.bounds_max[1]=-100;
+    const port::stage_ground::Ground lowFloor(std::move(lowGeometry));
+    port::stage_solids::World movingDeck;
+    const auto deck=movingDeck.Insert({0,50,0},{32,2,32});
+    Team landing({0,90,0,0,0,0,0},&lowFloor,0,&movingDeck);
+    landing.LaunchSpring(0,{{12,-8,0},20});
+    movingDeck.Publish({{deck,{20,90,0}}}); landing.Step({});
+    const float fraction=38.f/48.25f;
+    const float landingX=12*fraction+20*(1-fraction);
+    Check(landing.Snapshot().ground_solid[0] && landing.Snapshot().ground_solid[0]->id==deck &&
+          Near(landing.Snapshot().positions[0].x,landingX) && Near(landing.Snapshot().positions[0].y,92) &&
+          !landing.Snapshot().spring_airborne[0] && landing.Snapshot().spring_planar_velocity[0].x==0 &&
+          landing.Snapshot().body_limits==0,
+          "Directional spring landing receives only the deck movement remaining after contact");
+    movingDeck.Publish({}); landing.Step({});
+    Check(Near(landing.Snapshot().positions[0].x,landingX) && Near(landing.Snapshot().positions[0].y,92),
+          "Landed spring momentum and previous deck translation are not replayed");
 
     Team handoff({0,0,0,0,0,0,0},&floor);
     handoff.LaunchSpring(0,{{3,4,0},0});

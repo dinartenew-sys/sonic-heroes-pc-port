@@ -30,6 +30,31 @@ void Wall(port::collision::Resource& r, float x) {
     Add(r, {{{x,-100,-100},{x,100,-100},{x,100,100}}});
     Add(r, {{{x,-100,-100},{x,100,100},{x,-100,100}}});
 }
+void SurfaceFlags() {
+    for (const std::uint32_t flag : {0u,2u,0x8000u,0x8002u,0x80000000u,0xffff7fffu}) {
+        port::collision::Resource walls;
+        Wall(walls,0);
+        for (auto& p : walls.polygons) p.attribute=flag;
+        const port::stage_ground::Ground ground(std::move(walls));
+        const auto motion=Move(ground,{-5,0,0},{10,0,0},1);
+        const bool excluded=flag==0x8000 || flag==0x8002;
+        Check(excluded ? Near(motion.center,{5,0,0}) && !motion.contacts :
+                         motion.wall && Near(motion.center[0],-1.01f),
+              "Only body-exclusion flag disables a wall; 0x2 remains blocking");
+        port::collision::Resource roof;
+        Add(roof,{{{-100,0,-100},{100,0,-100},{100,0,100}}});
+        for (auto& p : roof.polygons) p.attribute=flag;
+        const port::stage_ground::Ground ceiling(std::move(roof));
+        const auto rising=Move(ceiling,{0,-5,0},{0,10,0},1);
+        Check(excluded ? Near(rising.center,{0,5,0}) && !rising.contacts :
+                         rising.ceiling && Near(rising.center[1],-1.01f),
+              "Body ceiling filtering differs intentionally from static foot support");
+        const auto embedded=Move(ground,{-.5f,0,0},{0,0,0},1);
+        Check(excluded ? Near(embedded.center,{-.5f,0,0}) && !embedded.contacts : embedded.contacts>0,
+              "Excluded walls do not cause static depenetration");
+    }
+}
+
 void Primitives() {
     const Triangle wall{{{0,0,0},{0,4,0},{0,0,4}}};
     auto h = Sweep({-5,1,1},{10,0,0},1,wall);
@@ -146,7 +171,7 @@ void OriginalGeometry(const std::filesystem::path& path) {
 }
 int wmain(int argc, wchar_t** argv) {
     try {
-        Primitives(); Response();
+        Primitives(); Response(); SurfaceFlags();
         if (argc == 3 && std::wstring(argv[1]) == L"--check-real") OriginalGeometry(argv[2]);
         else if (argc != 1) throw std::runtime_error("Usage: stage_body_tests [--check-real collision.cl]");
         std::cout << "Stage body: " << checks << " checks passed\n"; return 0;

@@ -48,9 +48,10 @@ struct Node : TaskObject {
     std::function<void(Node&, Pass)> action;
     std::function<void(Node&)> on_destroy;
     bool detailed = false;
-    void BaseNoops() { TaskObject::Exec(); TaskObject::Disp(); TaskObject::TDisp(); TaskObject::PDisp(); TaskObject::ImmAftSetRaster(); TaskObject::Debug(); TaskObject::ErrorMessage("authored test"); TaskObject::Render(); }
+    void BaseNoops() { TaskObject::Exec(); TaskObject::PrePhysics(); TaskObject::Disp(); TaskObject::TDisp(); TaskObject::PDisp(); TaskObject::ImmAftSetRaster(); TaskObject::Debug(); TaskObject::ErrorMessage("authored test"); TaskObject::Render(); }
 protected:
     void Exec() override { Emit(Pass::Exec, "E"); }
+    void PrePhysics() override { Emit(Pass::PrePhysics, "H"); }
     void Disp() override { Emit(Pass::Disp, "D"); }
     void TDisp() override { Emit(Pass::TDisp, "T"); }
     void PDisp() override { Emit(Pass::PDisp, "P"); }
@@ -235,6 +236,47 @@ void TestTraversalAndLists() {
     Check(f.runtime.Inspect(f.Parent())->first_child == next && f.runtime.Inspect(next)->previous == next,
           "head unlink transfers tail to new first child");
     Node noop(f.log, "Unpublished"); noop.BaseNoops();
+}
+void TestPrePhysicsExtension() {
+    Fixture f;
+    Node *first = nullptr, *child = nullptr;
+    const auto first_handle = f.Spawn(f.Parent(), "BeforePhysics", &first);
+    f.Spawn(first_handle, "NestedBeforePhysics", &child);
+    first->detailed = child->detailed = true;
+    Check(std::string(PassName(Pass::PrePhysics)) == "PrePhysics",
+          "host scheduling extension has a distinct pass name");
+    f.log.Clear();
+    const auto result = f.runtime.Run(Pass::PrePhysics);
+    Check(result && result.callbacks == 13 && result.timing_available,
+          "pre-physics callback accounting and timing");
+    f.Trace("H:BeforePhysics H:NestedBeforePhysics", "pre-physics callbacks use task preorder");
+
+    Okay(f.runtime.SetExecMask(std::uint32_t{1} << static_cast<unsigned>(RootId::L00)),
+         "set execution mask for pre-physics");
+    f.log.Clear();
+    Check(static_cast<bool>(f.runtime.Run(Pass::PrePhysics)), "masked pre-physics dispatch");
+    f.Trace("", "pre-physics honors the execution root mask");
+    Check((f.runtime.Inspect(f.runtime.Root(RootId::L00))->signals & 8) != 0,
+          "pre-physics mask uses the execution sleep signal");
+
+    Okay(f.runtime.SetExecMask(0), "clear execution mask for pre-physics");
+    f.log.Clear();
+    Check(static_cast<bool>(f.runtime.Run(Pass::PrePhysics)), "unmasked pre-physics dispatch");
+    f.Trace("H:BeforePhysics H:NestedBeforePhysics", "pre-physics resumes with its execution root");
+    f.log.Clear();
+    Check(static_cast<bool>(f.runtime.Run(Pass::Exec)), "original Exec remains separate");
+    f.Trace("E:BeforePhysics E:NestedBeforePhysics", "pre-physics does not replace original Exec");
+
+    Okay(f.runtime.SetSignals(first_handle, 1), "mark task for original Exec destruction");
+    f.log.Clear();
+    Check(static_cast<bool>(f.runtime.Run(Pass::PrePhysics)), "pre-physics preserves source lifetime signals");
+    f.Trace("", "pending source destruction is not consumed by pre-physics");
+    Check(f.runtime.Inspect(first_handle).has_value() &&
+          (f.runtime.Inspect(first_handle)->signals & 1) != 0,
+          "pre-physics leaves the marked task alive and its signal intact");
+    Check(static_cast<bool>(f.runtime.Run(Pass::Exec)), "original Exec consumes pending destruction");
+    Check(!f.runtime.Inspect(first_handle).has_value(),
+          "original Exec still owns source task destruction");
 }
 void TestFlagTable() {
     for (const auto& row : kExecFlagCases) {
@@ -838,7 +880,7 @@ void TestEndSampleFaultReporting() {
 
 int main() {
     try {
-        TestRootsAndLifecycle(); TestTraversalAndLists(); TestFlagTable();
+        TestRootsAndLifecycle(); TestTraversalAndLists(); TestPrePhysicsExtension(); TestFlagTable();
         TestMasksAndPause(); TestSourceAliveAndForeign(); TestCallbackFlagsAndAppend();
         TestCallbackGuardsAndExceptions(); TestFailuresAndLimits(); TestLegacyKillChild(); TestNativeOffsetsAndNestedLegacy(); TestAdditionalMutationBoundaries();
         TestDestructionBudgetBoundaries();

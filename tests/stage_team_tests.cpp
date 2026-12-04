@@ -1,5 +1,6 @@
 #include "port/stage_team.hpp"
 #include "port/stage_ground.hpp"
+#include "port/stage_session.hpp"
 
 #include <cmath>
 #include <cstdio>
@@ -664,11 +665,416 @@ void BodyCases() {
     Check(c.grounded[0] && c.ceiling_contacts[0] > 0 && c.positions[0].y <= 6 &&
           std::abs(c.positions[0].y-.25f*c.positions[0].z) < .001f && c.body_limits == 0,
           "A blocked slope ascent must keep the last supported position instead of entering the floor");
+    port::stage_solids::World distant;
+    distant.Insert({500,0,0},{1,1,1});
+    Team dynamicClimbing(start,&tunnel,0,&distant);
+    for (int tick=0;tick<30;++tick) {
+        distant.Publish({}); dynamicClimbing.Step(Sample(0,72));
+        const auto& state=dynamicClimbing.Snapshot();
+        Check(state.grounded[0] && state.positions[0].y<=6.001f &&
+              std::abs(state.positions[0].y-.25f*state.positions[0].z)<.001f,
+              "Dynamic-world slope ascent retains support when the ceiling prevents a step");
+    }
+    Check(dynamicClimbing.Snapshot().ceiling_contacts[0]>0 && dynamicClimbing.Snapshot().body_limits==0,
+          "Dynamic-world blocked step records ceiling contact without exhausting response");
+
+    port::stage_solids::World movingDeck;
+    const auto deck=movingDeck.Insert({0,-2,0},{30,2,30});
+    Team carried({0,0,0,0,0,0,0},&walls,0,&movingDeck);
+    movingDeck.Publish({{deck,{0,0,0}}}); carried.Step({});
+    Check(carried.Snapshot().ground_solid[0].has_value(),"Rising deck acquires terrain-supported member");
+    movingDeck.Publish({{deck,{0,0,20}}}); carried.Step({});
+    Check(carried.Snapshot().ground_solid[0] && Near(carried.Snapshot().positions[0],{0,2,14}) &&
+          carried.Snapshot().wall_contacts[0]>0 && carried.Snapshot().body_limits==0,
+          "Platform carry stops against terrain wall while support remains under the member");
+    movingDeck.Publish({{deck,{0,0,80}}}); carried.Step({});
+    Check(!carried.Snapshot().ground_solid[0] && carried.Snapshot().ground_polygon[0] &&
+          Near(carried.Snapshot().positions[0],{0,0,14}),
+          "Blocked member transfers to terrain when the deck slides out from underneath");
+
+    port::stage_solids::World lift;
+    const auto rising=lift.Insert({0,-2,0},{30,2,30});
+    Team trapped({0,0,0,0,0,0,0},&ceiling,0,&lift);
+    lift.Publish({{rising,{0,0,0}}}); trapped.Step({});
+    lift.Publish({{rising,{0,6,0}}}); trapped.Step({});
+    Check(trapped.Snapshot().body_limits>0 && !trapped.Snapshot().ground_solid[0] &&
+          trapped.Snapshot().positions[0].y<=6.001f,
+          "Unresolvable lift/ceiling contact reports the work limit and does not retain false platform support");
+    Check(trapped.Snapshot().body_overlap[0] && trapped.Snapshot().body_overlap_ticks[0]==1 &&
+          !trapped.Snapshot().grounded[0] && !trapped.Snapshot().ground_surface[0],
+          "Final penetration clears support and is reported separately from iteration limits");
+    lift.Publish({{rising,{0,0,0}}}); trapped.Step({});
+    Check(!trapped.Snapshot().body_overlap[0] && trapped.Snapshot().body_overlap_ticks[0]==1 &&
+          trapped.Snapshot().body_recoveries[0]==1,
+          "Reopening the gap clears current overlap without erasing its observed count");
+    for (unsigned tick=0;tick<12;++tick) { lift.Publish({}); trapped.Step({}); }
+    Check(trapped.Snapshot().ground_solid[0] && !trapped.Snapshot().body_overlap[0],
+          "Member can land again after a trapped gap reopens");
+}
+void MovingSolidCases() {
+    port::collision::Resource mesh;
+    Platform(mesh,-200,200,-100);
+    const port::stage_ground::Ground ground(std::move(mesh));
+    port::stage_solids::World world;
+    const auto deck=world.Insert({0,-2,0},{30,2,30});
+    Team team({0,10,0,0,0,0,0},&ground,0,&world);
+    for (unsigned tick=0;tick<30 && !team.Snapshot().ground_solid[0];++tick) {
+        world.Publish({}); team.Step({});
+    }
+    Check(team.Snapshot().ground_solid[0] && team.Snapshot().ground_solid[0]->id==deck &&
+          Near(team.Snapshot().positions[0],{}),"Airborne team lands on solid top with stable support identity");
+    world.Publish({{deck,{3,0,0}}}); team.Step({});
+    Check(Near(team.Snapshot().positions[0],{3,2,0}) && team.Snapshot().grounded[0],
+          "Standing member receives one full translation, horizontally and vertically");
+    world.Publish({}); team.Step({});
+    Check(Near(team.Snapshot().positions[0],{3,2,0}),"Omitted platform update does not replay old carry");
+    world.Publish({{deck,{6,0,0}}}); team.Step(Sample(0,0,port::input::kButtonA));
+    Check(!team.Snapshot().ground_solid[0] && !team.Snapshot().grounded[0] &&
+          Near(team.Snapshot().positions[0],{3,5.25f,0}),"Jump detaches support before platform carry");
+    for (unsigned tick=0;tick<40 && !team.Snapshot().ground_solid[0];++tick) {
+        world.Publish({}); team.Step({});
+    }
+    Check(team.Snapshot().ground_solid[0].has_value(),"Jump returns to moving-solid support");
+    const auto before=team.Snapshot().positions[0];
+    world.Erase(deck); world.Publish({}); team.Step({});
+    Check(!team.Snapshot().grounded[0] && !team.Snapshot().ground_solid[0] &&
+          team.Snapshot().positions[0].y<before.y,"Removing the last platform starts falling immediately");
+
+    port::stage_solids::World rising;
+    const auto lift=rising.Insert({0,-2,0},{30,2,30});
+    Team caught({0,10,0,0,0,0,0},&ground,0,&rising);
+    rising.Publish({{lift,{0,18,0}}}); caught.Step({});
+    Check(caught.Snapshot().ground_solid[0] && Near(caught.Snapshot().positions[0],{0,20,0}),
+          "Mid-frame landing receives only remaining lift movement");
+    rising.Publish({{lift,{0,8,0}}}); caught.Step({});
+    Check(caught.Snapshot().grounded[0] && Near(caught.Snapshot().positions[0],{0,10,0}),
+          "Descending support carries standing member without artificial airtime");
+    caught.LaunchSpring(0,{{0,3,0},0});
+    rising.Publish({{lift,{5,8,0}}}); caught.Step({});
+    Check(!caught.Snapshot().ground_solid[0] && Near(caught.Snapshot().positions[0],{0,12.75f,0}),
+          "Spring detaches support before translating-platform integration");
+
+    port::stage_solids::World narrow;
+    const auto small=narrow.Insert({0,-2,0},{2,2,30});
+    Team walker({0,10,0,0,0,0,0},&ground,0,&narrow);
+    for (unsigned tick=0;tick<30 && !walker.Snapshot().ground_solid[0];++tick) {
+        narrow.Publish({}); walker.Step({});
+    }
+    narrow.Publish({{small,{1,-2,0}}}); walker.Step(Sample(72));
+    Check(walker.Snapshot().ground_solid[0] && Near(walker.Snapshot().positions[0],{2.5f,0,0}),
+          "Walking adds player stride to carry exactly once");
+    narrow.Publish({}); walker.Step(Sample(72));
+    Check(!walker.Snapshot().grounded[0] && !walker.Snapshot().ground_solid[0],
+          "Walking beyond the finite deck releases support");
+    narrow.Publish({}); walker.Step({});
+    Check(walker.Snapshot().positions[0].y<0,"Member falls after walking off the deck");
+
+    port::collision::Resource floorMesh;
+    Platform(floorMesh,-200,200,0);
+    const port::stage_ground::Ground floor(std::move(floorMesh));
+    port::stage_solids::World descending;
+    const auto elevator=descending.Insert({0,-2,0},{30,2,30});
+    Team rider({0,0,0,0,0,0,0},&floor,0,&descending);
+    descending.Publish({{elevator,{0,18,0}}}); rider.Step({});
+    Check(rider.Snapshot().ground_solid[0] && Near(rider.Snapshot().positions[0],{0,20,0}),
+          "Elevator acquires rider above the terrain before descent");
+    descending.Publish({{elevator,{20,-22,0}}}); rider.Step({});
+    Check(rider.Snapshot().ground_polygon[0] && !rider.Snapshot().ground_solid[0] &&
+          Near(rider.Snapshot().positions[0],{10,0,0}) && !rider.Snapshot().body_overlap[0],
+          "Descending carry transfers at terrain contact instead of tunnelling below the floor");
+    descending.Publish({{elevator,{40,-42,0}}}); rider.Step({});
+    Check(rider.Snapshot().ground_polygon[0] && Near(rider.Snapshot().positions[0],{10,0,0}),
+          "Terrain-supported rider no longer follows the departed elevator");
+
+    port::stage_solids::World descentPush;
+    const auto pushLift=descentPush.Insert({0,-2,0},{30,2,30});
+    const auto lateWall=descentPush.Insert({-40,10,0},{1,10,30});
+    Team pushedRider({0,0,0,0,0,0,0},&floor,0,&descentPush);
+    descentPush.Publish({{pushLift,{0,18,0}}}); pushedRider.Step({});
+    descentPush.Publish({{pushLift,{0,-22,0}},{lateWall,{0,10,0}}}); pushedRider.Step({});
+    Check(pushedRider.Snapshot().ground_polygon[0] &&
+          Near(pushedRider.Snapshot().positions[0],{5,0,0}) &&
+          pushedRider.Snapshot().wall_contacts[0]>0 && !pushedRider.Snapshot().body_overlap[0],
+          "After descending carry reaches terrain a later wall still pushes for the remaining interval");
+
+    port::stage_solids::World flushDescent;
+    const auto flushLift=flushDescent.Insert({0,-2,0},{30,2,30});
+    Team flushRider({0,0,0,0,0,0,0},&floor,0,&flushDescent);
+    flushDescent.Publish({{flushLift,{0,0,0}}}); flushRider.Step({});
+    flushDescent.Publish({{flushLift,{0,-2,0}}}); flushRider.Step({});
+    Check(flushRider.Snapshot().ground_polygon[0] && Near(flushRider.Snapshot().positions[0],{}),
+          "Descent ending exactly at terrain transfers support without an extra frame");
+    flushDescent.Publish({{flushLift,{0,-22,0}}}); flushRider.Step({});
+    Check(flushRider.Snapshot().ground_polygon[0] && Near(flushRider.Snapshot().positions[0],{}),
+          "Continued descent from a flush terrain contact leaves the rider on the floor");
+
+    port::collision::Resource rampMesh;
+    Platform(rampMesh,-200,200,-100);
+    Platform(rampMesh,10,100,0,.5f);
+    const port::stage_ground::Ground ramp(std::move(rampMesh));
+    port::stage_solids::World rampCarry;
+    const auto rampDeck=rampCarry.Insert({0,-2,0},{30,2,30});
+    Team rampRider({0,10,0,0,0,0,0},&ramp,0,&rampCarry);
+    for (unsigned tick=0;tick<30 && !rampRider.Snapshot().ground_solid[0];++tick) {
+        rampCarry.Publish({}); rampRider.Step({});
+    }
+    Check(rampRider.Snapshot().ground_solid[0] && Near(rampRider.Snapshot().positions[0],{}),
+          "Horizontal carry fixture starts on a deck before the rising terrain");
+    rampCarry.Publish({{rampDeck,{0,-2,60}}}); rampRider.Step({});
+    Check(rampRider.Snapshot().ground_polygon[0] && !rampRider.Snapshot().ground_solid[0] &&
+          Near(rampRider.Snapshot().positions[0],{0,0,10}) && !rampRider.Snapshot().body_overlap[0],
+          "Horizontal platform carry transfers at the rising terrain instead of passing underneath");
+    rampCarry.Publish({{rampDeck,{0,-2,80}}}); rampRider.Step({});
+    Check(rampRider.Snapshot().ground_polygon[0] && Near(rampRider.Snapshot().positions[0],{0,0,10}),
+          "A deck continuing under the ramp does not drag the transferred rider");
+
+    port::stage_solids::World push;
+    const auto wall=push.Insert({-10,10,0},{1,10,30});
+    Team standing({0,0,0,0,0,0,0},&floor,0,&push);
+    push.Publish({{wall,{0,10,0}}}); standing.Step({});
+    Check(Near(standing.Snapshot().positions[0],{5,0,0}) && standing.Snapshot().ground_polygon[0] &&
+          standing.Snapshot().wall_contacts[0]>0,"Moving wall pushes idle terrain-supported member");
+
+    port::stage_solids::World interacting;
+    const auto interactionDeck=interacting.Insert({0,-2,0},{32,2,32});
+    const auto barrier=interacting.Insert({45.5f,10,0},{4,10,5});
+    Team elevatorRider({0,0,0,0,0,0,0},&floor,0,&interacting);
+    for (std::uint64_t tick=0;tick<100;++tick) {
+        const float rise=static_cast<float>(std::clamp<std::uint64_t>(tick,0,8))*.5f;
+        const float travel=static_cast<float>(std::clamp<std::uint64_t>(tick,8,40)-8)*.625f;
+        interacting.Publish({{interactionDeck,{travel,-2+rise,0}},
+                             {barrier,{45.5f-travel,10,0}}});
+        elevatorRider.Step({});
+    }
+    const auto& stopped=elevatorRider.Snapshot();
+    Check(stopped.grounded[0] && stopped.ground_solid[0] && stopped.ground_solid[0]->id==interactionDeck &&
+          std::abs(stopped.positions[0].x-17.5f)<.1f && std::abs(stopped.positions[0].y-4)<.01f &&
+          stopped.wall_contacts[0]>0 && stopped.body_limits==0 && !stopped.body_overlap[0],
+          "Moving deck stops at a second solid wall without losing support or leaving penetration");
+    interacting.Erase(interactionDeck);
+    interacting.Erase(barrier);
+    bool returned=false;
+    for (unsigned tick=0;tick<40;++tick) {
+        interacting.Publish({}); elevatorRider.Step({});
+        if (elevatorRider.Snapshot().ground_polygon[0]) { returned=true; break; }
+    }
+    Check(returned && Near(elevatorRider.Snapshot().positions[0],{17.5f,0,0}) &&
+          !elevatorRider.Snapshot().body_overlap[0],
+          "Removing both interacting solids leaves the rider on terrain");
+
+    port::stage_solids::World counterMoving;
+    const auto movingDeck=counterMoving.Insert({0,-1.5f,0},{32,2,32});
+    const auto movingBarrier=counterMoving.Insert({35,10,0},{4,10,5});
+    Team counterMoved({0,10,0,0,0,0,0},&floor,0,&counterMoving);
+    for (unsigned tick=0;tick<30 && !counterMoved.Snapshot().ground_solid[0];++tick) {
+        counterMoving.Publish({}); counterMoved.Step({});
+    }
+    Check(counterMoved.Snapshot().ground_solid[0] &&
+          counterMoved.Snapshot().ground_solid[0]->id==movingDeck,
+          "Counter-moving wall fixture begins on a stationary support deck");
+    counterMoving.Publish({{movingDeck,{0,-1.5f,0}},{movingBarrier,{0,10,0}}});
+    counterMoved.Step({});
+    const auto& pushedByMovingWall=counterMoved.Snapshot();
+    Check(pushedByMovingWall.grounded[0] && pushedByMovingWall.ground_solid[0] &&
+          pushedByMovingWall.ground_solid[0]->id==movingDeck &&
+          std::abs(pushedByMovingWall.positions[0].x+8.001f)<.02f &&
+          std::abs(pushedByMovingWall.positions[0].y-.5f)<.02f &&
+          pushedByMovingWall.wall_contacts[0]>0 && pushedByMovingWall.body_limits==0 &&
+          !pushedByMovingWall.body_overlap[0],
+          "A moving wall pushes a deck-supported rider with no penetration or lost support");
+    counterMoving.Publish({{movingBarrier,{35,10,0}}}); counterMoved.Step({});
+    Check(counterMoved.Snapshot().ground_solid[0] &&
+          counterMoved.Snapshot().ground_solid[0]->id==movingDeck &&
+          std::abs(counterMoved.Snapshot().positions[0].x+8.001f)<.02f &&
+          !counterMoved.Snapshot().body_overlap[0],
+          "Wall retreat does not pull the supported rider or replay its previous push");
+
+    port::stage_solids::World supportTransfer;
+    const auto firstDeck=supportTransfer.Insert({0,-2,0},{16,2,16});
+    const auto nextDeck=supportTransfer.Insert({30,-2,0},{16,2,16});
+    Team crossing({0,10,0,0,0,0,0},&ground,0,&supportTransfer);
+    for (unsigned tick=0;tick<30 && !crossing.Snapshot().ground_solid[0];++tick) {
+        supportTransfer.Publish({}); crossing.Step({});
+    }
+    Check(crossing.Snapshot().ground_solid[0] && crossing.Snapshot().ground_solid[0]->id==firstDeck,
+          "Adjacent-deck fixture starts on its first moving support");
+    for (unsigned tick=0;tick<12;++tick) {
+        supportTransfer.Publish({}); crossing.Step(Sample(72));
+    }
+    Check(crossing.Snapshot().ground_solid[0] && crossing.Snapshot().ground_solid[0]->id==nextDeck &&
+          Near(crossing.Snapshot().positions[0],{18,0,0}),
+          "Walking across overlapping deck footprints transfers the saved support identity");
+    supportTransfer.Publish({{firstDeck,{0,-2,0}},{nextDeck,{50,-2,0}}}); crossing.Step({});
+    Check(crossing.Snapshot().grounded[0] && crossing.Snapshot().ground_solid[0] &&
+          crossing.Snapshot().ground_solid[0]->id==nextDeck &&
+          Near(crossing.Snapshot().positions[0],{38,0,0}),
+          "The newly selected deck carries its rider without replaying the departed deck transform");
+
+    port::stage_solids::World concurrentSupport;
+    const auto departingDeck=concurrentSupport.Insert({0,-2,0},{16,2,16});
+    const auto arrivingDeck=concurrentSupport.Insert({30,-2,0},{16,2,16});
+    Team concurrentRider({0,10,0,0,0,0,0},&ground,0,&concurrentSupport);
+    for (unsigned tick=0;tick<30 && !concurrentRider.Snapshot().ground_solid[0];++tick) {
+        concurrentSupport.Publish({}); concurrentRider.Step({});
+    }
+    Check(concurrentRider.Snapshot().ground_solid[0] &&
+          concurrentRider.Snapshot().ground_solid[0]->id==departingDeck,
+          "Concurrent-motion fixture starts on the departing deck");
+    for (unsigned tick=0;tick<12;++tick) {
+        const float sharedTravel=10.f*static_cast<float>(tick+1);
+        concurrentSupport.Publish({{departingDeck,{sharedTravel,-2,0}},
+                                   {arrivingDeck,{30+sharedTravel,-2,0}}});
+        concurrentRider.Step(Sample(72));
+    }
+    Check(concurrentRider.Snapshot().grounded[0] &&
+          concurrentRider.Snapshot().ground_solid[0] &&
+          concurrentRider.Snapshot().ground_solid[0]->id==arrivingDeck &&
+          Near(concurrentRider.Snapshot().positions[0],{138,0,0}),
+          "Walking transfers support while both adjacent decks translate together");
+
+    concurrentSupport.Publish({{departingDeck,{130,-2,0}},{arrivingDeck,{165,-2,0}}});
+    concurrentRider.Step({});
+    Check(concurrentRider.Snapshot().ground_solid[0] &&
+          concurrentRider.Snapshot().ground_solid[0]->id==arrivingDeck &&
+          Near(concurrentRider.Snapshot().positions[0],{153,0,0}) &&
+          concurrentRider.Snapshot().body_limits==0 &&
+          !concurrentRider.Snapshot().body_overlap[0],
+          "Opposing deck motion carries the rider only with the selected arriving deck");
+    concurrentSupport.Publish({{departingDeck,{124,-2,0}},{arrivingDeck,{172,-2,0}}});
+    concurrentRider.Step({});
+    Check(concurrentRider.Snapshot().ground_solid[0] &&
+          concurrentRider.Snapshot().ground_solid[0]->id==arrivingDeck &&
+          Near(concurrentRider.Snapshot().positions[0],{160,0,0}) &&
+          concurrentRider.Snapshot().body_limits==0 &&
+          !concurrentRider.Snapshot().body_overlap[0],
+          "Diverging deck motion preserves the new support without stale carry");
+
+    port::stage_solids::World raisedSupport;
+    const auto lowDeck=raisedSupport.Insert({0,-2,0},{12,2,12});
+    const auto highDeck=raisedSupport.Insert({24,-.5f,0},{12,2,12});
+    Team stepUp({0,10,0,0,0,0,0},&ground,0,&raisedSupport);
+    for (unsigned tick=0;tick<30 && !stepUp.Snapshot().ground_solid[0];++tick) {
+        raisedSupport.Publish({}); stepUp.Step({});
+    }
+    Check(stepUp.Snapshot().ground_solid[0] && stepUp.Snapshot().ground_solid[0]->id==lowDeck,
+          "Different-height fixture starts on its lower support");
+    bool reachedHigherSupport=false;
+    for (unsigned tick=0;tick<20 && !reachedHigherSupport;++tick) {
+        raisedSupport.Publish({}); stepUp.Step(Sample(72));
+        const auto& state=stepUp.Snapshot();
+        Check(!state.body_overlap[0] && state.body_limits==0,
+              "Raised-support transition leaves no unresolved body overlap or contact-limit hit");
+        reachedHigherSupport=state.ground_solid[0] && state.ground_solid[0]->id==highDeck;
+    }
+    Check(reachedHigherSupport && stepUp.Snapshot().grounded[0] &&
+          std::abs(stepUp.Snapshot().positions[0].y-1.5f)<.01f,
+          "Walking up the adjacent riser transfers support to the higher deck");
+    bool returnedToLowerSupport=false;
+    for (unsigned tick=0;tick<20 && !returnedToLowerSupport;++tick) {
+        raisedSupport.Publish({}); stepUp.Step(Sample(-72));
+        const auto& state=stepUp.Snapshot();
+        Check(!state.body_overlap[0] && state.body_limits==0,
+              "Descending support transition leaves no unresolved body overlap or contact-limit hit");
+        returnedToLowerSupport=state.ground_solid[0] && state.ground_solid[0]->id==lowDeck;
+    }
+    Check(returnedToLowerSupport && stepUp.Snapshot().grounded[0] &&
+          std::abs(stepUp.Snapshot().positions[0].y)<.01f,
+          "Walking down the adjacent riser transfers support to the lower deck");
+
+    port::collision::Resource slopeMesh;
+    Platform(slopeMesh,-30,150,-45,1.5f);
+    const port::stage_ground::Ground slope(std::move(slopeMesh));
+    port::stage_solids::World distant;
+    distant.Insert({500,0,0},{1,1,1});
+    Team climber({0,0,0,0,0,0,0},&slope,0,&distant);
+    for (unsigned tick=0;tick<10;++tick) {
+        distant.Publish({}); climber.Step(Sample(0,0,port::input::kButtonB));
+        const auto& state=climber.Snapshot();
+        Check(state.grounded[0] && std::abs(state.positions[0].y-1.5f*state.positions[0].z)<.001f,
+              "Dynamic-world ground subdivisions retain steep walkable slope during dash");
+    }
 }
 } // namespace
 
-int main() {
+int main(int argc, char* argv[]) {
     try {
+        if (argc==3) {
+            auto session=port::stage_session::Session::Open(argv[1],0,true,argv[2]);
+            const auto initial=session->Summary().formation.positions[0];
+            const auto deck=session->AddSolid({initial.x,initial.y-2,initial.z},{30,2,30});
+            session->Tick({},{{deck,{initial.x,initial.y+3,initial.z}}});
+            Check(session->Summary().frames==1 && session->Summary().formation.ground_solid[0] &&
+                  Near(session->Summary().formation.positions[0],{initial.x,initial.y+5,initial.z}),
+                  "Session publishes transforms before moving the team");
+            const auto before=session->Summary().formation.positions;
+            session->Tick();
+            Check(session->Summary().frames==2 && Near(session->Summary().formation.positions[0],before[0]),
+                  "Session omitted update freezes the object without replaying motion");
+            bool rejected=false;
+            try { session->Tick({},{{deck,{initial.x+5,initial.y,initial.z}},{0,{}}}); }
+            catch (const std::invalid_argument&) { rejected=true; }
+            Check(rejected && session->Summary().frames==2 &&
+                  Near(session->Summary().formation.positions[0],before[0]),"Invalid publication rejects the complete session tick");
+
+            session->TrackSolid(deck,{{initial.x,initial.y+4,initial.z},
+                                       {initial.x,initial.y+5,initial.z},
+                                       {initial.x,initial.y+6,initial.z}});
+            bool invalidTrack=false;
+            try { session->TrackSolid(deck,{{initial.x,INFINITY,initial.z}}); }
+            catch (const std::invalid_argument&) { invalidTrack=true; }
+            Check(invalidTrack,"Session rejects a non-finite replacement pose before changing track ownership");
+            session->Tick();
+            const auto* firstTrackedBody=session->Solids().Find(deck);
+            Check(session->Summary().frames==3 && firstTrackedBody &&
+                  std::abs(firstTrackedBody->current[1]-(initial.y+4))<1e-4f &&
+                  std::abs(session->Summary().formation.positions[0].y-(initial.y+6))<1e-4f &&
+                  session->Summary().formation.ground_solid[0] &&
+                  session->Summary().formation.ground_solid[0]->id==deck,
+                  "Task-owned first pose publishes before Team movement and carries the rider");
+
+            const auto beforeConflict=*firstTrackedBody;
+            const auto riderBeforeConflict=session->Summary().formation.positions[0];
+            rejected=false;
+            try { session->Tick({},{{deck,{initial.x+9,initial.y+4,initial.z}}}); }
+            catch (const std::invalid_argument&) { rejected=true; }
+            const auto* afterConflict=session->Solids().Find(deck);
+            bool transformsUnchanged=afterConflict!=nullptr;
+            if (afterConflict) for (unsigned axis=0;axis<3;++axis)
+                transformsUnchanged=transformsUnchanged &&
+                    std::abs(afterConflict->previous[axis]-beforeConflict.previous[axis])<1e-4f &&
+                    std::abs(afterConflict->current[axis]-beforeConflict.current[axis])<1e-4f;
+            Check(rejected && session->Summary().frames==3 && transformsUnchanged &&
+                  Near(session->Summary().formation.positions[0],riderBeforeConflict),
+                  "Duplicate caller and task poses reject atomically without consuming a track frame");
+
+            session->Tick();
+            Check(session->Summary().frames==4 &&
+                  std::abs(session->Solids().Find(deck)->current[1]-(initial.y+5))<1e-4f &&
+                  std::abs(session->Summary().formation.positions[0].y-(initial.y+7))<1e-4f,
+                  "Rejected publication retries the same task-owned pose");
+            session->Tick();
+            Check(session->Summary().frames==5 &&
+                  std::abs(session->Solids().Find(deck)->current[1]-(initial.y+6))<1e-4f &&
+                  std::abs(session->Summary().formation.positions[0].y-(initial.y+8))<1e-4f,
+                  "Task-owned pose track advances once per successful tick");
+            session->Tick();
+            Check(session->Summary().frames==6 &&
+                  std::abs(session->Solids().Find(deck)->previous[1]-(initial.y+6))<1e-4f &&
+                  std::abs(session->Summary().formation.positions[0].y-(initial.y+8))<1e-4f,
+                  "Completed pose track leaves the solid stationary without replaying motion");
+            Check(session->RemoveSolid(deck),"Session removes an owned object");
+            session->Tick();
+            Check(!session->Summary().formation.ground_solid[0] && !session->Summary().formation.grounded[0],
+                  "Session removal detaches saved support");
+            session->Close();
+            Check(session->Summary().shutdown_clean,"Session with solid ownership shuts down cleanly");
+            rejected=false;
+            try { session->AddSolid({},{1,1,1}); } catch (const std::logic_error&) { rejected=true; }
+            Check(rejected,"Closed session refuses new collision ownership");
+            std::printf("Stage solid session: %d checks passed\n",checks);
+            return 0;
+        }
+        if (argc!=1) throw std::invalid_argument("Usage: stage_team_tests [stage-prefix terrain.cl]");
         LocatorCases();
         MovementCases();
         SwitchCases();
@@ -679,6 +1085,7 @@ int main() {
         ElevatedStarts();
         ActionCases();
         BodyCases();
+        MovingSolidCases();
         std::printf("Stage team: %d checks passed\n", checks);
         return 0;
     } catch (const std::exception& error) {

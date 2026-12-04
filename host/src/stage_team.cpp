@@ -160,6 +160,8 @@ void Team::LaunchSpring(std::size_t role, stage_spring::Launch impulse) {
     ClearCompanionJumps();
     state_.grounded[role] = false;
     state_.ground_polygon[role].reset();
+    state_.ground_solid[role].reset();
+    state_.ground_surface[role].reset();
     state_.vertical_speed[role] = v[1];
     state_.spring_planar_velocity[role] = {v[0],0,v[2]};
     state_.spring_airborne[role] = true;
@@ -167,8 +169,8 @@ void Team::LaunchSpring(std::size_t role, stage_spring::Launch impulse) {
     ++state_.spring_launches[role];
 }
 
-Team::Team(stage_locator::Start locator, const stage_ground::Ground* ground, std::uint8_t roster)
-    : ground_(ground), start_yaw_(WrapYaw(locator.yaw)) {
+Team::Team(stage_locator::Start locator, const stage_ground::Ground* ground, std::uint8_t roster, const stage_solids::World* solids)
+    : ground_(ground), solids_(solids), start_yaw_(WrapYaw(locator.yaw)) {
     if (!std::isfinite(locator.x) || !std::isfinite(locator.y) || !std::isfinite(locator.z) ||
         locator.formation < 0 || locator.formation >= 13 || roster >= kRosters.size())
         throw std::invalid_argument("Invalid team start locator");
@@ -206,6 +208,20 @@ Team::Team(stage_locator::Start locator, const stage_ground::Ground* ground, std
         spawn_polygons_ = state_.ground_polygon;
         start_leader_ = state_.leader;
     }
+    UpdateSurfaces();
+}
+
+void Team::UpdateSurfaces() {
+    for (unsigned role=0;role<3;++role) {
+        if (ground_ && state_.grounded[role] && state_.ground_polygon[role])
+            state_.ground_surface[role] = ground_->Describe(*state_.ground_polygon[role]);
+        else state_.ground_surface[role].reset();
+        if (!materials_) continue;
+        state_.ground_material[role] = state_.ground_surface[role]
+            ? surface_material::Classify(state_.ground_surface[role]->attribute) : surface_material::Material{};
+        if (state_.ground_material[role].death) ++state_.death_surface_ticks[role];
+        if (state_.ground_material[role].water) ++state_.water_surface_ticks[role];
+    }
 }
 
 bool Team::MoveBody(std::size_t role, Vec3 delta, bool slide) {
@@ -221,7 +237,7 @@ bool Team::MoveBody(std::size_t role, Vec3 delta, bool slide) {
 void Team::MovePlanar(std::size_t role, float dx, float dz) {
     auto& p = state_.positions[role];
     if (!ground_) { p.x += dx; p.z += dz; return; }
-    if (!state_.grounded[role]) {
+    if (solid_frame_ || !state_.grounded[role]) {
         air_planar_[role].x += dx; air_planar_[role].z += dz;
         return;
     }
@@ -255,6 +271,7 @@ void Team::MovePlanar(std::size_t role, float dx, float dz) {
         }
         state_.grounded[role] = false;
         state_.ground_polygon[role].reset();
+        state_.ground_solid[role].reset();
         air_planar_[role].x += dx * (1-fraction);
         air_planar_[role].z += dz * (1-fraction);
         return;
@@ -325,10 +342,147 @@ void Team::MoveAirborne(std::size_t role, float displacement) {
     ++state_.airborne_ticks;
 }
 
+void Team::MoveWithSolids(std::size_t role, float vertical) {
+    const auto planar=std::exchange(air_planar_[role],{});
+    state_.vertical_speed[role]=vertical;
+    // Retain short ground-following steps, but partition platform time too:
+    // each subdivision sees only its own part of the published translation.
+    const unsigned samples=state_.grounded[role] ?
+        static_cast<unsigned>(std::clamp(std::ceil(std::hypot(planar.x,planar.z)/groundSampleSpacing),1.f,64.f)) : 1;
+    for (unsigned sample=0;sample<samples;++sample) {
+        const stage_solids::Interval interval{static_cast<float>(sample)/samples,static_cast<float>(sample+1)/samples};
+        const float span=interval.end-interval.begin;
+        stage_solids::Vector delta{planar.x*span,vertical*span,planar.z*span};
+        MoveSolidSegment(role,delta,interval);
+    }
+    if (!state_.grounded[role]) ++state_.airborne_ticks;
+}
+
+void Team::MoveSolidSegment(std::size_t role, stage_solids::Vector delta, stage_solids::Interval interval) {
+    auto& p=state_.positions[role];
+    const bool was_supported=state_.grounded[role];
+    const auto before=p;
+    const auto previous_polygon=state_.ground_polygon[role];
+    const bool was_on_solid=state_.ground_solid[role].has_value();
+    if (const auto& support=state_.ground_solid[role]) {
+        if (const auto* body=solids_->Find(support->id))
+            for (unsigned axis=0;axis<3;++axis)
+                delta[axis]+=(body->current[axis]-body->previous[axis])*(interval.end-interval.begin);
+    }
+    state_.grounded[role]=false;
+    state_.ground_polygon[role].reset();
+    state_.ground_solid[role].reset();
+    const auto motion=solids_->Move({p.x,p.y+bodyRadius,p.z},delta,bodyRadius,interval,ground_,
+        state_.spring_airborne[role] ? stage_solids::Response::Stop : stage_solids::Response::Slide);
+    float time=interval.begin;
+    bool landed=false;
+    auto record=[&](const stage_solids::Motion::Segment& segment) {
+        const bool ceiling=segment.normal[1]<-.5f;
+        const bool wall=std::abs(segment.normal[0])>.01f || std::abs(segment.normal[2])>.01f;
+        state_.wall_contacts[role]+=wall ? 1 : 0;
+        state_.ceiling_contacts[role]+=ceiling ? 1 : 0;
+        if (ceiling) state_.vertical_speed[role]=0;
+        if ((wall || ceiling) && state_.spring_airborne[role]) {
+            state_.spring_planar_velocity[role]={};
+            state_.vertical_speed[role]=0;
+        }
+    };
+    for (unsigned i=0;i<motion.count;++i) {
+        const auto& part=motion.path[i];
+        const stage_solids::Vector start{p.x,p.y,p.z}, end{part.center[0],part.center[1]-bodyRadius,part.center[2]};
+        // Platform carry must sweep feet against terrain too: walkable
+        // terrain is excluded from body response, and an endpoint probe alone
+        // can miss a crossed floor or ramp. SweepSupport tests motion into the
+        // face normal, so horizontal carry can also enter rising terrain.
+        // Airborne feet also compete for solid support along the resolved path.
+        if (!was_supported || was_on_solid) {
+            const auto terrain=ground_->SweepSupport(start,end);
+            const auto solid=!was_supported ? solids_->Support(start,end,{time,part.time}) :
+                std::optional<stage_solids::Contact>{};
+            if (solid && (!terrain || solid->fraction<terrain->fraction)) {
+                p={solid->position[0],solid->position[1],solid->position[2]};
+                const auto* body=solids_->Find(solid->id);
+                stage_solids::Vector carry{};
+                for (unsigned axis=0;axis<3;++axis)
+                    carry[axis]=(body->current[axis]-body->previous[axis])*(interval.end-solid->time);
+                const auto carried=solids_->Move({p.x,p.y+bodyRadius,p.z},carry,bodyRadius,{solid->time,interval.end},ground_);
+                p={carried.center[0],carried.center[1]-bodyRadius,carried.center[2]};
+                for (unsigned j=0;j<carried.count;++j) record(carried.path[j]);
+                state_.body_limits+=carried.limited ? 1 : 0;
+                landed=true;
+                break;
+            }
+            if (terrain) {
+                p={terrain->position[0],terrain->position[1],terrain->position[2]};
+                // Continue time even after terrain landing: a later moving
+                // wall must still be able to hit these stationary feet.
+                const float contact_time=time+(part.time-time)*terrain->fraction;
+                const auto rest=solids_->Move({p.x,p.y+bodyRadius,p.z},{},bodyRadius,{contact_time,interval.end},ground_);
+                p={rest.center[0],rest.center[1]-bodyRadius,rest.center[2]};
+                for (unsigned j=0;j<rest.count;++j) record(rest.path[j]);
+                state_.body_limits+=rest.limited ? 1 : 0;
+                landed=true;
+                break;
+            }
+        }
+        p={end[0],end[1],end[2]};
+        time=part.time;
+        record(part);
+    }
+    if (motion.limited && !landed) { ++state_.body_limits; state_.vertical_speed[role]=0; }
+    // Grounded walking allows the existing two-unit step window; airborne
+    // landings only tolerate contact rounding. Freeze transforms at this endpoint.
+    const float window=was_supported ? stepHeight : .002f;
+    const auto terrain=ground_->Probe(p.x,p.y,p.z,window,window);
+    const auto solid=solids_->Support({p.x,p.y+window,p.z},{p.x,p.y-window,p.z},{interval.end,interval.end});
+    const bool choose_solid=solid && (!terrain || solid->position[1]>terrain->y);
+    if ((was_supported || landed) && (solid || terrain)) {
+        const float y=choose_solid ? solid->position[1] : terrain->y;
+        const auto adjusted=solids_->Move({p.x,p.y+bodyRadius,p.z},{0,y-p.y,0},bodyRadius,{interval.end,interval.end},ground_);
+        for (unsigned i=0;i<adjusted.count;++i) record(adjusted.path[i]);
+        state_.body_limits+=adjusted.limited ? 1 : 0;
+        if (!adjusted.limited && std::abs(adjusted.center[1]-bodyRadius-y)<.002f) {
+            p={adjusted.center[0],adjusted.center[1]-bodyRadius,adjusted.center[2]};
+            // Depenetration during the adjustment can change X/Z. Re-probe
+            // the actual feet rather than saving the old footprint/anchor.
+            const auto final_terrain=ground_->Probe(p.x,p.y,p.z,.002f,.002f);
+            const auto final_solid=solids_->Support({p.x,p.y+.002f,p.z},{p.x,p.y-.002f,p.z},
+                                                    {interval.end,interval.end});
+            if (final_terrain || final_solid) {
+                state_.grounded[role]=true;
+                if (final_solid && (!final_terrain || final_solid->position[1]>final_terrain->y))
+                    state_.ground_solid[role]=State::SolidSupport{final_solid->id,final_solid->local};
+                else state_.ground_polygon[role]=final_terrain->polygon;
+                state_.vertical_speed[role]=0;
+                state_.spring_airborne[role]=false;
+                state_.spring_planar_velocity[role]={};
+                if (!was_supported) ++state_.landings;
+            }
+        }
+        else if (was_supported && previous_polygon &&
+                 std::none_of(motion.path.begin(),motion.path.begin()+motion.count,
+                              [](const auto& part){return part.object!=0;})) {
+            // A ceiling may refuse the vertical part of a terrain step. Keep
+            // the last supported sample only if the return sweep is clear at
+            // the current object poses. Never rewind a moving-object push.
+            const auto restored=solids_->Move({p.x,p.y+bodyRadius,p.z},
+                {before.x-p.x,before.y-p.y,before.z-p.z},bodyRadius,{interval.end,interval.end},ground_);
+            if (!restored.limited && std::abs(restored.center[0]-before.x)<.0001f &&
+                std::abs(restored.center[1]-bodyRadius-before.y)<.0001f && std::abs(restored.center[2]-before.z)<.0001f) {
+                p=before;
+                state_.grounded[role]=true;
+                state_.ground_polygon[role]=previous_polygon;
+                state_.vertical_speed[role]=0;
+            }
+        }
+    }
+}
+
 void Team::BeginJump(std::size_t role, bool companion) {
     state_.vertical_speed[role]=jumpSpeed;
     state_.grounded[role]=false;
     state_.ground_polygon[role].reset();
+    state_.ground_solid[role].reset();
     if (companion) ++state_.companion_jumps[role]; else ++state_.jumps;
 }
 void Team::ClearCompanionJumps() noexcept {
@@ -361,7 +515,45 @@ bool Team::ConsumeCompanionJump(std::size_t role, Vec3 step) {
 }
 
 void Team::Step(const input::PadStatus& pad) {
+    const auto before = state_.positions;
+    StepCore(pad);
+    if (ccl_) ApplyCcl(before);
+}
+
+void Team::ApplyCcl(const std::array<Vec3,3>& before) {
+    for (std::size_t role = 0; role < 3; ++role) {
+        auto& p = state_.positions[role];
+        // Positions are feet; the form-9 centre is one body radius above.
+        const ccl_shapes::Vec3 centre{p.x, p.y + bodyRadius, p.z};
+        const ccl_shapes::Vec3 prev{before[role].x, before[role].y + bodyRadius, before[role].z};
+        const auto r = ccl_->Resolve(centre, prev, bodyRadius, ccl_body_);
+        state_.ccl_flags[role] = r.flags;
+        state_.ccl_unmodelled[role] += r.unmodelled ? 1 : 0;
+        if (!r.reacted && !r.moved) continue;
+        ++state_.ccl_contacts[role];
+        if (!r.moved) continue;
+        p = {r.position.x, r.position.y - bodyRadius, r.position.z};
+        // Standing on a record cancels downward speed; the next tick's gravity
+        // re-lands it, so grounded/support ownership is left to terrain and solids.
+        if ((r.flags & ccl_shapes::kFlagAbove) && state_.vertical_speed[role] < 0) {
+            state_.vertical_speed[role] = 0;
+            ++state_.ccl_landings[role];
+        }
+    }
+}
+
+void Team::StepCore(const input::PadStatus& pad) {
     air_planar_={};
+    solid_frame_ = ground_ && solids_ &&
+        (std::any_of(solids_->Bodies().begin(),solids_->Bodies().end(),[](const auto& b){return b.has_value();}) ||
+         std::any_of(state_.ground_solid.begin(),state_.ground_solid.end(),[](const auto& s){return s.has_value();}));
+    if (solid_frame_) for (unsigned role=0;role<3;++role) {
+        const auto& support=state_.ground_solid[role];
+        if (support && !solids_->Find(support->id)) {
+            state_.grounded[role]=false;
+            state_.ground_solid[role].reset();
+        }
+    }
     if (state_.switch_transition) --state_.switch_transition;
     bool jump = false;
     bool switched = false;
@@ -468,7 +660,28 @@ void Team::Step(const input::PadStatus& pad) {
         MovePlanar(role,step.x,step.z);
     }
     if (ground_) {
-        if (state_.action == Action::Flight) {
+        if (solid_frame_) {
+            if (state_.action == Action::Flight) --state_.flight_remaining;
+            const auto ceilings=state_.ceiling_contacts[state_.leader];
+            const auto walls=state_.wall_contacts[state_.leader];
+            // Resolve the leader first so flight followers use its final height.
+            for (unsigned index=0;index<3;++index) {
+                const auto role=static_cast<unsigned>((state_.leader+index)%3);
+                float vertical=state_.grounded[role] ? 0.f : (std::max)(-maxFallSpeed,state_.vertical_speed[role]-gravity);
+                if (state_.action == Action::Flight) {
+                    vertical=role==state_.leader ? flightRise : std::clamp(.25f*(state_.positions[state_.leader].y-state_.positions[role].y),-1.5f,1.5f);
+                    state_.ground_solid[role].reset();
+                    state_.grounded[role]=false;
+                }
+                if (state_.spring_airborne[role]) {
+                    air_planar_[role].x+=state_.spring_planar_velocity[role].x;
+                    air_planar_[role].z+=state_.spring_planar_velocity[role].z;
+                }
+                MoveWithSolids(role,vertical);
+            }
+            if (state_.ceiling_contacts[state_.leader]!=ceilings) CancelAction();
+            if (state_.action==Action::SpeedDash && state_.wall_contacts[state_.leader]!=walls) CancelAction();
+        } else if (state_.action == Action::Flight) {
             --state_.flight_remaining;
             const auto ceilings = state_.ceiling_contacts[state_.leader];
             MoveAirborne(state_.leader, flightRise);
@@ -494,6 +707,7 @@ void Team::Step(const input::PadStatus& pad) {
             state_.yaw = start_yaw_;
             state_.positions = spawn_positions_;
             state_.ground_polygon = spawn_polygons_;
+            state_.ground_solid.fill(std::nullopt);
             for (std::size_t role = 0; role < spawn_polygons_.size(); ++role)
                 state_.grounded[role] = spawn_polygons_[role].has_value();
             state_.vertical_speed.fill(0);
@@ -509,5 +723,36 @@ void Team::Step(const input::PadStatus& pad) {
     }
     for (auto& ticks : state_.spring_no_control) if (ticks) --ticks;
     for (unsigned role=0;role<3;++role) state_.pending_companion_jump[role]=jump_cues_[role].remaining!=0;
+    for (unsigned role=0;role<3;++role) {
+        auto& p=state_.positions[role];
+        state_.body_overlap[role]=solid_frame_ ?
+            solids_->Overlap({p.x,p.y+bodyRadius,p.z},bodyRadius,1,ground_) : std::nullopt;
+        if (!state_.body_overlap[role]) continue;
+        state_.grounded[role]=false;
+        state_.ground_polygon[role].reset();
+        state_.ground_solid[role].reset();
+        state_.vertical_speed[role]=0;
+        state_.spring_planar_velocity[role]={};
+        state_.spring_airborne[role]=false;
+        if (role==state_.leader) CancelAction();
+        // An initially impossible gap may have reopened by the final pose.
+        // Try only bounded local depenetration there, never another full frame
+        // of object translation or a distant teleport out of a solid.
+        const stage_solids::Vector center{p.x,p.y+bodyRadius,p.z};
+        const auto recovery=solids_->Move(center,{},bodyRadius,{1,1},ground_);
+        const float distance=std::hypot(recovery.center[0]-center[0],recovery.center[1]-center[1],
+                                        recovery.center[2]-center[2]);
+        if (!recovery.limited && distance<=bodyRadius && !solids_->Overlap(recovery.center,bodyRadius,1,ground_)) {
+            p={recovery.center[0],recovery.center[1]-bodyRadius,recovery.center[2]};
+            state_.body_overlap[role].reset();
+            ++state_.body_recoveries[role];
+            for (unsigned i=0;i<recovery.count;++i) {
+                const auto& normal=recovery.path[i].normal;
+                state_.ceiling_contacts[role]+=normal[1]<-.5f ? 1 : 0;
+                state_.wall_contacts[role]+=(std::abs(normal[0])>.01f || std::abs(normal[2])>.01f) ? 1 : 0;
+            }
+        } else ++state_.body_overlap_ticks[role];
+    }
+    UpdateSurfaces();
 }
 } // namespace port::stage_team

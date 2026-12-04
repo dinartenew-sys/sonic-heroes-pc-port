@@ -3,6 +3,10 @@
 #include "port/input.hpp"
 #include "port/set_runtime.hpp"
 #include "port/stage_locator.hpp"
+#include "port/stage_surface.hpp"
+#include "port/surface_material.hpp"
+#include "port/stage_solids.hpp"
+#include "port/stage_ccl.hpp"
 
 #include <array>
 #include <cstdint>
@@ -49,6 +53,9 @@ struct State {
     bool terrain_enabled = false;
     std::array<bool, 3> grounded{};
     std::array<std::optional<std::uint32_t>, 3> ground_polygon{};
+    std::array<std::optional<stage_surface::Surface>, 3> ground_surface{};
+    struct SolidSupport { stage_solids::Id id; stage_solids::Vector local; };
+    std::array<std::optional<SolidSupport>, 3> ground_solid{};
     std::array<float, 3> vertical_speed{};
     std::uint64_t jumps = 0, landings = 0, airborne_ticks = 0, void_recoveries = 0;
     // Automatic follower takeoffs are separate from the controlled jump count.
@@ -60,10 +67,22 @@ struct State {
     std::array<std::uint64_t, 3> action_starts{}, action_ticks{};
     std::array<std::uint64_t, 3> wall_contacts{}, ceiling_contacts{};
     std::uint64_t body_limits = 0;
+    std::array<std::optional<stage_solids::Impact>,3> body_overlap{};
+    std::array<std::uint64_t,3> body_overlap_ticks{};
+    std::array<std::uint64_t,3> body_recoveries{};
     std::array<std::uint64_t, 3> spring_launches{};
     std::array<std::uint16_t, 3> spring_no_control{};
     std::array<set_runtime::Vec3,3> spring_planar_velocity{};
     std::array<bool,3> spring_airborne{};
+    // Opt-in form-9 record response (SetCclWorld). Counts ticks per role; the
+    // flags are the last owner flag halfword. Synthetic expectation, not retail.
+    std::array<std::uint64_t,3> ccl_contacts{}, ccl_landings{}, ccl_unmodelled{};
+    std::array<std::uint16_t,3> ccl_flags{};
+    // Opt-in (EnableSurfaceMaterials): decoded attribute bits of the support
+    // polygon and per-role tick counters. Observation only; no kill/water
+    // response is applied. Synthetic expectation, not retail parity.
+    std::array<surface_material::Material,3> ground_material{};
+    std::array<std::uint64_t,3> death_surface_ticks{}, water_surface_ticks{};
 };
 
 inline constexpr float kTargetHalfExtent = 3.0f;
@@ -77,11 +96,21 @@ struct BreakableTarget {
 
 class Team {
 public:
-    // The optional immutable ground sampler must outlive this team.
+    // Both optional collision sources must outlive this team. The solid owner
+    // publishes one complete transform interval before each Step.
     explicit Team(stage_locator::Start locator, const stage_ground::Ground* ground = nullptr,
-                  std::uint8_t roster = 0);
+                  std::uint8_t roster = 0, const stage_solids::World* solids = nullptr);
     // Caller supplies one normalized pad sample per 60 Hz simulation tick.
     void Step(const input::PadStatus& normalized);
+    // Optional form-9 record world, null by default so existing behavior is
+    // unchanged. `body` is the team members' owner kind and push bytes, a host
+    // choice (the team has no recovered owner kind). Must outlive this team.
+    void SetCclWorld(const stage_ccl::World* world, ccl_shapes::PushSide body) noexcept {
+        ccl_ = world; ccl_body_ = body;
+    }
+    // Opt-in classification of support surfaces by decoded attribute bits.
+    // Default off, so existing behavior and snapshots are unchanged.
+    void EnableSurfaceMaterials(bool on) noexcept { materials_ = on; }
     // Task contact response: starts a directional impulse at the current feet.
     // Existing wall/ceiling/landing sweeps integrate it on subsequent ticks.
     void LaunchSpring(std::size_t role, stage_spring::Launch impulse);
@@ -90,6 +119,15 @@ public:
 private:
     State state_;
     const stage_ground::Ground* ground_;
+    const stage_solids::World* solids_;
+    bool solid_frame_ = false;
+    void StepCore(const input::PadStatus& normalized);
+    void ApplyCcl(const std::array<set_runtime::Vec3,3>& before);
+    const stage_ccl::World* ccl_ = nullptr;
+    bool materials_ = false;
+    ccl_shapes::PushSide ccl_body_{};
+    void MoveWithSolids(std::size_t role, float vertical);
+    void MoveSolidSegment(std::size_t role, stage_solids::Vector delta, stage_solids::Interval interval);
     std::array<set_runtime::Vec3, 3> spawn_positions_{};
     std::array<std::optional<std::uint32_t>, 3> spawn_polygons_{};
     std::uint8_t start_leader_ = 0;
@@ -108,6 +146,7 @@ private:
     std::array<JumpCue,3> jump_cues_{};
     std::array<set_runtime::Vec3,3> air_planar_{};
     void CancelAction() noexcept;
+    void UpdateSurfaces();
     bool MoveBody(std::size_t role, set_runtime::Vec3 delta, bool slide);
     std::int32_t start_yaw_ = 0;
     std::uint16_t previous_buttons_ = 0;

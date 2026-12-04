@@ -30,6 +30,11 @@
     "src/game/octreeColli.cpp": "2173a266493c0ea699450e6254e1e010e1d5bc198e3850d9c162a9c953b7c1ba",
     "src/game/fn_8004B920.cpp": "b85991a759bba6fbf81756f547f4dfea7afabbac0e24eb6a598f9e48ba1a9243",
     "src/game/fn_8007D6D0.cpp": "30b6081448d9e5d8ed95479da8fbb136bff875cf0684519b54f9abac9fa65c27",
+    "src/game/fn_80056C50.cpp": "d3f94f6b519b8da70777250cb13a839aac58790727f8c725cbd7d7933336dbd1",
+    "src/game/fn_800572EC.cpp": "8dc31907612610dc7a56db2ac727829b570f441ac51025caafb162f13155d110",
+    "src/game/fn_800574AC.cpp": "241b9078b0e2abe245db305cb4007b6844bfa8d7a93369745e644678f8b1bc8e",
+    "src/game/fn_800E55EC.cpp": "3ae1dc97ed017204d738201d1c42ea3319d171ff37a80adf98d0584009bc39dc",
+    "src/game/fn_800E59D0.cpp": "dafbc3324ec712ad1443810c691aab28baed6bdc728e2eccd0ffc11af10c7e3e",
     "src/game/calc_colli.cpp": "5a589e2d90900d50dcd4935dea251528016f93812a0200306e90ff1f5595028e",
     "src/game/calc_movcolli.cpp": "c56c540e0c731b65f36abe01a376bf9262d677d1af2e0867f5728762b29b8b6f",
     "include/game/calc_movcolli.h": "0f098eae182c94ae50b33f3772bdbbf0492459b4122a4c026e392828988fa032",
@@ -94,6 +99,13 @@
     "src/rel/switch_update.cpp": "f9277bd4f20b0cfb26025148fa689ee6c7fa392d38249d6b92eb22693c017a7d",
     "src/rel/switch_ctor.cpp": "f8bc644d5e65c774765d98681716d558769990c9b464c2f572f3052d492cf731",
     "src/rel/switch_object.cpp": "90b3966163526bf2ea9bfa0fe3169652c81de749deb8f30967044be7ece6c487",
-    "src/rel/switch_assets.cpp": "cdf26eedb1c4a6bc4c153c315b3e22fd0ceb6cedf82fcd8aa6ee65368993ba5c"
+    "src/rel/switch_assets.cpp": "cdf26eedb1c4a6bc4c153c315b3e22fd0ceb6cedf82fcd8aa6ee65368993ba5c",
+    "include/game/c_colli_react.h": "dbab05f9d659e4813e0424d5f3d6b65ba55eda9f1aa72261bab2b3b18ef2c6b7",
+    "src/game/c_colli_react.cpp": "5838579183b5436fa51ed8d4287fb65081127c2f574942cf32fe48b326ac2d32",
+    "src/game/fn_8003CC18.cpp": "a9014d2c3e702c36aee49557961ec5f784e4550bb39685fabfc93f3c722e6afe",
+    "src/game/fn_80040860.cpp": "e6e91bb7d6325895d52451d8666a1736a188b913d176424051d772e224add02e",
+    "src/game/Init__7C_COLLIFP8CCL_INFOiUc.cpp": "f6ad9d103823aa9b16cd0423ffc4025b090239abe98fb6ab8c4eac30ef00d9cd",
+    "src/game/CalcRange__7C_COLLIFv.cpp": "2d35d29b283f716b07a2fa676c3c45bb51a9531d93b3031760f52e3d2cdd917f",
+    "src/game/fn_8003FBD8.cpp": "9d7d62fb94f4b8ba596e0127ccb40b8a3dd7091a6d1a1e4bcc8d45e773be653a"
   }
 }

@@ -1,11 +1,8 @@
 # Active Windows port work
 
-The user's current routing policy is to give DeepSeek well-defined, repetitive,
-build-heavy or test-verifiable work, and reserve missing architecture,
-GameCube-to-PC ABI/memory traps, core collision design and elusive
-cross-system bugs for Kimi/Opus/Astra. See [Model routing](#model-routing).
-Never claim to know the credit balance or purchase credits. Push only verified
-source/progress to the private repository.
+Follow the current AGENTS.md and session instructions for model routing. Historical
+delegation policies below do not authorize agents in a new session. Push only
+verified source/progress to the private repository.
 
 The user requested a clear progress status before further feature work.
 `../PROGRESS.md` is the plain-language overview linked prominently from README.
@@ -21,15 +18,67 @@ a complete gate is integrated and verified; partial work does not move the bar.
 
 Workspace: `C:\Users\dinar\SonicHeroesPCPort`.
 Co-op workspace: `C:\Users\dinar\HeroesStoryCoop`, managed separately; do not edit it.
-Private remote: `dinartenew-sys/sonic-heroes-pc-port`, local branch `main`,
-tracking `origin/main`.
+Private remote: `dinartenew-sys/sonic-heroes-pc-port`. Current branch:
+`codex/collision-surface-groundwork`. The source checkpoint `f8b2e22` implements
+the surface slice on top of diagnostic mesh instancing (`45aca58`).
 
 Original RVZ/extraction are ignored under `orig/G9SE8P/`; they passed the known
 whole-disc hash and all eighteen configured input hashes. Upstream stays clean,
 read-only and pinned in `upstream.lock.json`. Never commit assets, expanded
 resources, model dumps, captured images or tool binaries.
 
+## Resume from this checkpoint
+
+The latest research handoff is [CHECKPOINT_2026-11-30.md](CHECKPOINT_2026-11-30.md).
+It records parameter initialization, bounded original PPC overlap checks and
+unfinished center-update tracing. Use its next steps in preference to the older
+initialization questions below. No host shape integration is claimed.
+
+Check out the latest published head of `codex/collision-surface-groundwork`.
+Read `PROGRESS.md` and `docs/STAGE_SOLIDS.md` before selecting the next slice.
+Gate 12 is incomplete; keep the checklist at 11/20 (55%). Continue obstructed
+carry and support-transition qualification, then the remaining collision work.
+A separate local `CMakeLists.txt` sanitizer-flags edit was excluded from this
+checkpoint and must be reviewed independently. Original assets and local test
+evidence remain ignored and are not supplied by the GitHub checkpoint.
+
+Character-shape work has a pinned [source audit](COLLISION_SHAPES.md). Trace
+player initialization and primitive dispatch before choosing dimensions; the
+generic record layout and bounding-range formulas do not provide that mapping.
+The local executable trace now links twelve constructors through `fn_8009D9D0`
+to three shared shape arrays. Texture references now resolve roster selectors;
+shared class-name pointers do not identify individual characters. All twelve
+constructors call the first-record dimension reset at `fn_8003FBD8`. Next trace
+the writers of player floats `+0x898`/`+0x8A8`, form-9 consumers and later action
+mutations. Do not equate original selectors to the host enum.
+
 ## Current work
+
+The next gate-12 slice has started: [STAGE_SOLIDS.md](STAGE_SOLIDS.md) describes
+the initial Session/Team translating-box integration and its tested limits.
+The host now renders authored boxes and runs all-roster travel/jump/removal
+fixtures. Next qualify blocked carry, terrain transitions and crushing policy.
+The fixtures use authored triangle models, not original gameplay objects.
+The latest mixed-path fix preserves support under a slope-blocking ceiling.
+Both terrain-only and mixed-path Seaside route checks pass; the mixed test uses
+a distant box to select the path, not original moving objects. Impossible lift
+gaps still need a complete crush/recovery policy.
+Final-pose overlap is now distinct from the contact-work limit. A bounded
+one-body-radius local correction can recover a reopened gap; unresolved
+penetration stays explicit in member reports and clears false support.
+Crush damage/death and general stage recovery are still pending.
+Mixed-world spring impacts now discard remaining launch momentum at contact
+while retaining subsequent object pushes. Tests also cover mid-frame spring
+landing on a moving deck without replaying its full translation.
+Platform carry now transfers to terrain at the swept foot contact, including
+descending lifts and horizontal carry into rising ramps. A later wall push
+still resolves over the rest of that frame.
+
+**Resumed after the 29 November pause.** The surface filters and metadata are
+implemented; see [STAGE_SURFACES.md](STAGE_SURFACES.md) and the latest checks in
+PROGRESS.md. [CHECKPOINT_2026-11-29.md](CHECKPOINT_2026-11-29.md) is a historical
+draft snapshot, not the current to-do list. Gate 12 remains open for dynamic
+object collision, moving platforms, character shapes and material behavior.
 
 Checkpoint 0.44 checked delivery gate 10: playable teams, formations and
 movement. The four story rosters dispatch all twelve characters to their own
@@ -41,7 +90,7 @@ Debug, Release AddressSanitizer and x64 Release. See the latest entry in
 The [fixed checklist](../PROGRESS.md) has 11 of 20 gates verified. Next,
 implement gate 12's collision response and surface behavior.
 
-## Model routing
+## Historical model routing (superseded)
 
 DeepSeek (`claude-ds`) takes well-defined, repetitive, build-heavy or
 test-verifiable work: codebase scouting, bulk porting once a pattern exists,

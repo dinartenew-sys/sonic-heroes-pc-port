@@ -13,7 +13,9 @@
 
 namespace port::tasks {
 
-enum class Pass { Exec, Disp, TDisp, PDisp, ImmAftSetRaster };
+// PrePhysics is a host scheduling extension. It is not one of the five
+// original task callback passes below.
+enum class Pass { Exec, Disp, TDisp, PDisp, ImmAftSetRaster, PrePhysics };
 enum class RootId : std::uint8_t {
     SU, L00, L01, L02, L03, L04, L05, L06, L07, Particle, TimeStop, Count
 };
@@ -108,6 +110,7 @@ public:
 
 protected:
     virtual void Exec() {}
+    virtual void PrePhysics() {}
     virtual void Disp() {}
     virtual void TDisp() {}
     virtual void PDisp() {}

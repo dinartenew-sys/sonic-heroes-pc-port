@@ -59,6 +59,25 @@ struct Vertex {
 };
 static_assert(sizeof(Vertex) == 24, "Diagnostic vertex layout");
 
+struct StageMeshVertex {
+    // The shader reads parameters.z as the mesh type. Springs use xy for
+    // cosine/sine, and switches for the moving corner flag and plate shade.
+    std::array<float,3> position, color, parameters;
+};
+
+struct StageInstance {
+    std::array<float,3> position, right, up, at;
+    // Ring sine/cosine, spring horizontal/vertical scale, or switch height.
+    std::array<float,2> parameters;
+    std::array<float,3> color;
+};
+static_assert(sizeof(StageMeshVertex) == 36 && sizeof(StageInstance) == 68, "Stage instance layout");
+
+struct StageMesh {
+    ComPtr<ID3D11Buffer> vertices, instances;
+    UINT vertexCount = 0, instanceCount = 0, instanceCapacity = 0;
+};
+
 constexpr float kBackground[4] = {0.035f, 0.055f, 0.09f, 1.0f};
 constexpr std::array<RwV3d, 8> kCube = {{
     {-1.0f,-1.0f,-1.0f}, {1.0f,-1.0f,-1.0f}, {1.0f,1.0f,-1.0f}, {-1.0f,1.0f,-1.0f},
@@ -127,6 +146,8 @@ struct Report {
     std::optional<std::size_t> cameraChangedPixels;
     std::size_t groundTriangles = 0;
     std::optional<std::size_t> groundPixels;
+    std::optional<std::size_t> solidPixels;
+    std::vector<port::stage_solids::Body> solids;
     std::array<std::uint64_t, 3> teamMoveTicks{}, teamIdleTicks{}, teamJumpClipTicks{}, teamSamples{};
     std::array<std::uint64_t, 3> teamActionClipTicks{}, teamCarryClipTicks{};
     std::array<TeamClip, 3> teamClips{};
@@ -246,6 +267,16 @@ void WriteReport(const std::filesystem::path& path, const Report& report) {
                 out << "  \"team_ground\": {\"source_triangles\":" << report.groundTriangles
                     << ",\"visible_pixels\":";
                 if (report.groundPixels) out << *report.groundPixels; else out << "null";
+                out << ",\"solid_visible_pixels\":";
+                if (report.solidPixels) out << *report.solidPixels; else out << "null";
+                out << ",\"solids\":[";
+                for (std::size_t i=0;i<report.solids.size();++i) {
+                    if (i) out << ',';
+                    const auto& body=report.solids[i];
+                    out << "{\"id\":" << body.id << ",\"position\":[" << body.current[0] << ','
+                        << body.current[1] << ',' << body.current[2] << "]}";
+                }
+                out << ']';
                 out << ",\"grounded\":[";
                 for (std::size_t i = 0; i < 3; ++i)
                     out << (i ? "," : "") << (formation.grounded[i] ? "true" : "false");
@@ -253,6 +284,22 @@ void WriteReport(const std::filesystem::path& path, const Report& report) {
                 for (std::size_t i = 0; i < 3; ++i) {
                     if (i) out << ',';
                     if (formation.ground_polygon[i]) out << *formation.ground_polygon[i]; else out << "null";
+                }
+                out << "],\"solid\":[";
+                for (std::size_t i=0;i<3;++i) {
+                    if (i) out << ',';
+                    if (!formation.ground_solid[i]) { out << "null"; continue; }
+                    const auto& support=*formation.ground_solid[i];
+                    out << "{\"id\":" << support.id << ",\"local\":[" << support.local[0] << ','
+                        << support.local[1] << ',' << support.local[2] << "]}";
+                }
+                out << "],\"surface\":[";
+                for (std::size_t i=0;i<3;++i) {
+                    if (i) out << ',';
+                    if (!formation.ground_surface[i]) { out << "null"; continue; }
+                    const auto& surface = *formation.ground_surface[i];
+                    out << "{\"attribute\":" << surface.attribute << ",\"group\":" << surface.group
+                        << ",\"normal\":[" << surface.normal[0] << ',' << surface.normal[1] << ',' << surface.normal[2] << "]}";
                 }
                 out << "],\"vertical_speed\":[" << formation.vertical_speed[0] << ',' << formation.vertical_speed[1]
                     << ',' << formation.vertical_speed[2] << "],\"jumps\":" << formation.jumps
@@ -266,7 +313,20 @@ void WriteReport(const std::filesystem::path& path, const Report& report) {
                 for (std::size_t i = 0; i < 3; ++i) out << (i ? "," : "") << formation.wall_contacts[i];
                 out << "],\"ceiling_contacts\":[";
                 for (std::size_t i = 0; i < 3; ++i) out << (i ? "," : "") << formation.ceiling_contacts[i];
-                out << "],\"body_limits\":" << formation.body_limits << "},\n";
+                out << "],\"body_limits\":" << formation.body_limits << ",\"body_overlap\":[";
+                for (std::size_t i=0;i<3;++i) {
+                    if (i) out << ',';
+                    if (!formation.body_overlap[i]) { out << "null"; continue; }
+                    const auto& overlap=*formation.body_overlap[i];
+                    out << "{\"object\":" << overlap.id << ",\"depth\":" << overlap.hit.penetration
+                        << ",\"normal\":[" << overlap.hit.normal[0] << ',' << overlap.hit.normal[1]
+                        << ',' << overlap.hit.normal[2] << "]}";
+                }
+                out << "],\"body_overlap_ticks\":[";
+                for (std::size_t i=0;i<3;++i) out << (i ? "," : "") << formation.body_overlap_ticks[i];
+                out << "],\"body_recoveries\":[";
+                for (std::size_t i=0;i<3;++i) out << (i ? "," : "") << formation.body_recoveries[i];
+                out << "]},\n";
             }
         }
         if (s.target) {
@@ -722,75 +782,114 @@ public:
             };
             struct V { float3 position : POSITION; float3 color : COLOR; };
             struct P { float4 position : SV_POSITION; float4 color : COLOR; };
-            P main(V v) {
-                float3 local = (v.position - originAndScale.xyz) * originAndScale.w;
+            P Project(float3 position, float3 color) {
+                float3 local = (position - originAndScale.xyz) * originAndScale.w;
                 float3 p = local.x * right.xyz + local.y * up.xyz + local.z * at.xyz + camera.xyz;
                 P o;
                 o.position = float4(p.x * projection.x, p.y * projection.y,
                                     p.z * projection.z + projection.w, p.z);
-                o.color = float4(v.color,1);
+                o.color = float4(color,1);
                 return o;
+            }
+            P Ground(V v) { return Project(v.position, v.color); }
+            struct InstanceVertex {
+                float3 position : POSITION;
+                float3 color : COLOR;
+                float3 mesh : TEXCOORD0;
+                float3 origin : TEXCOORD1;
+                float3 side : TEXCOORD2;
+                float3 vertical : TEXCOORD3;
+                float3 forward : TEXCOORD4;
+                float2 parameters : TEXCOORD5;
+                float3 tint : TEXCOORD6;
+            };
+            P Instances(InstanceVertex v) {
+                // Preserve the CPU mesh's operation order before projecting.
+                precise float3 world;
+                if (v.mesh.z == 0) {
+                    float sine = v.parameters.x, cosine = v.parameters.y;
+                    world = float3(v.origin.x + v.position.x*cosine + v.position.z*sine,
+                                   v.origin.y + v.position.y,
+                                   v.origin.z + v.position.z*cosine - v.position.x*sine);
+                } else {
+                    precise float3 local = v.position;
+                    if (v.mesh.z == 1) {
+                        precise float radius = v.position.x * v.parameters.x;
+                        local = float3(radius*v.mesh.x, v.position.y*v.parameters.y, radius*v.mesh.y);
+                    } else if (v.mesh.x != 0) {
+                        local.y = v.parameters.x;
+                    }
+                    world = v.origin + (local.x*v.side + local.y*v.vertical + local.z*v.forward);
+                }
+                float3 color = v.mesh.z == 2 && v.mesh.y != 0 ? v.tint*v.mesh.y : v.color;
+                return Project(world, color);
             })";
-        ComPtr<ID3DBlob> code, errors;
-        const HRESULT hr = D3DCompile(shader, sizeof(shader)-1, "team_ground", nullptr, nullptr, "main", "vs_4_0",
-                                      D3DCOMPILE_ENABLE_STRICTNESS, 0, &code, &errors);
-        if (FAILED(hr) && errors)
-            throw std::runtime_error(std::string("Stage ground shader: ") +
-                std::string(static_cast<const char*>(errors->GetBufferPointer()), errors->GetBufferSize()));
-        Check(hr, "Compile stage ground shader");
-        Check(device_->CreateVertexShader(code->GetBufferPointer(), code->GetBufferSize(), nullptr, &groundShader_),
-              "Create stage ground shader");
+        const auto compile = [&](const char* entry, ComPtr<ID3D11VertexShader>& vertexShader) {
+            ComPtr<ID3DBlob> code, errors;
+            const HRESULT hr = D3DCompile(shader, sizeof(shader)-1, "stage_geometry", nullptr, nullptr, entry, "vs_4_0",
+                                          D3DCOMPILE_ENABLE_STRICTNESS, 0, &code, &errors);
+            if (FAILED(hr) && errors)
+                throw std::runtime_error(std::string("Stage geometry shader: ") +
+                    std::string(static_cast<const char*>(errors->GetBufferPointer()), errors->GetBufferSize()));
+            Check(hr, "Compile stage geometry shader");
+            Check(device_->CreateVertexShader(code->GetBufferPointer(), code->GetBufferSize(), nullptr, &vertexShader),
+                  "Create stage geometry shader");
+            return code;
+        };
+        compile("Ground", groundShader_);
+        const auto code = compile("Instances", stageInstanceShader_);
+        constexpr auto vertex = D3D11_INPUT_PER_VERTEX_DATA;
+        constexpr auto instance = D3D11_INPUT_PER_INSTANCE_DATA;
+        constexpr auto float3 = DXGI_FORMAT_R32G32B32_FLOAT;
+        constexpr auto next = D3D11_APPEND_ALIGNED_ELEMENT;
+        const D3D11_INPUT_ELEMENT_DESC layout[] = {
+            {"POSITION", 0, float3, 0, 0, vertex, 0},
+            {"COLOR", 0, float3, 0, next, vertex, 0},
+            {"TEXCOORD", 0, float3, 0, next, vertex, 0},
+            {"TEXCOORD", 1, float3, 1, 0, instance, 1},
+            {"TEXCOORD", 2, float3, 1, next, instance, 1},
+            {"TEXCOORD", 3, float3, 1, next, instance, 1},
+            {"TEXCOORD", 4, float3, 1, next, instance, 1},
+            {"TEXCOORD", 5, DXGI_FORMAT_R32G32_FLOAT, 1, next, instance, 1},
+            {"TEXCOORD", 6, float3, 1, next, instance, 1},
+        };
+        Check(device_->CreateInputLayout(layout, static_cast<UINT>(std::size(layout)), code->GetBufferPointer(),
+                                         code->GetBufferSize(), &stageInstanceLayout_), "Create stage instance layout");
     }
     void SetStageOrigin(port::set_runtime::Vec3 origin) { stageOrigin_ = origin; }
     void SetRings(const port::set_runtime::RingFrame& rings, std::uint64_t tick) {
         if (rings.live.size() > 4096) throw std::runtime_error("Ring diagnostic geometry exceeds 4096 live rings");
         ringCount_ = rings.counter.rings;
-        std::vector<Vertex> vertices;
-        vertices.reserve(rings.live.size()*384);
+        stageInstances_.clear();
+        stageInstances_.reserve(rings.live.size());
         const double spin = (tick % 180) * (6.2831853071795864769 / 180);
         for (const auto& ring : rings.live) {
             const double yaw = spin + (static_cast<std::uint32_t>(ring.yaw)&0xffffu) * (6.2831853071795864769/65536);
-            const float sine = static_cast<float>(std::sin(yaw)), cosine = static_cast<float>(std::cos(yaw));
-            const auto point = [&](unsigned segment, unsigned edge) {
-                const float angle = segment*(6.28318530718f/16);
-                const float radius = edge < 2 ? 4.f : 2.7f, depth = edge==0 || edge==3 ? -.6f : .6f;
-                const float x = radius*std::cos(angle), y = radius*std::sin(angle);
-                const float shade = edge < 2 ? 1.f : .72f;
-                return Vertex{{ring.position[0]+x*cosine+depth*sine,ring.position[1]+y,
-                               ring.position[2]+depth*cosine-x*sine}, {shade,.75f*shade,.08f*shade}};
-            };
-            for (unsigned i=0;i<16;++i) for (unsigned edge=0;edge<4;++edge) {
-                const auto a=point(i,edge), b=point(i+1,edge), c=point(i,(edge+1)%4), d=point(i+1,(edge+1)%4);
-                vertices.insert(vertices.end(),{a,b,c,c,b,d});
-            }
+            StageInstance instance{};
+            instance.position = ring.position;
+            instance.parameters = {static_cast<float>(std::sin(yaw)), static_cast<float>(std::cos(yaw))};
+            stageInstances_.push_back(instance);
         }
-        UploadDiagnostic(vertices,ringVertices_,ringVertexCount_,ringCapacity_);
+        UploadStageInstances(ringMesh_, MakeRingMesh);
     }
     void SetSwitches(const port::set_runtime::SwitchFrame& frame) {
-        if (frame.live.size()>port::set_runtime::kSlotCount) throw std::runtime_error("Switch geometry exceeds SET capacity");
-        std::vector<Vertex> vertices;
-        vertices.reserve(frame.live.size()*72);
-        constexpr unsigned faces[][4]={{0,2,3,1},{4,5,7,6},{0,4,6,2},{1,3,7,5},{0,1,5,4},{2,6,7,3}};
-        for (const auto& entry:frame.live) {
-            const auto& s=entry.state;
+        if (frame.live.size() > port::set_runtime::kSlotCount)
+            throw std::runtime_error("Switch geometry exceeds SET capacity");
+        stageInstances_.clear();
+        stageInstances_.reserve(frame.live.size());
+        for (const auto& entry : frame.live) {
+            const auto& s = entry.state;
             if (!s.visible) continue;
-            for (unsigned plate=0;plate<2;++plate) {
-                const float radius=plate?6.f:8.f;
-                const float low=plate?.4f:0.f, high=plate?(s.logic.state?1.f:2.5f):.4f;
-                const std::array<float,3> color=!plate?std::array<float,3>{.25f,.28f,.33f}:
-                    s.logic.state==2?std::array<float,3>{.1f,.95f,.25f}:
-                    s.logic.state==1?std::array<float,3>{1.f,.75f,.1f}:std::array<float,3>{.9f,.12f,.15f};
-                for (unsigned face=0;face<6;++face) for(unsigned index:{0u,1u,2u,0u,2u,3u}) {
-                    const auto c=faces[face][index];
-                    auto p=port::stage_spring::TransformVector(s.basis,{(c&1)?radius:-radius,(c&2)?high:low,(c&4)?radius:-radius});
-                    const float shade=.65f+.35f*static_cast<float>(face)/5;
-                    vertices.push_back({{s.position[0]+p[0],s.position[1]+p[1],s.position[2]+p[2]},
-                        {color[0]*shade,color[1]*shade,color[2]*shade}});
-                }
-            }
+            auto instance = OrientedInstance(s.position, s.basis);
+            instance.parameters[0] = s.logic.state ? 1.f : 2.5f;
+            instance.color = s.logic.state == 2 ? std::array<float,3>{.1f,.95f,.25f} :
+                             s.logic.state == 1 ? std::array<float,3>{1.f,.75f,.1f} :
+                                                  std::array<float,3>{.9f,.12f,.15f};
+            stageInstances_.push_back(instance);
         }
-        UploadDiagnostic(vertices,switchVertices_,switchVertexCount_,switchCapacity_);
+        UploadStageInstances(switchMesh_, MakeSwitchMesh);
     }
+
     void SetBreakableTarget(const port::stage_team::BreakableTarget& target) {
         if (target.broken) {
             targetVertices_.Reset();
@@ -823,58 +922,38 @@ public:
         data.pSysMem = vertices.data();
         Check(device_->CreateBuffer(&desc, &data, &targetVertices_), "Upload breakable stage target");
     }
+    void SetSolids(const port::stage_solids::World& world) {
+        std::vector<Vertex> vertices;
+        constexpr unsigned faces[][4]={{0,2,3,1},{4,5,7,6},{0,4,6,2},{1,3,7,5},{0,1,5,4},{2,6,7,3}};
+        for (const auto& slot : world.Bodies()) if (slot) {
+            const auto& body=*slot;
+            for (unsigned face=0;face<6;++face) {
+                const float shade=.5f+.1f*face;
+                for (unsigned index : {0u,1u,2u,0u,2u,3u}) {
+                    Vertex vertex{};
+                    for (unsigned axis=0;axis<3;++axis)
+                        vertex.position[axis]=body.current[axis]+((faces[face][index]&(1u<<axis)) ? 1.f : -1.f)*body.half_extent[axis];
+                    vertex.color[0]=.12f*shade; vertex.color[1]=.65f*shade; vertex.color[2]=shade;
+                    vertices.push_back(vertex);
+                }
+            }
+        }
+        UploadDiagnostic(vertices,solidVertices_,solidVertexCount_,solidCapacity_);
+    }
     void SetSprings(const std::vector<port::set_runtime::SpringSnapshot>& springs, bool rest = false) {
         if (springs.size() > port::set_runtime::kSlotCount)
             throw std::runtime_error("Spring render count exceeds SET capacity");
-        // Authored red cap, gold base and three-turn coil. Original models and
-        // collision shapes are not inferred from these diagnostic dimensions.
-        std::vector<Vertex> vertices;
-        vertices.reserve(springs.size() * 432);
-        constexpr float tau = 6.28318530718f;
+        stageInstances_.clear();
+        stageInstances_.reserve(springs.size());
         for (const auto& entry : springs) {
             const auto& s = entry.state;
-            const float sy = rest ? 1 : s.scale_y, sxz = rest ? 1 : s.scale_xz;
-            const auto point = [&](float radius, float angle, float y, std::array<float, 3> color) {
-                const auto local = port::stage_spring::TransformVector(s.basis,
-                    {radius*sxz*std::cos(angle),y*sy,radius*sxz*std::sin(angle)});
-                return Vertex{{s.position[0]+local[0],s.position[1]+local[1],s.position[2]+local[2]},
-                              {color[0],color[1],color[2]}};
-            };
-            for (int cap = 0; cap < 2; ++cap) {
-                const float y = cap ? 5.f : .3f;
-                const std::array<float, 3> color = cap ? std::array<float,3>{.95f,.12f,.08f} :
-                                                        std::array<float,3>{1.f,.68f,.12f};
-                for (int i = 0; i < 24; ++i) {
-                    vertices.push_back(point(0,0,y,color));
-                    vertices.push_back(point(6,tau*i/24,y,color));
-                    vertices.push_back(point(6,tau*(i+1)/24,y,color));
-                }
-            }
-            for (int i = 0; i < 48; ++i) {
-                const float a = 3*tau*i/48, b = 3*tau*(i+1)/48;
-                const float y = .7f + 4.f*i/48, z = .7f + 4.f*(i+1)/48;
-                const std::array<float,3> color{.95f,.8f,.35f};
-                const auto p = point(4,a,y-.3f,color), q = point(4,a,y+.3f,color);
-                const auto r = point(4,b,z-.3f,color), t = point(4,b,z+.3f,color);
-                vertices.insert(vertices.end(), {p,q,r,r,q,t});
-            }
+            auto instance = OrientedInstance(s.position, s.basis);
+            instance.parameters = {rest ? 1.f : s.scale_xz, rest ? 1.f : s.scale_y};
+            stageInstances_.push_back(instance);
         }
-        springVertexCount_ = static_cast<UINT>(vertices.size());
-        if (vertices.empty()) return;
-        if (springVertexCount_ > springCapacity_) {
-            springVertices_.Reset();
-            D3D11_BUFFER_DESC desc{};
-            desc.ByteWidth = springVertexCount_ * static_cast<UINT>(sizeof(Vertex));
-            desc.Usage = D3D11_USAGE_DYNAMIC; desc.BindFlags = D3D11_BIND_VERTEX_BUFFER;
-            desc.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
-            Check(device_->CreateBuffer(&desc, nullptr, &springVertices_), "Create stage spring geometry");
-            springCapacity_ = springVertexCount_;
-        }
-        D3D11_MAPPED_SUBRESOURCE mapped{};
-        Check(context_->Map(springVertices_.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped), "Map spring geometry");
-        std::memcpy(mapped.pData, vertices.data(), vertices.size()*sizeof(Vertex));
-        context_->Unmap(springVertices_.Get(), 0);
+        UploadStageInstances(springMesh_, MakeSpringMesh);
     }
+
     void SetFollowCamera(const port::stage_camera::View& camera) { followCamera_ = camera; }
     void SetPreviewCamera(float pitch, float panX, float panY, float distance) {
         if (!std::isfinite(pitch) || !std::isfinite(panX) || !std::isfinite(panY) || !std::isfinite(distance))
@@ -883,7 +962,7 @@ public:
         cameraPanX_ = (std::clamp)(panX, -5.0f, 5.0f); cameraPanY_ = (std::clamp)(panY, -5.0f, 5.0f);
         cameraDistance_ = (std::clamp)(distance, 1.35f, 12.0f);
     }
-    enum class OmitStage { Nothing, Ground, Springs, Rings, RingHud, Target, Switches };
+    enum class OmitStage { Nothing, Ground, Springs, Rings, RingHud, Target, Switches, Solids };
     void DrawModel(std::int32_t angle, bool forceWhite = false,
                    std::size_t omittedObject = (std::numeric_limits<std::size_t>::max)(),
                    OmitStage omit = OmitStage::Nothing) {
@@ -917,10 +996,11 @@ public:
         context_->OMSetDepthStencilState(depthState_.Get(), 0);
         context_->OMSetBlendState(modelBlendState_.Get(), nullptr, 0xffffffffu);
         if (groundVertices_ && omit != OmitStage::Ground) DrawStageGeometry(view, groundVertices_.Get(), groundVertexCount_);
-        if (springVertexCount_ && omit != OmitStage::Springs) DrawStageGeometry(view, springVertices_.Get(), springVertexCount_);
-        if (ringVertexCount_ && omit != OmitStage::Rings) DrawStageGeometry(view, ringVertices_.Get(), ringVertexCount_);
-        if (switchVertexCount_ && omit != OmitStage::Switches) DrawStageGeometry(view, switchVertices_.Get(), switchVertexCount_);
+        if (omit != OmitStage::Springs) DrawStageInstances(view, springMesh_);
+        if (omit != OmitStage::Rings) DrawStageInstances(view, ringMesh_);
+        if (omit != OmitStage::Switches) DrawStageInstances(view, switchMesh_);
         if (targetVertices_ && omit != OmitStage::Target) DrawStageGeometry(view, targetVertices_.Get(), 36);
+        if (solidVertexCount_ && omit != OmitStage::Solids) DrawStageGeometry(view,solidVertices_.Get(),solidVertexCount_);
         context_->IASetInputLayout(modelInputLayout_.Get());
         context_->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
         const UINT stride = sizeof(ModelVertex), offset = 0;
@@ -1067,7 +1147,7 @@ private:
     struct GroundView {
         float originAndScale[4], right[4], up[4], at[4], camera[4], projection[4];
     };
-    void DrawStageGeometry(const View& camera, ID3D11Buffer* buffer, UINT count) {
+    void BindStageView(const View& camera) {
         const auto& t = camera.transform;
         const auto& p = camera.projection;
         GroundView view{
@@ -1077,27 +1157,129 @@ private:
         };
         context_->UpdateSubresource(groundView_.Get(), 0, nullptr, &view, 0, 0);
         const auto constants = groundView_.Get(); context_->VSSetConstantBuffers(0, 1, &constants);
-        context_->IASetInputLayout(inputLayout_.Get());
         context_->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+        context_->PSSetShader(pixelShader_.Get(), nullptr, 0);
+    }
+    void DrawStageGeometry(const View& camera, ID3D11Buffer* buffer, UINT count) {
+        BindStageView(camera);
+        context_->IASetInputLayout(inputLayout_.Get());
         const UINT stride = sizeof(Vertex), offset = 0;
         context_->IASetVertexBuffers(0, 1, &buffer, &stride, &offset);
         context_->VSSetShader(groundShader_.Get(), nullptr, 0);
-        context_->PSSetShader(pixelShader_.Get(), nullptr, 0);
         context_->Draw(count, 0);
     }
-    void UploadDiagnostic(const std::vector<Vertex>& vertices, ComPtr<ID3D11Buffer>& buffer, UINT& count, UINT& capacity) {
+    void DrawStageInstances(const View& camera, const StageMesh& mesh) {
+        if (!mesh.instanceCount) return;
+        BindStageView(camera);
+        context_->IASetInputLayout(stageInstanceLayout_.Get());
+        ID3D11Buffer* const buffers[] = {mesh.vertices.Get(), mesh.instances.Get()};
+        const UINT strides[] = {sizeof(StageMeshVertex), sizeof(StageInstance)}, offsets[] = {0,0};
+        context_->IASetVertexBuffers(0, 2, buffers, strides, offsets);
+        context_->VSSetShader(stageInstanceShader_.Get(), nullptr, 0);
+        context_->DrawInstanced(mesh.vertexCount, mesh.instanceCount, 0, 0);
+    }
+    static std::vector<StageMeshVertex> MakeRingMesh() {
+        std::vector<StageMeshVertex> vertices;
+        vertices.reserve(384);
+        const auto point = [](unsigned segment, unsigned edge) {
+            const float angle = segment*(6.28318530718f/16);
+            const float radius = edge < 2 ? 4.f : 2.7f, depth = edge == 0 || edge == 3 ? -.6f : .6f;
+            const float x = radius*std::cos(angle), y = radius*std::sin(angle);
+            const float shade = edge < 2 ? 1.f : .72f;
+            return StageMeshVertex{{x,y,depth}, {shade,.75f*shade,.08f*shade}, {0,0,0}};
+        };
+        for (unsigned i = 0; i < 16; ++i) {
+            for (unsigned edge = 0; edge < 4; ++edge) {
+                const auto a=point(i,edge), b=point(i+1,edge), c=point(i,(edge+1)%4), d=point(i+1,(edge+1)%4);
+                vertices.insert(vertices.end(),{a,b,c,c,b,d});
+            }
+        }
+        return vertices;
+    }
+    static std::vector<StageMeshVertex> MakeSwitchMesh() {
+        std::vector<StageMeshVertex> vertices;
+        vertices.reserve(72);
+        constexpr unsigned faces[][4]={{0,2,3,1},{4,5,7,6},{0,4,6,2},{1,3,7,5},{0,1,5,4},{2,6,7,3}};
+        for (unsigned plate = 0; plate < 2; ++plate) {
+            const float radius = plate ? 6.f : 8.f;
+            for (unsigned face = 0; face < 6; ++face) {
+                const float shade = .65f + .35f*static_cast<float>(face)/5;
+                for (unsigned index : {0u,1u,2u,0u,2u,3u}) {
+                    const unsigned c = faces[face][index];
+                    const bool movingCorner = plate && (c & 2);
+                    vertices.push_back({{(c & 1) ? radius : -radius, (plate || (c & 2)) ? .4f : 0.f,
+                                         (c & 4) ? radius : -radius},
+                                        {.25f*shade,.28f*shade,.33f*shade},
+                                        {movingCorner ? 1.f : 0.f, plate ? shade : 0.f, 2}});
+                }
+            }
+        }
+        return vertices;
+    }
+    static std::vector<StageMeshVertex> MakeSpringMesh() {
+        // Authored red cap, gold base and three-turn coil. Original models and
+        // collision shapes are not inferred from these diagnostic dimensions.
+        std::vector<StageMeshVertex> vertices;
+        vertices.reserve(432);
+        constexpr float tau = 6.28318530718f;
+        const auto point = [](float radius, float angle, float y, std::array<float,3> color) {
+            return StageMeshVertex{{radius,y,0}, color, {std::cos(angle),std::sin(angle),1}};
+        };
+        for (int cap = 0; cap < 2; ++cap) {
+            const float y = cap ? 5.f : .3f;
+            const std::array<float,3> color = cap ? std::array<float,3>{.95f,.12f,.08f} :
+                                                    std::array<float,3>{1.f,.68f,.12f};
+            for (int i = 0; i < 24; ++i) {
+                vertices.push_back(point(0,0,y,color));
+                vertices.push_back(point(6,tau*i/24,y,color));
+                vertices.push_back(point(6,tau*(i+1)/24,y,color));
+            }
+        }
+        for (int i = 0; i < 48; ++i) {
+            const float a = 3*tau*i/48, b = 3*tau*(i+1)/48;
+            const float y = .7f + 4.f*i/48, z = .7f + 4.f*(i+1)/48;
+            const std::array<float,3> color{.95f,.8f,.35f};
+            const auto p = point(4,a,y-.3f,color), q = point(4,a,y+.3f,color);
+            const auto r = point(4,b,z-.3f,color), t = point(4,b,z+.3f,color);
+            vertices.insert(vertices.end(), {p,q,r,r,q,t});
+        }
+        return vertices;
+    }
+    static StageInstance OrientedInstance(const port::stage_spring::Point& position,
+                                          const port::stage_spring::Basis& basis) {
+        const auto narrow = [](const std::array<double,3>& axis) -> std::array<float,3> {
+            return {static_cast<float>(axis[0]), static_cast<float>(axis[1]), static_cast<float>(axis[2])};
+        };
+        return {position, narrow(basis[0]), narrow(basis[1]), narrow(basis[2]), {}, {}};
+    }
+    void UploadStageInstances(StageMesh& mesh, std::vector<StageMeshVertex> (*makeMesh)()) {
+        if (!stageInstances_.empty() && !mesh.vertices) {
+            const auto vertices = makeMesh();
+            D3D11_BUFFER_DESC desc{};
+            desc.ByteWidth = static_cast<UINT>(vertices.size() * sizeof(StageMeshVertex));
+            desc.Usage = D3D11_USAGE_IMMUTABLE;
+            desc.BindFlags = D3D11_BIND_VERTEX_BUFFER;
+            D3D11_SUBRESOURCE_DATA data{};
+            data.pSysMem = vertices.data();
+            Check(device_->CreateBuffer(&desc, &data, &mesh.vertices), "Create immutable stage mesh");
+            mesh.vertexCount = static_cast<UINT>(vertices.size());
+        }
+        UploadDiagnostic(stageInstances_, mesh.instances, mesh.instanceCount, mesh.instanceCapacity);
+    }
+    template<class Element>
+    void UploadDiagnostic(const std::vector<Element>& vertices, ComPtr<ID3D11Buffer>& buffer, UINT& count, UINT& capacity) {
         count = static_cast<UINT>(vertices.size());
         if (!count) return;
         if (count > capacity) {
             D3D11_BUFFER_DESC desc{};
-            desc.ByteWidth = count*static_cast<UINT>(sizeof(Vertex)); desc.Usage = D3D11_USAGE_DYNAMIC;
+            desc.ByteWidth = count*static_cast<UINT>(sizeof(Element)); desc.Usage = D3D11_USAGE_DYNAMIC;
             desc.BindFlags = D3D11_BIND_VERTEX_BUFFER; desc.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
-            Check(device_->CreateBuffer(&desc,nullptr,buffer.ReleaseAndGetAddressOf()),"Create ring diagnostic buffer");
+            Check(device_->CreateBuffer(&desc,nullptr,buffer.ReleaseAndGetAddressOf()),"Create dynamic diagnostic buffer");
             capacity = count;
         }
         D3D11_MAPPED_SUBRESOURCE mapped{};
-        Check(context_->Map(buffer.Get(),0,D3D11_MAP_WRITE_DISCARD,0,&mapped),"Map ring diagnostic buffer");
-        std::memcpy(mapped.pData,vertices.data(),vertices.size()*sizeof(Vertex)); context_->Unmap(buffer.Get(),0);
+        Check(context_->Map(buffer.Get(),0,D3D11_MAP_WRITE_DISCARD,0,&mapped),"Map dynamic diagnostic buffer");
+        std::memcpy(mapped.pData,vertices.data(),vertices.size()*sizeof(Element)); context_->Unmap(buffer.Get(),0);
     }
     void DrawRingHud() {
         if (!ringHudShader_) {
@@ -1299,17 +1481,18 @@ private:
     ComPtr<ID3D11InputLayout> inputLayout_;
     ComPtr<ID3D11Buffer> vertexBuffer_, indexBuffer_;
     ComPtr<ID3D11Buffer> groundVertices_, groundView_;
-    ComPtr<ID3D11VertexShader> groundShader_;
+    ComPtr<ID3D11VertexShader> groundShader_, stageInstanceShader_;
+    ComPtr<ID3D11InputLayout> stageInstanceLayout_;
     UINT groundVertexCount_ = 0;
-    ComPtr<ID3D11Buffer> springVertices_;
-    ComPtr<ID3D11Buffer> switchVertices_;
-    UINT switchVertexCount_ = 0, switchCapacity_ = 0;
+    StageMesh springMesh_, ringMesh_, switchMesh_;
+    std::vector<StageInstance> stageInstances_;
     ComPtr<ID3D11Buffer> targetVertices_;
-    UINT springVertexCount_ = 0, springCapacity_ = 0;
-    ComPtr<ID3D11Buffer> ringVertices_, ringHudVertices_;
+    ComPtr<ID3D11Buffer> solidVertices_;
+    UINT solidVertexCount_=0, solidCapacity_=0;
+    ComPtr<ID3D11Buffer> ringHudVertices_;
     ComPtr<ID3D11VertexShader> ringHudShader_;
     ComPtr<ID3D11DepthStencilState> ringHudDepth_;
-    UINT ringVertexCount_ = 0, ringCapacity_ = 0, ringHudVertexCount_ = 0, ringHudCapacity_ = 0;
+    UINT ringHudVertexCount_ = 0, ringHudCapacity_ = 0;
     std::optional<unsigned> ringCount_;
     port::set_runtime::Vec3 stageOrigin_{};
     std::optional<port::stage_camera::View> followCamera_;
@@ -1350,7 +1533,8 @@ struct Options {
     bool selfTest = false, textureSelfTest = false, modelSelfTest = false, sceneSelfTest = false, worldSelfTest = false;
     bool collisionSelfTest = false, controllerCameraSelfTest = false, warp = false;
     bool nativeWorld = false, teamDemo = false, teamActionDemo = false, teamSpringDemo = false, teamFollowCamera = false;
-    bool teamRingDemo = false, teamFollowDemo = false;
+    bool teamRingDemo = false, teamFollowDemo = false, teamSolidDemo = false;
+    bool teamConcurrentSolidDemo = false;
     bool teamTarget = false;
     int controllerSlot = -1;
     unsigned int frameLimit = 0;
@@ -1381,13 +1565,16 @@ Options ParseOptions() {
         else if (arg == L"--native") options.nativeWorld = true;
         else if (arg == L"--warp") options.warp = true;
         else if (arg == L"--team-demo" || arg == L"--team-action-demo" || arg == L"--team-spring-demo" ||
-                 arg == L"--team-ring-demo" || arg == L"--team-follow-demo") {
+                 arg == L"--team-ring-demo" || arg == L"--team-follow-demo" || arg == L"--team-solid-demo" ||
+                 arg == L"--team-concurrent-solid-demo") {
             if (options.teamDemo) throw std::runtime_error("Duplicate team demo");
             options.teamDemo = true;
             options.teamActionDemo = arg == L"--team-action-demo";
             options.teamSpringDemo = arg == L"--team-spring-demo";
             options.teamRingDemo = arg == L"--team-ring-demo";
             options.teamFollowDemo = arg == L"--team-follow-demo";
+            options.teamSolidDemo = arg == L"--team-solid-demo";
+            options.teamConcurrentSolidDemo = arg == L"--team-concurrent-solid-demo";
         }
         else if (arg == L"--team-target") {
             if (options.teamTarget) throw std::runtime_error("Choose --team-target once");
@@ -1478,8 +1665,11 @@ Options ParseOptions() {
         throw std::runtime_error("Team assets require a stage team and a dedicated team view");
     if (options.teamDemo && (options.teamAssets.empty() || !options.frameLimit || options.controllerSlot >= 0))
         throw std::runtime_error("Team demo requires team assets and a bounded frame count");
-    if ((options.teamActionDemo || options.teamSpringDemo || options.teamRingDemo || options.teamFollowDemo) && options.teamGround.empty())
+    if ((options.teamActionDemo || options.teamSpringDemo || options.teamRingDemo || options.teamFollowDemo ||
+         options.teamSolidDemo || options.teamConcurrentSolidDemo) && options.teamGround.empty())
         throw std::runtime_error("Team action demo requires --team-ground");
+    if (options.teamConcurrentSolidDemo && options.frameLimit > 4096)
+        throw std::runtime_error("Concurrent solid demo is limited to 4096 tracked frames");
     if (!options.animation.empty() && (options.model.empty() || selfTestModes))
         throw std::runtime_error("Animation requires --model and the interactive host");
     if (options.stageTeam && (selfTestModes || !options.texture.empty() ||
@@ -2044,7 +2234,7 @@ public:
         previous_ = state.positions;
     }
 
-    void Draw(Application& app, const port::stage_session::SummaryData& stage, bool verify) {
+    void Draw(Application& app, const port::stage_session::SummaryData& stage, const port::stage_solids::World& solids, bool verify) {
         const auto& state = stage.formation;
         constexpr double radians = 6.2831853071795864769 / 65536.0;
         const float sine = static_cast<float>(std::sin(state.yaw * radians));
@@ -2076,6 +2266,9 @@ public:
         app.renderer.SetStageOrigin(state.positions[state.leader]);
         app.renderer.SetSprings(stage.springs.live);
         app.renderer.SetSwitches(stage.switches);
+        app.renderer.SetSolids(solids);
+        solids_.clear();
+        for (const auto& body : solids.Bodies()) if (body) solids_.push_back(*body);
         if (state.terrain_enabled) app.renderer.SetRings(stage.rings,stage.frames);
         if (stage.target) app.renderer.SetBreakableTarget(*stage.target);
         if (stage.camera) app.renderer.SetFollowCamera(*stage.camera);
@@ -2094,6 +2287,8 @@ public:
             constexpr auto allObjects = (std::numeric_limits<std::size_t>::max)();
             app.renderer.DrawModel(yaw, false, allObjects, Renderer::OmitStage::Ground);
             groundPixels_ = DifferentPixels(all, app.renderer.Readback());
+            app.renderer.DrawModel(yaw, false, allObjects, Renderer::OmitStage::Solids);
+            solidPixels_ = DifferentPixels(all, app.renderer.Readback());
             app.renderer.DrawModel(yaw, false, allObjects, Renderer::OmitStage::Springs);
             springPixels_ = DifferentPixels(all, app.renderer.Readback());
             app.renderer.DrawModel(yaw, false, allObjects, Renderer::OmitStage::Switches);
@@ -2123,7 +2318,8 @@ public:
     }
 
     void Describe(Report& report, const Options& options) const {
-        report.teamInput = options.teamFollowDemo ? "follow_demo" : options.teamRingDemo ? "ring_demo" :
+        report.teamInput = options.teamConcurrentSolidDemo ? "concurrent_solid_demo" : options.teamSolidDemo ? "solid_demo" :
+                           options.teamFollowDemo ? "follow_demo" : options.teamRingDemo ? "ring_demo" :
                            options.teamSpringDemo ? "spring_demo" : options.teamActionDemo ? "action_demo" : options.teamDemo ? "demo" :
                            options.controllerSlot >= 0 ? "xinput" : "keyboard";
         report.teamMoveTicks = moveTicks_; report.teamIdleTicks = idleTicks_;
@@ -2132,6 +2328,8 @@ public:
         report.teamClips = clips_; report.teamClipSeconds = clipSeconds_;
         report.objectContributionPixels = contributions_;
         report.groundPixels = groundPixels_;
+        report.solidPixels = solidPixels_;
+        report.solids = solids_;
         report.cameraChangedPixels = cameraChangedPixels_;
         report.springPixels = springPixels_;
         report.switchPixels = switchPixels_;
@@ -2154,6 +2352,8 @@ private:
     std::vector<port::model::Position> posed_;
     std::vector<std::size_t> contributions_;
     std::optional<std::size_t> groundPixels_;
+    std::optional<std::size_t> solidPixels_;
+    std::vector<port::stage_solids::Body> solids_;
     std::optional<std::size_t> springPixels_, springDeformedPixels_;
     std::optional<std::size_t> switchPixels_;
     std::optional<std::size_t> ringPixels_, ringHudPixels_;
@@ -2165,7 +2365,11 @@ private:
 port::input::PadStatus TeamInput(HWND window, const Options& options, std::uint64_t tick) {
     port::input::Pads raw{};
     auto& pad = raw.front();
-    if (options.teamFollowDemo) {
+    if (options.teamConcurrentSolidDemo) {
+        if (tick >= 51 && tick < 80) pad.stick_x = 72;
+    } else if (options.teamSolidDemo) {
+        if (tick==120) pad.buttons=port::input::kButtonA;
+    } else if (options.teamFollowDemo) {
         // Two jumps across the authored traversal course, then a right turn.
         // Waiting first also permits the original elevated Chaotix start.
         if (tick >= 50 && tick < 142) pad.stick_y = 127;
@@ -2366,6 +2570,8 @@ int Interactive(HINSTANCE instance, int show, const Options& options, Report& re
         nullptr, nullptr, instance, &application);
     if (!window) throw std::runtime_error("Creating host window failed");
     std::unique_ptr<port::stage_session::Session> stage;
+    port::stage_solids::Id demoSolid=0, demoWall=0;
+    port::stage_solids::Vector demoSolidOrigin{};
     bool stageCloseAttempted = false;
     std::uint64_t stageTickMicroseconds = 0;
     try {
@@ -2373,6 +2579,51 @@ int Interactive(HINSTANCE instance, int show, const Options& options, Report& re
             stage = port::stage_session::Session::Open(options.stagePrefix, *options.stageTeam, team.has_value(),
                                                        options.teamGround, options.teamFollowCamera, options.teamTarget);
         if (team) model = team->Bind(stage->Summary());
+        if (options.teamSolidDemo || options.teamConcurrentSolidDemo) {
+            const auto& p=stage->Summary().formation.positions[0];
+            const auto floor=stage->Ground()->Probe(p.x,p.y,p.z,4,256);
+            if (!floor) throw std::runtime_error("Solid demo requires support below its locator");
+            demoSolidOrigin={p.x,floor->y-2,p.z};
+            demoSolid=stage->AddSolid(demoSolidOrigin,{32,2,32});
+            if (options.teamSolidDemo) {
+                demoWall=stage->AddSolid({demoSolidOrigin[0]+45.5f,demoSolidOrigin[1]+12,demoSolidOrigin[2]},
+                                         {4,10,5});
+                std::vector<port::stage_solids::Vector> deckPath, wallPath;
+                deckPath.reserve(101); wallPath.reserve(101);
+                for (std::uint64_t tick=0;tick<=100;++tick) {
+                    auto deck=demoSolidOrigin;
+                    const float lift=static_cast<float>(std::clamp<std::uint64_t>(tick,60,68)-60)*.5f;
+                    const float travel=static_cast<float>(std::clamp<std::uint64_t>(tick,68,100)-68)*.625f;
+                    deck[0]+=travel; deck[1]+=lift;
+                    deckPath.push_back(deck);
+                    auto wall=demoSolidOrigin;
+                    wall[0]+=45.5f-travel; wall[1]+=12;
+                    wallPath.push_back(wall);
+                }
+                stage->TrackSolid(demoSolid,std::move(deckPath));
+                stage->TrackSolid(demoWall,std::move(wallPath));
+            } else {
+                auto secondOrigin=demoSolidOrigin;
+                secondOrigin[0]-=30;
+                demoWall=stage->AddSolid(secondOrigin,{32,2,32});
+                std::vector<port::stage_solids::Vector> firstPath, secondPath;
+                firstPath.reserve(options.frameLimit); secondPath.reserve(options.frameLimit);
+                for (std::uint64_t tick=0;tick<options.frameLimit;++tick) {
+                    const std::uint64_t active=tick>50?tick-50:0;
+                    const float shared=static_cast<float>((std::min<std::uint64_t>)(active,20))*.25f;
+                    const float after=static_cast<float>(active>20?active-20:0);
+                    auto first=demoSolidOrigin;
+                    auto second=secondOrigin;
+                    first[0]-=shared+after*.2f;
+                    second[0]-=shared+after*.5f;
+                    if (tick>=50) { first[1]+=.1f; second[1]+=.1f; }
+                    firstPath.push_back(first);
+                    secondPath.push_back(second);
+                }
+                stage->TrackSolid(demoSolid,std::move(firstPath));
+                stage->TrackSolid(demoWall,std::move(secondPath));
+            }
+        }
         RECT client = {};
         if (!GetClientRect(window, &client)) throw std::runtime_error("Reading host window size failed");
         application.renderer.Initialize(window, static_cast<unsigned int>(client.right), static_cast<unsigned int>(client.bottom), options.warp);
@@ -2407,6 +2658,13 @@ int Interactive(HINSTANCE instance, int show, const Options& options, Report& re
                         (std::min)(0.1, std::chrono::duration<double>(tickStart-teamClock).count());
                     teamClock = tickStart;
                     while (teamRemainder >= tickSeconds) {
+                        if (demoSolid || demoWall) {
+                            const auto tick=stage->Summary().frames;
+                            if (tick==180) {
+                                if (demoSolid) { stage->RemoveSolid(demoSolid); demoSolid=0; }
+                                if (demoWall) { stage->RemoveSolid(demoWall); demoWall=0; }
+                            }
+                        }
                         stage->Tick(TeamInput(window, options, stage->Summary().frames));
                         team->Tick(stage->Summary().formation);
                         teamRemainder -= tickSeconds;
@@ -2419,7 +2677,7 @@ int Interactive(HINSTANCE instance, int show, const Options& options, Report& re
             const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now()-start).count();
             const auto angle = static_cast<std::int32_t>(std::fmod(seconds*9000.0,65536.0));
             if (team) {
-                team->Draw(application, stage->Summary(),
+                team->Draw(application, stage->Summary(), stage->Solids(),
                            options.frameLimit && frames + 1 == options.frameLimit);
             } else if (modelMode) {
                 const auto now = std::chrono::steady_clock::now();

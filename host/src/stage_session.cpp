@@ -2,12 +2,40 @@
 #include "port/stage_locator.hpp"
 #include "game/storyTable.h"
 
+#include <algorithm>
+#include <cmath>
 #include <stdexcept>
 #include <string>
+#include <utility>
 
 namespace port::stage_session {
 namespace {
 namespace sr = set_runtime;
+constexpr std::size_t kMaxTrackFrames = 4096;
+
+class SolidTrackTask final : public tasks::TaskObject {
+public:
+    SolidTrackTask(stage_solids::Id id, std::vector<stage_solids::Vector> positions,
+                   std::vector<stage_solids::Update>& pending)
+        : TaskObject("StageSolidTrack"), id_(id), positions_(std::move(positions)), pending_(&pending) {}
+protected:
+    void PrePhysics() override {
+        if (next_ >= positions_.size()) return;
+        pending_->push_back({id_, positions_[next_]});
+        staged_ = true;
+    }
+    void Exec() override {
+        if (!staged_) return;
+        ++next_;
+        staged_ = false;
+    }
+private:
+    stage_solids::Id id_;
+    std::vector<stage_solids::Vector> positions_;
+    std::vector<stage_solids::Update>* pending_;
+    std::size_t next_ = 0;
+    bool staged_ = false;
+};
 
 int ActionStageId(const std::filesystem::path& prefix) {
     const auto name = prefix.filename().wstring();
@@ -42,6 +70,9 @@ std::unique_ptr<Session> Session::Open(const std::filesystem::path& prefix, std:
     if (!start) throw std::invalid_argument("Missing start locator for this stage and team");
 
     auto stage = std::unique_ptr<Session>(new Session());
+    stage->track_updates_.reserve(stage_solids::World::capacity);
+    stage->published_updates_.reserve(stage_solids::World::capacity * 2);
+    stage->solid_tracks_.reserve(stage_solids::World::capacity);
     stage->summary_.stage_id = id;
     stage->summary_.team = team;
     stage->summary_.leader_position = {start->x, start->y, start->z};
@@ -52,7 +83,7 @@ std::unique_ptr<Session> Session::Open(const std::filesystem::path& prefix, std:
             if (!decoded.ok) throw std::runtime_error("Loading stage ground: " + decoded.error);
             stage->ground_ = std::make_unique<stage_ground::Ground>(std::move(decoded.resource));
         }
-        stage->team_.emplace(*start, stage->ground_.get(), team);
+        stage->team_.emplace(*start, stage->ground_.get(), team, &stage->solids_);
         if (diagnostic_target) stage->summary_.target = stage->team_->PlaceStrikeTarget();
         const auto& state = stage->team_->Snapshot();
         if (follow_camera) {
@@ -85,8 +116,65 @@ std::unique_ptr<Session> Session::Open(const std::filesystem::path& prefix, std:
     return stage;
 }
 
-void Session::Tick(const input::PadStatus& normalized) {
+stage_solids::Id Session::AddSolid(stage_solids::Vector position, stage_solids::Vector half_extent) {
+    if (summary_.shutdown_clean || !ground_) throw std::logic_error("Solid requires an active terrain stage");
+    return solids_.Insert(position,half_extent);
+}
+
+void Session::TrackSolid(stage_solids::Id id, std::vector<stage_solids::Vector> positions) {
+    if (summary_.shutdown_clean || !ground_)
+        throw std::logic_error("Solid tracking requires an active terrain stage");
+    if (!solids_.Find(id)) throw std::invalid_argument("Solid tracking requires a live object identity");
+    if (positions.empty() || positions.size() > kMaxTrackFrames)
+        throw std::invalid_argument("Solid track must contain between 1 and 4096 poses");
+    for (const auto& position : positions)
+        for (const float coordinate : position)
+            if (!std::isfinite(coordinate) || std::abs(coordinate) > 100000)
+                throw std::invalid_argument("Solid track coordinates must be finite and within 100000 units");
+
+    const auto existing = std::find_if(solid_tracks_.begin(), solid_tracks_.end(),
+        [id](const SolidTrack& track) { return track.id == id; });
+    if (existing == solid_tracks_.end() && solid_tracks_.size() == stage_solids::World::capacity)
+        throw std::length_error("Solid track capacity exhausted");
+
+    const auto created = tasks_.Spawn<SolidTrackTask>(tasks_.Root(tasks::RootId::L05), id,
+                                                       std::move(positions), track_updates_);
+    Check(created.status, "Creating solid pose-track task");
+    if (existing != solid_tracks_.end()) {
+        const auto destroyed = tasks_.DestroySubtree(existing->task);
+        if (!destroyed) {
+            (void)tasks_.DestroySubtree(created.handle);
+            Check(destroyed, "Replacing solid pose-track task");
+        }
+        existing->task = created.handle;
+    } else {
+        solid_tracks_.push_back({id, created.handle});
+    }
+}
+
+bool Session::RemoveSolid(stage_solids::Id id) {
+    if (summary_.shutdown_clean) throw std::logic_error("Solid removal after shutdown");
+    const auto track = std::find_if(solid_tracks_.begin(), solid_tracks_.end(),
+        [id](const SolidTrack& value) { return value.id == id; });
+    if (track != solid_tracks_.end()) {
+        Check(tasks_.DestroySubtree(track->task), "Removing solid pose-track task");
+        solid_tracks_.erase(track);
+    }
+    return solids_.Erase(id);
+}
+
+void Session::Tick(const input::PadStatus& normalized, const std::vector<stage_solids::Update>& solids) {
     if (summary_.shutdown_clean) throw std::logic_error("Stage frame after shutdown");
+    if (solids.size() > stage_solids::World::capacity)
+        throw std::invalid_argument("Too many solid updates");
+    track_updates_.clear();
+    const auto pre_physics = tasks_.Run(tasks::Pass::PrePhysics);
+    Check(pre_physics.status, "Running pre-physics stage tasks");
+    if (!pre_physics.timing_available) throw std::runtime_error("Stage pre-physics timing unavailable");
+    published_updates_.clear();
+    published_updates_.insert(published_updates_.end(), solids.begin(), solids.end());
+    published_updates_.insert(published_updates_.end(), track_updates_.begin(), track_updates_.end());
+    solids_.Publish(published_updates_);
     sr::Query<std::uint8_t> history;
     if (team_) {
         const auto before = team_->Snapshot();

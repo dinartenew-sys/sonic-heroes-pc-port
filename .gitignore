@@ -8,3 +8,5 @@
 *.suo
 __pycache__/
 /.claude/settings.local.json
+/.claude/.read_state/
+/Claude outputs/

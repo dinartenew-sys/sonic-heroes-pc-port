@@ -152,6 +152,26 @@ std::optional<Obstruction> Ground::FirstObstruction(const collision_math::Vector
     return nearest;
 }
 
+stage_surface::Surface Ground::Describe(std::uint32_t polygon) const {
+    if (polygon >= resource_.polygons.size())
+        throw std::invalid_argument("Invalid stage surface polygon ID.");
+    const auto& face = resource_.polygons[polygon];
+    const auto& a = resource_.positions[face.indices[0]];
+    const auto& b = resource_.positions[face.indices[1]];
+    const auto& c = resource_.positions[face.indices[2]];
+    std::array<double,3> u{}, v{};
+    for (unsigned i=0;i<3;++i) {
+        u[i] = static_cast<double>(b[i])-a[i];
+        v[i] = static_cast<double>(c[i])-a[i];
+    }
+    const std::array<double,3> n{u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]};
+    const double length = std::hypot(n[0],n[1],n[2]);
+    stage_surface::Surface result{face.attribute,face.group,{}};
+    if (length > 0)
+        for (unsigned i=0;i<3;++i) result.normal[i] = static_cast<float>(n[i]/length);
+    return result;
+}
+
 std::optional<Support> Ground::SweepSupport(const collision_math::Vector& start,
                                            const collision_math::Vector& end) const {
     collision_math::Vector delta{};
@@ -168,7 +188,7 @@ std::optional<Support> Ground::SweepSupport(const collision_math::Vector& start,
     std::optional<Support> nearest;
     double nearest_fraction = 1;
     ForOverlaps(bounds,[&](const Face& face) {
-        if (!face.walkable) return;
+        if (!face.walkable || !stage_surface::AcceptSupport(resource_.polygons[face.id].attribute)) return;
         const auto& corners = resource_.polygons[face.id].indices;
         const collision_math::Triangle triangle{{resource_.positions[corners[0]],
             resource_.positions[corners[1]],resource_.positions[corners[2]]}};
@@ -183,7 +203,7 @@ std::optional<Support> Ground::SweepSupport(const collision_math::Vector& start,
         const double fraction = std::clamp((static_cast<double>(hit.contact[axis])-start[axis])/delta[axis],0.0,1.0);
         if (!nearest || fraction < nearest_fraction || (fraction == nearest_fraction && face.id < nearest->polygon)) {
             nearest_fraction = fraction;
-            nearest = Support{hit.contact,static_cast<float>(fraction),face.id};
+            nearest = Support{hit.contact,static_cast<float>(fraction),face.id,Describe(face.id)};
         }
     });
     return nearest;
@@ -198,7 +218,7 @@ std::optional<Contact> Ground::Probe(float x, float y, float z, float rise, floa
     std::optional<Contact> closest;
     if (delta == 0) return closest;
     ForOverlaps({x,z,x,z}, [&](const Face& face) {
-        if (!face.walkable) return;
+        if (!face.walkable || !stage_surface::AcceptSupport(resource_.polygons[face.id].attribute)) return;
         const auto& corners = resource_.polygons[face.id].indices;
         const collision_math::Triangle triangle{{resource_.positions[corners[0]],
             resource_.positions[corners[1]], resource_.positions[corners[2]]}};
@@ -207,7 +227,7 @@ std::optional<Contact> Ground::Probe(float x, float y, float z, float rise, floa
             throw std::runtime_error("Stage ground primitive failed.");
         if (hit.hit && (!closest || hit.contact[1] > closest->y ||
                         (hit.contact[1] == closest->y && face.id < closest->polygon)))
-            closest = Contact{hit.contact[1],face.id};
+            closest = Contact{hit.contact[1],face.id,Describe(face.id)};
     });
     return closest;
 }
