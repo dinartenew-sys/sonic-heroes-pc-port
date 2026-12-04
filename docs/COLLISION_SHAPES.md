@@ -1863,3 +1863,20 @@ The first point inside the slab stops the walk: owner x is set to that point's x
 Host: `ccl_shapes::Resolve913`, routed through `ResolveLocal` and the engine's local-frame branch using the owner position and owner previous position.
 Bounded as unmodelled: yawed or hidden-yaw frames, tilt, and non-kind-0 form-9 owners (the harness lookup only returns a previous point for kind-0 owners; other kinds leave a stale stack value).
 Results: golden 0 of 80 mismatching (25 skipped); fuzz 7000 0 of 440 (79 skipped, was 100); fuzz 41000 0 of 440 (84, was 106); random scenes 0 of 300 (92); dense 9/13 set (400 scenes, base 95000) 0 mismatches, 181 skipped.
+
+
+## Pair engine eighth pass: reach census and variant handlers (4 December, synthetic interpreter numbers)
+
+Scope: opt-in host pair engine versus the real DOL frame in the Gekko interpreter on synthetic scenes. Not retail parity.
+
+Census (source observation, counts only, `scripts/census_pair_reach.py`): static scan of the `C_COLLI::Init` call sites from the stage-module relocations; index-addressed arrays are read until the first form above 13. Records reached per partner form: 0:574, 1:109, 2:71, 3:112, 4:471, 5:16, 6:2, 7:130, 8:157, 11:15. Selector features among them: partner word4 `0x04000000` on 5 form-4, 2 form-6, 18 form-7 and 54 form-8 records; `0x10000000` on 16 form-4, 14 form-3 (all with a non-zero angle word) and 2 form-7 records; no form-3 record has `0x04000000`; all 15 form-11 records carry a non-zero angle word at +0x24. No asset bytes are recorded here.
+
+Modelled in this pass (all fitted against the interpreter):
+- 9/8 with partner word4 `0x04000000` (z kept, `z = copysign(sqrt(r^2 - x^2), z)`) and `0x10000000` (y from `bp + sqrt(r^2 - rho)`), flags 0x11 / 0x3, 0x5 or 0x9 by face; both bits together stay unmodelled. Randomised fit `scripts/fit_form9_8_variants.py`: 0 mismatches.
+- 9/4 swept side push with `0x04000000` (x axis skipped) and `0x10000000` (x and z kept, y pushed by `b9`).
+- 9/7 edge variant (partner word4 `0x04000000`): only z moves; with `R = a9 + c7`, side `s = -1` when previous z < -0.1 else +1, `u = s*z`, new `z = s*(u < 0 ? R + 2u : R)`, flags 0x15 / 0x5. 500 random cases, 0 mismatches. The radial fallback stays unmodelled.
+- 9/11 wall contact, upright frame: direction `(x, z)/d` (or +x when `d^2 < 0.01`), `d <= c + a1` pushes out to `a1 + a`, otherwise in to `c - a1`; flags 0x11 / 0x5. A yawed 9/11 frame is bounded as unmodelled (random seed 1115 differs; mechanism not decoded). Since every retail form-11 record carries an angle word, retail 9/11 wall reach is still mostly in the skipped yawed case.
+
+Explicit skips (reason): 9/5 (the response depends on the swept previous position and an x-dependent surface even at zero angles; too large for this pass; 16 retail records), 9/6 other modes (2 retail records, 0x04000000; mode-0 host rules still match the fuzz with these word4 bits), 9/3 with word4 `0x04000000` (no retail record), 9/13 and the dormant forms 12/13 (by instruction), yawed 9/11 wall, 9/8 with both bits, helper handlers 0x800298AC, 0x8002D338, 0x800268EC, 0x80029088, 0x8002A55C (not decoded; they appear only as unmodelled routes).
+
+Results: golden 93 scenes (2 new 9/11 wall scenes, 11 variant scenes added earlier) 0 mismatching, 19 skipped (before this pass 80 scenes, 25 skipped); fuzz 7000 0 of 440 (66 skipped, was 73); fuzz 41000 0 of 440 (67, was 78); random scenes 1000..1299 0 of 300 (77, was 92). Fresh seeds fuzz 90000 and 120000 show 3 mismatches (f4_9, f4_24, f1_28): these are 9/4 scenes with partner word4 0x1000 / 0x400 and a 9/1 scene; none enters a branch added in this pass, and they are unexplained.

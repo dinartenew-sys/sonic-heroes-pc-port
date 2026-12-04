@@ -21,8 +21,10 @@ Done (host code and synthetic tests; source observations, not retail parity):
 - Pair handler 9/13 decoded from the DOL listing and modelled for kind-0 owners with unyawed, untilted partners (swept one-sided slab). Synthetic interpreter numbers: golden 0 of 80, fuzz 7000 and 41000 0 of 440 each (skips 79 and 84, were 100 and 106). Not retail parity; gate bar stays 11/20.
 - Root-cause pass on 9/4 position differences (4 December): random scenes 1000..1299 now 0 of 300 mismatching (was 8; 92 skipped as unmodelled); golden 0 of 80, fuzz 7000 and 41000 0 of 440 each. Synthetic interpreter numbers, not retail parity. The engine stays unconnected to the live team code.
 
+- Variant pass (4 December): pair handlers 9/8 and 9/4 with word4 0x04000000 / 0x10000000, the 9/7 edge variant and the upright 9/11 wall are modelled and fitted against the real DOL in the interpreter; 9/5, 9/6 other modes and yawed 9/11 walls are explicit skips. Synthetic interpreter numbers: golden 0 of 93 (19 skipped), fuzz 7000 and 41000 0 of 440 each (66 and 67 skipped), random scenes 1000..1299 0 of 300 (77 skipped). Not retail parity; gate bar stays 11/20.
+
 Remaining before Gate 12 can be checked:
-- 8 of 300 `random_scene` fresh-seed mismatches (seeds 1001, 1023, 1095, 1116, 1119, 1140, 1173, 1255; 0 of 440 on the default fuzz and fuzz base 41000) and 25 golden / 86 fresh skipped scenes still differ from or are not covered by the interpreter. Synthetic interpreter numbers, not retail parity; the details are in the sixth pass of `docs/COLLISION_SHAPES.md`.
+- 3 unexplained mismatches on extra fresh fuzz seeds (f4_9, f4_24, f1_28; 0 of 300 on random scenes 1000..1299 and 0 of 440 on fuzz 7000 and 41000) and 19 golden / 77 random-scene skipped scenes are not covered by the interpreter. Synthetic interpreter numbers, not retail parity; the details are in the sixth pass of `docs/COLLISION_SHAPES.md`.
 - The engine is not yet connected to `Team::SetCclWorld`, so it does not drive the running game.
 - Death, water and kill consequences, a terrain re-sweep, yawed and tilted partners, real SET factory objects and per-character shapes.
 - Retail parity, which is currently unverified.

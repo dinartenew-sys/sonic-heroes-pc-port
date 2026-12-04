@@ -76,13 +76,16 @@ struct LocalInput {
     Dims form9{}, partner{};
     Vec3 position{}, previous{}; // form-9 centre and previous centre in the partner frame
     PushSide receiver{}, other{}; // form-9 owner/record, partner owner/record
+    bool yawed = false;           // the partner frame is turned about Y (set by the caller)
 };
-// Partner forms 2, 3, 4, 6, 7, 8 and 11 against an upright, unrotated partner at
-// the frame origin (rotation words and tilt-dependent branches are not modelled).
-// Exact parts: 9/2, 9/3, 9/8 (full), 9/6 and 9/4 (mode word 0, record flag bits
-// clear), 9/7 box variant, 9/11 cap contact. Not implemented: 9/4 and 9/6 other
-// modes, 9/7 edge variant, 9/11 wall contact. Other forms return unmodelled.
-// Also bounded as unmodelled: 9/4 and 9/8 when partner word4 has 0x04000000 or 0x10000000.
+// Partner forms 2, 3, 4, 6, 7, 8 and 11 against an upright partner at the frame
+// origin (tilt is not modelled; yaw only for forms 2, 3, 8 and 11).
+// Exact parts: 9/2, 9/3 (partner word4 without 0x04000000), 9/8 (full, including word4
+// 0x04000000 and 0x10000000), 9/6 and 9/4 (mode word 0, record flag bits clear; 9/4 also
+// with partner word4 0x04000000 or 0x10000000 in the swept side-push branch), 9/7 box
+// and edge variants, 9/11 cap contact and the upright-frame wall contact.
+// Not implemented (unmodelled): 9/6 other modes, 9/3 with word4 0x04000000, the 9/7
+// radial fallback, the 9/11 wall in a yawed frame, 9/5.
 // Tie rules fitted to the interpreter: 9/4 top landing and 9/6 first branch are strict,
 // 9/11 cap is inclusive. 9/8 halves each move when both sides move. For forms 4 and 6 the
 // caller passes the owner position (not the record centre) as the form-9 centre.

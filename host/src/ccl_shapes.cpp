@@ -372,7 +372,13 @@ Contact Resolve97(const LocalInput& in, std::uint32_t partner_word4) noexcept {
     const float a7 = in.partner.a, b7 = in.partner.b, c7 = in.partner.c;
     const float x = in.position.x, y = in.position.y, z = in.position.z;
     if (!(std::fabs(x) <= a9 + a7 && std::fabs(y) <= b9 + b7 && std::fabs(z) <= a9 + c7)) return c; // inclusive at tangency (interpreter, seed 20)
-    if ((partner_word4 & 0x04000000u) != 0) return Unmodelled(c); // edge variant
+    if ((partner_word4 & 0x04000000u) != 0) {
+        // Edge variant (interpreter fit, 500 random cases, 0 mismatches): only z moves. R = a9 + c7; the side
+        // s is + unless the previous z is below -0.1; in that signed frame u = s * z goes to R, or to
+        // R + 2u when u is negative. Flags 0x15 / 0x5. x and y stay.
+        const float R = a9 + c7, s = in.previous.z < -0.1f ? -1.0f : 1.0f, u = s * z;
+        return Gate(Move(c, {x, y, s * (u < 0.0f ? R + 2.0f * u : R)}, 0x15, 0x5), in);
+    }
     const float f30 = c9, f29 = b9; // upright box
     if (std::fabs(x) >= a7 + f30 || std::fabs(z) >= c7 + f30) {
         float dx = x, dz = z;
@@ -403,7 +409,14 @@ Contact Resolve911(const LocalInput& in) noexcept {
         const float ny = up ? (b + a1) - 0.05f : -(b + a1) + 0.05f;
         return Gate(Move(c, {x, ny, z}, up ? 0x19 : 0x13, up ? 0x3 : 0x9), in);
     }
-    return Unmodelled(c);
+    if (in.yawed) { c.unmodelled = true; return c; } // interpreter seed 1115: yawed wall differs
+    // Wall contact, upright frame (interpreter probe: d at or below c + a1 pushes outward to radius a1 + a, beyond
+    // it the push goes inward to c - a1; the direction is (x, 0, z) / d, or (1, 0, 0) when d^2 < 0.01).
+    // Flags 0x11 and 0x5 (the 0x04 on the form-11 owner).
+    float dx = 1.0f, dz = 0.0f;
+    if (d * d >= 0.01f) { const float inv = 1.0f / d; dx = x * inv; dz = z * inv; }
+    const float push = d <= cc + a1 ? (a1 + a) - d : (cc - a1) - d;
+    return Gate(Move(c, {x + dx * push, y, z + dz * push}, 0x11, 0x5), in);
 }
 
 // fn_80032510 (9/13), decoded from the DOL: the path from the previous to the current form-9 centre is
@@ -472,7 +485,7 @@ Contact ResolveLocal(int partner_form, const LocalInput& input) noexcept {
         if ((input.other.word4 & 0x08u) != 0 || (input.receiver.word4 & 0x04u) != 0) c.partner_flags &= static_cast<std::uint16_t>(~kFlagOverlap);
         return c;
     }
-    case 7: return Resolve97(input, 0);
+    case 7: return Resolve97(input, input.other.word4);
     case 8: return Resolve98(input);
     case 11: return Resolve911(input);
     case 13: return Resolve913(input);

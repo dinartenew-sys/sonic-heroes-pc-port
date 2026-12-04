@@ -237,6 +237,7 @@ void Engine::HandlePair(Owner& a, std::size_t ia, Owner& b, std::size_t ib, Stat
                 }
                 if (p2.yaw != 0) { in.position = ToLocal(in.position, ys, yc); in.previous = ToLocal(in.previous, ys, yc); }
                 in.receiver = s1; in.other = s2;
+                in.yawed = p2.yaw != 0;
                 if (config_.trace) std::fprintf(stderr, "L form%d pos %g %g %g prev %g %g %g d9 %g %g %g dp %g %g %g yaw %x push %x/%x w4 %x\n", local_form, in.position.x, in.position.y, in.position.z, in.previous.x, in.previous.y, in.previous.z, in.form9.a, in.form9.b, in.form9.c, in.partner.a, in.partner.b, in.partner.c, p2.yaw, s1.push_byte, s2.push_byte, s2.word4);
                 const cs::Contact c = local_form == 7 ? cs::Resolve97(in, s2.word4) : cs::ResolveLocal(local_form, in);
                 if (c.unmodelled) {

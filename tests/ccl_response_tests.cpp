@@ -112,10 +112,16 @@ void Pair97_911() {
     r = Resolve97(Make(d9, box, {0.5f, 1.2f, 0.2f}, {0.5f, -4, 0.2f}), 0);
     Check(r.moved && NearV(r.position, 0.5f, -1.95f, 0.2f) && r.form9_flags == 0x13 && r.partner_flags == 0x9,
           "9/7 previous y below the centre lands on the underside");
-    r = Resolve97(Make(d9, box, {1.0f, 0, 0}, {9, 0, 0}), 0x04000000u);
-    Check(r.reacted && r.unmodelled && !r.moved, "9/7 edge variant is reported as not implemented");
+    // Edge variant (partner word4 0x04000000): only z moves; interpreter fit scripts/fit_form9_pairs.py edge probe.
+    r = Resolve97(Make(d9, box, {1.0f, 0, -1.0f}, {9, 0, 0}), 0x04000000u);
+    Check(r.reacted && r.moved && !r.unmodelled && NearV(r.position, 1.0f, 0, 1.8f) && r.form9_flags == 0x15 && r.partner_flags == 0x5,
+          "9/7 edge variant: z -> R + 2z on the near side");
+    r = Resolve97(Make(d9, box, {1.0f, 0, 1.0f}, {0, 0, -3.0f}), 0x04000000u);
+    Check(r.moved && NearV(r.position, 1.0f, 0, -1.8f), "9/7 edge variant: previous z below -0.1 mirrors the push");
+    r = Resolve97(Make(d9, box, {1.0f, 0, 0.5f}, {0, 0, -0.05f}), 0x04000000u);
+    Check(r.moved && NearV(r.position, 1.0f, 0, 3.8f), "9/7 edge variant: previous z of -0.05 keeps the + side");
 
-    // 9/11: cap contact exact, wall contact not implemented.
+    // 9/11: cap contact and the upright-frame wall contact.
     const Dims cyl{2.0f, 1.0f, 0.5f};
     r = Resolve911(Make({0.8f, 0, 0}, cyl, {0.3f, 1.4f, 0}, {0.3f, 4, 0}));
     Check(r.moved && NearV(r.position, 0.3f, 1.75f, 0) && r.form9_flags == 0x19 && r.partner_flags == 0x3,
@@ -123,8 +129,15 @@ void Pair97_911() {
     r = Resolve911(Make({0.8f, 0, 0}, cyl, {0.3f, -1.4f, 0}, {0.3f, -4, 0}));
     Check(r.moved && NearV(r.position, 0.3f, -1.75f, 0) && r.form9_flags == 0x13 && r.partner_flags == 0x9,
           "9/11 bottom cap");
-    r = Resolve911(Make({0.8f, 0, 0}, cyl, {2.0f, 0.1f, 0}, {9, 0.1f, 0}));
-    Check(r.reacted && r.unmodelled && !r.moved, "9/11 wall contact is reported as not implemented");
+    // Wall contact, upright frame (interpreter probe): d <= c + a1 pushes out to radius a1 + a along (x, z) / d.
+    r = Resolve911(Make({0.8f, 0, 0}, cyl, {1.0f, 0.1f, 0}, {9, 0.1f, 0}));
+    Check(r.reacted && r.moved && !r.unmodelled && NearV(r.position, 2.8f, 0.1f, 0) && r.form9_flags == 0x11 && r.partner_flags == 0x5,
+          "9/11 wall: pushed out to radius a1 + a");
+    r = Resolve911(Make({0.8f, 0, 0}, cyl, {0.0f, 0.1f, 0.5f}, {0, 0.1f, 9}));
+    Check(r.moved && NearV(r.position, 0.0f, 0.1f, 2.8f), "9/11 wall: direction follows z");
+    auto yawed = Make({0.8f, 0, 0}, cyl, {1.0f, 0.1f, 0}, {9, 0.1f, 0});
+    yawed.yawed = true;
+    Check(Resolve911(yawed).unmodelled, "9/11 wall in a yawed frame is bounded as unmodelled");
     Check(!Resolve911(Make({0.8f, 0, 0}, {2.0f, 1.0f, 1.5f}, {0.1f, 0.2f, 0}, {0.1f, 0.2f, 0})).reacted,
           "9/11 inside the inner radius misses (d <= c - a1)");
 }
