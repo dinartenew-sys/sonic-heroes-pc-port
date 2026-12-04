@@ -56,6 +56,10 @@ public:
     Pose pose;
     void set_flag_bits(std::uint16_t bits) noexcept { flags_ = static_cast<std::uint16_t>(flags_ | bits); }
     void set_hit_count(std::uint16_t n) noexcept { hit_count_ = n; }
+    // Host-model overrides for replaying a captured owner state (tests, probes): Init derives both
+    // values itself, so these replace flags (+8) and range (+0xC) afterwards.
+    void ForceFlags(std::uint16_t flags) noexcept { flags_ = flags; }
+    void ForceRange(float range) noexcept { range_ = range; }
     // The reference re-runs CalcRange after SetCollisionParameter edits shapes.
     void EditShape(std::size_t i, const Shape& s) noexcept;
 private:

@@ -1,0 +1,5800 @@
+# Synthetic expectations from the six collision pair loops run in the Gekko interpreter
+# (scripts/probe_pair_loops.py): synthetic interpreter numbers, not retail parity.
+# Handler 0x80026490 is a logging stub in the loop runs; handler effects are not covered.
+# Scenes are small synthetic descriptions (fixed seeds); no retail data.
+loopdef L1 0x8002461C outer 0 same 1 inner 2,3,4,5,6,7,8,9
+loopdef L2 0x8002358C outer 1 same 0 inner 0,2,3,4,5,9
+loopdef L3 0x80022508 outer 9 same 1 inner 2,3,4,5,6,7
+loopdef L4 0x80021D9C outer 3 same 1 inner 4,5
+loopdef L5 0x80021AF0 outer 4 same 0 inner 5
+loopdef L6 0x80021848 outer 5 same 1 inner -
+dispatch 0 0 0x800308F0 direct
+dispatch 0 1 0x8002FD44 direct
+dispatch 0 2 0x8002EF70 direct
+dispatch 0 3 0x8002DFE4 direct
+dispatch 0 4 0x8002D338 direct
+dispatch 0 8 0x8002C4C4 direct
+dispatch 0 9 0x800308F0 direct
+dispatch 0 10 0x800282DC swap
+dispatch 0 11 0x8002B11C direct
+dispatch 0 12 0x800351F0 direct
+dispatch 1 0 0x8002FD44 swap
+dispatch 1 1 0x8002A55C direct
+dispatch 1 4 0x800298AC direct
+dispatch 1 9 0x8002FD44 swap
+dispatch 1 10 0x80027C18 swap
+dispatch 2 0 0x8002EF70 swap
+dispatch 2 9 0x8002EF70 swap
+dispatch 2 10 0x80027464 swap
+dispatch 3 0 0x8002DFE4 swap
+dispatch 3 9 0x8002DFE4 swap
+dispatch 4 0 0x8002D338 swap
+dispatch 4 1 0x800298AC swap
+dispatch 4 4 0x80029088 direct
+dispatch 4 8 0x80028710 direct
+dispatch 4 9 0x8002D338 swap
+dispatch 4 10 0x800268EC swap
+dispatch 8 0 0x8002C4C4 swap
+dispatch 8 4 0x80028710 swap
+dispatch 8 9 0x8002C4C4 swap
+dispatch 9 0 0x800308F0 direct
+dispatch 9 1 0x8002FD44 direct
+dispatch 9 2 0x80037490 direct
+dispatch 9 3 0x800361FC direct
+dispatch 9 4 0x800383A4 direct
+dispatch 9 5 0x800342CC direct
+dispatch 9 6 0x800311CC direct
+dispatch 9 7 0x80032ADC direct
+dispatch 9 8 0x8002C4C4 direct
+dispatch 9 9 0x8003A7B0 direct
+dispatch 9 10 0x800282DC swap
+dispatch 9 11 0x8002B11C direct
+dispatch 9 12 0x800351F0 direct
+dispatch 9 13 0x80032510 direct
+dispatch 10 0 0x800282DC direct
+dispatch 10 1 0x80027C18 direct
+dispatch 10 2 0x80027464 direct
+dispatch 10 4 0x800268EC direct
+dispatch 10 9 0x800282DC direct
+dispatch 11 0 0x8002B11C swap
+dispatch 11 0 0x800351F0 swap
+dispatch 11 9 0x8002B11C swap
+dispatch 11 9 0x800351F0 swap
+dispatch 12 0 0x800351F0 swap
+dispatch 12 9 0x800351F0 swap
+scene seed0
+skip 200000 100000 c0000 400000 0 0 c0000 0 40000 400000 40000 0
+players 0:1 1:1 9:0 1:0 1:0 1:0 - 255:0 9:0 -
+owner 0 kind 0 flags 0 range 50 id 5 pos 200 0 0 recs 0,0
+owner 1 kind 0 flags 0 range 100 id 5 pos 300 100 50 recs 0,0,0
+owner 2 kind 0 flags 40 range 50 id 3 pos 200 100 0 recs 400000
+owner 3 kind 1 flags 0 range 100 id 1 pos 200 100 0 recs 0,0,0
+owner 4 kind 2 flags 40 range 100 id 10 pos 300 0 0 recs 0,500000,0
+owner 5 kind 2 flags 40 range 150 id 3 pos 300 100 50 recs 0,0,0
+owner 6 kind 3 flags 140 range 50 id 11 pos 200 0 50 recs 0,0
+owner 7 kind 3 flags 0 range 150 id 10 pos 0 0 0 recs 0,0
+owner 8 kind 3 flags 0 range 50 id 10 pos 300 100 0 recs 0,0,0
+owner 9 kind 4 flags 40 range 150 id 0 pos 300 0 100 recs 0
+owner 10 kind 4 flags 0 range 150 id 11 pos 100 0 100 recs 0
+owner 11 kind 5 flags 40 range 150 id 7 pos 300 100 100 recs 100000
+owner 12 kind 6 flags 40 range 150 id 10 pos 100 100 50 recs 0,200010,0
+owner 13 kind 6 flags 40 range 150 id 10 pos 300 0 50 recs 80000,0
+owner 14 kind 7 flags 0 range 50 id 6 pos 0 100 0 recs 0,0,0
+owner 15 kind 7 flags 100 range 150 id 10 pos 0 0 0 recs 0
+owner 16 kind 7 flags 100 range 150 id 10 pos 200 0 0 recs 0,0,0
+owner 17 kind 8 flags 0 range 150 id 5 pos 0 100 100 recs 0
+owner 18 kind 8 flags 100 range 50 id 0 pos 200 0 0 recs 0,0,0
+owner 19 kind 9 flags 0 range 100 id 4 pos 0 0 100 recs 0,20000000
+owner 20 kind 9 flags 40 range 150 id 11 pos 100 0 100 recs 0,10
+loop L1 pairs 95
+pair 1.0 2.0
+pair 1.1 2.0
+pair 1.2 2.0
+pair 0.0 4.0
+pair 0.0 4.1
+pair 0.0 4.2
+pair 0.1 4.0
+pair 0.1 4.1
+pair 0.1 4.2
+pair 0.0 5.0
+pair 0.0 5.1
+pair 0.0 5.2
+pair 0.1 5.0
+pair 0.1 5.1
+pair 0.1 5.2
+pair 0.0 9.0
+pair 0.1 9.0
+pair 0.0 10.0
+pair 0.1 10.0
+pair 0.0 11.0
+pair 0.1 11.0
+pair 0.0 12.0
+pair 0.0 12.2
+pair 0.1 12.0
+pair 0.1 12.2
+pair 0.0 13.0
+pair 0.0 13.1
+pair 0.1 13.0
+pair 0.1 13.1
+pair 0.0 20.0
+pair 0.1 20.0
+pair 1.0 4.0
+pair 1.0 4.1
+pair 1.0 4.2
+pair 1.1 4.0
+pair 1.1 4.1
+pair 1.1 4.2
+pair 1.2 4.0
+pair 1.2 4.1
+pair 1.2 4.2
+pair 1.0 5.0
+pair 1.0 5.1
+pair 1.0 5.2
+pair 1.1 5.0
+pair 1.1 5.1
+pair 1.1 5.2
+pair 1.2 5.0
+pair 1.2 5.1
+pair 1.2 5.2
+pair 1.0 8.0
+pair 1.0 8.1
+pair 1.0 8.2
+pair 1.1 8.0
+pair 1.1 8.1
+pair 1.1 8.2
+pair 1.2 8.0
+pair 1.2 8.1
+pair 1.2 8.2
+pair 1.0 9.0
+pair 1.1 9.0
+pair 1.2 9.0
+pair 1.0 10.0
+pair 1.1 10.0
+pair 1.2 10.0
+pair 1.0 11.0
+pair 1.1 11.0
+pair 1.2 11.0
+pair 1.0 12.0
+pair 1.0 12.2
+pair 1.1 12.0
+pair 1.1 12.2
+pair 1.2 12.0
+pair 1.2 12.2
+pair 1.0 13.0
+pair 1.0 13.1
+pair 1.1 13.0
+pair 1.1 13.1
+pair 1.2 13.0
+pair 1.2 13.1
+pair 1.0 20.0
+pair 1.1 20.0
+pair 1.2 20.0
+pair 2.0 4.0
+pair 2.0 4.1
+pair 2.0 4.2
+pair 2.0 5.0
+pair 2.0 5.1
+pair 2.0 5.2
+pair 2.0 9.0
+pair 2.0 10.0
+pair 2.0 11.0
+pair 2.0 12.0
+pair 2.0 12.2
+pair 2.0 13.0
+pair 2.0 13.1
+target id11 2 count 1 first 20:30000
+target_last id11 2 20:30000
+target id11 4 count 2 first 20:20000,20:52500
+target_last id11 4 20:52500
+target near 2 count 6 first 4:20000,5:12500,9:30000,11:20000
+target_last near 2 13:22500
+target near 4 count 14 first 2:10000,2:12500,4:10000,5:22500
+target_last near 4 13:10000
+loop L2 pairs 57
+pair 3.0 0.0
+pair 3.0 0.1
+pair 3.1 0.0
+pair 3.1 0.1
+pair 3.2 0.0
+pair 3.2 0.1
+pair 3.0 1.0
+pair 3.0 1.1
+pair 3.0 1.2
+pair 3.1 1.0
+pair 3.1 1.1
+pair 3.1 1.2
+pair 3.2 1.0
+pair 3.2 1.1
+pair 3.2 1.2
+pair 3.0 2.0
+pair 3.1 2.0
+pair 3.2 2.0
+pair 3.0 4.0
+pair 3.0 4.2
+pair 3.1 4.0
+pair 3.1 4.2
+pair 3.2 4.0
+pair 3.2 4.2
+pair 3.0 5.0
+pair 3.0 5.1
+pair 3.0 5.2
+pair 3.1 5.0
+pair 3.1 5.1
+pair 3.1 5.2
+pair 3.2 5.0
+pair 3.2 5.1
+pair 3.2 5.2
+pair 3.0 7.0
+pair 3.0 7.1
+pair 3.1 7.0
+pair 3.1 7.1
+pair 3.2 7.0
+pair 3.2 7.1
+pair 3.0 8.0
+pair 3.0 8.1
+pair 3.0 8.2
+pair 3.1 8.0
+pair 3.1 8.1
+pair 3.1 8.2
+pair 3.2 8.0
+pair 3.2 8.1
+pair 3.2 8.2
+pair 3.0 9.0
+pair 3.1 9.0
+pair 3.2 9.0
+pair 3.0 10.0
+pair 3.1 10.0
+pair 3.2 10.0
+pair 3.0 20.0
+pair 3.1 20.0
+pair 3.2 20.0
+loop L3 pairs 35
+pair 19.0 20.0
+pair 19.1 20.0
+pair 19.0 7.0
+pair 19.0 7.1
+pair 19.1 7.0
+pair 19.1 7.1
+pair 19.0 10.0
+pair 19.1 10.0
+pair 19.0 12.0
+pair 19.0 12.2
+pair 19.1 12.0
+pair 19.1 12.2
+pair 19.0 14.0
+pair 19.0 14.1
+pair 19.0 14.2
+pair 19.1 14.0
+pair 19.1 14.1
+pair 19.1 14.2
+pair 20.0 4.0
+pair 20.0 4.2
+pair 20.0 5.0
+pair 20.0 5.1
+pair 20.0 5.2
+pair 20.0 7.0
+pair 20.0 7.1
+pair 20.0 9.0
+pair 20.0 10.0
+pair 20.0 11.0
+pair 20.0 12.0
+pair 20.0 12.2
+pair 20.0 13.0
+pair 20.0 13.1
+pair 20.0 14.0
+pair 20.0 14.1
+pair 20.0 14.2
+loop L4 pairs 8
+pair 7.0 10.0
+pair 7.1 10.0
+pair 8.0 9.0
+pair 8.1 9.0
+pair 8.2 9.0
+pair 8.0 11.0
+pair 8.1 11.0
+pair 8.2 11.0
+loop L5 pairs 2
+pair 9.0 11.0
+pair 10.0 11.0
+loop L6 pairs 0
+scene seed1
+skip 100000 400000 200000 c0000 80000 400000 400000 100000 0 400000 80000 40000
+players 0:1 - - 1:0 1:0 - 0:0 9:1 - 255:0
+owner 0 kind 0 flags 100 range 50 id 5 pos 300 50 100 recs 0,400000,0
+owner 1 kind 1 flags 40 range 100 id 3 pos 300 100 0 recs 0,0,0
+owner 2 kind 2 flags 0 range 50 id 1 pos 200 0 100 recs 0
+owner 3 kind 2 flags 40 range 100 id 0 pos 100 100 50 recs 100000,0
+owner 4 kind 3 flags 40 range 150 id 7 pos 0 50 0 recs 0,200000,0
+owner 5 kind 3 flags 0 range 100 id 9 pos 300 50 100 recs 0,0
+owner 6 kind 3 flags 0 range 100 id 8 pos 300 50 50 recs 200000,0,0
+owner 7 kind 4 flags 0 range 150 id 8 pos 100 0 100 recs 400000
+owner 8 kind 4 flags 40 range 150 id 12 pos 100 50 50 recs 0,400000
+owner 9 kind 6 flags 40 range 100 id 11 pos 300 50 0 recs 0
+owner 10 kind 8 flags 0 range 50 id 0 pos 0 50 0 recs 0,0
+owner 11 kind 8 flags 0 range 150 id 12 pos 300 0 100 recs 0
+loop L1 pairs 0
+loop L2 pairs 18
+pair 1.0 5.0
+pair 1.0 5.1
+pair 1.1 5.0
+pair 1.1 5.1
+pair 1.2 5.0
+pair 1.2 5.1
+pair 1.0 6.0
+pair 1.0 6.1
+pair 1.0 6.2
+pair 1.1 6.0
+pair 1.1 6.1
+pair 1.1 6.2
+pair 1.2 6.0
+pair 1.2 6.1
+pair 1.2 6.2
+pair 1.0 8.0
+pair 1.1 8.0
+pair 1.2 8.0
+loop L3 pairs 0
+loop L4 pairs 30
+pair 5.0 6.0
+pair 5.0 6.1
+pair 5.0 6.2
+pair 5.1 6.0
+pair 5.1 6.1
+pair 5.1 6.2
+pair 4.0 7.0
+pair 4.1 7.0
+pair 4.2 7.0
+pair 4.0 8.0
+pair 4.0 8.1
+pair 4.1 8.0
+pair 4.1 8.1
+pair 4.2 8.0
+pair 4.2 8.1
+pair 5.0 7.0
+pair 5.1 7.0
+pair 5.0 8.0
+pair 5.0 8.1
+pair 5.1 8.0
+pair 5.1 8.1
+pair 6.0 7.0
+pair 6.1 7.0
+pair 6.2 7.0
+pair 6.0 8.0
+pair 6.0 8.1
+pair 6.1 8.0
+pair 6.1 8.1
+pair 6.2 8.0
+pair 6.2 8.1
+loop L5 pairs 0
+loop L6 pairs 0
+scene seed2
+skip c0000 200000 400000 40000 100000 40000 0 400000 400000 80000 c0000 0
+players - 0:1 1:0 1:1 - 255:0 0:0 - - -
+owner 0 kind 3 flags 100 range 150 id 6 pos 300 100 100 recs 0
+owner 1 kind 3 flags 40 range 50 id 2 pos 100 0 0 recs 0,0
+owner 2 kind 4 flags 0 range 50 id 8 pos 300 50 100 recs 0
+owner 3 kind 4 flags 0 range 150 id 5 pos 300 50 50 recs 0,0,200000
+owner 4 kind 5 flags 0 range 150 id 10 pos 300 50 100 recs 0,40000
+owner 5 kind 5 flags 0 range 150 id 5 pos 0 0 100 recs 100000
+owner 6 kind 5 flags 100 range 50 id 10 pos 100 50 0 recs 0
+owner 7 kind 6 flags 40 range 50 id 0 pos 0 0 0 recs 0
+owner 8 kind 9 flags 40 range 50 id 9 pos 100 0 0 recs 0,0
+owner 9 kind 9 flags 40 range 100 id 4 pos 0 50 50 recs 0
+loop L1 pairs 0
+loop L2 pairs 0
+loop L3 pairs 12
+pair 8.0 9.0
+pair 8.1 9.0
+pair 8.0 1.0
+pair 8.0 1.1
+pair 8.1 1.0
+pair 8.1 1.1
+pair 8.0 5.0
+pair 8.1 5.0
+pair 9.0 1.0
+pair 9.0 1.1
+pair 9.0 5.0
+pair 9.0 7.0
+loop L4 pairs 2
+pair 1.0 5.0
+pair 1.1 5.0
+loop L5 pairs 8
+pair 2.0 4.0
+pair 2.0 4.1
+pair 3.0 4.0
+pair 3.0 4.1
+pair 3.1 4.0
+pair 3.1 4.1
+pair 3.2 4.0
+pair 3.2 4.1
+loop L6 pairs 0
+scene seed3
+skip 0 200000 200000 0 40000 100000 80000 200000 80000 40000 400000 0
+players 1:1 0:1 9:1 9:0 9:1 255:0 9:1 9:1 - 9:1
+owner 0 kind 0 flags 40 range 150 id 2 pos 300 100 0 recs 40000,80010,0
+owner 1 kind 2 flags 0 range 100 id 6 pos 300 0 50 recs 0,0,0
+owner 2 kind 5 flags 0 range 150 id 6 pos 100 50 100 recs 0,200000
+owner 3 kind 7 flags 40 range 100 id 1 pos 100 0 50 recs 20000000,10,440000
+owner 4 kind 7 flags 0 range 150 id 4 pos 100 0 50 recs 400000,0
+loop L1 pairs 18
+pair 0.0 1.0
+pair 0.0 1.1
+pair 0.0 1.2
+pair 0.2 1.0
+pair 0.2 1.1
+pair 0.2 1.2
+pair 0.0 2.0
+pair 0.0 2.1
+pair 0.2 2.0
+pair 0.2 2.1
+pair 0.0 3.0
+pair 0.0 3.2
+pair 0.2 3.0
+pair 0.2 3.2
+pair 0.0 4.0
+pair 0.0 4.1
+pair 0.2 4.0
+pair 0.2 4.1
+target near 1 count 1 first 3:52500
+target_last near 1 3:52500
+loop L2 pairs 0
+loop L3 pairs 0
+loop L4 pairs 0
+loop L5 pairs 0
+loop L6 pairs 0
+scene seed4
+skip 100000 200000 c0000 80000 200000 c0000 40000 0 80000 0 c0000 200000
+players 1:1 0:1 1:1 - 9:0 - 1:1 255:1 - 0:1
+owner 0 kind 0 flags 40 range 50 id 1 pos 200 50 0 recs 0,0
+owner 1 kind 2 flags 0 range 50 id 3 pos 200 50 100 recs 0
+owner 2 kind 2 flags 0 range 100 id 0 pos 200 100 0 recs 0,0,0
+owner 3 kind 3 flags 0 range 150 id 8 pos 300 100 50 recs 0,0
+owner 4 kind 3 flags 40 range 150 id 11 pos 200 100 100 recs 20000010
+owner 5 kind 3 flags 0 range 50 id 3 pos 200 0 50 recs 0
+owner 6 kind 4 flags 100 range 150 id 4 pos 200 0 50 recs 0
+owner 7 kind 4 flags 140 range 100 id 2 pos 0 50 0 recs 0,0
+owner 8 kind 4 flags 0 range 50 id 1 pos 0 0 100 recs 0,0
+owner 9 kind 5 flags 40 range 100 id 3 pos 300 0 100 recs 0,0,0
+owner 10 kind 6 flags 40 range 100 id 3 pos 200 0 50 recs 0
+owner 11 kind 6 flags 0 range 150 id 12 pos 0 50 50 recs 100000
+owner 12 kind 6 flags 40 range 150 id 4 pos 300 100 50 recs 0
+owner 13 kind 7 flags 40 range 150 id 4 pos 0 0 100 recs 0,0,0
+owner 14 kind 7 flags 40 range 100 id 12 pos 100 100 0 recs 0,0,0
+owner 15 kind 7 flags 0 range 100 id 12 pos 300 0 0 recs 0
+loop L1 pairs 24
+pair 0.0 2.0
+pair 0.0 2.1
+pair 0.0 2.2
+pair 0.1 2.0
+pair 0.1 2.1
+pair 0.1 2.2
+pair 0.0 3.0
+pair 0.0 3.1
+pair 0.1 3.0
+pair 0.1 3.1
+pair 0.0 5.0
+pair 0.1 5.0
+pair 0.0 10.0
+pair 0.1 10.0
+pair 0.0 12.0
+pair 0.1 12.0
+pair 0.0 14.0
+pair 0.0 14.1
+pair 0.0 14.2
+pair 0.1 14.0
+pair 0.1 14.1
+pair 0.1 14.2
+pair 0.0 15.0
+pair 0.1 15.0
+target id11 0 count 1 first 4:12500
+target_last id11 0 4:12500
+target near 0 count 5 first 9:22500,10:5000,12:15000,13:52500
+target_last near 0 14:12500
+loop L2 pairs 0
+loop L3 pairs 0
+loop L4 pairs 11
+pair 3.0 5.0
+pair 3.1 5.0
+pair 3.0 9.0
+pair 3.0 9.1
+pair 3.0 9.2
+pair 3.1 9.0
+pair 3.1 9.1
+pair 3.1 9.2
+pair 5.0 9.0
+pair 5.0 9.1
+pair 5.0 9.2
+loop L5 pairs 0
+loop L6 pairs 0
+scene seed5
+skip 400000 100000 40000 200000 c0000 200000 200000 400000 100000 80000 200000 200000
+players 255:1 0:0 - 255:0 - 255:0 0:0 - - 0:1
+owner 0 kind 0 flags 140 range 150 id 4 pos 0 100 0 recs 0,0,0
+owner 1 kind 0 flags 100 range 150 id 5 pos 300 0 0 recs 20000000
+owner 2 kind 3 flags 0 range 150 id 8 pos 100 0 100 recs 0
+owner 3 kind 4 flags 0 range 50 id 9 pos 200 0 50 recs 0,0
+owner 4 kind 5 flags 40 range 100 id 8 pos 200 50 100 recs 0,20000000
+owner 5 kind 5 flags 40 range 100 id 3 pos 200 100 50 recs 0
+owner 6 kind 6 flags 40 range 150 id 8 pos 200 0 50 recs 0,0
+owner 7 kind 6 flags 40 range 50 id 7 pos 0 0 100 recs 0,0
+owner 8 kind 7 flags 40 range 100 id 10 pos 100 0 100 recs 0
+owner 9 kind 7 flags 0 range 100 id 10 pos 0 0 50 recs 0
+owner 10 kind 7 flags 40 range 100 id 8 pos 300 100 100 recs 0,40000
+owner 11 kind 8 flags 0 range 100 id 10 pos 200 0 0 recs 40000,0
+owner 12 kind 8 flags 0 range 100 id 12 pos 200 100 100 recs 0,0
+owner 13 kind 9 flags 0 range 150 id 5 pos 200 50 50 recs 0,200000
+owner 14 kind 9 flags 100 range 100 id 7 pos 0 100 100 recs 200000,0,0
+loop L1 pairs 0
+loop L2 pairs 0
+loop L3 pairs 18
+pair 13.0 2.0
+pair 13.0 3.0
+pair 13.0 3.1
+pair 13.1 3.0
+pair 13.1 3.1
+pair 13.0 4.0
+pair 13.0 4.1
+pair 13.0 5.0
+pair 13.0 6.0
+pair 13.0 6.1
+pair 13.0 8.0
+pair 13.1 8.0
+pair 13.0 9.0
+pair 13.1 9.0
+pair 13.0 10.0
+pair 13.0 10.1
+pair 13.1 10.0
+pair 13.1 10.1
+loop L4 pairs 5
+pair 2.0 3.0
+pair 2.0 3.1
+pair 2.0 4.0
+pair 2.0 4.1
+pair 2.0 5.0
+loop L5 pairs 6
+pair 3.0 4.0
+pair 3.0 4.1
+pair 3.1 4.0
+pair 3.1 4.1
+pair 3.0 5.0
+pair 3.1 5.0
+loop L6 pairs 2
+pair 4.0 5.0
+pair 4.1 5.0
+scene seed6
+skip 400000 100000 100000 400000 0 400000 0 400000 200000 40000 200000 c0000
+players 0:1 255:1 0:0 0:1 9:1 9:0 1:1 - 0:1 -
+owner 0 kind 1 flags 140 range 150 id 3 pos 300 100 100 recs 0,0
+owner 1 kind 1 flags 40 range 50 id 11 pos 100 100 100 recs 0,200000,0
+owner 2 kind 1 flags 100 range 150 id 11 pos 0 100 50 recs 0,200000
+owner 3 kind 2 flags 0 range 50 id 0 pos 100 0 100 recs 0,0,0
+owner 4 kind 3 flags 40 range 50 id 7 pos 0 100 100 recs 0,0,10
+owner 5 kind 3 flags 100 range 100 id 7 pos 100 0 0 recs 0,80000
+owner 6 kind 5 flags 0 range 100 id 5 pos 100 100 50 recs 0,0,0
+owner 7 kind 5 flags 140 range 150 id 12 pos 0 100 100 recs 0,0,0
+owner 8 kind 6 flags 40 range 150 id 12 pos 300 0 50 recs 0,0
+owner 9 kind 6 flags 0 range 150 id 3 pos 200 0 0 recs 0
+loop L1 pairs 0
+loop L2 pairs 9
+pair 1.0 6.0
+pair 1.0 6.1
+pair 1.0 6.2
+pair 1.1 6.0
+pair 1.1 6.1
+pair 1.1 6.2
+pair 1.2 6.0
+pair 1.2 6.1
+pair 1.2 6.2
+loop L3 pairs 0
+loop L4 pairs 6
+pair 4.0 6.0
+pair 4.0 6.1
+pair 4.0 6.2
+pair 4.1 6.0
+pair 4.1 6.1
+pair 4.1 6.2
+loop L5 pairs 0
+loop L6 pairs 0
+scene seed7
+skip 80000 0 40000 0 40000 100000 40000 80000 40000 100000 200000 200000
+players 9:1 0:0 255:0 0:1 1:0 255:1 255:0 0:0 - 9:0
+owner 0 kind 0 flags 100 range 50 id 2 pos 0 50 50 recs 200000
+owner 1 kind 0 flags 0 range 150 id 2 pos 0 100 100 recs 0
+owner 2 kind 1 flags 40 range 150 id 2 pos 0 100 50 recs 0
+owner 3 kind 1 flags 40 range 50 id 12 pos 0 100 50 recs 0,0,0
+owner 4 kind 1 flags 40 range 50 id 10 pos 200 50 100 recs 0,0,0
+owner 5 kind 2 flags 0 range 100 id 10 pos 200 100 50 recs 0,0,0
+owner 6 kind 2 flags 40 range 100 id 2 pos 300 100 50 recs 0,0,0
+owner 7 kind 3 flags 140 range 50 id 3 pos 300 100 0 recs 240000,0
+owner 8 kind 4 flags 0 range 150 id 10 pos 0 50 100 recs 0,0
+owner 9 kind 4 flags 140 range 150 id 2 pos 0 50 100 recs 0,0,0
+owner 10 kind 7 flags 140 range 100 id 4 pos 100 100 0 recs 0,40000,0
+owner 11 kind 8 flags 0 range 50 id 10 pos 100 0 50 recs 0,0,0
+owner 12 kind 9 flags 40 range 100 id 9 pos 300 100 50 recs 0
+loop L1 pairs 8
+pair 1.0 5.0
+pair 1.0 5.1
+pair 1.0 5.2
+pair 1.0 8.0
+pair 1.0 8.1
+pair 1.0 11.0
+pair 1.0 11.1
+pair 1.0 11.2
+target near 1 count 2 first 6:92500,12:92500
+target_last near 1 12:92500
+loop L2 pairs 36
+pair 2.0 1.0
+pair 2.0 5.0
+pair 2.0 5.1
+pair 2.0 5.2
+pair 2.0 8.0
+pair 2.0 8.1
+pair 3.0 1.0
+pair 3.1 1.0
+pair 3.2 1.0
+pair 3.0 8.0
+pair 3.0 8.1
+pair 3.1 8.0
+pair 3.1 8.1
+pair 3.2 8.0
+pair 3.2 8.1
+pair 4.0 5.0
+pair 4.0 5.1
+pair 4.0 5.2
+pair 4.1 5.0
+pair 4.1 5.1
+pair 4.1 5.2
+pair 4.2 5.0
+pair 4.2 5.1
+pair 4.2 5.2
+pair 4.0 6.0
+pair 4.0 6.1
+pair 4.0 6.2
+pair 4.1 6.0
+pair 4.1 6.1
+pair 4.1 6.2
+pair 4.2 6.0
+pair 4.2 6.1
+pair 4.2 6.2
+pair 4.0 12.0
+pair 4.1 12.0
+pair 4.2 12.0
+loop L3 pairs 6
+pair 12.0 5.0
+pair 12.0 5.1
+pair 12.0 5.2
+pair 12.0 6.0
+pair 12.0 6.1
+pair 12.0 6.2
+loop L4 pairs 0
+loop L5 pairs 0
+loop L6 pairs 0
+scene seed8
+skip 400000 80000 100000 40000 400000 80000 0 200000 100000 400000 80000 c0000
+players 1:1 1:1 0:0 9:1 - 9:1 9:1 0:1 9:0 -
+owner 0 kind 0 flags 40 range 100 id 1 pos 300 50 50 recs 0,0
+owner 1 kind 1 flags 140 range 100 id 1 pos 300 0 100 recs 0,10,0
+owner 2 kind 1 flags 0 range 50 id 9 pos 0 100 0 recs 0
+owner 3 kind 1 flags 40 range 50 id 9 pos 200 100 50 recs 0,0
+owner 4 kind 2 flags 40 range 100 id 6 pos 300 50 100 recs 20000000,0,0
+owner 5 kind 2 flags 0 range 50 id 3 pos 200 0 0 recs 0,0
+owner 6 kind 2 flags 40 range 150 id 1 pos 0 50 100 recs 0,0
+owner 7 kind 7 flags 40 range 150 id 10 pos 0 100 50 recs 0
+owner 8 kind 7 flags 0 range 150 id 12 pos 100 0 50 recs 40000,0
+owner 9 kind 8 flags 100 range 50 id 10 pos 300 100 100 recs 0,0
+owner 10 kind 8 flags 140 range 50 id 1 pos 0 100 100 recs 0
+owner 11 kind 8 flags 0 range 50 id 3 pos 200 100 50 recs 0,100000,0
+loop L1 pairs 20
+pair 0.0 4.0
+pair 0.0 4.1
+pair 0.0 4.2
+pair 0.1 4.0
+pair 0.1 4.1
+pair 0.1 4.2
+pair 0.0 5.0
+pair 0.0 5.1
+pair 0.1 5.0
+pair 0.1 5.1
+pair 0.0 8.0
+pair 0.0 8.1
+pair 0.1 8.0
+pair 0.1 8.1
+pair 0.0 11.0
+pair 0.0 11.1
+pair 0.0 11.2
+pair 0.1 11.0
+pair 0.1 11.1
+pair 0.1 11.2
+target near 0 count 3 first 4:2500,6:92500,7:92500
+target_last near 0 7:92500
+loop L2 pairs 12
+pair 2.0 6.0
+pair 2.0 6.1
+pair 3.0 0.0
+pair 3.0 0.1
+pair 3.1 0.0
+pair 3.1 0.1
+pair 3.0 4.0
+pair 3.0 4.1
+pair 3.0 4.2
+pair 3.1 4.0
+pair 3.1 4.1
+pair 3.1 4.2
+loop L3 pairs 0
+loop L4 pairs 0
+loop L5 pairs 0
+loop L6 pairs 0
+scene seed9
+skip 40000 40000 0 0 0 0 0 400000 0 80000 0 400000
+players - 0:1 0:0 - 255:0 - - 0:1 - -
+owner 0 kind 0 flags 40 range 150 id 2 pos 300 100 50 recs 40000,0,100000
+owner 1 kind 0 flags 100 range 150 id 1 pos 300 100 0 recs 0
+owner 2 kind 0 flags 40 range 150 id 2 pos 0 50 0 recs 0,0
+owner 3 kind 1 flags 40 range 50 id 9 pos 100 50 0 recs 0,0
+owner 4 kind 1 flags 140 range 150 id 7 pos 100 50 0 recs 0
+owner 5 kind 1 flags 100 range 50 id 11 pos 0 50 100 recs 0,0
+owner 6 kind 2 flags 0 range 150 id 8 pos 0 50 0 recs 0,0,20000000
+owner 7 kind 3 flags 140 range 100 id 4 pos 0 50 100 recs 0,0
+owner 8 kind 3 flags 0 range 100 id 7 pos 100 100 100 recs 0,0
+owner 9 kind 5 flags 40 range 50 id 0 pos 200 0 0 recs 0,100000,0
+owner 10 kind 5 flags 40 range 100 id 8 pos 100 0 100 recs 0,0,0
+owner 11 kind 5 flags 0 range 100 id 9 pos 200 0 0 recs 0,0,0
+owner 12 kind 6 flags 0 range 50 id 6 pos 100 100 50 recs 0,400000,0
+owner 13 kind 6 flags 0 range 150 id 1 pos 100 100 0 recs 100000,0,0
+owner 14 kind 9 flags 40 range 150 id 11 pos 300 0 0 recs 0,0
+owner 15 kind 9 flags 40 range 50 id 11 pos 200 0 50 recs 100010,0,20400000
+owner 16 kind 9 flags 0 range 100 id 1 pos 100 50 0 recs 0
+loop L1 pairs 93
+pair 0.0 8.0
+pair 0.0 8.1
+pair 0.1 8.0
+pair 0.1 8.1
+pair 0.2 8.0
+pair 0.2 8.1
+pair 0.0 9.0
+pair 0.0 9.1
+pair 0.0 9.2
+pair 0.1 9.0
+pair 0.1 9.1
+pair 0.1 9.2
+pair 0.2 9.0
+pair 0.2 9.1
+pair 0.2 9.2
+pair 0.0 10.0
+pair 0.0 10.1
+pair 0.0 10.2
+pair 0.1 10.0
+pair 0.1 10.1
+pair 0.1 10.2
+pair 0.2 10.0
+pair 0.2 10.1
+pair 0.2 10.2
+pair 0.0 11.0
+pair 0.0 11.1
+pair 0.0 11.2
+pair 0.1 11.0
+pair 0.1 11.1
+pair 0.1 11.2
+pair 0.2 11.0
+pair 0.2 11.1
+pair 0.2 11.2
+pair 0.0 13.0
+pair 0.0 13.1
+pair 0.0 13.2
+pair 0.1 13.0
+pair 0.1 13.1
+pair 0.1 13.2
+pair 0.2 13.0
+pair 0.2 13.1
+pair 0.2 13.2
+pair 0.0 14.0
+pair 0.0 14.1
+pair 0.1 14.0
+pair 0.1 14.1
+pair 0.2 14.0
+pair 0.2 14.1
+pair 0.0 15.1
+pair 0.0 15.2
+pair 0.1 15.1
+pair 0.1 15.2
+pair 0.2 15.1
+pair 0.2 15.2
+pair 0.0 16.0
+pair 0.1 16.0
+pair 0.2 16.0
+pair 2.0 6.0
+pair 2.0 6.1
+pair 2.0 6.2
+pair 2.1 6.0
+pair 2.1 6.1
+pair 2.1 6.2
+pair 2.0 8.0
+pair 2.0 8.1
+pair 2.1 8.0
+pair 2.1 8.1
+pair 2.0 10.0
+pair 2.0 10.1
+pair 2.0 10.2
+pair 2.1 10.0
+pair 2.1 10.1
+pair 2.1 10.2
+pair 2.0 11.0
+pair 2.0 11.1
+pair 2.0 11.2
+pair 2.1 11.0
+pair 2.1 11.1
+pair 2.1 11.2
+pair 2.0 12.0
+pair 2.0 12.1
+pair 2.0 12.2
+pair 2.1 12.0
+pair 2.1 12.1
+pair 2.1 12.2
+pair 2.0 13.0
+pair 2.0 13.1
+pair 2.0 13.2
+pair 2.1 13.0
+pair 2.1 13.1
+pair 2.1 13.2
+pair 2.0 16.0
+pair 2.1 16.0
+target id11 1 count 4 first 14:12500,15:20000,14:92500,15:45000
+target_last id11 1 15:45000
+target near 1 count 5 first 2:95000,9:22500,10:52500,9:42500
+target_last near 1 10:22500
+loop L2 pairs 28
+pair 3.0 2.0
+pair 3.0 2.1
+pair 3.1 2.0
+pair 3.1 2.1
+pair 3.0 6.0
+pair 3.0 6.1
+pair 3.0 6.2
+pair 3.1 6.0
+pair 3.1 6.1
+pair 3.1 6.2
+pair 3.0 8.0
+pair 3.0 8.1
+pair 3.1 8.0
+pair 3.1 8.1
+pair 3.0 10.0
+pair 3.0 10.1
+pair 3.0 10.2
+pair 3.1 10.0
+pair 3.1 10.1
+pair 3.1 10.2
+pair 3.0 11.0
+pair 3.0 11.1
+pair 3.0 11.2
+pair 3.1 11.0
+pair 3.1 11.1
+pair 3.1 11.2
+pair 3.0 16.0
+pair 3.1 16.0
+loop L3 pairs 80
+pair 14.0 15.1
+pair 14.0 15.2
+pair 14.1 15.1
+pair 14.1 15.2
+pair 14.0 16.0
+pair 14.1 16.0
+pair 15.1 16.0
+pair 15.2 16.0
+pair 14.0 8.0
+pair 14.0 8.1
+pair 14.1 8.0
+pair 14.1 8.1
+pair 14.0 9.0
+pair 14.0 9.1
+pair 14.0 9.2
+pair 14.1 9.0
+pair 14.1 9.1
+pair 14.1 9.2
+pair 14.0 10.0
+pair 14.0 10.1
+pair 14.0 10.2
+pair 14.1 10.0
+pair 14.1 10.1
+pair 14.1 10.2
+pair 14.0 11.0
+pair 14.0 11.1
+pair 14.0 11.2
+pair 14.1 11.0
+pair 14.1 11.1
+pair 14.1 11.2
+pair 14.0 13.0
+pair 14.0 13.1
+pair 14.0 13.2
+pair 14.1 13.0
+pair 14.1 13.1
+pair 14.1 13.2
+pair 15.1 9.0
+pair 15.1 9.1
+pair 15.1 9.2
+pair 15.2 9.0
+pair 15.2 9.1
+pair 15.2 9.2
+pair 15.1 10.0
+pair 15.1 10.1
+pair 15.1 10.2
+pair 15.2 10.0
+pair 15.2 10.1
+pair 15.2 10.2
+pair 15.1 11.0
+pair 15.1 11.1
+pair 15.1 11.2
+pair 15.2 11.0
+pair 15.2 11.1
+pair 15.2 11.2
+pair 15.1 13.0
+pair 15.1 13.1
+pair 15.1 13.2
+pair 15.2 13.0
+pair 15.2 13.1
+pair 15.2 13.2
+pair 16.0 6.0
+pair 16.0 6.1
+pair 16.0 6.2
+pair 16.0 8.0
+pair 16.0 8.1
+pair 16.0 9.0
+pair 16.0 9.1
+pair 16.0 9.2
+pair 16.0 10.0
+pair 16.0 10.1
+pair 16.0 10.2
+pair 16.0 11.0
+pair 16.0 11.1
+pair 16.0 11.2
+pair 16.0 12.0
+pair 16.0 12.1
+pair 16.0 12.2
+pair 16.0 13.0
+pair 16.0 13.1
+pair 16.0 13.2
+loop L4 pairs 12
+pair 8.0 10.0
+pair 8.0 10.1
+pair 8.0 10.2
+pair 8.1 10.0
+pair 8.1 10.1
+pair 8.1 10.2
+pair 8.0 11.0
+pair 8.0 11.1
+pair 8.0 11.2
+pair 8.1 11.0
+pair 8.1 11.1
+pair 8.1 11.2
+loop L5 pairs 0
+loop L6 pairs 27
+pair 9.0 10.0
+pair 9.0 10.1
+pair 9.0 10.2
+pair 9.1 10.0
+pair 9.1 10.1
+pair 9.1 10.2
+pair 9.2 10.0
+pair 9.2 10.1
+pair 9.2 10.2
+pair 9.0 11.0
+pair 9.0 11.1
+pair 9.0 11.2
+pair 9.1 11.0
+pair 9.1 11.1
+pair 9.1 11.2
+pair 9.2 11.0
+pair 9.2 11.1
+pair 9.2 11.2
+pair 10.0 11.0
+pair 10.0 11.1
+pair 10.0 11.2
+pair 10.1 11.0
+pair 10.1 11.1
+pair 10.1 11.2
+pair 10.2 11.0
+pair 10.2 11.1
+pair 10.2 11.2
+scene seed10
+skip 400000 0 100000 40000 200000 200000 100000 c0000 c0000 200000 0 100000
+players - 9:0 9:1 255:0 - 9:1 0:0 - 1:0 -
+owner 0 kind 1 flags 40 range 100 id 11 pos 0 50 0 recs 0,0
+owner 1 kind 1 flags 40 range 50 id 6 pos 0 0 0 recs 80000,0,20000000
+owner 2 kind 1 flags 0 range 100 id 6 pos 0 100 100 recs 100000
+owner 3 kind 2 flags 40 range 50 id 9 pos 0 0 50 recs 0,0,0
+owner 4 kind 2 flags 40 range 150 id 3 pos 200 0 100 recs 0
+owner 5 kind 3 flags 40 range 100 id 2 pos 200 50 50 recs 80000
+owner 6 kind 4 flags 0 range 100 id 6 pos 100 100 100 recs 0
+owner 7 kind 5 flags 100 range 50 id 0 pos 300 100 0 recs 0,0,0
+owner 8 kind 5 flags 0 range 100 id 2 pos 300 100 50 recs 10
+owner 9 kind 6 flags 140 range 100 id 4 pos 100 100 50 recs 0,500000,0
+owner 10 kind 6 flags 0 range 100 id 1 pos 100 100 50 recs 0
+owner 11 kind 7 flags 0 range 150 id 11 pos 300 50 100 recs 20000000,0
+owner 12 kind 8 flags 40 range 100 id 0 pos 200 50 50 recs 0,0
+owner 13 kind 9 flags 40 range 100 id 10 pos 200 100 50 recs 0
+owner 14 kind 9 flags 100 range 150 id 6 pos 0 100 100 recs 0,100000
+owner 15 kind 9 flags 140 range 150 id 1 pos 0 0 100 recs 0,0
+loop L1 pairs 0
+loop L2 pairs 20
+pair 0.0 3.0
+pair 0.0 3.1
+pair 0.0 3.2
+pair 0.1 3.0
+pair 0.1 3.1
+pair 0.1 3.2
+pair 0.0 4.0
+pair 0.1 4.0
+pair 0.0 6.0
+pair 0.1 6.0
+pair 1.0 3.0
+pair 1.0 3.1
+pair 1.0 3.2
+pair 1.1 3.0
+pair 1.1 3.1
+pair 1.1 3.2
+pair 1.2 3.0
+pair 1.2 3.1
+pair 1.2 3.2
+pair 2.0 6.0
+loop L3 pairs 6
+pair 13.0 4.0
+pair 13.0 5.0
+pair 13.0 6.0
+pair 13.0 10.0
+pair 13.0 11.0
+pair 13.0 11.1
+loop L4 pairs 1
+pair 5.0 6.0
+loop L5 pairs 0
+loop L6 pairs 0
+scene seed11
+skip 400000 c0000 c0000 200000 100000 80000 0 c0000 0 80000 c0000 200000
+players - 9:1 9:0 9:1 - 1:0 0:0 255:1 255:0 -
+owner 0 kind 0 flags 40 range 150 id 6 pos 0 100 50 recs 0,0,0
+owner 1 kind 0 flags 140 range 100 id 4 pos 300 100 0 recs 0,0
+owner 2 kind 0 flags 0 range 150 id 2 pos 200 0 0 recs 0,0,0
+owner 3 kind 2 flags 40 range 100 id 0 pos 300 100 50 recs 0
+owner 4 kind 2 flags 40 range 50 id 5 pos 300 0 0 recs 0,0
+owner 5 kind 2 flags 40 range 150 id 3 pos 100 50 100 recs 0
+owner 6 kind 3 flags 0 range 100 id 9 pos 0 0 0 recs 0
+owner 7 kind 3 flags 40 range 50 id 1 pos 100 0 100 recs 0,0
+owner 8 kind 3 flags 140 range 150 id 3 pos 100 100 0 recs 100000,0
+owner 9 kind 4 flags 40 range 150 id 11 pos 300 50 50 recs 0,0,0
+owner 10 kind 5 flags 40 range 100 id 4 pos 300 0 0 recs 0,100000
+owner 11 kind 5 flags 0 range 100 id 1 pos 100 50 50 recs 0
+owner 12 kind 5 flags 40 range 150 id 1 pos 200 50 0 recs 0,0,0
+owner 13 kind 8 flags 0 range 150 id 9 pos 300 50 100 recs 200000,0,10
+owner 14 kind 8 flags 40 range 150 id 11 pos 300 50 50 recs 0
+owner 15 kind 8 flags 40 range 150 id 2 pos 100 100 0 recs 0,0,0
+owner 16 kind 9 flags 0 range 50 id 5 pos 100 0 50 recs 0,0,0
+owner 17 kind 9 flags 40 range 100 id 6 pos 300 100 50 recs 0,0
+loop L1 pairs 132
+pair 0.0 2.0
+pair 0.0 2.1
+pair 0.0 2.2
+pair 0.1 2.0
+pair 0.1 2.1
+pair 0.1 2.2
+pair 0.2 2.0
+pair 0.2 2.1
+pair 0.2 2.2
+pair 0.0 5.0
+pair 0.1 5.0
+pair 0.2 5.0
+pair 0.0 6.0
+pair 0.1 6.0
+pair 0.2 6.0
+pair 0.0 7.0
+pair 0.0 7.1
+pair 0.1 7.0
+pair 0.1 7.1
+pair 0.2 7.0
+pair 0.2 7.1
+pair 0.0 11.0
+pair 0.1 11.0
+pair 0.2 11.0
+pair 0.0 12.0
+pair 0.0 12.1
+pair 0.0 12.2
+pair 0.1 12.0
+pair 0.1 12.1
+pair 0.1 12.2
+pair 0.2 12.0
+pair 0.2 12.1
+pair 0.2 12.2
+pair 0.0 15.0
+pair 0.0 15.1
+pair 0.0 15.2
+pair 0.1 15.0
+pair 0.1 15.1
+pair 0.1 15.2
+pair 0.2 15.0
+pair 0.2 15.1
+pair 0.2 15.2
+pair 0.0 16.0
+pair 0.0 16.1
+pair 0.0 16.2
+pair 0.1 16.0
+pair 0.1 16.1
+pair 0.1 16.2
+pair 0.2 16.0
+pair 0.2 16.1
+pair 0.2 16.2
+pair 2.0 3.0
+pair 2.1 3.0
+pair 2.2 3.0
+pair 2.0 4.0
+pair 2.0 4.1
+pair 2.1 4.0
+pair 2.1 4.1
+pair 2.2 4.0
+pair 2.2 4.1
+pair 2.0 5.0
+pair 2.1 5.0
+pair 2.2 5.0
+pair 2.0 6.0
+pair 2.1 6.0
+pair 2.2 6.0
+pair 2.0 7.0
+pair 2.0 7.1
+pair 2.1 7.0
+pair 2.1 7.1
+pair 2.2 7.0
+pair 2.2 7.1
+pair 2.0 9.0
+pair 2.0 9.1
+pair 2.0 9.2
+pair 2.1 9.0
+pair 2.1 9.1
+pair 2.1 9.2
+pair 2.2 9.0
+pair 2.2 9.1
+pair 2.2 9.2
+pair 2.0 10.0
+pair 2.0 10.1
+pair 2.1 10.0
+pair 2.1 10.1
+pair 2.2 10.0
+pair 2.2 10.1
+pair 2.0 11.0
+pair 2.1 11.0
+pair 2.2 11.0
+pair 2.0 12.0
+pair 2.0 12.1
+pair 2.0 12.2
+pair 2.1 12.0
+pair 2.1 12.1
+pair 2.1 12.2
+pair 2.2 12.0
+pair 2.2 12.1
+pair 2.2 12.2
+pair 2.0 13.0
+pair 2.0 13.1
+pair 2.1 13.0
+pair 2.1 13.1
+pair 2.2 13.0
+pair 2.2 13.1
+pair 2.0 14.0
+pair 2.1 14.0
+pair 2.2 14.0
+pair 2.0 15.0
+pair 2.0 15.1
+pair 2.0 15.2
+pair 2.1 15.0
+pair 2.1 15.1
+pair 2.1 15.2
+pair 2.2 15.0
+pair 2.2 15.1
+pair 2.2 15.2
+pair 2.0 16.0
+pair 2.0 16.1
+pair 2.0 16.2
+pair 2.1 16.0
+pair 2.1 16.1
+pair 2.1 16.2
+pair 2.2 16.0
+pair 2.2 16.1
+pair 2.2 16.2
+pair 2.0 17.0
+pair 2.0 17.1
+pair 2.1 17.0
+pair 2.1 17.1
+pair 2.2 17.0
+pair 2.2 17.1
+target id11 1 count 2 first 9:15000,14:15000
+target_last id11 1 14:15000
+target id11 5 count 2 first 9:92500,14:92500
+target_last id11 5 14:92500
+target near 1 count 8 first 3:22500,4:10000,5:22500,7:20000
+target_last near 1 17:22500
+target near 5 count 8 first 3:90000,4:102500,5:15000,7:22500
+target_last near 5 17:90000
+loop L2 pairs 0
+loop L3 pairs 48
+pair 16.0 5.0
+pair 16.1 5.0
+pair 16.2 5.0
+pair 16.0 6.0
+pair 16.1 6.0
+pair 16.2 6.0
+pair 16.0 7.0
+pair 16.0 7.1
+pair 16.1 7.0
+pair 16.1 7.1
+pair 16.2 7.0
+pair 16.2 7.1
+pair 16.0 11.0
+pair 16.1 11.0
+pair 16.2 11.0
+pair 16.0 12.0
+pair 16.0 12.1
+pair 16.0 12.2
+pair 16.1 12.0
+pair 16.1 12.1
+pair 16.1 12.2
+pair 16.2 12.0
+pair 16.2 12.1
+pair 16.2 12.2
+pair 17.0 3.0
+pair 17.1 3.0
+pair 17.0 4.0
+pair 17.0 4.1
+pair 17.1 4.0
+pair 17.1 4.1
+pair 17.0 5.0
+pair 17.1 5.0
+pair 17.0 9.0
+pair 17.0 9.1
+pair 17.0 9.2
+pair 17.1 9.0
+pair 17.1 9.1
+pair 17.1 9.2
+pair 17.0 10.0
+pair 17.0 10.1
+pair 17.1 10.0
+pair 17.1 10.1
+pair 17.0 12.0
+pair 17.0 12.1
+pair 17.0 12.2
+pair 17.1 12.0
+pair 17.1 12.1
+pair 17.1 12.2
+loop L4 pairs 14
+pair 6.0 7.0
+pair 6.0 7.1
+pair 6.0 11.0
+pair 6.0 12.0
+pair 6.0 12.1
+pair 6.0 12.2
+pair 7.0 11.0
+pair 7.1 11.0
+pair 7.0 12.0
+pair 7.0 12.1
+pair 7.0 12.2
+pair 7.1 12.0
+pair 7.1 12.1
+pair 7.1 12.2
+loop L5 pairs 15
+pair 9.0 10.0
+pair 9.1 10.0
+pair 9.2 10.0
+pair 9.0 11.0
+pair 9.1 11.0
+pair 9.2 11.0
+pair 9.0 12.0
+pair 9.0 12.1
+pair 9.0 12.2
+pair 9.1 12.0
+pair 9.1 12.1
+pair 9.1 12.2
+pair 9.2 12.0
+pair 9.2 12.1
+pair 9.2 12.2
+loop L6 pairs 9
+pair 10.0 12.0
+pair 10.0 12.1
+pair 10.0 12.2
+pair 10.1 12.0
+pair 10.1 12.1
+pair 10.1 12.2
+pair 11.0 12.0
+pair 11.0 12.1
+pair 11.0 12.2
+scene seed12
+skip 200000 200000 400000 80000 80000 c0000 400000 0 80000 c0000 100000 80000
+players 0:0 9:0 - - 1:1 9:1 9:1 - - -
+owner 0 kind 0 flags 40 range 150 id 6 pos 100 50 50 recs 300000,0
+owner 1 kind 0 flags 100 range 100 id 6 pos 0 0 0 recs 20000000
+owner 2 kind 0 flags 0 range 100 id 5 pos 0 100 100 recs 0,0,0
+owner 3 kind 2 flags 40 range 100 id 6 pos 0 100 0 recs 0,0,40000
+owner 4 kind 3 flags 40 range 100 id 4 pos 200 100 100 recs 10,0,0
+owner 5 kind 5 flags 0 range 150 id 7 pos 200 0 0 recs 0,0
+owner 6 kind 5 flags 100 range 150 id 5 pos 100 0 50 recs 0,0,0
+owner 7 kind 5 flags 0 range 100 id 11 pos 100 100 50 recs 200000,400000,0
+owner 8 kind 6 flags 140 range 50 id 7 pos 200 0 50 recs 0
+owner 9 kind 6 flags 100 range 50 id 0 pos 0 50 100 recs 0,0
+owner 10 kind 7 flags 0 range 100 id 8 pos 0 0 100 recs 0,0
+owner 11 kind 8 flags 0 range 50 id 5 pos 0 0 50 recs 0,0,10
+owner 12 kind 8 flags 40 range 150 id 3 pos 300 50 0 recs 80000,0,0
+owner 13 kind 8 flags 0 range 100 id 12 pos 300 100 0 recs 0,20000000,20000000
+loop L1 pairs 74
+pair 0.1 2.0
+pair 0.1 2.1
+pair 0.1 2.2
+pair 0.0 3.0
+pair 0.0 3.1
+pair 0.0 3.2
+pair 0.1 3.0
+pair 0.1 3.1
+pair 0.1 3.2
+pair 0.0 4.1
+pair 0.0 4.2
+pair 0.1 4.1
+pair 0.1 4.2
+pair 0.0 5.0
+pair 0.0 5.1
+pair 0.1 5.0
+pair 0.1 5.1
+pair 0.0 7.1
+pair 0.0 7.2
+pair 0.1 7.1
+pair 0.1 7.2
+pair 0.0 10.0
+pair 0.0 10.1
+pair 0.1 10.0
+pair 0.1 10.1
+pair 0.0 11.0
+pair 0.0 11.1
+pair 0.1 11.0
+pair 0.1 11.1
+pair 0.0 12.0
+pair 0.0 12.1
+pair 0.0 12.2
+pair 0.1 12.0
+pair 0.1 12.1
+pair 0.1 12.2
+pair 0.0 13.0
+pair 0.0 13.1
+pair 0.0 13.2
+pair 0.1 13.0
+pair 0.1 13.1
+pair 0.1 13.2
+pair 2.0 3.0
+pair 2.0 3.1
+pair 2.0 3.2
+pair 2.1 3.0
+pair 2.1 3.1
+pair 2.1 3.2
+pair 2.2 3.0
+pair 2.2 3.1
+pair 2.2 3.2
+pair 2.0 5.0
+pair 2.0 5.1
+pair 2.1 5.0
+pair 2.1 5.1
+pair 2.2 5.0
+pair 2.2 5.1
+pair 2.0 7.1
+pair 2.0 7.2
+pair 2.1 7.1
+pair 2.1 7.2
+pair 2.2 7.1
+pair 2.2 7.2
+pair 2.0 10.0
+pair 2.0 10.1
+pair 2.1 10.0
+pair 2.1 10.1
+pair 2.2 10.0
+pair 2.2 10.1
+pair 2.0 11.0
+pair 2.0 11.1
+pair 2.1 11.0
+pair 2.1 11.1
+pair 2.2 11.0
+pair 2.2 11.1
+target near 4 count 3 first 3:10000,4:40000,12:102500
+target_last near 4 12:102500
+target near 5 count 3 first 3:15000,4:15000,12:42500
+target_last near 5 12:42500
+loop L2 pairs 0
+loop L3 pairs 0
+loop L4 pairs 10
+pair 4.1 5.0
+pair 4.1 5.1
+pair 4.2 5.0
+pair 4.2 5.1
+pair 4.1 7.0
+pair 4.1 7.1
+pair 4.1 7.2
+pair 4.2 7.0
+pair 4.2 7.1
+pair 4.2 7.2
+loop L5 pairs 0
+loop L6 pairs 6
+pair 5.0 7.0
+pair 5.0 7.1
+pair 5.0 7.2
+pair 5.1 7.0
+pair 5.1 7.1
+pair 5.1 7.2
+scene seed13
+skip 40000 200000 100000 200000 0 c0000 200000 0 0 200000 40000 200000
+players 1:1 - 1:1 - - - 0:1 1:1 - 255:1
+owner 0 kind 0 flags 40 range 50 id 5 pos 200 0 0 recs 0,0
+owner 1 kind 0 flags 0 range 100 id 6 pos 300 100 50 recs 0,0
+owner 2 kind 2 flags 40 range 100 id 4 pos 100 100 50 recs 40000,0,0
+owner 3 kind 2 flags 0 range 50 id 6 pos 300 0 0 recs 0,0,0
+owner 4 kind 3 flags 40 range 150 id 11 pos 100 100 100 recs 0,0
+owner 5 kind 4 flags 140 range 100 id 1 pos 0 50 50 recs 0,0,20000000
+owner 6 kind 7 flags 40 range 50 id 0 pos 200 50 0 recs 0,0
+owner 7 kind 8 flags 0 range 100 id 4 pos 100 50 0 recs 180000,0,0
+owner 8 kind 8 flags 0 range 50 id 4 pos 300 50 100 recs 0,0,0
+owner 9 kind 8 flags 140 range 50 id 2 pos 200 50 100 recs 0,0
+owner 10 kind 9 flags 0 range 50 id 6 pos 200 100 50 recs 0,0
+owner 11 kind 9 flags 0 range 50 id 2 pos 100 100 0 recs 0
+owner 12 kind 9 flags 40 range 150 id 3 pos 100 100 50 recs 0
+loop L1 pairs 42
+pair 0.0 4.0
+pair 0.0 4.1
+pair 0.1 4.0
+pair 0.1 4.1
+pair 0.0 6.0
+pair 0.0 6.1
+pair 0.1 6.0
+pair 0.1 6.1
+pair 0.0 7.0
+pair 0.0 7.1
+pair 0.0 7.2
+pair 0.1 7.0
+pair 0.1 7.1
+pair 0.1 7.2
+pair 0.0 12.0
+pair 0.1 12.0
+pair 1.0 3.0
+pair 1.0 3.1
+pair 1.0 3.2
+pair 1.1 3.0
+pair 1.1 3.1
+pair 1.1 3.2
+pair 1.0 4.0
+pair 1.0 4.1
+pair 1.1 4.0
+pair 1.1 4.1
+pair 1.0 6.0
+pair 1.0 6.1
+pair 1.1 6.0
+pair 1.1 6.1
+pair 1.0 8.0
+pair 1.0 8.1
+pair 1.0 8.2
+pair 1.1 8.0
+pair 1.1 8.1
+pair 1.1 8.2
+pair 1.0 10.0
+pair 1.0 10.1
+pair 1.1 10.0
+pair 1.1 10.1
+pair 1.0 12.0
+pair 1.1 12.0
+target id11 4 count 1 first 4:30000
+target_last id11 4 4:30000
+target id11 5 count 1 first 4:42500
+target_last id11 5 4:42500
+target near 4 count 3 first 2:22500,6:2500,12:22500
+target_last near 4 12:22500
+target near 5 count 3 first 2:40000,6:15000,12:40000
+target_last near 5 12:40000
+loop L2 pairs 0
+loop L3 pairs 29
+pair 10.0 12.0
+pair 10.1 12.0
+pair 11.0 12.0
+pair 10.0 2.0
+pair 10.0 2.1
+pair 10.0 2.2
+pair 10.1 2.0
+pair 10.1 2.1
+pair 10.1 2.2
+pair 10.0 4.0
+pair 10.0 4.1
+pair 10.1 4.0
+pair 10.1 4.1
+pair 10.0 6.0
+pair 10.0 6.1
+pair 10.1 6.0
+pair 10.1 6.1
+pair 11.0 2.0
+pair 11.0 2.1
+pair 11.0 2.2
+pair 11.0 4.0
+pair 11.0 4.1
+pair 12.0 2.0
+pair 12.0 2.1
+pair 12.0 2.2
+pair 12.0 4.0
+pair 12.0 4.1
+pair 12.0 6.0
+pair 12.0 6.1
+loop L4 pairs 0
+loop L5 pairs 0
+loop L6 pairs 0
+scene seed14
+skip c0000 80000 0 40000 200000 400000 100000 40000 c0000 c0000 80000 100000
+players 9:0 - 255:1 255:1 255:0 - 0:0 9:0 1:1 9:1
+owner 0 kind 1 flags 40 range 100 id 12 pos 200 100 100 recs 0,0
+owner 1 kind 2 flags 40 range 50 id 4 pos 300 50 100 recs 0
+owner 2 kind 3 flags 0 range 100 id 4 pos 100 50 50 recs 0,0,0
+owner 3 kind 3 flags 0 range 150 id 2 pos 300 50 50 recs 10,0,0
+owner 4 kind 3 flags 40 range 50 id 9 pos 300 100 50 recs 80000,0
+owner 5 kind 4 flags 40 range 50 id 8 pos 0 100 100 recs 0
+owner 6 kind 4 flags 0 range 100 id 5 pos 0 0 0 recs 0,0
+owner 7 kind 4 flags 40 range 50 id 3 pos 200 50 100 recs 0
+owner 8 kind 5 flags 40 range 50 id 6 pos 300 100 100 recs 0
+owner 9 kind 5 flags 40 range 150 id 0 pos 100 0 50 recs 100000,0
+owner 10 kind 6 flags 40 range 100 id 2 pos 100 0 0 recs 0,0
+owner 11 kind 6 flags 40 range 100 id 1 pos 0 100 100 recs 0,0,0
+owner 12 kind 6 flags 0 range 50 id 2 pos 300 50 50 recs 10,0,0
+owner 13 kind 8 flags 0 range 50 id 12 pos 0 50 0 recs 20000000
+owner 14 kind 8 flags 40 range 100 id 2 pos 200 0 100 recs 0
+owner 15 kind 9 flags 0 range 50 id 6 pos 0 50 100 recs 80010
+owner 16 kind 9 flags 100 range 150 id 7 pos 0 0 0 recs 0,20000000
+owner 17 kind 9 flags 40 range 100 id 10 pos 200 50 100 recs 0,10,0
+loop L1 pairs 0
+loop L2 pairs 26
+pair 0.0 1.0
+pair 0.1 1.0
+pair 0.0 2.0
+pair 0.0 2.1
+pair 0.0 2.2
+pair 0.1 2.0
+pair 0.1 2.1
+pair 0.1 2.2
+pair 0.0 3.1
+pair 0.0 3.2
+pair 0.1 3.1
+pair 0.1 3.2
+pair 0.0 4.1
+pair 0.1 4.1
+pair 0.0 7.0
+pair 0.1 7.0
+pair 0.0 8.0
+pair 0.1 8.0
+pair 0.0 9.0
+pair 0.0 9.1
+pair 0.1 9.0
+pair 0.1 9.1
+pair 0.0 17.0
+pair 0.0 17.2
+pair 0.1 17.0
+pair 0.1 17.2
+loop L3 pairs 30
+pair 17.0 1.0
+pair 17.2 1.0
+pair 17.0 2.0
+pair 17.0 2.1
+pair 17.0 2.2
+pair 17.2 2.0
+pair 17.2 2.1
+pair 17.2 2.2
+pair 17.0 3.1
+pair 17.0 3.2
+pair 17.2 3.1
+pair 17.2 3.2
+pair 17.0 4.1
+pair 17.2 4.1
+pair 17.0 7.0
+pair 17.2 7.0
+pair 17.0 8.0
+pair 17.2 8.0
+pair 17.0 9.0
+pair 17.0 9.1
+pair 17.2 9.0
+pair 17.2 9.1
+pair 17.0 10.0
+pair 17.0 10.1
+pair 17.2 10.0
+pair 17.2 10.1
+pair 17.0 12.1
+pair 17.0 12.2
+pair 17.2 12.1
+pair 17.2 12.2
+loop L4 pairs 38
+pair 2.0 3.1
+pair 2.0 3.2
+pair 2.1 3.1
+pair 2.1 3.2
+pair 2.2 3.1
+pair 2.2 3.2
+pair 3.1 4.0
+pair 3.1 4.1
+pair 3.2 4.0
+pair 3.2 4.1
+pair 2.0 5.0
+pair 2.1 5.0
+pair 2.2 5.0
+pair 2.0 6.0
+pair 2.0 6.1
+pair 2.1 6.0
+pair 2.1 6.1
+pair 2.2 6.0
+pair 2.2 6.1
+pair 2.0 7.0
+pair 2.1 7.0
+pair 2.2 7.0
+pair 2.0 9.0
+pair 2.0 9.1
+pair 2.1 9.0
+pair 2.1 9.1
+pair 2.2 9.0
+pair 2.2 9.1
+pair 3.1 7.0
+pair 3.2 7.0
+pair 3.1 8.0
+pair 3.2 8.0
+pair 3.1 9.0
+pair 3.1 9.1
+pair 3.2 9.0
+pair 3.2 9.1
+pair 4.0 8.0
+pair 4.1 8.0
+loop L5 pairs 8
+pair 5.0 9.0
+pair 5.0 9.1
+pair 6.0 9.0
+pair 6.0 9.1
+pair 6.1 9.0
+pair 6.1 9.1
+pair 7.0 9.0
+pair 7.0 9.1
+loop L6 pairs 0
+scene seed15
+skip 200000 0 200000 400000 100000 100000 0 80000 100000 100000 200000 c0000
+players - 9:1 9:0 - 9:1 255:1 0:0 - 9:0 255:1
+owner 0 kind 0 flags 0 range 50 id 3 pos 0 50 50 recs 0
+owner 1 kind 1 flags 40 range 150 id 11 pos 300 0 100 recs 40000,0
+owner 2 kind 1 flags 40 range 50 id 12 pos 300 0 0 recs 80000,0
+owner 3 kind 2 flags 40 range 150 id 11 pos 200 50 100 recs 0,0,0
+owner 4 kind 3 flags 40 range 100 id 7 pos 300 0 50 recs 0
+owner 5 kind 4 flags 40 range 150 id 4 pos 0 50 0 recs 0
+owner 6 kind 4 flags 40 range 50 id 7 pos 0 50 0 recs 0
+owner 7 kind 4 flags 40 range 50 id 8 pos 300 50 0 recs 0,0,480000
+owner 8 kind 5 flags 0 range 150 id 2 pos 0 100 100 recs 0,100000,0
+owner 9 kind 5 flags 0 range 100 id 9 pos 0 50 100 recs 0,0
+owner 10 kind 8 flags 100 range 100 id 12 pos 300 100 100 recs 0,40000,0
+owner 11 kind 9 flags 40 range 150 id 11 pos 100 0 0 recs 0
+owner 12 kind 9 flags 100 range 150 id 2 pos 100 50 50 recs 0,0,400010
+owner 13 kind 9 flags 40 range 100 id 5 pos 100 0 100 recs 0,0
+loop L1 pairs 10
+pair 0.0 5.0
+pair 0.0 6.0
+pair 0.0 8.0
+pair 0.0 8.1
+pair 0.0 8.2
+pair 0.0 9.0
+pair 0.0 9.1
+pair 0.0 11.0
+pair 0.0 13.0
+pair 0.0 13.1
+target id11 2 count 2 first 3:42500,11:15000
+target_last id11 2 11:15000
+target near 2 count 5 first 4:92500,5:2500,6:2500,7:92500
+target_last near 2 13:15000
+loop L2 pairs 34
+pair 1.0 3.0
+pair 1.0 3.1
+pair 1.0 3.2
+pair 1.1 3.0
+pair 1.1 3.1
+pair 1.1 3.2
+pair 1.0 4.0
+pair 1.1 4.0
+pair 1.0 7.0
+pair 1.0 7.1
+pair 1.0 7.2
+pair 1.1 7.0
+pair 1.1 7.1
+pair 1.1 7.2
+pair 1.0 11.0
+pair 1.1 11.0
+pair 1.0 13.0
+pair 1.0 13.1
+pair 1.1 13.0
+pair 1.1 13.1
+pair 2.0 3.0
+pair 2.0 3.1
+pair 2.0 3.2
+pair 2.1 3.0
+pair 2.1 3.1
+pair 2.1 3.2
+pair 2.0 4.0
+pair 2.1 4.0
+pair 2.0 7.0
+pair 2.0 7.1
+pair 2.0 7.2
+pair 2.1 7.0
+pair 2.1 7.1
+pair 2.1 7.2
+loop L3 pairs 28
+pair 11.0 13.0
+pair 11.0 13.1
+pair 11.0 3.0
+pair 11.0 3.1
+pair 11.0 3.2
+pair 11.0 4.0
+pair 11.0 5.0
+pair 11.0 6.0
+pair 11.0 8.0
+pair 11.0 8.2
+pair 11.0 9.0
+pair 11.0 9.1
+pair 13.0 3.0
+pair 13.0 3.1
+pair 13.0 3.2
+pair 13.1 3.0
+pair 13.1 3.1
+pair 13.1 3.2
+pair 13.0 5.0
+pair 13.1 5.0
+pair 13.0 8.0
+pair 13.0 8.2
+pair 13.1 8.0
+pair 13.1 8.2
+pair 13.0 9.0
+pair 13.0 9.1
+pair 13.1 9.0
+pair 13.1 9.1
+loop L4 pairs 2
+pair 4.0 7.0
+pair 4.0 7.1
+loop L5 pairs 8
+pair 5.0 8.0
+pair 5.0 8.2
+pair 5.0 9.0
+pair 5.0 9.1
+pair 6.0 8.0
+pair 6.0 8.2
+pair 6.0 9.0
+pair 6.0 9.1
+loop L6 pairs 4
+pair 8.0 9.0
+pair 8.0 9.1
+pair 8.2 9.0
+pair 8.2 9.1
+scene seed16
+skip 80000 400000 100000 80000 100000 0 80000 40000 c0000 0 40000 100000
+players 0:0 255:1 - 1:0 9:0 0:1 - - 255:1 0:0
+owner 0 kind 0 flags 40 range 150 id 3 pos 100 100 100 recs 0,0
+owner 1 kind 0 flags 140 range 100 id 6 pos 100 50 50 recs 0,0
+owner 2 kind 1 flags 40 range 50 id 1 pos 200 0 50 recs 0,0
+owner 3 kind 1 flags 140 range 100 id 0 pos 300 0 50 recs 0
+owner 4 kind 3 flags 0 range 150 id 7 pos 0 0 50 recs 0,0,0
+owner 5 kind 3 flags 40 range 50 id 10 pos 300 0 100 recs 100010
+owner 6 kind 3 flags 40 range 50 id 4 pos 0 0 100 recs 0,0,0
+owner 7 kind 4 flags 0 range 100 id 6 pos 100 50 0 recs 0,40010
+owner 8 kind 5 flags 0 range 150 id 3 pos 300 0 100 recs 0,80000,0
+owner 9 kind 5 flags 40 range 100 id 12 pos 0 100 50 recs 0,0
+owner 10 kind 6 flags 40 range 50 id 0 pos 200 50 100 recs 0
+owner 11 kind 7 flags 100 range 50 id 11 pos 100 100 100 recs 200000
+owner 12 kind 8 flags 0 range 50 id 10 pos 100 0 0 recs 0,80000,20200000
+owner 13 kind 8 flags 140 range 150 id 0 pos 100 0 100 recs 0,0,0
+owner 14 kind 9 flags 40 range 150 id 1 pos 300 100 0 recs 0
+loop L1 pairs 30
+pair 0.0 4.0
+pair 0.0 4.1
+pair 0.0 4.2
+pair 0.1 4.0
+pair 0.1 4.1
+pair 0.1 4.2
+pair 0.0 6.0
+pair 0.0 6.1
+pair 0.0 6.2
+pair 0.1 6.0
+pair 0.1 6.1
+pair 0.1 6.2
+pair 0.0 7.0
+pair 0.1 7.0
+pair 0.0 8.0
+pair 0.0 8.2
+pair 0.1 8.0
+pair 0.1 8.2
+pair 0.0 9.0
+pair 0.0 9.1
+pair 0.1 9.0
+pair 0.1 9.1
+pair 0.0 10.0
+pair 0.1 10.0
+pair 0.0 12.0
+pair 0.0 12.2
+pair 0.1 12.0
+pair 0.1 12.2
+pair 0.0 14.0
+pair 0.1 14.0
+target near 2 count 5 first 5:50000,6:20000,9:12500,10:12500
+target_last near 2 14:50000
+loop L2 pairs 14
+pair 2.0 0.0
+pair 2.0 0.1
+pair 2.1 0.0
+pair 2.1 0.1
+pair 2.0 7.0
+pair 2.1 7.0
+pair 2.0 8.0
+pair 2.0 8.1
+pair 2.0 8.2
+pair 2.1 8.0
+pair 2.1 8.1
+pair 2.1 8.2
+pair 2.0 14.0
+pair 2.1 14.0
+loop L3 pairs 5
+pair 14.0 7.0
+pair 14.0 8.0
+pair 14.0 8.1
+pair 14.0 8.2
+pair 14.0 10.0
+loop L4 pairs 24
+pair 4.0 6.0
+pair 4.0 6.1
+pair 4.0 6.2
+pair 4.1 6.0
+pair 4.1 6.1
+pair 4.1 6.2
+pair 4.2 6.0
+pair 4.2 6.1
+pair 4.2 6.2
+pair 4.0 7.0
+pair 4.1 7.0
+pair 4.2 7.0
+pair 4.0 9.0
+pair 4.0 9.1
+pair 4.1 9.0
+pair 4.1 9.1
+pair 4.2 9.0
+pair 4.2 9.1
+pair 6.0 9.0
+pair 6.0 9.1
+pair 6.1 9.0
+pair 6.1 9.1
+pair 6.2 9.0
+pair 6.2 9.1
+loop L5 pairs 5
+pair 7.0 8.0
+pair 7.0 8.1
+pair 7.0 8.2
+pair 7.0 9.0
+pair 7.0 9.1
+loop L6 pairs 0
+scene seed17
+skip 40000 c0000 80000 400000 400000 40000 40000 c0000 400000 c0000 100000 0
+players 0:1 0:1 255:0 - 9:0 9:1 255:0 9:0 9:0 9:1
+owner 0 kind 0 flags 40 range 150 id 3 pos 300 0 100 recs 40000,0
+owner 1 kind 0 flags 40 range 150 id 5 pos 100 50 100 recs 0
+owner 2 kind 0 flags 0 range 100 id 6 pos 200 0 50 recs 200010
+owner 3 kind 1 flags 0 range 100 id 0 pos 0 50 0 recs 0,10,0
+owner 4 kind 1 flags 100 range 150 id 7 pos 0 100 0 recs 0,0,140000
+owner 5 kind 2 flags 0 range 100 id 9 pos 100 0 50 recs 0,0
+owner 6 kind 2 flags 40 range 50 id 5 pos 100 50 0 recs 0
+owner 7 kind 3 flags 0 range 100 id 12 pos 0 100 50 recs 480000,0
+owner 8 kind 3 flags 0 range 150 id 9 pos 300 0 50 recs 400000,0,0
+owner 9 kind 4 flags 0 range 150 id 3 pos 100 50 50 recs 0,0,80000
+owner 10 kind 5 flags 0 range 50 id 3 pos 200 0 100 recs 0,0,0
+owner 11 kind 5 flags 0 range 150 id 7 pos 100 100 0 recs 0,0,0
+owner 12 kind 5 flags 100 range 100 id 4 pos 200 50 100 recs 0,0
+owner 13 kind 6 flags 100 range 100 id 4 pos 200 0 50 recs 0,0
+owner 14 kind 6 flags 40 range 100 id 6 pos 100 50 50 recs 0
+owner 15 kind 6 flags 0 range 100 id 12 pos 0 50 50 recs 0
+owner 16 kind 7 flags 0 range 150 id 6 pos 200 100 50 recs 20000000,0,0
+owner 17 kind 7 flags 0 range 50 id 6 pos 100 0 50 recs 0,0,0
+owner 18 kind 7 flags 140 range 100 id 4 pos 300 50 100 recs 0
+owner 19 kind 8 flags 40 range 50 id 4 pos 200 50 100 recs 0,240000
+owner 20 kind 9 flags 0 range 50 id 7 pos 300 0 0 recs 0,0
+loop L1 pairs 57
+pair 0.1 1.0
+pair 0.0 5.0
+pair 0.0 5.1
+pair 0.1 5.0
+pair 0.1 5.1
+pair 0.0 8.0
+pair 0.0 8.1
+pair 0.0 8.2
+pair 0.1 8.0
+pair 0.1 8.1
+pair 0.1 8.2
+pair 0.0 9.0
+pair 0.0 9.1
+pair 0.0 9.2
+pair 0.1 9.0
+pair 0.1 9.1
+pair 0.1 9.2
+pair 0.1 10.0
+pair 0.1 10.1
+pair 0.1 10.2
+pair 0.1 11.0
+pair 0.1 11.1
+pair 0.1 11.2
+pair 0.1 14.0
+pair 0.1 16.0
+pair 0.1 16.1
+pair 0.1 16.2
+pair 0.0 19.0
+pair 0.1 19.0
+pair 0.1 20.0
+pair 0.1 20.1
+pair 1.0 5.0
+pair 1.0 5.1
+pair 1.0 6.0
+pair 1.0 7.0
+pair 1.0 7.1
+pair 1.0 8.0
+pair 1.0 8.1
+pair 1.0 8.2
+pair 1.0 9.0
+pair 1.0 9.1
+pair 1.0 9.2
+pair 1.0 10.0
+pair 1.0 10.1
+pair 1.0 10.2
+pair 1.0 11.0
+pair 1.0 11.1
+pair 1.0 11.2
+pair 1.0 14.0
+pair 1.0 15.0
+pair 1.0 16.0
+pair 1.0 16.1
+pair 1.0 16.2
+pair 1.0 17.0
+pair 1.0 17.1
+pair 1.0 17.2
+pair 1.0 19.0
+target near 2 count 4 first 1:42500,6:52500,14:45000,19:12500
+target_last near 2 19:12500
+target near 4 count 3 first 6:10000,14:2500,19:10000
+target_last near 4 19:10000
+target near 5 count 3 first 6:15000,14:12500,19:5000
+target_last near 5 19:5000
+loop L2 pairs 20
+pair 3.0 1.0
+pair 3.2 1.0
+pair 3.0 5.0
+pair 3.0 5.1
+pair 3.2 5.0
+pair 3.2 5.1
+pair 3.0 6.0
+pair 3.2 6.0
+pair 3.0 7.1
+pair 3.2 7.1
+pair 3.0 9.0
+pair 3.0 9.1
+pair 3.2 9.0
+pair 3.2 9.1
+pair 3.0 11.0
+pair 3.0 11.1
+pair 3.0 11.2
+pair 3.2 11.0
+pair 3.2 11.1
+pair 3.2 11.2
+loop L3 pairs 12
+pair 20.0 8.0
+pair 20.0 8.1
+pair 20.0 8.2
+pair 20.1 8.0
+pair 20.1 8.1
+pair 20.1 8.2
+pair 20.0 16.0
+pair 20.0 16.1
+pair 20.0 16.2
+pair 20.1 16.0
+pair 20.1 16.1
+pair 20.1 16.2
+loop L4 pairs 33
+pair 7.1 9.0
+pair 7.1 9.1
+pair 7.1 9.2
+pair 7.0 11.0
+pair 7.0 11.1
+pair 7.0 11.2
+pair 7.1 11.0
+pair 7.1 11.1
+pair 7.1 11.2
+pair 8.1 9.0
+pair 8.1 9.1
+pair 8.1 9.2
+pair 8.2 9.0
+pair 8.2 9.1
+pair 8.2 9.2
+pair 8.0 10.0
+pair 8.0 10.1
+pair 8.0 10.2
+pair 8.1 10.0
+pair 8.1 10.1
+pair 8.1 10.2
+pair 8.2 10.0
+pair 8.2 10.1
+pair 8.2 10.2
+pair 8.0 11.0
+pair 8.0 11.1
+pair 8.0 11.2
+pair 8.1 11.0
+pair 8.1 11.1
+pair 8.1 11.2
+pair 8.2 11.0
+pair 8.2 11.1
+pair 8.2 11.2
+loop L5 pairs 18
+pair 9.0 10.0
+pair 9.0 10.1
+pair 9.0 10.2
+pair 9.1 10.0
+pair 9.1 10.1
+pair 9.1 10.2
+pair 9.2 10.0
+pair 9.2 10.1
+pair 9.2 10.2
+pair 9.0 11.0
+pair 9.0 11.1
+pair 9.0 11.2
+pair 9.1 11.0
+pair 9.1 11.1
+pair 9.1 11.2
+pair 9.2 11.0
+pair 9.2 11.1
+pair 9.2 11.2
+loop L6 pairs 9
+pair 10.0 11.0
+pair 10.0 11.1
+pair 10.0 11.2
+pair 10.1 11.0
+pair 10.1 11.1
+pair 10.1 11.2
+pair 10.2 11.0
+pair 10.2 11.1
+pair 10.2 11.2
+scene seed18
+skip 400000 0 200000 40000 100000 0 0 100000 80000 80000 40000 100000
+players - - 1:1 - 0:1 - - - - 0:0
+owner 0 kind 0 flags 140 range 100 id 2 pos 0 50 100 recs 80000
+owner 1 kind 1 flags 0 range 150 id 3 pos 300 0 100 recs 0
+owner 2 kind 2 flags 0 range 100 id 4 pos 200 100 0 recs 0,0
+owner 3 kind 2 flags 40 range 100 id 8 pos 0 100 0 recs 0,200000
+owner 4 kind 3 flags 40 range 150 id 12 pos 300 100 100 recs 0,0,0
+owner 5 kind 3 flags 0 range 100 id 2 pos 200 100 100 recs 0,0,0
+owner 6 kind 4 flags 40 range 150 id 2 pos 300 0 100 recs 0
+owner 7 kind 4 flags 0 range 100 id 2 pos 200 50 0 recs 80000,0,0
+owner 8 kind 6 flags 140 range 100 id 9 pos 200 100 0 recs 20100000,0,20400000
+owner 9 kind 6 flags 40 range 100 id 3 pos 100 50 0 recs 80000,0
+owner 10 kind 7 flags 0 range 150 id 12 pos 300 100 100 recs 0
+owner 11 kind 7 flags 0 range 50 id 5 pos 0 0 50 recs 0
+owner 12 kind 7 flags 40 range 150 id 1 pos 0 50 0 recs 0,200000,0
+owner 13 kind 8 flags 40 range 100 id 2 pos 100 100 50 recs 0,0,c0000
+owner 14 kind 9 flags 0 range 150 id 4 pos 0 0 100 recs 0
+owner 15 kind 9 flags 40 range 150 id 8 pos 100 50 0 recs 0,0,0
+owner 16 kind 9 flags 0 range 50 id 5 pos 0 100 100 recs 0,c0000,0
+loop L1 pairs 0
+loop L2 pairs 15
+pair 1.0 2.0
+pair 1.0 2.1
+pair 1.0 4.0
+pair 1.0 4.1
+pair 1.0 4.2
+pair 1.0 5.0
+pair 1.0 5.1
+pair 1.0 5.2
+pair 1.0 6.0
+pair 1.0 7.0
+pair 1.0 7.1
+pair 1.0 7.2
+pair 1.0 15.0
+pair 1.0 15.1
+pair 1.0 15.2
+loop L3 pairs 97
+pair 14.0 15.0
+pair 14.0 15.1
+pair 14.0 15.2
+pair 14.0 16.0
+pair 14.0 16.2
+pair 15.0 16.0
+pair 15.0 16.2
+pair 15.1 16.0
+pair 15.1 16.2
+pair 15.2 16.0
+pair 15.2 16.2
+pair 14.0 2.0
+pair 14.0 2.1
+pair 14.0 3.0
+pair 14.0 3.1
+pair 14.0 5.0
+pair 14.0 5.1
+pair 14.0 5.2
+pair 14.0 7.1
+pair 14.0 7.2
+pair 14.0 9.1
+pair 14.0 11.0
+pair 14.0 12.0
+pair 14.0 12.1
+pair 14.0 12.2
+pair 15.0 2.0
+pair 15.0 2.1
+pair 15.1 2.0
+pair 15.1 2.1
+pair 15.2 2.0
+pair 15.2 2.1
+pair 15.0 3.0
+pair 15.0 3.1
+pair 15.1 3.0
+pair 15.1 3.1
+pair 15.2 3.0
+pair 15.2 3.1
+pair 15.0 4.0
+pair 15.0 4.1
+pair 15.0 4.2
+pair 15.1 4.0
+pair 15.1 4.1
+pair 15.1 4.2
+pair 15.2 4.0
+pair 15.2 4.1
+pair 15.2 4.2
+pair 15.0 5.0
+pair 15.0 5.1
+pair 15.0 5.2
+pair 15.1 5.0
+pair 15.1 5.1
+pair 15.1 5.2
+pair 15.2 5.0
+pair 15.2 5.1
+pair 15.2 5.2
+pair 15.0 6.0
+pair 15.1 6.0
+pair 15.2 6.0
+pair 15.0 7.1
+pair 15.0 7.2
+pair 15.1 7.1
+pair 15.1 7.2
+pair 15.2 7.1
+pair 15.2 7.2
+pair 15.0 9.1
+pair 15.1 9.1
+pair 15.2 9.1
+pair 15.0 10.0
+pair 15.1 10.0
+pair 15.2 10.0
+pair 15.0 11.0
+pair 15.1 11.0
+pair 15.2 11.0
+pair 15.0 12.0
+pair 15.0 12.1
+pair 15.0 12.2
+pair 15.1 12.0
+pair 15.1 12.1
+pair 15.1 12.2
+pair 15.2 12.0
+pair 15.2 12.1
+pair 15.2 12.2
+pair 16.0 3.0
+pair 16.0 3.1
+pair 16.1 3.0
+pair 16.1 3.1
+pair 16.2 3.0
+pair 16.2 3.1
+pair 16.0 12.0
+pair 16.0 12.1
+pair 16.0 12.2
+pair 16.1 12.0
+pair 16.1 12.1
+pair 16.1 12.2
+pair 16.2 12.0
+pair 16.2 12.1
+pair 16.2 12.2
+loop L4 pairs 33
+pair 4.0 5.0
+pair 4.0 5.1
+pair 4.0 5.2
+pair 4.1 5.0
+pair 4.1 5.1
+pair 4.1 5.2
+pair 4.2 5.0
+pair 4.2 5.1
+pair 4.2 5.2
+pair 4.0 6.0
+pair 4.1 6.0
+pair 4.2 6.0
+pair 4.0 7.0
+pair 4.0 7.1
+pair 4.0 7.2
+pair 4.1 7.0
+pair 4.1 7.1
+pair 4.1 7.2
+pair 4.2 7.0
+pair 4.2 7.1
+pair 4.2 7.2
+pair 5.0 6.0
+pair 5.1 6.0
+pair 5.2 6.0
+pair 5.0 7.0
+pair 5.0 7.1
+pair 5.0 7.2
+pair 5.1 7.0
+pair 5.1 7.1
+pair 5.1 7.2
+pair 5.2 7.0
+pair 5.2 7.1
+pair 5.2 7.2
+loop L5 pairs 0
+loop L6 pairs 0
+scene seed19
+skip 100000 c0000 0 40000 0 40000 100000 c0000 0 80000 200000 c0000
+players 9:1 - - - 0:0 - 0:1 - - 255:1
+owner 0 kind 2 flags 40 range 100 id 5 pos 0 100 100 recs 0,0
+owner 1 kind 3 flags 0 range 50 id 1 pos 300 0 0 recs 0
+owner 2 kind 4 flags 0 range 50 id 12 pos 300 0 0 recs 0,0
+owner 3 kind 4 flags 0 range 100 id 8 pos 300 50 50 recs 10
+owner 4 kind 4 flags 0 range 100 id 7 pos 300 50 50 recs 0,0,80000
+owner 5 kind 5 flags 0 range 100 id 1 pos 0 50 100 recs 40000,0
+owner 6 kind 6 flags 0 range 100 id 1 pos 100 0 50 recs 0,0,400000
+owner 7 kind 6 flags 40 range 100 id 3 pos 300 100 0 recs 0,0,0
+owner 8 kind 6 flags 0 range 50 id 7 pos 100 0 0 recs 0,0
+owner 9 kind 7 flags 40 range 100 id 7 pos 0 100 100 recs 0
+owner 10 kind 7 flags 0 range 50 id 6 pos 100 0 50 recs 0,40000,0
+owner 11 kind 7 flags 0 range 50 id 7 pos 0 100 50 recs 0,0,0
+owner 12 kind 8 flags 40 range 50 id 4 pos 300 0 0 recs 100000,0,20000000
+owner 13 kind 8 flags 40 range 50 id 3 pos 300 50 100 recs 0,0,0
+owner 14 kind 9 flags 40 range 150 id 11 pos 300 50 50 recs 0,400000,0
+loop L1 pairs 0
+loop L2 pairs 0
+loop L3 pairs 33
+pair 14.0 1.0
+pair 14.1 1.0
+pair 14.2 1.0
+pair 14.0 2.0
+pair 14.0 2.1
+pair 14.1 2.0
+pair 14.1 2.1
+pair 14.2 2.0
+pair 14.2 2.1
+pair 14.0 4.0
+pair 14.0 4.1
+pair 14.1 4.0
+pair 14.1 4.1
+pair 14.2 4.0
+pair 14.2 4.1
+pair 14.0 6.0
+pair 14.0 6.1
+pair 14.0 6.2
+pair 14.1 6.0
+pair 14.1 6.1
+pair 14.1 6.2
+pair 14.2 6.0
+pair 14.2 6.1
+pair 14.2 6.2
+pair 14.0 7.0
+pair 14.0 7.1
+pair 14.0 7.2
+pair 14.1 7.0
+pair 14.1 7.1
+pair 14.1 7.2
+pair 14.2 7.0
+pair 14.2 7.1
+pair 14.2 7.2
+loop L4 pairs 5
+pair 1.0 2.0
+pair 1.0 2.1
+pair 1.0 4.0
+pair 1.0 4.1
+pair 1.0 4.2
+loop L5 pairs 0
+loop L6 pairs 0
+scene seed20
+skip c0000 400000 80000 0 40000 80000 80000 0 40000 80000 0 100000
+players - - 255:0 0:1 9:0 255:1 0:0 - - 9:0
+owner 0 kind 0 flags 0 range 50 id 4 pos 100 50 100 recs 0,0
+owner 1 kind 1 flags 140 range 100 id 3 pos 200 50 100 recs 0,80000
+owner 2 kind 1 flags 0 range 50 id 9 pos 0 0 100 recs 0,0
+owner 3 kind 2 flags 40 range 50 id 6 pos 100 50 100 recs 0,0
+owner 4 kind 2 flags 140 range 50 id 2 pos 0 0 50 recs 20100000
+owner 5 kind 4 flags 40 range 50 id 0 pos 100 0 100 recs 0,0,0
+owner 6 kind 4 flags 140 range 50 id 3 pos 100 0 50 recs 10,0,0
+owner 7 kind 5 flags 0 range 150 id 2 pos 0 0 50 recs 0,0,80000
+owner 8 kind 7 flags 0 range 150 id 11 pos 0 100 100 recs 0,0
+owner 9 kind 7 flags 100 range 100 id 9 pos 0 100 50 recs 10,0
+owner 10 kind 7 flags 40 range 100 id 7 pos 100 0 50 recs 0,180000
+owner 11 kind 8 flags 0 range 50 id 7 pos 100 50 100 recs 0,0
+owner 12 kind 8 flags 40 range 100 id 3 pos 300 0 50 recs 0
+owner 13 kind 8 flags 40 range 100 id 2 pos 100 50 0 recs 0,0
+owner 14 kind 9 flags 40 range 150 id 8 pos 200 50 100 recs 0,0
+owner 15 kind 9 flags 0 range 50 id 1 pos 200 50 0 recs 0
+loop L1 pairs 32
+pair 0.0 3.0
+pair 0.0 3.1
+pair 0.1 3.0
+pair 0.1 3.1
+pair 0.0 5.0
+pair 0.0 5.1
+pair 0.0 5.2
+pair 0.1 5.0
+pair 0.1 5.1
+pair 0.1 5.2
+pair 0.0 7.0
+pair 0.0 7.1
+pair 0.1 7.0
+pair 0.1 7.1
+pair 0.0 8.0
+pair 0.0 8.1
+pair 0.1 8.0
+pair 0.1 8.1
+pair 0.0 10.0
+pair 0.1 10.0
+pair 0.0 11.0
+pair 0.0 11.1
+pair 0.1 11.0
+pair 0.1 11.1
+pair 0.0 13.0
+pair 0.0 13.1
+pair 0.1 13.0
+pair 0.1 13.1
+pair 0.0 14.0
+pair 0.0 14.1
+pair 0.1 14.0
+pair 0.1 14.1
+target near 3 count 6 first 3:0,5:2500,10:5000,12:45000
+target_last near 3 14:10000
+loop L2 pairs 6
+pair 2.0 7.0
+pair 2.0 7.1
+pair 2.0 7.2
+pair 2.1 7.0
+pair 2.1 7.1
+pair 2.1 7.2
+loop L3 pairs 23
+pair 14.0 15.0
+pair 14.1 15.0
+pair 14.0 3.0
+pair 14.0 3.1
+pair 14.1 3.0
+pair 14.1 3.1
+pair 14.0 5.0
+pair 14.0 5.1
+pair 14.0 5.2
+pair 14.1 5.0
+pair 14.1 5.1
+pair 14.1 5.2
+pair 14.0 7.0
+pair 14.0 7.1
+pair 14.1 7.0
+pair 14.1 7.1
+pair 14.0 8.0
+pair 14.0 8.1
+pair 14.1 8.0
+pair 14.1 8.1
+pair 14.0 10.0
+pair 14.1 10.0
+pair 15.0 10.0
+loop L4 pairs 0
+loop L5 pairs 9
+pair 5.0 7.0
+pair 5.0 7.1
+pair 5.0 7.2
+pair 5.1 7.0
+pair 5.1 7.1
+pair 5.1 7.2
+pair 5.2 7.0
+pair 5.2 7.1
+pair 5.2 7.2
+loop L6 pairs 0
+scene seed21
+skip 200000 200000 0 400000 400000 400000 100000 100000 200000 200000 100000 100000
+players - - 0:0 - 9:1 0:1 9:0 255:0 - -
+owner 0 kind 0 flags 0 range 150 id 3 pos 300 0 0 recs 80000,0
+owner 1 kind 1 flags 40 range 150 id 5 pos 300 100 0 recs 0
+owner 2 kind 2 flags 100 range 100 id 0 pos 100 100 100 recs 0
+owner 3 kind 2 flags 100 range 150 id 12 pos 0 0 100 recs 80000,0
+owner 4 kind 3 flags 100 range 50 id 7 pos 300 0 100 recs 0,0,80000
+owner 5 kind 3 flags 40 range 150 id 12 pos 200 0 0 recs 20000000,0,0
+owner 6 kind 3 flags 140 range 150 id 2 pos 0 100 100 recs 0
+owner 7 kind 4 flags 40 range 100 id 1 pos 300 100 50 recs 0,0
+owner 8 kind 6 flags 140 range 150 id 5 pos 100 0 100 recs 0
+owner 9 kind 6 flags 40 range 100 id 9 pos 200 0 100 recs 10,280000,0
+owner 10 kind 7 flags 0 range 100 id 9 pos 200 100 50 recs 0
+owner 11 kind 7 flags 40 range 100 id 10 pos 100 0 0 recs 0
+owner 12 kind 8 flags 0 range 50 id 2 pos 300 0 100 recs 0
+owner 13 kind 8 flags 40 range 50 id 9 pos 100 50 100 recs 0,0,0
+owner 14 kind 9 flags 40 range 50 id 9 pos 200 100 50 recs 0,0,0
+owner 15 kind 9 flags 40 range 150 id 1 pos 0 100 50 recs 400000,0
+loop L1 pairs 24
+pair 0.0 5.0
+pair 0.0 5.1
+pair 0.0 5.2
+pair 0.1 5.0
+pair 0.1 5.1
+pair 0.1 5.2
+pair 0.0 7.0
+pair 0.0 7.1
+pair 0.1 7.0
+pair 0.1 7.1
+pair 0.0 9.2
+pair 0.1 9.2
+pair 0.0 10.0
+pair 0.1 10.0
+pair 0.0 11.0
+pair 0.1 11.0
+pair 0.0 12.0
+pair 0.1 12.0
+pair 0.0 14.0
+pair 0.0 14.1
+pair 0.0 14.2
+pair 0.1 14.0
+pair 0.1 14.1
+pair 0.1 14.2
+target near 2 count 7 first 5:10000,7:12500,9:20000,11:40000
+target_last near 2 15:102500
+loop L2 pairs 10
+pair 1.0 0.0
+pair 1.0 0.1
+pair 1.0 5.0
+pair 1.0 5.1
+pair 1.0 5.2
+pair 1.0 7.0
+pair 1.0 7.1
+pair 1.0 14.0
+pair 1.0 14.1
+pair 1.0 14.2
+loop L3 pairs 30
+pair 14.0 5.0
+pair 14.0 5.1
+pair 14.0 5.2
+pair 14.1 5.0
+pair 14.1 5.1
+pair 14.1 5.2
+pair 14.2 5.0
+pair 14.2 5.1
+pair 14.2 5.2
+pair 14.0 7.0
+pair 14.0 7.1
+pair 14.1 7.0
+pair 14.1 7.1
+pair 14.2 7.0
+pair 14.2 7.1
+pair 14.0 9.2
+pair 14.1 9.2
+pair 14.2 9.2
+pair 14.0 10.0
+pair 14.1 10.0
+pair 14.2 10.0
+pair 15.1 5.0
+pair 15.1 5.1
+pair 15.1 5.2
+pair 15.0 9.2
+pair 15.1 9.2
+pair 15.0 10.0
+pair 15.1 10.0
+pair 15.0 11.0
+pair 15.1 11.0
+loop L4 pairs 6
+pair 5.0 7.0
+pair 5.0 7.1
+pair 5.1 7.0
+pair 5.1 7.1
+pair 5.2 7.0
+pair 5.2 7.1
+loop L5 pairs 0
+loop L6 pairs 0
+scene seed22
+skip 100000 400000 400000 200000 40000 400000 40000 0 0 100000 80000 40000
+players - 0:0 9:0 0:0 255:0 0:0 0:1 1:1 9:1 255:0
+owner 0 kind 0 flags 0 range 100 id 6 pos 0 0 50 recs 0
+owner 1 kind 2 flags 0 range 50 id 9 pos 200 100 50 recs 0,80000,0
+owner 2 kind 2 flags 40 range 150 id 4 pos 100 50 0 recs 0,0
+owner 3 kind 3 flags 40 range 100 id 0 pos 300 100 100 recs 0,100000,0
+owner 4 kind 3 flags 100 range 150 id 3 pos 100 50 0 recs 0,40000
+owner 5 kind 5 flags 40 range 150 id 5 pos 100 50 0 recs 0
+owner 6 kind 5 flags 140 range 150 id 2 pos 300 0 0 recs 0
+owner 7 kind 5 flags 0 range 150 id 12 pos 200 0 0 recs 0,0
+owner 8 kind 6 flags 140 range 100 id 4 pos 0 0 0 recs 0,0,0
+owner 9 kind 7 flags 0 range 50 id 0 pos 300 100 0 recs 180000
+owner 10 kind 7 flags 40 range 150 id 11 pos 300 50 50 recs 0
+owner 11 kind 8 flags 100 range 50 id 2 pos 200 0 0 recs 0
+owner 12 kind 9 flags 40 range 100 id 12 pos 100 50 100 recs 0
+owner 13 kind 9 flags 0 range 50 id 1 pos 200 50 100 recs 0,0
+owner 14 kind 9 flags 0 range 100 id 3 pos 300 50 0 recs 0,0
+loop L1 pairs 6
+pair 0.0 2.0
+pair 0.0 2.1
+pair 0.0 5.0
+pair 0.0 7.0
+pair 0.0 7.1
+pair 0.0 12.0
+target id11 5 count 1 first 10:92500
+target_last id11 5 10:92500
+target near 5 count 4 first 2:15000,3:102500,5:15000,12:15000
+target_last near 5 12:15000
+loop L2 pairs 0
+loop L3 pairs 59
+pair 12.0 13.0
+pair 12.0 13.1
+pair 13.0 14.0
+pair 13.0 14.1
+pair 13.1 14.0
+pair 13.1 14.1
+pair 12.0 1.0
+pair 12.0 1.1
+pair 12.0 1.2
+pair 12.0 2.0
+pair 12.0 2.1
+pair 12.0 5.0
+pair 12.0 7.0
+pair 12.0 7.1
+pair 12.0 10.0
+pair 13.0 1.0
+pair 13.0 1.1
+pair 13.0 1.2
+pair 13.1 1.0
+pair 13.1 1.1
+pair 13.1 1.2
+pair 13.0 2.0
+pair 13.0 2.1
+pair 13.1 2.0
+pair 13.1 2.1
+pair 13.0 3.0
+pair 13.0 3.2
+pair 13.1 3.0
+pair 13.1 3.2
+pair 13.0 5.0
+pair 13.1 5.0
+pair 13.0 7.0
+pair 13.0 7.1
+pair 13.1 7.0
+pair 13.1 7.1
+pair 13.0 10.0
+pair 13.1 10.0
+pair 14.0 1.0
+pair 14.0 1.1
+pair 14.0 1.2
+pair 14.1 1.0
+pair 14.1 1.1
+pair 14.1 1.2
+pair 14.0 2.0
+pair 14.0 2.1
+pair 14.1 2.0
+pair 14.1 2.1
+pair 14.0 3.0
+pair 14.0 3.2
+pair 14.1 3.0
+pair 14.1 3.2
+pair 14.0 5.0
+pair 14.1 5.0
+pair 14.0 7.0
+pair 14.0 7.1
+pair 14.1 7.0
+pair 14.1 7.1
+pair 14.0 10.0
+pair 14.1 10.0
+loop L4 pairs 9
+pair 3.0 5.0
+pair 3.1 5.0
+pair 3.2 5.0
+pair 3.0 7.0
+pair 3.0 7.1
+pair 3.1 7.0
+pair 3.1 7.1
+pair 3.2 7.0
+pair 3.2 7.1
+loop L5 pairs 0
+loop L6 pairs 2
+pair 5.0 7.0
+pair 5.0 7.1
+scene seed23
+skip 100000 40000 400000 c0000 100000 0 100000 c0000 0 100000 400000 100000
+players - 9:1 255:1 0:0 9:1 0:0 255:0 1:0 9:0 0:1
+owner 0 kind 0 flags 0 range 50 id 6 pos 200 50 0 recs 0
+owner 1 kind 0 flags 100 range 50 id 3 pos 100 0 100 recs 0
+owner 2 kind 1 flags 40 range 50 id 10 pos 100 0 100 recs 0,100000,140000
+owner 3 kind 1 flags 40 range 100 id 9 pos 0 50 50 recs 0,0
+owner 4 kind 2 flags 40 range 50 id 6 pos 300 0 0 recs 0,0
+owner 5 kind 2 flags 40 range 50 id 0 pos 200 50 100 recs 80000,0,0
+owner 6 kind 3 flags 0 range 100 id 7 pos 300 0 100 recs 20000000,0
+owner 7 kind 4 flags 0 range 150 id 9 pos 0 50 0 recs 0
+owner 8 kind 4 flags 100 range 150 id 5 pos 0 0 100 recs 0
+owner 9 kind 4 flags 100 range 150 id 3 pos 0 0 100 recs 0,0
+owner 10 kind 5 flags 40 range 150 id 0 pos 300 100 50 recs 0,100000,0
+owner 11 kind 5 flags 40 range 100 id 8 pos 200 100 0 recs c0000,0
+owner 12 kind 5 flags 140 range 100 id 1 pos 300 0 0 recs 0,0
+owner 13 kind 6 flags 40 range 50 id 6 pos 200 0 50 recs 0
+owner 14 kind 6 flags 0 range 50 id 2 pos 0 100 0 recs 0,0,0
+owner 15 kind 8 flags 140 range 100 id 6 pos 100 100 100 recs 0,0,0
+owner 16 kind 9 flags 40 range 100 id 0 pos 300 50 100 recs 0,0,0
+owner 17 kind 9 flags 40 range 150 id 2 pos 300 50 0 recs 0
+owner 18 kind 9 flags 0 range 150 id 8 pos 300 100 0 recs 0,400000
+loop L1 pairs 11
+pair 0.0 10.0
+pair 0.0 10.2
+pair 0.0 11.0
+pair 0.0 11.1
+pair 0.0 13.0
+pair 0.0 16.0
+pair 0.0 16.1
+pair 0.0 16.2
+pair 0.0 17.0
+pair 0.0 18.0
+pair 0.0 18.1
+target near 5 count 7 first 4:12500,5:10000,10:15000,11:2500
+target_last near 5 17:10000
+loop L2 pairs 3
+pair 2.0 7.0
+pair 3.0 7.0
+pair 3.1 7.0
+loop L3 pairs 78
+pair 16.0 17.0
+pair 16.1 17.0
+pair 16.2 17.0
+pair 16.0 18.0
+pair 16.0 18.1
+pair 16.1 18.0
+pair 16.1 18.1
+pair 16.2 18.0
+pair 16.2 18.1
+pair 17.0 18.0
+pair 17.0 18.1
+pair 16.0 4.0
+pair 16.0 4.1
+pair 16.1 4.0
+pair 16.1 4.1
+pair 16.2 4.0
+pair 16.2 4.1
+pair 16.0 5.0
+pair 16.0 5.1
+pair 16.0 5.2
+pair 16.1 5.0
+pair 16.1 5.1
+pair 16.1 5.2
+pair 16.2 5.0
+pair 16.2 5.1
+pair 16.2 5.2
+pair 16.0 6.0
+pair 16.0 6.1
+pair 16.1 6.0
+pair 16.1 6.1
+pair 16.2 6.0
+pair 16.2 6.1
+pair 16.0 10.0
+pair 16.0 10.2
+pair 16.1 10.0
+pair 16.1 10.2
+pair 16.2 10.0
+pair 16.2 10.2
+pair 16.0 11.0
+pair 16.0 11.1
+pair 16.1 11.0
+pair 16.1 11.1
+pair 16.2 11.0
+pair 16.2 11.1
+pair 16.0 13.0
+pair 16.1 13.0
+pair 16.2 13.0
+pair 17.0 4.0
+pair 17.0 4.1
+pair 17.0 5.0
+pair 17.0 5.1
+pair 17.0 5.2
+pair 17.0 6.0
+pair 17.0 6.1
+pair 17.0 10.0
+pair 17.0 10.2
+pair 17.0 11.0
+pair 17.0 11.1
+pair 17.0 13.0
+pair 18.0 4.0
+pair 18.0 4.1
+pair 18.0 5.0
+pair 18.0 5.1
+pair 18.0 5.2
+pair 18.0 6.0
+pair 18.0 6.1
+pair 18.1 6.0
+pair 18.1 6.1
+pair 18.0 10.0
+pair 18.0 10.2
+pair 18.1 10.0
+pair 18.1 10.2
+pair 18.0 11.0
+pair 18.0 11.1
+pair 18.1 11.0
+pair 18.1 11.1
+pair 18.0 13.0
+pair 18.1 13.0
+loop L4 pairs 8
+pair 6.0 10.0
+pair 6.0 10.1
+pair 6.0 10.2
+pair 6.1 10.0
+pair 6.1 10.1
+pair 6.1 10.2
+pair 6.0 11.1
+pair 6.1 11.1
+loop L5 pairs 2
+pair 7.0 11.0
+pair 7.0 11.1
+loop L6 pairs 6
+pair 10.0 11.0
+pair 10.0 11.1
+pair 10.1 11.0
+pair 10.1 11.1
+pair 10.2 11.0
+pair 10.2 11.1
+scene seed24
+skip 0 80000 100000 c0000 100000 80000 100000 100000 200000 100000 40000 0
+players - 1:0 1:0 255:0 0:0 9:1 - 9:1 0:1 0:1
+owner 0 kind 0 flags 0 range 100 id 4 pos 0 0 100 recs 0,0,0
+owner 1 kind 0 flags 0 range 150 id 3 pos 100 100 50 recs 0
+owner 2 kind 0 flags 0 range 50 id 3 pos 100 100 100 recs 0,0
+owner 3 kind 1 flags 40 range 100 id 2 pos 300 0 100 recs 0,0
+owner 4 kind 2 flags 40 range 100 id 1 pos 200 50 50 recs 0,0
+owner 5 kind 3 flags 40 range 150 id 5 pos 300 50 100 recs 400000,0,0
+owner 6 kind 4 flags 40 range 150 id 4 pos 0 100 100 recs 0,0,0
+owner 7 kind 4 flags 40 range 100 id 0 pos 300 0 0 recs 0,0
+owner 8 kind 4 flags 40 range 50 id 7 pos 100 0 0 recs 0
+owner 9 kind 7 flags 140 range 150 id 2 pos 0 100 100 recs 200000
+owner 10 kind 8 flags 100 range 50 id 4 pos 100 0 0 recs 0,0,0
+owner 11 kind 8 flags 0 range 100 id 9 pos 300 100 0 recs 0,0
+owner 12 kind 8 flags 100 range 50 id 0 pos 200 50 50 recs 0
+owner 13 kind 9 flags 0 range 50 id 5 pos 300 50 0 recs 0,10
+loop L1 pairs 46
+pair 0.0 1.0
+pair 0.1 1.0
+pair 0.2 1.0
+pair 0.0 2.0
+pair 0.0 2.1
+pair 0.1 2.0
+pair 0.1 2.1
+pair 0.2 2.0
+pair 0.2 2.1
+pair 1.0 2.0
+pair 1.0 2.1
+pair 0.0 6.0
+pair 0.0 6.1
+pair 0.0 6.2
+pair 0.1 6.0
+pair 0.1 6.1
+pair 0.1 6.2
+pair 0.2 6.0
+pair 0.2 6.1
+pair 0.2 6.2
+pair 0.0 8.0
+pair 0.1 8.0
+pair 0.2 8.0
+pair 1.0 4.0
+pair 1.0 4.1
+pair 1.0 5.0
+pair 1.0 5.1
+pair 1.0 5.2
+pair 1.0 6.0
+pair 1.0 6.1
+pair 1.0 6.2
+pair 1.0 7.0
+pair 1.0 7.1
+pair 1.0 8.0
+pair 1.0 11.0
+pair 1.0 11.1
+pair 2.0 4.0
+pair 2.0 4.1
+pair 2.1 4.0
+pair 2.1 4.1
+pair 2.0 6.0
+pair 2.0 6.1
+pair 2.0 6.2
+pair 2.1 6.0
+pair 2.1 6.1
+pair 2.1 6.2
+target near 2 count 10 first 4:12500,5:45000,6:12500,7:52500
+target_last near 2 8:20000
+target near 3 count 5 first 4:45000,5:92500,6:10000,7:100000
+target_last near 3 8:20000
+loop L2 pairs 18
+pair 3.0 1.0
+pair 3.1 1.0
+pair 3.0 4.0
+pair 3.0 4.1
+pair 3.1 4.0
+pair 3.1 4.1
+pair 3.0 5.0
+pair 3.0 5.1
+pair 3.0 5.2
+pair 3.1 5.0
+pair 3.1 5.1
+pair 3.1 5.2
+pair 3.0 7.0
+pair 3.0 7.1
+pair 3.1 7.0
+pair 3.1 7.1
+pair 3.0 13.0
+pair 3.1 13.0
+loop L3 pairs 7
+pair 13.0 4.0
+pair 13.0 4.1
+pair 13.0 5.0
+pair 13.0 5.1
+pair 13.0 5.2
+pair 13.0 7.0
+pair 13.0 7.1
+loop L4 pairs 6
+pair 5.0 7.0
+pair 5.0 7.1
+pair 5.1 7.0
+pair 5.1 7.1
+pair 5.2 7.0
+pair 5.2 7.1
+loop L5 pairs 0
+loop L6 pairs 0
+scene seed25
+skip 100000 0 200000 80000 400000 c0000 400000 40000 c0000 0 100000 80000
+players 0:0 - 9:1 9:0 9:0 - 9:1 9:0 - -
+owner 0 kind 0 flags 40 range 50 id 3 pos 200 100 50 recs 0
+owner 1 kind 0 flags 0 range 150 id 2 pos 200 100 50 recs 0
+owner 2 kind 0 flags 40 range 50 id 5 pos 0 100 0 recs 0,0,20100000
+owner 3 kind 1 flags 40 range 50 id 7 pos 300 0 50 recs 0,0,0
+owner 4 kind 1 flags 100 range 50 id 5 pos 100 100 100 recs 0,0,0
+owner 5 kind 1 flags 0 range 150 id 3 pos 0 0 100 recs 0,0,10
+owner 6 kind 2 flags 100 range 150 id 2 pos 200 0 0 recs 0,0,0
+owner 7 kind 2 flags 100 range 150 id 8 pos 100 0 0 recs 0,0
+owner 8 kind 4 flags 40 range 100 id 4 pos 0 0 50 recs 0,0,200010
+owner 9 kind 4 flags 100 range 100 id 2 pos 300 0 0 recs 0,0
+owner 10 kind 5 flags 40 range 150 id 0 pos 0 0 100 recs 0,0
+owner 11 kind 5 flags 100 range 50 id 1 pos 0 0 100 recs 0,0
+owner 12 kind 5 flags 0 range 150 id 11 pos 100 50 100 recs 0,0,0
+owner 13 kind 6 flags 40 range 50 id 10 pos 300 0 0 recs 0,0,0
+owner 14 kind 6 flags 40 range 50 id 6 pos 200 50 100 recs 0,0,0
+owner 15 kind 7 flags 40 range 150 id 0 pos 0 100 0 recs 0,0,40000
+owner 16 kind 9 flags 140 range 50 id 7 pos 0 100 50 recs 0,0
+owner 17 kind 9 flags 100 range 50 id 0 pos 0 50 0 recs 0,0
+owner 18 kind 9 flags 40 range 50 id 9 pos 200 0 50 recs 0,0,0
+loop L1 pairs 56
+pair 0.0 1.0
+pair 0.0 12.0
+pair 0.0 12.1
+pair 0.0 12.2
+pair 0.0 14.0
+pair 0.0 14.1
+pair 0.0 14.2
+pair 1.0 8.0
+pair 1.0 8.1
+pair 1.0 10.0
+pair 1.0 10.1
+pair 1.0 12.0
+pair 1.0 12.1
+pair 1.0 12.2
+pair 1.0 13.0
+pair 1.0 13.1
+pair 1.0 13.2
+pair 1.0 14.0
+pair 1.0 14.1
+pair 1.0 14.2
+pair 1.0 15.0
+pair 1.0 15.1
+pair 1.0 15.2
+pair 1.0 18.0
+pair 1.0 18.1
+pair 1.0 18.2
+pair 2.0 8.0
+pair 2.0 8.1
+pair 2.1 8.0
+pair 2.1 8.1
+pair 2.2 8.0
+pair 2.2 8.1
+pair 2.0 10.0
+pair 2.0 10.1
+pair 2.1 10.0
+pair 2.1 10.1
+pair 2.2 10.0
+pair 2.2 10.1
+pair 2.0 12.0
+pair 2.0 12.1
+pair 2.0 12.2
+pair 2.1 12.0
+pair 2.1 12.1
+pair 2.1 12.2
+pair 2.2 12.0
+pair 2.2 12.1
+pair 2.2 12.2
+pair 2.0 15.0
+pair 2.0 15.1
+pair 2.0 15.2
+pair 2.1 15.0
+pair 2.1 15.1
+pair 2.1 15.2
+pair 2.2 15.0
+pair 2.2 15.1
+pair 2.2 15.2
+target near 1 count 7 first 2:42500,8:50000,10:52500,13:22500
+target_last near 1 18:10000
+target near 2 count 7 first 2:42500,8:50000,10:52500,13:22500
+target_last near 2 18:10000
+target near 4 count 6 first 8:12500,10:20000,13:100000,14:52500
+target_last near 4 18:52500
+loop L2 pairs 25
+pair 3.0 1.0
+pair 3.1 1.0
+pair 3.2 1.0
+pair 5.0 1.0
+pair 5.1 1.0
+pair 5.0 2.0
+pair 5.0 2.1
+pair 5.0 2.2
+pair 5.1 2.0
+pair 5.1 2.1
+pair 5.1 2.2
+pair 5.0 8.0
+pair 5.0 8.1
+pair 5.1 8.0
+pair 5.1 8.1
+pair 5.0 10.0
+pair 5.0 10.1
+pair 5.1 10.0
+pair 5.1 10.1
+pair 5.0 12.0
+pair 5.0 12.1
+pair 5.0 12.2
+pair 5.1 12.0
+pair 5.1 12.1
+pair 5.1 12.2
+loop L3 pairs 18
+pair 18.0 12.0
+pair 18.0 12.1
+pair 18.0 12.2
+pair 18.1 12.0
+pair 18.1 12.1
+pair 18.1 12.2
+pair 18.2 12.0
+pair 18.2 12.1
+pair 18.2 12.2
+pair 18.0 14.0
+pair 18.0 14.1
+pair 18.0 14.2
+pair 18.1 14.0
+pair 18.1 14.1
+pair 18.1 14.2
+pair 18.2 14.0
+pair 18.2 14.1
+pair 18.2 14.2
+loop L4 pairs 0
+loop L5 pairs 10
+pair 8.0 10.0
+pair 8.0 10.1
+pair 8.1 10.0
+pair 8.1 10.1
+pair 8.0 12.0
+pair 8.0 12.1
+pair 8.0 12.2
+pair 8.1 12.0
+pair 8.1 12.1
+pair 8.1 12.2
+loop L6 pairs 6
+pair 10.0 12.0
+pair 10.0 12.1
+pair 10.0 12.2
+pair 10.1 12.0
+pair 10.1 12.1
+pair 10.1 12.2
+scene seed26
+skip c0000 0 400000 400000 200000 c0000 200000 c0000 c0000 0 40000 100000
+players 255:0 255:1 - 255:0 1:1 255:1 1:1 - - -
+owner 0 kind 0 flags 0 range 50 id 6 pos 100 0 0 recs 0,0,0
+owner 1 kind 1 flags 0 range 50 id 8 pos 0 100 0 recs 0,0,0
+owner 2 kind 2 flags 140 range 150 id 8 pos 0 0 50 recs 0,10,400000
+owner 3 kind 2 flags 100 range 100 id 1 pos 0 50 100 recs 0
+owner 4 kind 2 flags 0 range 150 id 12 pos 300 50 100 recs 10,0
+owner 5 kind 3 flags 140 range 100 id 4 pos 100 0 50 recs 0,10,0
+owner 6 kind 3 flags 0 range 100 id 10 pos 0 50 50 recs 0
+owner 7 kind 3 flags 40 range 150 id 9 pos 300 50 100 recs 0,0
+owner 8 kind 4 flags 40 range 100 id 10 pos 100 0 100 recs 0,0,0
+owner 9 kind 4 flags 40 range 150 id 9 pos 100 0 100 recs 0,0,0
+owner 10 kind 7 flags 40 range 150 id 10 pos 300 100 100 recs 0,0
+owner 11 kind 7 flags 0 range 50 id 12 pos 200 0 100 recs 0,0
+owner 12 kind 7 flags 0 range 100 id 7 pos 0 0 100 recs 0,0
+loop L1 pairs 27
+pair 0.0 6.0
+pair 0.1 6.0
+pair 0.2 6.0
+pair 0.0 8.0
+pair 0.0 8.1
+pair 0.0 8.2
+pair 0.1 8.0
+pair 0.1 8.1
+pair 0.1 8.2
+pair 0.2 8.0
+pair 0.2 8.1
+pair 0.2 8.2
+pair 0.0 9.0
+pair 0.0 9.1
+pair 0.0 9.2
+pair 0.1 9.0
+pair 0.1 9.1
+pair 0.1 9.2
+pair 0.2 9.0
+pair 0.2 9.1
+pair 0.2 9.2
+pair 0.0 12.0
+pair 0.0 12.1
+pair 0.1 12.0
+pair 0.1 12.1
+pair 0.2 12.0
+pair 0.2 12.1
+target near 5 count 4 first 7:52500,8:10000,9:10000,10:60000
+target_last near 5 10:60000
+loop L2 pairs 12
+pair 1.0 6.0
+pair 1.1 6.0
+pair 1.2 6.0
+pair 1.0 9.0
+pair 1.0 9.1
+pair 1.0 9.2
+pair 1.1 9.0
+pair 1.1 9.1
+pair 1.1 9.2
+pair 1.2 9.0
+pair 1.2 9.1
+pair 1.2 9.2
+loop L3 pairs 0
+loop L4 pairs 18
+pair 6.0 8.0
+pair 6.0 8.1
+pair 6.0 8.2
+pair 6.0 9.0
+pair 6.0 9.1
+pair 6.0 9.2
+pair 7.0 8.0
+pair 7.0 8.1
+pair 7.0 8.2
+pair 7.1 8.0
+pair 7.1 8.1
+pair 7.1 8.2
+pair 7.0 9.0
+pair 7.0 9.1
+pair 7.0 9.2
+pair 7.1 9.0
+pair 7.1 9.1
+pair 7.1 9.2
+loop L5 pairs 0
+loop L6 pairs 0
+scene seed27
+skip 40000 100000 80000 80000 0 40000 0 100000 0 80000 40000 40000
+players 255:0 - 0:1 0:1 0:0 9:1 255:0 0:0 - -
+owner 0 kind 0 flags 100 range 50 id 6 pos 300 50 100 recs 0,0,0
+owner 1 kind 0 flags 0 range 150 id 5 pos 100 100 100 recs 80000
+owner 2 kind 0 flags 0 range 150 id 1 pos 0 0 50 recs 0
+owner 3 kind 1 flags 40 range 100 id 4 pos 300 50 0 recs 0,0
+owner 4 kind 2 flags 140 range 150 id 3 pos 300 100 0 recs 20000000
+owner 5 kind 2 flags 0 range 100 id 1 pos 300 50 50 recs 0,0
+owner 6 kind 5 flags 100 range 50 id 5 pos 200 100 100 recs 0
+owner 7 kind 5 flags 40 range 50 id 0 pos 200 100 0 recs 0
+owner 8 kind 6 flags 0 range 100 id 1 pos 0 0 0 recs 0
+owner 9 kind 8 flags 40 range 150 id 3 pos 200 50 0 recs 0
+owner 10 kind 8 flags 0 range 50 id 0 pos 0 50 100 recs 0,0,0
+loop L1 pairs 12
+pair 1.0 2.0
+pair 1.0 7.0
+pair 1.0 8.0
+pair 1.0 9.0
+pair 1.0 10.0
+pair 1.0 10.1
+pair 1.0 10.2
+pair 2.0 8.0
+pair 2.0 9.0
+pair 2.0 10.0
+pair 2.0 10.1
+pair 2.0 10.2
+target near 0 count 2 first 7:52500,9:45000
+target_last near 0 9:45000
+target near 4 count 2 first 7:20000,9:22500
+target_last near 4 9:22500
+loop L2 pairs 8
+pair 3.0 1.0
+pair 3.1 1.0
+pair 3.0 5.0
+pair 3.0 5.1
+pair 3.1 5.0
+pair 3.1 5.1
+pair 3.0 7.0
+pair 3.1 7.0
+loop L3 pairs 0
+loop L4 pairs 0
+loop L5 pairs 0
+loop L6 pairs 0
+scene seed28
+skip 200000 40000 80000 80000 400000 80000 80000 200000 80000 200000 40000 100000
+players 0:1 0:1 0:1 0:1 9:0 0:0 9:0 1:1 1:0 9:0
+owner 0 kind 1 flags 140 range 50 id 3 pos 0 50 50 recs 200000,0,0
+owner 1 kind 2 flags 40 range 50 id 3 pos 200 100 100 recs 0
+owner 2 kind 3 flags 40 range 100 id 6 pos 200 0 50 recs 0
+owner 3 kind 3 flags 0 range 100 id 8 pos 0 0 0 recs 0,0
+owner 4 kind 5 flags 40 range 50 id 6 pos 300 50 50 recs 0,100000
+owner 5 kind 5 flags 140 range 100 id 8 pos 300 0 100 recs 0
+owner 6 kind 7 flags 0 range 150 id 9 pos 300 0 0 recs 0,0
+owner 7 kind 7 flags 40 range 150 id 5 pos 300 100 100 recs 0
+owner 8 kind 7 flags 0 range 50 id 8 pos 200 0 100 recs 400000,0
+owner 9 kind 8 flags 0 range 50 id 3 pos 100 100 100 recs 400000,0
+owner 10 kind 8 flags 40 range 150 id 0 pos 200 50 50 recs 0,0
+owner 11 kind 8 flags 100 range 50 id 1 pos 200 0 0 recs 0,0
+owner 12 kind 9 flags 0 range 100 id 3 pos 0 50 50 recs 0,400000,0
+loop L1 pairs 0
+loop L2 pairs 0
+loop L3 pairs 6
+pair 12.0 3.0
+pair 12.0 3.1
+pair 12.1 3.0
+pair 12.1 3.1
+pair 12.2 3.0
+pair 12.2 3.1
+loop L4 pairs 2
+pair 2.0 4.0
+pair 2.0 4.1
+loop L5 pairs 0
+loop L6 pairs 0
+scene seed29
+skip 80000 c0000 400000 400000 100000 80000 0 400000 400000 80000 80000 c0000
+players - 1:0 255:0 9:0 0:1 0:0 9:0 - 9:1 1:0
+owner 0 kind 1 flags 40 range 150 id 9 pos 300 100 0 recs 0,0,0
+owner 1 kind 1 flags 100 range 100 id 4 pos 100 50 50 recs 0,0
+owner 2 kind 2 flags 0 range 50 id 12 pos 300 0 50 recs 0,0
+owner 3 kind 3 flags 100 range 100 id 6 pos 100 50 0 recs 0,0
+owner 4 kind 3 flags 40 range 150 id 0 pos 0 0 100 recs 0,0
+owner 5 kind 3 flags 40 range 150 id 0 pos 100 50 50 recs 0
+owner 6 kind 5 flags 0 range 50 id 6 pos 100 0 100 recs 0
+owner 7 kind 6 flags 0 range 50 id 5 pos 300 0 50 recs 0,0
+owner 8 kind 7 flags 40 range 100 id 2 pos 300 50 100 recs 0,0
+owner 9 kind 7 flags 0 range 150 id 8 pos 200 0 0 recs 0,0,0
+owner 10 kind 7 flags 40 range 50 id 4 pos 200 0 0 recs 0
+owner 11 kind 8 flags 40 range 100 id 8 pos 200 50 50 recs 0,0,0
+owner 12 kind 9 flags 40 range 50 id 12 pos 100 0 0 recs 10
+owner 13 kind 9 flags 0 range 150 id 4 pos 0 100 100 recs 0
+loop L1 pairs 0
+loop L2 pairs 9
+pair 0.0 2.0
+pair 0.0 2.1
+pair 0.1 2.0
+pair 0.1 2.1
+pair 0.2 2.0
+pair 0.2 2.1
+pair 0.0 5.0
+pair 0.1 5.0
+pair 0.2 5.0
+loop L3 pairs 7
+pair 13.0 4.0
+pair 13.0 4.1
+pair 13.0 5.0
+pair 13.0 6.0
+pair 13.0 9.0
+pair 13.0 9.1
+pair 13.0 9.2
+loop L4 pairs 5
+pair 4.0 5.0
+pair 4.1 5.0
+pair 4.0 6.0
+pair 4.1 6.0
+pair 5.0 6.0
+loop L5 pairs 0
+loop L6 pairs 0
+scene seed30
+skip 200000 c0000 200000 40000 100000 0 80000 40000 100000 400000 80000 c0000
+players 0:0 1:0 0:0 0:0 - 9:1 9:0 9:0 - -
+owner 0 kind 0 flags 0 range 150 id 1 pos 100 0 0 recs 0,0,0
+owner 1 kind 0 flags 140 range 150 id 5 pos 200 50 100 recs 0
+owner 2 kind 2 flags 0 range 100 id 2 pos 200 100 50 recs 100010,0,10
+owner 3 kind 2 flags 140 range 50 id 10 pos 100 50 50 recs 0,0,0
+owner 4 kind 3 flags 140 range 50 id 5 pos 100 0 50 recs 0,0,0
+owner 5 kind 3 flags 0 range 100 id 5 pos 300 100 0 recs 0,400000,0
+owner 6 kind 3 flags 40 range 100 id 9 pos 0 0 50 recs 100000
+owner 7 kind 5 flags 140 range 100 id 0 pos 300 100 0 recs 400000
+owner 8 kind 5 flags 40 range 100 id 3 pos 0 0 50 recs 400000,0
+owner 9 kind 5 flags 40 range 150 id 10 pos 100 100 50 recs 0
+owner 10 kind 6 flags 40 range 150 id 1 pos 100 50 100 recs 20000000
+owner 11 kind 6 flags 0 range 100 id 1 pos 200 0 50 recs 0,0,200000
+owner 12 kind 7 flags 100 range 50 id 4 pos 0 50 0 recs 0,0,0
+owner 13 kind 7 flags 140 range 150 id 5 pos 300 0 0 recs 0,0,0
+owner 14 kind 7 flags 140 range 50 id 10 pos 200 50 50 recs 0,0,0
+loop L1 pairs 33
+pair 0.0 2.1
+pair 0.1 2.1
+pair 0.2 2.1
+pair 0.0 5.0
+pair 0.0 5.1
+pair 0.0 5.2
+pair 0.1 5.0
+pair 0.1 5.1
+pair 0.1 5.2
+pair 0.2 5.0
+pair 0.2 5.1
+pair 0.2 5.2
+pair 0.0 6.0
+pair 0.1 6.0
+pair 0.2 6.0
+pair 0.0 8.0
+pair 0.0 8.1
+pair 0.1 8.0
+pair 0.1 8.1
+pair 0.2 8.0
+pair 0.2 8.1
+pair 0.0 9.0
+pair 0.1 9.0
+pair 0.2 9.0
+pair 0.0 10.0
+pair 0.1 10.0
+pair 0.2 10.0
+pair 0.0 11.0
+pair 0.0 11.1
+pair 0.1 11.0
+pair 0.1 11.1
+pair 0.2 11.0
+pair 0.2 11.1
+target near 0 count 4 first 6:12500,8:12500,9:12500,10:12500
+target_last near 0 10:12500
+loop L2 pairs 0
+loop L3 pairs 0
+loop L4 pairs 6
+pair 5.0 9.0
+pair 5.1 9.0
+pair 5.2 9.0
+pair 6.0 8.0
+pair 6.0 8.1
+pair 6.0 9.0
+loop L5 pairs 0
+loop L6 pairs 2
+pair 8.0 9.0
+pair 8.1 9.0
+scene seed31
+skip 0 80000 c0000 200000 c0000 100000 100000 80000 40000 400000 100000 100000
+players - - 1:0 0:0 9:0 - 9:1 9:1 255:0 -
+owner 0 kind 1 flags 140 range 50 id 12 pos 100 100 0 recs 0
+owner 1 kind 1 flags 40 range 50 id 3 pos 200 50 50 recs 0,80000,0
+owner 2 kind 1 flags 0 range 50 id 6 pos 0 100 100 recs 0,0,0
+owner 3 kind 2 flags 40 range 100 id 9 pos 300 100 100 recs 0,0,0
+owner 4 kind 2 flags 40 range 150 id 9 pos 200 0 0 recs 0,0
+owner 5 kind 2 flags 0 range 150 id 1 pos 300 50 50 recs 0
+owner 6 kind 3 flags 0 range 100 id 1 pos 0 100 0 recs 0
+owner 7 kind 4 flags 40 range 150 id 12 pos 200 50 100 recs 0
+owner 8 kind 5 flags 40 range 50 id 0 pos 0 100 100 recs 10,0,0
+owner 9 kind 5 flags 0 range 150 id 8 pos 300 0 100 recs 0
+owner 10 kind 5 flags 0 range 150 id 5 pos 100 50 100 recs 0
+owner 11 kind 6 flags 40 range 100 id 12 pos 0 0 50 recs 0,0,20000000
+owner 12 kind 6 flags 40 range 50 id 5 pos 100 0 0 recs 0,0,0
+owner 13 kind 6 flags 0 range 50 id 4 pos 200 50 0 recs 80000,0,0
+owner 14 kind 7 flags 0 range 100 id 10 pos 200 50 50 recs 0,0,0
+owner 15 kind 8 flags 0 range 100 id 0 pos 200 50 0 recs 0,0,0
+owner 16 kind 8 flags 0 range 50 id 8 pos 0 0 50 recs 0,0,0
+owner 17 kind 8 flags 140 range 50 id 5 pos 300 50 100 recs 0,0
+owner 18 kind 9 flags 40 range 100 id 11 pos 300 50 0 recs 0
+owner 19 kind 9 flags 0 range 100 id 6 pos 200 100 50 recs 100000,10,0
+owner 20 kind 9 flags 0 range 100 id 7 pos 100 0 100 recs 40000,0,0
+loop L1 pairs 0
+loop L2 pairs 59
+pair 1.0 3.0
+pair 1.0 3.1
+pair 1.0 3.2
+pair 1.2 3.0
+pair 1.2 3.1
+pair 1.2 3.2
+pair 1.0 4.0
+pair 1.0 4.1
+pair 1.2 4.0
+pair 1.2 4.1
+pair 1.0 5.0
+pair 1.2 5.0
+pair 1.0 7.0
+pair 1.2 7.0
+pair 1.0 9.0
+pair 1.1 9.0
+pair 1.2 9.0
+pair 1.0 10.0
+pair 1.1 10.0
+pair 1.2 10.0
+pair 1.0 18.0
+pair 1.1 18.0
+pair 1.2 18.0
+pair 1.0 19.0
+pair 1.0 19.2
+pair 1.1 19.0
+pair 1.1 19.2
+pair 1.2 19.0
+pair 1.2 19.2
+pair 1.0 20.0
+pair 1.0 20.1
+pair 1.0 20.2
+pair 1.1 20.0
+pair 1.1 20.1
+pair 1.1 20.2
+pair 1.2 20.0
+pair 1.2 20.1
+pair 1.2 20.2
+pair 2.0 6.0
+pair 2.1 6.0
+pair 2.2 6.0
+pair 2.0 8.1
+pair 2.0 8.2
+pair 2.1 8.1
+pair 2.1 8.2
+pair 2.2 8.1
+pair 2.2 8.2
+pair 2.0 10.0
+pair 2.1 10.0
+pair 2.2 10.0
+pair 2.0 20.0
+pair 2.0 20.1
+pair 2.0 20.2
+pair 2.1 20.0
+pair 2.1 20.1
+pair 2.1 20.2
+pair 2.2 20.0
+pair 2.2 20.1
+pair 2.2 20.2
+loop L3 pairs 98
+pair 18.0 19.0
+pair 18.0 19.2
+pair 19.0 20.0
+pair 19.0 20.1
+pair 19.0 20.2
+pair 19.2 20.0
+pair 19.2 20.1
+pair 19.2 20.2
+pair 18.0 3.0
+pair 18.0 3.1
+pair 18.0 3.2
+pair 18.0 4.0
+pair 18.0 4.1
+pair 18.0 5.0
+pair 18.0 7.0
+pair 18.0 9.0
+pair 18.0 10.0
+pair 18.0 13.0
+pair 18.0 13.1
+pair 18.0 13.2
+pair 18.0 14.0
+pair 18.0 14.1
+pair 18.0 14.2
+pair 19.0 3.0
+pair 19.0 3.1
+pair 19.0 3.2
+pair 19.2 3.0
+pair 19.2 3.1
+pair 19.2 3.2
+pair 19.0 4.0
+pair 19.0 4.1
+pair 19.2 4.0
+pair 19.2 4.1
+pair 19.0 5.0
+pair 19.2 5.0
+pair 19.0 7.0
+pair 19.2 7.0
+pair 19.2 9.0
+pair 19.2 10.0
+pair 19.2 13.0
+pair 19.2 13.1
+pair 19.2 13.2
+pair 19.0 14.0
+pair 19.0 14.1
+pair 19.0 14.2
+pair 19.2 14.0
+pair 19.2 14.1
+pair 19.2 14.2
+pair 20.1 4.0
+pair 20.1 4.1
+pair 20.2 4.0
+pair 20.2 4.1
+pair 20.1 5.0
+pair 20.2 5.0
+pair 20.0 6.0
+pair 20.1 6.0
+pair 20.2 6.0
+pair 20.1 7.0
+pair 20.2 7.0
+pair 20.0 8.1
+pair 20.0 8.2
+pair 20.1 8.1
+pair 20.1 8.2
+pair 20.2 8.1
+pair 20.2 8.2
+pair 20.0 9.0
+pair 20.1 9.0
+pair 20.2 9.0
+pair 20.0 10.0
+pair 20.1 10.0
+pair 20.2 10.0
+pair 20.0 11.0
+pair 20.0 11.1
+pair 20.0 11.2
+pair 20.1 11.0
+pair 20.1 11.1
+pair 20.1 11.2
+pair 20.2 11.0
+pair 20.2 11.1
+pair 20.2 11.2
+pair 20.0 12.0
+pair 20.0 12.1
+pair 20.0 12.2
+pair 20.1 12.0
+pair 20.1 12.1
+pair 20.1 12.2
+pair 20.2 12.0
+pair 20.2 12.1
+pair 20.2 12.2
+pair 20.0 14.0
+pair 20.0 14.1
+pair 20.0 14.2
+pair 20.1 14.0
+pair 20.1 14.1
+pair 20.1 14.2
+pair 20.2 14.0
+pair 20.2 14.1
+pair 20.2 14.2
+loop L4 pairs 4
+pair 6.0 7.0
+pair 6.0 8.1
+pair 6.0 8.2
+pair 6.0 10.0
+loop L5 pairs 2
+pair 7.0 9.0
+pair 7.0 10.0
+loop L6 pairs 3
+pair 8.1 10.0
+pair 8.2 10.0
+pair 9.0 10.0
+scene seed32
+skip 200000 40000 400000 c0000 80000 c0000 400000 0 80000 200000 40000 40000
+players 0:0 - 0:0 1:1 - 9:1 - 0:0 - 255:0
+owner 0 kind 1 flags 40 range 100 id 8 pos 0 100 100 recs 0
+owner 1 kind 2 flags 140 range 50 id 8 pos 100 50 0 recs 0,0
+owner 2 kind 2 flags 100 range 100 id 11 pos 0 0 100 recs 0,20040000
+owner 3 kind 2 flags 0 range 150 id 6 pos 0 50 0 recs 0,0
+owner 4 kind 3 flags 140 range 100 id 8 pos 100 50 0 recs 0,0
+owner 5 kind 4 flags 0 range 100 id 3 pos 300 100 100 recs 0,0,0
+owner 6 kind 5 flags 0 range 50 id 7 pos 0 0 100 recs 0
+owner 7 kind 5 flags 40 range 100 id 5 pos 100 50 50 recs 0
+owner 8 kind 7 flags 40 range 50 id 2 pos 0 100 100 recs 0
+owner 9 kind 8 flags 40 range 50 id 8 pos 100 50 0 recs 0,400000,0
+loop L1 pairs 0
+loop L2 pairs 4
+pair 0.0 3.0
+pair 0.0 3.1
+pair 0.0 6.0
+pair 0.0 7.0
+loop L3 pairs 0
+loop L4 pairs 0
+loop L5 pairs 0
+loop L6 pairs 1
+pair 6.0 7.0
+scene seed33
+skip c0000 80000 200000 80000 80000 200000 40000 400000 80000 0 80000 100000
+players 9:1 - - - - - 0:0 9:1 255:0 -
+owner 0 kind 0 flags 40 range 150 id 6 pos 0 50 50 recs 0,0,0
+owner 1 kind 1 flags 0 range 50 id 3 pos 200 0 100 recs 0,0,0
+owner 2 kind 1 flags 40 range 50 id 10 pos 0 50 100 recs 0,10
+owner 3 kind 4 flags 140 range 50 id 5 pos 100 100 100 recs 0
+owner 4 kind 5 flags 40 range 50 id 10 pos 0 100 100 recs 40000,0
+owner 5 kind 5 flags 40 range 100 id 4 pos 300 50 50 recs 0,0
+owner 6 kind 5 flags 40 range 100 id 6 pos 200 100 50 recs 0,0,0
+owner 7 kind 8 flags 40 range 50 id 10 pos 300 100 100 recs 0,0
+owner 8 kind 9 flags 0 range 100 id 2 pos 0 0 100 recs 0
+owner 9 kind 9 flags 0 range 150 id 0 pos 0 0 50 recs 20200000
+loop L1 pairs 18
+pair 0.0 4.1
+pair 0.1 4.1
+pair 0.2 4.1
+pair 0.0 6.0
+pair 0.0 6.1
+pair 0.0 6.2
+pair 0.1 6.0
+pair 0.1 6.1
+pair 0.1 6.2
+pair 0.2 6.0
+pair 0.2 6.1
+pair 0.2 6.2
+pair 0.0 8.0
+pair 0.1 8.0
+pair 0.2 8.0
+pair 0.0 9.0
+pair 0.1 9.0
+pair 0.2 9.0
+target near 5 count 4 first 4:5000,5:90000,6:42500,7:95000
+target_last near 5 7:95000
+loop L2 pairs 22
+pair 1.0 5.0
+pair 1.0 5.1
+pair 1.1 5.0
+pair 1.1 5.1
+pair 1.2 5.0
+pair 1.2 5.1
+pair 1.0 6.0
+pair 1.0 6.1
+pair 1.0 6.2
+pair 1.1 6.0
+pair 1.1 6.1
+pair 1.1 6.2
+pair 1.2 6.0
+pair 1.2 6.1
+pair 1.2 6.2
+pair 2.0 0.0
+pair 2.0 0.1
+pair 2.0 0.2
+pair 2.0 4.0
+pair 2.0 4.1
+pair 2.0 8.0
+pair 2.0 9.0
+loop L3 pairs 3
+pair 8.0 9.0
+pair 8.0 4.0
+pair 8.0 4.1
+loop L4 pairs 0
+loop L5 pairs 0
+loop L6 pairs 6
+pair 5.0 6.0
+pair 5.0 6.1
+pair 5.0 6.2
+pair 5.1 6.0
+pair 5.1 6.1
+pair 5.1 6.2
+scene seed34
+skip 40000 400000 40000 c0000 400000 40000 c0000 100000 400000 80000 0 100000
+players - 255:1 9:1 0:0 - 1:1 - 9:1 0:0 1:1
+owner 0 kind 0 flags 100 range 100 id 1 pos 200 100 0 recs 0,0,0
+owner 1 kind 0 flags 140 range 150 id 5 pos 200 50 50 recs 10
+owner 2 kind 1 flags 140 range 100 id 11 pos 300 0 0 recs 0
+owner 3 kind 1 flags 0 range 100 id 5 pos 0 100 100 recs 0,0,0
+owner 4 kind 2 flags 0 range 50 id 8 pos 200 50 0 recs 0,0
+owner 5 kind 2 flags 100 range 100 id 5 pos 200 0 0 recs 0,0
+owner 6 kind 2 flags 140 range 150 id 1 pos 300 0 50 recs 40000,0,0
+owner 7 kind 3 flags 140 range 50 id 9 pos 100 50 100 recs 0,0
+owner 8 kind 4 flags 0 range 150 id 2 pos 300 50 0 recs 0,0,0
+owner 9 kind 4 flags 100 range 150 id 4 pos 0 50 0 recs 240000,0
+owner 10 kind 4 flags 0 range 50 id 5 pos 200 50 100 recs 80000
+owner 11 kind 5 flags 0 range 50 id 6 pos 200 50 100 recs 0,10
+owner 12 kind 5 flags 0 range 100 id 10 pos 100 0 0 recs 0
+owner 13 kind 6 flags 0 range 50 id 11 pos 0 100 100 recs 0,0
+owner 14 kind 6 flags 0 range 50 id 12 pos 200 100 50 recs 0,0,0
+owner 15 kind 6 flags 40 range 100 id 5 pos 300 50 0 recs 0,0
+owner 16 kind 7 flags 0 range 100 id 2 pos 300 0 50 recs 0,0,0
+owner 17 kind 8 flags 0 range 100 id 1 pos 200 0 0 recs 140000,200000
+owner 18 kind 8 flags 0 range 50 id 9 pos 300 100 50 recs 0,0,0
+owner 19 kind 8 flags 40 range 100 id 1 pos 100 50 100 recs 0,0
+owner 20 kind 9 flags 140 range 150 id 1 pos 0 50 100 recs 10
+owner 21 kind 9 flags 0 range 150 id 11 pos 100 0 0 recs 0,0
+owner 22 kind 9 flags 100 range 150 id 8 pos 0 50 100 recs 0,0
+loop L1 pairs 0
+loop L2 pairs 9
+pair 3.0 12.0
+pair 3.1 12.0
+pair 3.2 12.0
+pair 3.0 21.0
+pair 3.0 21.1
+pair 3.1 21.0
+pair 3.1 21.1
+pair 3.2 21.0
+pair 3.2 21.1
+loop L3 pairs 34
+pair 21.0 4.0
+pair 21.0 4.1
+pair 21.1 4.0
+pair 21.1 4.1
+pair 21.0 8.0
+pair 21.0 8.1
+pair 21.0 8.2
+pair 21.1 8.0
+pair 21.1 8.1
+pair 21.1 8.2
+pair 21.0 11.0
+pair 21.1 11.0
+pair 21.0 12.0
+pair 21.1 12.0
+pair 21.0 13.0
+pair 21.0 13.1
+pair 21.1 13.0
+pair 21.1 13.1
+pair 21.0 14.0
+pair 21.0 14.1
+pair 21.0 14.2
+pair 21.1 14.0
+pair 21.1 14.1
+pair 21.1 14.2
+pair 21.0 15.0
+pair 21.0 15.1
+pair 21.1 15.0
+pair 21.1 15.1
+pair 21.0 16.0
+pair 21.0 16.1
+pair 21.0 16.2
+pair 21.1 16.0
+pair 21.1 16.1
+pair 21.1 16.2
+loop L4 pairs 0
+loop L5 pairs 7
+pair 8.0 11.0
+pair 8.1 11.0
+pair 8.2 11.0
+pair 8.0 12.0
+pair 8.1 12.0
+pair 8.2 12.0
+pair 10.0 11.0
+loop L6 pairs 0
+scene seed35
+skip c0000 100000 80000 400000 0 c0000 80000 200000 80000 400000 40000 80000
+players 1:0 - 0:1 255:1 1:1 255:1 - - - 0:0
+owner 0 kind 0 flags 0 range 150 id 3 pos 200 100 100 recs 40000
+owner 1 kind 0 flags 40 range 150 id 3 pos 300 0 0 recs 0
+owner 2 kind 1 flags 40 range 50 id 4 pos 0 100 0 recs 0,0
+owner 3 kind 2 flags 0 range 100 id 8 pos 0 0 50 recs 0,0
+owner 4 kind 2 flags 40 range 50 id 10 pos 0 0 100 recs 0,0
+owner 5 kind 2 flags 0 range 150 id 0 pos 300 100 0 recs 0
+owner 6 kind 3 flags 40 range 50 id 8 pos 200 100 50 recs 0,0,0
+owner 7 kind 3 flags 40 range 100 id 11 pos 0 0 50 recs 10,10,0
+owner 8 kind 5 flags 0 range 150 id 3 pos 300 0 0 recs 0,10
+owner 9 kind 5 flags 0 range 100 id 6 pos 100 0 50 recs 0
+owner 10 kind 5 flags 0 range 150 id 5 pos 300 100 50 recs 0
+owner 11 kind 6 flags 40 range 50 id 9 pos 0 50 50 recs 0,0,0
+owner 12 kind 8 flags 40 range 100 id 5 pos 300 0 0 recs 0,0
+owner 13 kind 8 flags 40 range 150 id 0 pos 100 50 0 recs 20000010,0,0
+loop L1 pairs 22
+pair 0.0 3.0
+pair 0.0 3.1
+pair 0.0 5.0
+pair 0.0 6.0
+pair 0.0 6.1
+pair 0.0 6.2
+pair 0.0 7.2
+pair 0.0 12.0
+pair 0.0 12.1
+pair 0.0 13.1
+pair 0.0 13.2
+pair 1.0 5.0
+pair 1.0 6.0
+pair 1.0 6.1
+pair 1.0 6.2
+pair 1.0 8.0
+pair 1.0 9.0
+pair 1.0 10.0
+pair 1.0 12.0
+pair 1.0 12.1
+pair 1.0 13.1
+pair 1.0 13.2
+target id11 2 count 2 first 7:52500,7:92500
+target_last id11 2 7:92500
+target near 2 count 11 first 1:30000,4:50000,6:2500,11:45000
+target_last near 2 13:42500
+loop L2 pairs 6
+pair 2.0 3.0
+pair 2.0 3.1
+pair 2.1 3.0
+pair 2.1 3.1
+pair 2.0 7.2
+pair 2.1 7.2
+loop L3 pairs 0
+loop L4 pairs 10
+pair 6.0 8.0
+pair 6.1 8.0
+pair 6.2 8.0
+pair 6.0 9.0
+pair 6.1 9.0
+pair 6.2 9.0
+pair 6.0 10.0
+pair 6.1 10.0
+pair 6.2 10.0
+pair 7.2 9.0
+loop L5 pairs 0
+loop L6 pairs 3
+pair 8.0 9.0
+pair 8.0 10.0
+pair 9.0 10.0
+scene seed36
+skip 400000 80000 400000 0 80000 400000 0 c0000 400000 c0000 200000 200000
+players - - 9:1 1:0 1:1 255:0 - 255:1 - -
+owner 0 kind 0 flags 0 range 150 id 1 pos 100 0 50 recs 0
+owner 1 kind 0 flags 140 range 150 id 2 pos 200 0 50 recs 0,80000,0
+owner 2 kind 1 flags 40 range 150 id 7 pos 200 100 0 recs 10,0,0
+owner 3 kind 1 flags 140 range 150 id 3 pos 100 0 0 recs 80000
+owner 4 kind 2 flags 40 range 100 id 10 pos 100 0 100 recs 0,80000
+owner 5 kind 3 flags 100 range 100 id 7 pos 200 50 0 recs 0
+owner 6 kind 3 flags 40 range 100 id 4 pos 300 0 100 recs 0,0,0
+owner 7 kind 4 flags 0 range 150 id 0 pos 100 50 0 recs 0
+owner 8 kind 6 flags 140 range 100 id 1 pos 300 50 100 recs 0
+owner 9 kind 6 flags 40 range 150 id 9 pos 200 0 100 recs 10,100000
+owner 10 kind 7 flags 40 range 100 id 9 pos 100 100 100 recs 10,0,10
+owner 11 kind 8 flags 40 range 50 id 8 pos 0 100 100 recs 0,0,0
+owner 12 kind 8 flags 0 range 150 id 8 pos 100 0 50 recs 0,0,0
+owner 13 kind 8 flags 40 range 100 id 11 pos 200 50 50 recs 0
+owner 14 kind 9 flags 0 range 150 id 3 pos 200 100 0 recs 0,0,0
+owner 15 kind 9 flags 0 range 100 id 7 pos 200 100 100 recs 0,100000,0
+loop L1 pairs 21
+pair 0.0 4.0
+pair 0.0 4.1
+pair 0.0 6.0
+pair 0.0 6.1
+pair 0.0 6.2
+pair 0.0 7.0
+pair 0.0 9.1
+pair 0.0 10.1
+pair 0.0 11.0
+pair 0.0 11.1
+pair 0.0 11.2
+pair 0.0 12.0
+pair 0.0 12.1
+pair 0.0 12.2
+pair 0.0 13.0
+pair 0.0 14.0
+pair 0.0 14.1
+pair 0.0 14.2
+pair 0.0 15.0
+pair 0.0 15.1
+pair 0.0 15.2
+target id11 0 count 1 first 13:12500
+target_last id11 0 13:12500
+target near 0 count 5 first 4:2500,6:42500,9:12500,10:12500
+target_last near 0 11:22500
+loop L2 pairs 24
+pair 2.1 0.0
+pair 2.2 0.0
+pair 2.1 4.0
+pair 2.2 4.0
+pair 2.1 6.0
+pair 2.1 6.1
+pair 2.1 6.2
+pair 2.2 6.0
+pair 2.2 6.1
+pair 2.2 6.2
+pair 2.1 7.0
+pair 2.2 7.0
+pair 2.1 14.0
+pair 2.1 14.1
+pair 2.1 14.2
+pair 2.2 14.0
+pair 2.2 14.1
+pair 2.2 14.2
+pair 2.1 15.0
+pair 2.1 15.1
+pair 2.1 15.2
+pair 2.2 15.0
+pair 2.2 15.1
+pair 2.2 15.2
+loop L3 pairs 51
+pair 14.0 15.0
+pair 14.0 15.1
+pair 14.0 15.2
+pair 14.1 15.0
+pair 14.1 15.1
+pair 14.1 15.2
+pair 14.2 15.0
+pair 14.2 15.1
+pair 14.2 15.2
+pair 14.0 4.0
+pair 14.1 4.0
+pair 14.2 4.0
+pair 14.0 6.0
+pair 14.0 6.1
+pair 14.0 6.2
+pair 14.1 6.0
+pair 14.1 6.1
+pair 14.1 6.2
+pair 14.2 6.0
+pair 14.2 6.1
+pair 14.2 6.2
+pair 14.0 7.0
+pair 14.1 7.0
+pair 14.2 7.0
+pair 14.0 9.1
+pair 14.1 9.1
+pair 14.2 9.1
+pair 14.0 10.1
+pair 14.1 10.1
+pair 14.2 10.1
+pair 15.0 4.0
+pair 15.1 4.0
+pair 15.2 4.0
+pair 15.0 6.0
+pair 15.0 6.1
+pair 15.0 6.2
+pair 15.1 6.0
+pair 15.1 6.1
+pair 15.1 6.2
+pair 15.2 6.0
+pair 15.2 6.1
+pair 15.2 6.2
+pair 15.0 7.0
+pair 15.1 7.0
+pair 15.2 7.0
+pair 15.0 9.1
+pair 15.1 9.1
+pair 15.2 9.1
+pair 15.0 10.1
+pair 15.1 10.1
+pair 15.2 10.1
+loop L4 pairs 3
+pair 6.0 7.0
+pair 6.1 7.0
+pair 6.2 7.0
+loop L5 pairs 0
+loop L6 pairs 0
+scene seed37
+skip 80000 200000 0 400000 40000 80000 400000 100000 c0000 200000 0 400000
+players 1:0 9:0 9:1 9:0 9:0 0:0 9:1 - - 9:0
+owner 0 kind 2 flags 0 range 50 id 0 pos 300 0 100 recs 10,0
+owner 1 kind 2 flags 0 range 50 id 1 pos 0 100 100 recs 0,0
+owner 2 kind 3 flags 0 range 150 id 3 pos 200 100 0 recs 0
+owner 3 kind 3 flags 40 range 150 id 7 pos 100 50 50 recs 0,0,200010
+owner 4 kind 6 flags 0 range 100 id 8 pos 100 0 0 recs 200000
+owner 5 kind 7 flags 140 range 50 id 4 pos 100 0 100 recs 0,0
+owner 6 kind 8 flags 40 range 150 id 5 pos 200 0 100 recs 40000,0,0
+owner 7 kind 8 flags 40 range 150 id 12 pos 0 50 100 recs 0,0
+owner 8 kind 8 flags 40 range 50 id 9 pos 300 100 0 recs 0,0
+owner 9 kind 9 flags 40 range 50 id 7 pos 0 0 0 recs 0,0,400000
+loop L1 pairs 0
+loop L2 pairs 0
+loop L3 pairs 4
+pair 9.0 3.0
+pair 9.0 3.1
+pair 9.1 3.0
+pair 9.1 3.1
+loop L4 pairs 2
+pair 2.0 3.0
+pair 2.0 3.1
+loop L5 pairs 0
+loop L6 pairs 0
+scene seed38
+skip c0000 c0000 c0000 c0000 80000 c0000 40000 0 0 0 80000 40000
+players - - 1:0 - 0:0 0:0 1:0 - 0:1 9:0
+owner 0 kind 0 flags 40 range 100 id 5 pos 100 100 0 recs 0,0
+owner 1 kind 0 flags 140 range 100 id 4 pos 100 50 50 recs 0,0,0
+owner 2 kind 0 flags 100 range 100 id 2 pos 0 0 50 recs 0,0
+owner 3 kind 1 flags 40 range 150 id 2 pos 300 100 0 recs 0,200000
+owner 4 kind 2 flags 40 range 150 id 8 pos 100 50 50 recs 0,0,200000
+owner 5 kind 3 flags 0 range 150 id 1 pos 300 100 50 recs 0,0
+owner 6 kind 4 flags 100 range 50 id 3 pos 200 0 0 recs 80010,0,0
+owner 7 kind 4 flags 40 range 50 id 1 pos 200 50 0 recs 0,80000,200000
+owner 8 kind 7 flags 0 range 50 id 3 pos 200 100 0 recs 0,0
+owner 9 kind 7 flags 0 range 100 id 4 pos 100 100 50 recs 40000,0
+owner 10 kind 7 flags 40 range 50 id 11 pos 100 50 0 recs 0
+owner 11 kind 8 flags 0 range 100 id 3 pos 0 0 0 recs 0
+owner 12 kind 8 flags 0 range 100 id 2 pos 300 0 100 recs 0
+owner 13 kind 9 flags 40 range 50 id 5 pos 0 100 50 recs 0,0,300000
+owner 14 kind 9 flags 100 range 100 id 9 pos 100 50 100 recs 0,0
+owner 15 kind 9 flags 0 range 100 id 4 pos 0 50 50 recs 10,40000,0
+loop L1 pairs 32
+pair 0.0 4.0
+pair 0.0 4.1
+pair 0.0 4.2
+pair 0.1 4.0
+pair 0.1 4.1
+pair 0.1 4.2
+pair 0.0 5.0
+pair 0.0 5.1
+pair 0.1 5.0
+pair 0.1 5.1
+pair 0.0 7.0
+pair 0.0 7.2
+pair 0.1 7.0
+pair 0.1 7.2
+pair 0.0 8.0
+pair 0.0 8.1
+pair 0.1 8.0
+pair 0.1 8.1
+pair 0.0 9.1
+pair 0.1 9.1
+pair 0.0 10.0
+pair 0.1 10.0
+pair 0.0 11.0
+pair 0.1 11.0
+pair 0.0 13.0
+pair 0.0 13.1
+pair 0.0 13.2
+pair 0.1 13.0
+pair 0.1 13.1
+pair 0.1 13.2
+pair 0.0 15.2
+pair 0.1 15.2
+target id11 4 count 1 first 10:2500
+target_last id11 4 10:2500
+target near 4 count 3 first 4:5000,7:12500,13:12500
+target_last near 4 13:12500
+loop L2 pairs 18
+pair 3.0 0.0
+pair 3.0 0.1
+pair 3.1 0.0
+pair 3.1 0.1
+pair 3.0 4.0
+pair 3.0 4.1
+pair 3.0 4.2
+pair 3.1 4.0
+pair 3.1 4.1
+pair 3.1 4.2
+pair 3.0 5.0
+pair 3.0 5.1
+pair 3.1 5.0
+pair 3.1 5.1
+pair 3.0 7.0
+pair 3.0 7.2
+pair 3.1 7.0
+pair 3.1 7.2
+loop L3 pairs 30
+pair 13.0 15.1
+pair 13.0 15.2
+pair 13.1 15.1
+pair 13.1 15.2
+pair 13.2 15.1
+pair 13.2 15.2
+pair 13.0 4.0
+pair 13.0 4.1
+pair 13.0 4.2
+pair 13.1 4.0
+pair 13.1 4.1
+pair 13.1 4.2
+pair 13.2 4.0
+pair 13.2 4.1
+pair 13.2 4.2
+pair 13.0 9.0
+pair 13.0 9.1
+pair 13.1 9.0
+pair 13.1 9.1
+pair 13.2 9.0
+pair 13.2 9.1
+pair 15.2 4.0
+pair 15.2 4.1
+pair 15.2 4.2
+pair 15.1 9.0
+pair 15.1 9.1
+pair 15.2 9.0
+pair 15.2 9.1
+pair 15.1 10.0
+pair 15.2 10.0
+loop L4 pairs 4
+pair 5.0 7.0
+pair 5.0 7.2
+pair 5.1 7.0
+pair 5.1 7.2
+loop L5 pairs 0
+loop L6 pairs 0
+scene seed39
+skip 0 0 c0000 0 200000 400000 c0000 0 400000 100000 200000 200000
+players 0:0 1:1 9:1 9:0 9:1 9:1 0:1 - 255:1 0:0
+owner 0 kind 0 flags 40 range 100 id 1 pos 0 0 50 recs 0,0
+owner 1 kind 1 flags 0 range 150 id 11 pos 0 100 0 recs 0,0
+owner 2 kind 1 flags 0 range 50 id 11 pos 300 100 50 recs 0,0,80000
+owner 3 kind 3 flags 40 range 150 id 9 pos 300 100 0 recs 0
+owner 4 kind 3 flags 0 range 100 id 8 pos 100 100 0 recs 0,0,0
+owner 5 kind 3 flags 140 range 150 id 1 pos 0 0 50 recs 0,0,0
+owner 6 kind 4 flags 140 range 50 id 1 pos 100 50 0 recs 0,0
+owner 7 kind 4 flags 0 range 50 id 7 pos 300 50 0 recs 0,0,0
+owner 8 kind 4 flags 40 range 100 id 0 pos 300 0 100 recs 0,400000,0
+owner 9 kind 6 flags 0 range 50 id 10 pos 100 100 50 recs 0,0,0
+owner 10 kind 6 flags 40 range 50 id 2 pos 0 50 0 recs 0
+owner 11 kind 6 flags 100 range 50 id 11 pos 200 50 0 recs 0,0,0
+owner 12 kind 7 flags 0 range 50 id 6 pos 300 50 0 recs 200000,0
+owner 13 kind 7 flags 0 range 100 id 3 pos 200 50 100 recs 80000,0
+owner 14 kind 7 flags 40 range 100 id 1 pos 100 50 100 recs 0,0,0
+owner 15 kind 8 flags 100 range 50 id 11 pos 300 50 100 recs 0,0
+owner 16 kind 8 flags 0 range 50 id 11 pos 200 100 50 recs 0,0,0
+owner 17 kind 9 flags 0 range 50 id 11 pos 100 0 50 recs 0,0,0
+owner 18 kind 9 flags 40 range 150 id 4 pos 200 50 50 recs 0,40000,40000
+loop L1 pairs 32
+pair 0.0 4.0
+pair 0.0 4.1
+pair 0.0 4.2
+pair 0.1 4.0
+pair 0.1 4.1
+pair 0.1 4.2
+pair 0.0 9.0
+pair 0.0 9.1
+pair 0.0 9.2
+pair 0.1 9.0
+pair 0.1 9.1
+pair 0.1 9.2
+pair 0.0 10.0
+pair 0.1 10.0
+pair 0.0 14.0
+pair 0.0 14.1
+pair 0.0 14.2
+pair 0.1 14.0
+pair 0.1 14.1
+pair 0.1 14.2
+pair 0.0 17.0
+pair 0.0 17.1
+pair 0.0 17.2
+pair 0.1 17.0
+pair 0.1 17.1
+pair 0.1 17.2
+pair 0.0 18.0
+pair 0.0 18.1
+pair 0.0 18.2
+pair 0.1 18.0
+pair 0.1 18.1
+pair 0.1 18.2
+target near 0 count 5 first 3:102500,8:92500,10:5000,14:15000
+target_last near 0 18:42500
+loop L2 pairs 52
+pair 1.0 0.0
+pair 1.0 0.1
+pair 1.1 0.0
+pair 1.1 0.1
+pair 1.0 4.0
+pair 1.0 4.1
+pair 1.0 4.2
+pair 1.1 4.0
+pair 1.1 4.1
+pair 1.1 4.2
+pair 1.0 17.0
+pair 1.0 17.1
+pair 1.0 17.2
+pair 1.1 17.0
+pair 1.1 17.1
+pair 1.1 17.2
+pair 1.0 18.0
+pair 1.0 18.1
+pair 1.0 18.2
+pair 1.1 18.0
+pair 1.1 18.1
+pair 1.1 18.2
+pair 2.0 3.0
+pair 2.1 3.0
+pair 2.2 3.0
+pair 2.0 7.0
+pair 2.0 7.1
+pair 2.0 7.2
+pair 2.1 7.0
+pair 2.1 7.1
+pair 2.1 7.2
+pair 2.2 7.0
+pair 2.2 7.1
+pair 2.2 7.2
+pair 2.0 8.0
+pair 2.0 8.1
+pair 2.0 8.2
+pair 2.1 8.0
+pair 2.1 8.1
+pair 2.1 8.2
+pair 2.2 8.0
+pair 2.2 8.1
+pair 2.2 8.2
+pair 2.0 18.0
+pair 2.0 18.1
+pair 2.0 18.2
+pair 2.1 18.0
+pair 2.1 18.1
+pair 2.1 18.2
+pair 2.2 18.0
+pair 2.2 18.1
+pair 2.2 18.2
+loop L3 pairs 87
+pair 17.0 18.0
+pair 17.0 18.1
+pair 17.0 18.2
+pair 17.1 18.0
+pair 17.1 18.1
+pair 17.1 18.2
+pair 17.2 18.0
+pair 17.2 18.1
+pair 17.2 18.2
+pair 17.0 4.0
+pair 17.0 4.1
+pair 17.0 4.2
+pair 17.1 4.0
+pair 17.1 4.1
+pair 17.1 4.2
+pair 17.2 4.0
+pair 17.2 4.1
+pair 17.2 4.2
+pair 17.0 13.0
+pair 17.0 13.1
+pair 17.1 13.0
+pair 17.1 13.1
+pair 17.2 13.0
+pair 17.2 13.1
+pair 17.0 14.0
+pair 17.0 14.1
+pair 17.0 14.2
+pair 17.1 14.0
+pair 17.1 14.1
+pair 17.1 14.2
+pair 17.2 14.0
+pair 17.2 14.1
+pair 17.2 14.2
+pair 18.0 3.0
+pair 18.1 3.0
+pair 18.2 3.0
+pair 18.0 4.0
+pair 18.0 4.1
+pair 18.0 4.2
+pair 18.1 4.0
+pair 18.1 4.1
+pair 18.1 4.2
+pair 18.2 4.0
+pair 18.2 4.1
+pair 18.2 4.2
+pair 18.0 7.0
+pair 18.0 7.1
+pair 18.0 7.2
+pair 18.1 7.0
+pair 18.1 7.1
+pair 18.1 7.2
+pair 18.2 7.0
+pair 18.2 7.1
+pair 18.2 7.2
+pair 18.0 8.0
+pair 18.0 8.1
+pair 18.0 8.2
+pair 18.1 8.0
+pair 18.1 8.1
+pair 18.1 8.2
+pair 18.2 8.0
+pair 18.2 8.1
+pair 18.2 8.2
+pair 18.0 9.0
+pair 18.0 9.1
+pair 18.0 9.2
+pair 18.0 12.0
+pair 18.0 12.1
+pair 18.1 12.0
+pair 18.1 12.1
+pair 18.2 12.0
+pair 18.2 12.1
+pair 18.0 13.0
+pair 18.0 13.1
+pair 18.1 13.0
+pair 18.1 13.1
+pair 18.2 13.0
+pair 18.2 13.1
+pair 18.0 14.0
+pair 18.0 14.1
+pair 18.0 14.2
+pair 18.1 14.0
+pair 18.1 14.1
+pair 18.1 14.2
+pair 18.2 14.0
+pair 18.2 14.1
+pair 18.2 14.2
+loop L4 pairs 9
+pair 3.0 4.0
+pair 3.0 4.1
+pair 3.0 4.2
+pair 3.0 7.0
+pair 3.0 7.1
+pair 3.0 7.2
+pair 3.0 8.0
+pair 3.0 8.1
+pair 3.0 8.2
+loop L5 pairs 0
+loop L6 pairs 0
+scene seed40
+skip 200000 100000 40000 40000 400000 200000 80000 0 40000 c0000 c0000 0
+players 0:0 0:1 - 0:0 9:1 9:0 1:0 - 9:0 9:0
+owner 0 kind 0 flags 0 range 50 id 10 pos 300 0 0 recs 10,0,0
+owner 1 kind 0 flags 100 range 150 id 4 pos 200 50 0 recs 0,100000,0
+owner 2 kind 0 flags 0 range 100 id 3 pos 300 0 50 recs 0,0,0
+owner 3 kind 1 flags 0 range 100 id 11 pos 0 100 50 recs 0,0,0
+owner 4 kind 1 flags 0 range 50 id 3 pos 100 50 50 recs 10
+owner 5 kind 3 flags 100 range 100 id 3 pos 300 50 50 recs 0,0
+owner 6 kind 4 flags 0 range 150 id 6 pos 300 50 100 recs 0,0,0
+owner 7 kind 4 flags 0 range 50 id 1 pos 0 50 0 recs 0,40000,0
+owner 8 kind 5 flags 0 range 100 id 11 pos 100 50 100 recs 0
+owner 9 kind 5 flags 0 range 100 id 7 pos 300 0 50 recs 0,0
+owner 10 kind 6 flags 0 range 100 id 6 pos 0 100 0 recs 0,0
+owner 11 kind 6 flags 0 range 150 id 3 pos 0 0 0 recs 0,0,0
+owner 12 kind 6 flags 100 range 100 id 3 pos 200 100 0 recs 0,0,0
+owner 13 kind 7 flags 0 range 100 id 12 pos 0 50 100 recs 0
+owner 14 kind 7 flags 100 range 50 id 1 pos 100 100 100 recs 0,0
+owner 15 kind 7 flags 0 range 100 id 11 pos 300 50 100 recs 0,0,0
+owner 16 kind 8 flags 100 range 150 id 0 pos 200 0 0 recs 0,20000000
+owner 17 kind 9 flags 0 range 100 id 3 pos 100 50 100 recs 0,0
+owner 18 kind 9 flags 100 range 150 id 11 pos 300 100 50 recs 0,0
+loop L1 pairs 46
+pair 0.1 2.0
+pair 0.1 2.1
+pair 0.1 2.2
+pair 0.2 2.0
+pair 0.2 2.1
+pair 0.2 2.2
+pair 0.1 6.0
+pair 0.1 6.1
+pair 0.1 6.2
+pair 0.2 6.0
+pair 0.2 6.1
+pair 0.2 6.2
+pair 0.1 9.0
+pair 0.1 9.1
+pair 0.2 9.0
+pair 0.2 9.1
+pair 0.1 15.0
+pair 0.1 15.1
+pair 0.1 15.2
+pair 0.2 15.0
+pair 0.2 15.1
+pair 0.2 15.2
+pair 2.0 6.0
+pair 2.0 6.1
+pair 2.0 6.2
+pair 2.1 6.0
+pair 2.1 6.1
+pair 2.1 6.2
+pair 2.2 6.0
+pair 2.2 6.1
+pair 2.2 6.2
+pair 2.0 9.0
+pair 2.0 9.1
+pair 2.1 9.0
+pair 2.1 9.1
+pair 2.2 9.0
+pair 2.2 9.1
+pair 2.0 15.0
+pair 2.0 15.1
+pair 2.0 15.2
+pair 2.1 15.0
+pair 2.1 15.1
+pair 2.1 15.2
+pair 2.2 15.0
+pair 2.2 15.1
+pair 2.2 15.2
+loop L2 pairs 18
+pair 3.0 7.0
+pair 3.0 7.1
+pair 3.0 7.2
+pair 3.1 7.0
+pair 3.1 7.1
+pair 3.1 7.2
+pair 3.2 7.0
+pair 3.2 7.1
+pair 3.2 7.2
+pair 3.0 8.0
+pair 3.1 8.0
+pair 3.2 8.0
+pair 3.0 17.0
+pair 3.0 17.1
+pair 3.1 17.0
+pair 3.1 17.1
+pair 3.2 17.0
+pair 3.2 17.1
+loop L3 pairs 24
+pair 17.0 6.0
+pair 17.0 6.1
+pair 17.0 6.2
+pair 17.1 6.0
+pair 17.1 6.1
+pair 17.1 6.2
+pair 17.0 7.0
+pair 17.0 7.2
+pair 17.1 7.0
+pair 17.1 7.2
+pair 17.0 8.0
+pair 17.1 8.0
+pair 17.0 10.0
+pair 17.0 10.1
+pair 17.1 10.0
+pair 17.1 10.1
+pair 17.0 11.0
+pair 17.0 11.1
+pair 17.0 11.2
+pair 17.1 11.0
+pair 17.1 11.1
+pair 17.1 11.2
+pair 17.0 13.0
+pair 17.1 13.0
+loop L4 pairs 0
+loop L5 pairs 12
+pair 6.0 8.0
+pair 6.1 8.0
+pair 6.2 8.0
+pair 6.0 9.0
+pair 6.0 9.1
+pair 6.1 9.0
+pair 6.1 9.1
+pair 6.2 9.0
+pair 6.2 9.1
+pair 7.0 8.0
+pair 7.1 8.0
+pair 7.2 8.0
+loop L6 pairs 0
+scene seed41
+skip 80000 80000 80000 80000 c0000 80000 80000 80000 0 0 c0000 80000
+players 1:0 9:0 0:1 9:1 0:0 0:1 0:0 255:0 9:1 9:0
+owner 0 kind 0 flags 0 range 150 id 12 pos 0 0 100 recs 0,0
+owner 1 kind 0 flags 0 range 150 id 11 pos 0 0 100 recs 0
+owner 2 kind 0 flags 100 range 50 id 7 pos 0 0 0 recs 400000
+owner 3 kind 1 flags 0 range 50 id 6 pos 0 100 0 recs 0,0,0
+owner 4 kind 2 flags 100 range 100 id 6 pos 200 100 0 recs 0
+owner 5 kind 2 flags 0 range 50 id 12 pos 100 50 100 recs 80000
+owner 6 kind 2 flags 0 range 100 id 10 pos 100 100 0 recs 0,0,200000
+owner 7 kind 3 flags 0 range 150 id 3 pos 100 50 50 recs 40000,0
+owner 8 kind 3 flags 0 range 150 id 7 pos 100 100 50 recs 0
+owner 9 kind 4 flags 0 range 50 id 1 pos 200 0 100 recs 0,20000000
+owner 10 kind 4 flags 0 range 50 id 11 pos 0 100 50 recs 40000,10
+owner 11 kind 4 flags 0 range 150 id 12 pos 100 50 50 recs 20000000,0,400000
+owner 12 kind 5 flags 0 range 50 id 9 pos 100 50 100 recs 80000,0
+owner 13 kind 5 flags 0 range 50 id 7 pos 0 0 50 recs 0
+owner 14 kind 6 flags 0 range 150 id 5 pos 300 100 50 recs 0,0
+owner 15 kind 7 flags 0 range 100 id 2 pos 100 0 0 recs 0
+owner 16 kind 9 flags 0 range 100 id 11 pos 200 50 0 recs 0,0
+owner 17 kind 9 flags 0 range 150 id 4 pos 0 0 100 recs 480000,40000
+loop L1 pairs 50
+pair 0.0 1.0
+pair 0.1 1.0
+pair 0.0 6.0
+pair 0.0 6.1
+pair 0.0 6.2
+pair 0.1 6.0
+pair 0.1 6.1
+pair 0.1 6.2
+pair 0.0 7.0
+pair 0.0 7.1
+pair 0.1 7.0
+pair 0.1 7.1
+pair 0.0 8.0
+pair 0.1 8.0
+pair 0.0 10.0
+pair 0.1 10.0
+pair 0.0 11.0
+pair 0.0 11.1
+pair 0.0 11.2
+pair 0.1 11.0
+pair 0.1 11.1
+pair 0.1 11.2
+pair 0.0 12.1
+pair 0.1 12.1
+pair 0.0 13.0
+pair 0.1 13.0
+pair 0.0 15.0
+pair 0.1 15.0
+pair 0.0 16.0
+pair 0.0 16.1
+pair 0.1 16.0
+pair 0.1 16.1
+pair 0.0 17.1
+pair 0.1 17.1
+pair 1.0 6.0
+pair 1.0 6.1
+pair 1.0 6.2
+pair 1.0 7.0
+pair 1.0 7.1
+pair 1.0 8.0
+pair 1.0 10.0
+pair 1.0 11.0
+pair 1.0 11.1
+pair 1.0 11.2
+pair 1.0 12.1
+pair 1.0 13.0
+pair 1.0 15.0
+pair 1.0 16.0
+pair 1.0 16.1
+pair 1.0 17.1
+loop L2 pairs 42
+pair 3.0 0.0
+pair 3.0 0.1
+pair 3.1 0.0
+pair 3.1 0.1
+pair 3.2 0.0
+pair 3.2 0.1
+pair 3.0 1.0
+pair 3.1 1.0
+pair 3.2 1.0
+pair 3.0 6.0
+pair 3.0 6.1
+pair 3.0 6.2
+pair 3.1 6.0
+pair 3.1 6.1
+pair 3.1 6.2
+pair 3.2 6.0
+pair 3.2 6.1
+pair 3.2 6.2
+pair 3.0 7.0
+pair 3.0 7.1
+pair 3.1 7.0
+pair 3.1 7.1
+pair 3.2 7.0
+pair 3.2 7.1
+pair 3.0 8.0
+pair 3.1 8.0
+pair 3.2 8.0
+pair 3.0 10.0
+pair 3.1 10.0
+pair 3.2 10.0
+pair 3.0 11.0
+pair 3.0 11.1
+pair 3.0 11.2
+pair 3.1 11.0
+pair 3.1 11.1
+pair 3.1 11.2
+pair 3.2 11.0
+pair 3.2 11.1
+pair 3.2 11.2
+pair 3.0 17.1
+pair 3.1 17.1
+pair 3.2 17.1
+loop L3 pairs 49
+pair 16.0 17.0
+pair 16.0 17.1
+pair 16.1 17.0
+pair 16.1 17.1
+pair 16.0 5.0
+pair 16.1 5.0
+pair 16.0 6.0
+pair 16.0 6.1
+pair 16.0 6.2
+pair 16.1 6.0
+pair 16.1 6.1
+pair 16.1 6.2
+pair 16.0 7.0
+pair 16.0 7.1
+pair 16.1 7.0
+pair 16.1 7.1
+pair 16.0 8.0
+pair 16.1 8.0
+pair 16.0 9.0
+pair 16.0 9.1
+pair 16.1 9.0
+pair 16.1 9.1
+pair 16.0 11.0
+pair 16.0 11.1
+pair 16.0 11.2
+pair 16.1 11.0
+pair 16.1 11.1
+pair 16.1 11.2
+pair 16.0 12.0
+pair 16.0 12.1
+pair 16.1 12.0
+pair 16.1 12.1
+pair 16.0 14.0
+pair 16.0 14.1
+pair 16.1 14.0
+pair 16.1 14.1
+pair 16.0 15.0
+pair 16.1 15.0
+pair 17.1 5.0
+pair 17.1 6.0
+pair 17.1 6.1
+pair 17.1 6.2
+pair 17.1 7.0
+pair 17.1 7.1
+pair 17.1 8.0
+pair 17.1 12.0
+pair 17.1 12.1
+pair 17.1 13.0
+pair 17.1 15.0
+loop L4 pairs 20
+pair 7.0 8.0
+pair 7.1 8.0
+pair 7.1 9.0
+pair 7.1 9.1
+pair 7.1 10.0
+pair 7.1 11.0
+pair 7.1 11.1
+pair 7.1 11.2
+pair 7.0 12.1
+pair 7.1 12.1
+pair 7.0 13.0
+pair 7.1 13.0
+pair 8.0 9.0
+pair 8.0 9.1
+pair 8.0 10.0
+pair 8.0 11.0
+pair 8.0 11.1
+pair 8.0 11.2
+pair 8.0 12.1
+pair 8.0 13.0
+loop L5 pairs 6
+pair 11.0 12.1
+pair 11.1 12.1
+pair 11.2 12.1
+pair 11.0 13.0
+pair 11.1 13.0
+pair 11.2 13.0
+loop L6 pairs 0
+scene seed42
+skip 400000 100000 c0000 0 c0000 200000 c0000 40000 40000 400000 100000 200000
+players - 9:1 9:0 9:1 9:1 - - 9:0 0:0 0:0
+owner 0 kind 2 flags 100 range 50 id 8 pos 300 0 0 recs 0
+owner 1 kind 2 flags 0 range 150 id 11 pos 300 0 50 recs 0
+owner 2 kind 3 flags 0 range 100 id 12 pos 0 0 50 recs 0
+owner 3 kind 3 flags 100 range 100 id 1 pos 0 100 50 recs 0
+owner 4 kind 4 flags 0 range 50 id 5 pos 200 50 0 recs 0,0,0
+owner 5 kind 4 flags 0 range 50 id 0 pos 0 50 50 recs 0,0,0
+owner 6 kind 5 flags 0 range 150 id 3 pos 300 50 100 recs 0
+owner 7 kind 5 flags 0 range 150 id 6 pos 300 50 0 recs 0,0
+owner 8 kind 6 flags 0 range 150 id 0 pos 0 100 100 recs 0,0,180000
+owner 9 kind 7 flags 0 range 150 id 8 pos 100 0 50 recs 0,0,0
+owner 10 kind 7 flags 100 range 100 id 12 pos 100 0 0 recs 0
+loop L1 pairs 0
+loop L2 pairs 0
+loop L3 pairs 0
+loop L4 pairs 3
+pair 2.0 5.0
+pair 2.0 5.1
+pair 2.0 5.2
+loop L5 pairs 9
+pair 4.0 6.0
+pair 4.1 6.0
+pair 4.2 6.0
+pair 4.0 7.0
+pair 4.0 7.1
+pair 4.1 7.0
+pair 4.1 7.1
+pair 4.2 7.0
+pair 4.2 7.1
+loop L6 pairs 2
+pair 6.0 7.0
+pair 6.0 7.1
+scene seed43
+skip 40000 400000 400000 200000 200000 400000 400000 40000 80000 100000 100000 200000
+players - - 255:1 - 1:1 - 9:1 - 255:1 9:0
+owner 0 kind 1 flags 0 range 100 id 12 pos 300 0 0 recs 0,0,0
+owner 1 kind 1 flags 100 range 50 id 7 pos 300 100 100 recs 0
+owner 2 kind 2 flags 0 range 150 id 1 pos 0 100 100 recs 0,0,0
+owner 3 kind 2 flags 100 range 150 id 5 pos 100 100 100 recs 400000,0,0
+owner 4 kind 5 flags 0 range 50 id 11 pos 200 0 100 recs 0,0
+owner 5 kind 5 flags 100 range 100 id 12 pos 0 100 100 recs 0,0,0
+owner 6 kind 6 flags 0 range 150 id 3 pos 300 50 100 recs 40000,0
+owner 7 kind 6 flags 0 range 50 id 4 pos 200 0 0 recs 0,0,0
+owner 8 kind 6 flags 0 range 150 id 8 pos 0 100 50 recs 20000000,0
+owner 9 kind 7 flags 0 range 150 id 1 pos 100 0 100 recs 0
+owner 10 kind 7 flags 0 range 50 id 3 pos 0 0 50 recs 0,0,0
+owner 11 kind 8 flags 0 range 150 id 12 pos 300 100 100 recs 0,0,40000
+owner 12 kind 8 flags 100 range 50 id 11 pos 100 0 0 recs 100000,0
+owner 13 kind 8 flags 0 range 100 id 11 pos 200 50 0 recs 500000,0,0
+owner 14 kind 9 flags 0 range 50 id 4 pos 100 0 0 recs 0,0
+loop L1 pairs 0
+loop L2 pairs 6
+pair 0.0 4.0
+pair 0.0 4.1
+pair 0.1 4.0
+pair 0.1 4.1
+pair 0.2 4.0
+pair 0.2 4.1
+loop L3 pairs 12
+pair 14.0 2.0
+pair 14.0 2.1
+pair 14.0 2.2
+pair 14.1 2.0
+pair 14.1 2.1
+pair 14.1 2.2
+pair 14.0 8.0
+pair 14.0 8.1
+pair 14.1 8.0
+pair 14.1 8.1
+pair 14.0 9.0
+pair 14.1 9.0
+loop L4 pairs 0
+loop L5 pairs 0
+loop L6 pairs 0
+scene seed44
+skip 40000 c0000 200000 80000 0 40000 c0000 400000 40000 400000 400000 80000
+players 255:1 0:0 - 9:1 0:1 - 9:0 0:1 0:1 -
+owner 0 kind 0 flags 0 range 150 id 11 pos 300 100 50 recs 0,0,0
+owner 1 kind 0 flags 0 range 50 id 6 pos 300 50 0 recs 40000,0,40000
+owner 2 kind 0 flags 0 range 150 id 10 pos 300 100 0 recs 0
+owner 3 kind 1 flags 0 range 100 id 10 pos 0 50 0 recs 200000,0
+owner 4 kind 1 flags 0 range 150 id 8 pos 200 50 100 recs 0
+owner 5 kind 2 flags 0 range 50 id 6 pos 300 0 0 recs 0,0
+owner 6 kind 3 flags 100 range 50 id 4 pos 200 100 50 recs 10,0,0
+owner 7 kind 5 flags 100 range 100 id 7 pos 200 50 0 recs 80000,0
+owner 8 kind 5 flags 0 range 100 id 8 pos 300 100 0 recs 400000,0
+owner 9 kind 6 flags 100 range 150 id 6 pos 300 50 100 recs 0,40000
+owner 10 kind 6 flags 0 range 100 id 1 pos 0 100 50 recs 300000,0,0
+owner 11 kind 6 flags 0 range 100 id 9 pos 0 0 0 recs 0,200000
+owner 12 kind 8 flags 0 range 50 id 12 pos 300 100 50 recs 0
+owner 13 kind 9 flags 0 range 150 id 2 pos 100 50 0 recs 0,0
+owner 14 kind 9 flags 0 range 100 id 3 pos 100 50 100 recs 80000,0
+owner 15 kind 9 flags 0 range 150 id 8 pos 300 0 0 recs 0
+loop L1 pairs 59
+pair 0.0 1.1
+pair 0.1 1.1
+pair 0.2 1.1
+pair 0.0 2.0
+pair 0.1 2.0
+pair 0.2 2.0
+pair 1.1 2.0
+pair 0.0 5.0
+pair 0.0 5.1
+pair 0.1 5.0
+pair 0.1 5.1
+pair 0.2 5.0
+pair 0.2 5.1
+pair 0.0 8.0
+pair 0.0 8.1
+pair 0.1 8.0
+pair 0.1 8.1
+pair 0.2 8.0
+pair 0.2 8.1
+pair 0.0 12.0
+pair 0.1 12.0
+pair 0.2 12.0
+pair 0.0 13.0
+pair 0.0 13.1
+pair 0.1 13.0
+pair 0.1 13.1
+pair 0.2 13.0
+pair 0.2 13.1
+pair 0.0 14.0
+pair 0.0 14.1
+pair 0.1 14.0
+pair 0.1 14.1
+pair 0.2 14.0
+pair 0.2 14.1
+pair 0.0 15.0
+pair 0.1 15.0
+pair 0.2 15.0
+pair 1.0 5.0
+pair 1.0 5.1
+pair 1.1 5.0
+pair 1.1 5.1
+pair 1.2 5.0
+pair 1.2 5.1
+pair 1.1 8.0
+pair 1.1 8.1
+pair 1.1 12.0
+pair 1.0 15.0
+pair 1.1 15.0
+pair 1.2 15.0
+pair 2.0 5.0
+pair 2.0 5.1
+pair 2.0 8.0
+pair 2.0 8.1
+pair 2.0 12.0
+pair 2.0 13.0
+pair 2.0 13.1
+pair 2.0 14.0
+pair 2.0 14.1
+pair 2.0 15.0
+loop L2 pairs 19
+pair 3.0 13.0
+pair 3.0 13.1
+pair 3.1 13.0
+pair 3.1 13.1
+pair 3.0 14.1
+pair 3.1 14.1
+pair 4.0 0.0
+pair 4.0 0.1
+pair 4.0 0.2
+pair 4.0 1.1
+pair 4.0 2.0
+pair 4.0 5.0
+pair 4.0 5.1
+pair 4.0 8.0
+pair 4.0 8.1
+pair 4.0 13.0
+pair 4.0 13.1
+pair 4.0 14.1
+pair 4.0 15.0
+loop L3 pairs 28
+pair 13.0 14.0
+pair 13.0 14.1
+pair 13.1 14.0
+pair 13.1 14.1
+pair 13.0 15.0
+pair 13.1 15.0
+pair 14.0 15.0
+pair 14.1 15.0
+pair 13.0 8.1
+pair 13.1 8.1
+pair 13.0 10.0
+pair 13.0 10.1
+pair 13.0 10.2
+pair 13.1 10.0
+pair 13.1 10.1
+pair 13.1 10.2
+pair 13.0 11.0
+pair 13.0 11.1
+pair 13.1 11.0
+pair 13.1 11.1
+pair 14.1 10.0
+pair 14.1 10.1
+pair 14.1 10.2
+pair 14.1 11.0
+pair 14.1 11.1
+pair 15.0 5.0
+pair 15.0 5.1
+pair 15.0 8.1
+loop L4 pairs 0
+loop L5 pairs 0
+loop L6 pairs 0
+scene seed45
+skip 200000 80000 c0000 40000 100000 0 c0000 c0000 200000 100000 400000 40000
+players 9:0 1:0 0:0 255:1 9:1 - - 9:0 9:1 -
+owner 0 kind 0 flags 100 range 150 id 4 pos 0 100 0 recs 0,0
+owner 1 kind 0 flags 0 range 50 id 6 pos 300 0 100 recs 0
+owner 2 kind 3 flags 100 range 100 id 12 pos 200 100 100 recs 0,0
+owner 3 kind 5 flags 0 range 50 id 6 pos 300 100 0 recs 0,0
+owner 4 kind 5 flags 100 range 100 id 0 pos 0 0 100 recs 0,0,0
+owner 5 kind 5 flags 0 range 50 id 1 pos 100 0 0 recs 0,0,0
+owner 6 kind 7 flags 0 range 150 id 11 pos 0 0 50 recs 0,0
+owner 7 kind 8 flags 0 range 150 id 8 pos 0 100 50 recs 40000
+owner 8 kind 8 flags 0 range 100 id 5 pos 300 100 0 recs 0,0,20400000
+owner 9 kind 8 flags 100 range 150 id 2 pos 0 100 100 recs 200000,0,0
+owner 10 kind 9 flags 0 range 150 id 2 pos 200 50 100 recs 0,0,20000000
+owner 11 kind 9 flags 0 range 100 id 8 pos 200 50 0 recs 0,0
+owner 12 kind 9 flags 0 range 50 id 1 pos 300 50 0 recs 0,20000000
+loop L1 pairs 6
+pair 1.0 8.0
+pair 1.0 8.1
+pair 1.0 8.2
+pair 1.0 10.0
+pair 1.0 10.1
+pair 1.0 10.2
+loop L2 pairs 0
+loop L3 pairs 55
+pair 10.0 11.0
+pair 10.0 11.1
+pair 10.1 11.0
+pair 10.1 11.1
+pair 10.2 11.0
+pair 10.2 11.1
+pair 10.0 12.0
+pair 10.0 12.1
+pair 10.1 12.0
+pair 10.1 12.1
+pair 10.2 12.0
+pair 10.2 12.1
+pair 11.0 12.0
+pair 11.0 12.1
+pair 11.1 12.0
+pair 11.1 12.1
+pair 10.0 3.0
+pair 10.0 3.1
+pair 10.1 3.0
+pair 10.1 3.1
+pair 10.2 3.0
+pair 10.2 3.1
+pair 10.0 5.0
+pair 10.0 5.1
+pair 10.0 5.2
+pair 10.1 5.0
+pair 10.1 5.1
+pair 10.1 5.2
+pair 10.2 5.0
+pair 10.2 5.1
+pair 10.2 5.2
+pair 10.0 6.0
+pair 10.0 6.1
+pair 10.1 6.0
+pair 10.1 6.1
+pair 10.2 6.0
+pair 10.2 6.1
+pair 11.0 3.0
+pair 11.0 3.1
+pair 11.1 3.0
+pair 11.1 3.1
+pair 11.0 5.0
+pair 11.0 5.1
+pair 11.0 5.2
+pair 11.1 5.0
+pair 11.1 5.1
+pair 11.1 5.2
+pair 11.0 6.0
+pair 11.0 6.1
+pair 11.1 6.0
+pair 11.1 6.1
+pair 12.0 3.0
+pair 12.0 3.1
+pair 12.1 3.0
+pair 12.1 3.1
+loop L4 pairs 0
+loop L5 pairs 0
+loop L6 pairs 0
+scene seed46
+skip 80000 0 c0000 200000 0 40000 c0000 200000 40000 80000 80000 100000
+players - 9:0 - 1:1 0:1 0:1 0:1 0:0 - 0:0
+owner 0 kind 1 flags 0 range 100 id 12 pos 0 0 0 recs 20000000
+owner 1 kind 1 flags 0 range 100 id 1 pos 100 50 100 recs 100000,0,0
+owner 2 kind 1 flags 0 range 50 id 3 pos 100 100 100 recs 0,0
+owner 3 kind 2 flags 0 range 150 id 9 pos 100 100 100 recs 400000
+owner 4 kind 2 flags 0 range 50 id 9 pos 100 50 50 recs 0
+owner 5 kind 5 flags 100 range 100 id 8 pos 300 50 100 recs 0
+owner 6 kind 6 flags 0 range 150 id 11 pos 200 0 50 recs 0,0
+owner 7 kind 7 flags 0 range 100 id 10 pos 200 100 0 recs 80000,0
+owner 8 kind 8 flags 0 range 50 id 1 pos 100 0 50 recs 440000
+owner 9 kind 8 flags 0 range 150 id 1 pos 100 100 0 recs 0,0
+owner 10 kind 8 flags 0 range 50 id 4 pos 100 50 0 recs 0,0,0
+owner 11 kind 9 flags 0 range 150 id 7 pos 300 100 50 recs 0,0
+owner 12 kind 9 flags 0 range 100 id 0 pos 0 0 100 recs 0
+loop L1 pairs 0
+loop L2 pairs 24
+pair 0.0 3.0
+pair 0.0 4.0
+pair 0.0 12.0
+pair 1.0 3.0
+pair 1.1 3.0
+pair 1.2 3.0
+pair 1.0 4.0
+pair 1.1 4.0
+pair 1.2 4.0
+pair 1.0 11.0
+pair 1.0 11.1
+pair 1.1 11.0
+pair 1.1 11.1
+pair 1.2 11.0
+pair 1.2 11.1
+pair 1.0 12.0
+pair 1.1 12.0
+pair 1.2 12.0
+pair 2.0 3.0
+pair 2.1 3.0
+pair 2.0 4.0
+pair 2.1 4.0
+pair 2.0 12.0
+pair 2.1 12.0
+loop L3 pairs 12
+pair 11.0 3.0
+pair 11.1 3.0
+pair 11.0 6.0
+pair 11.0 6.1
+pair 11.1 6.0
+pair 11.1 6.1
+pair 11.0 7.1
+pair 11.1 7.1
+pair 12.0 3.0
+pair 12.0 4.0
+pair 12.0 6.0
+pair 12.0 6.1
+loop L4 pairs 0
+loop L5 pairs 0
+loop L6 pairs 0
+scene seed47
+skip c0000 80000 100000 80000 200000 c0000 80000 c0000 0 c0000 0 c0000
+players 9:1 - 0:1 1:1 - - 1:1 9:1 0:0 0:0
+owner 0 kind 0 flags 0 range 100 id 0 pos 0 0 0 recs 0
+owner 1 kind 0 flags 0 range 50 id 3 pos 200 100 100 recs 0,0
+owner 2 kind 1 flags 0 range 150 id 7 pos 0 50 100 recs 0,0,0
+owner 3 kind 1 flags 0 range 150 id 4 pos 100 100 0 recs 0,0
+owner 4 kind 2 flags 0 range 150 id 8 pos 300 50 50 recs 0,20080000
+owner 5 kind 4 flags 0 range 50 id 3 pos 0 0 100 recs 0,0,0
+owner 6 kind 4 flags 100 range 50 id 7 pos 300 100 50 recs 0,0,0
+owner 7 kind 7 flags 100 range 100 id 1 pos 0 100 50 recs 0
+owner 8 kind 8 flags 0 range 50 id 2 pos 0 50 100 recs 0,10,0
+owner 9 kind 9 flags 100 range 150 id 12 pos 300 100 0 recs 0
+owner 10 kind 9 flags 0 range 100 id 7 pos 0 100 0 recs 0
+owner 11 kind 9 flags 0 range 50 id 10 pos 0 0 100 recs 0,0,0
+loop L1 pairs 11
+pair 0.0 5.0
+pair 0.0 5.1
+pair 0.0 5.2
+pair 0.0 8.0
+pair 0.0 8.2
+pair 0.0 10.0
+pair 0.0 11.0
+pair 0.0 11.1
+pair 0.0 11.2
+pair 1.0 4.0
+pair 1.1 4.0
+loop L2 pairs 46
+pair 2.0 0.0
+pair 2.1 0.0
+pair 2.2 0.0
+pair 2.0 5.0
+pair 2.0 5.1
+pair 2.0 5.2
+pair 2.1 5.0
+pair 2.1 5.1
+pair 2.1 5.2
+pair 2.2 5.0
+pair 2.2 5.1
+pair 2.2 5.2
+pair 2.0 10.0
+pair 2.1 10.0
+pair 2.2 10.0
+pair 2.0 11.0
+pair 2.0 11.1
+pair 2.0 11.2
+pair 2.1 11.0
+pair 2.1 11.1
+pair 2.1 11.2
+pair 2.2 11.0
+pair 2.2 11.1
+pair 2.2 11.2
+pair 3.0 0.0
+pair 3.1 0.0
+pair 3.0 1.0
+pair 3.0 1.1
+pair 3.1 1.0
+pair 3.1 1.1
+pair 3.0 4.0
+pair 3.1 4.0
+pair 3.0 5.0
+pair 3.0 5.1
+pair 3.0 5.2
+pair 3.1 5.0
+pair 3.1 5.1
+pair 3.1 5.2
+pair 3.0 10.0
+pair 3.1 10.0
+pair 3.0 11.0
+pair 3.0 11.1
+pair 3.0 11.2
+pair 3.1 11.0
+pair 3.1 11.1
+pair 3.1 11.2
+loop L3 pairs 15
+pair 10.0 11.0
+pair 10.0 11.1
+pair 10.0 11.2
+pair 10.0 5.0
+pair 10.0 5.1
+pair 10.0 5.2
+pair 11.0 5.0
+pair 11.0 5.1
+pair 11.0 5.2
+pair 11.1 5.0
+pair 11.1 5.1
+pair 11.1 5.2
+pair 11.2 5.0
+pair 11.2 5.1
+pair 11.2 5.2
+loop L4 pairs 0
+loop L5 pairs 0
+loop L6 pairs 0
+scene seed48
+skip 400000 400000 40000 c0000 0 0 400000 80000 0 400000 c0000 200000
+players 9:1 1:0 9:1 - - 9:1 1:0 0:1 0:0 255:1
+owner 0 kind 0 flags 0 range 150 id 12 pos 0 50 100 recs 0
+owner 1 kind 0 flags 0 range 50 id 7 pos 0 0 50 recs 0
+owner 2 kind 2 flags 0 range 150 id 4 pos 100 50 100 recs 20000000,10
+owner 3 kind 3 flags 0 range 50 id 4 pos 200 0 50 recs 0
+owner 4 kind 3 flags 0 range 100 id 12 pos 300 50 50 recs 0,0,0
+owner 5 kind 3 flags 0 range 150 id 9 pos 100 100 100 recs 0
+owner 6 kind 4 flags 0 range 150 id 12 pos 300 100 100 recs 0
+owner 7 kind 5 flags 100 range 50 id 5 pos 300 100 50 recs 0,100000,0
+owner 8 kind 5 flags 0 range 150 id 10 pos 100 0 50 recs 0
+owner 9 kind 5 flags 100 range 150 id 6 pos 300 0 100 recs 0
+owner 10 kind 6 flags 100 range 50 id 9 pos 100 0 50 recs 0,0
+owner 11 kind 7 flags 0 range 150 id 1 pos 0 50 100 recs 0
+owner 12 kind 7 flags 0 range 150 id 6 pos 300 100 100 recs 0
+owner 13 kind 8 flags 0 range 100 id 9 pos 0 0 0 recs 0,0
+owner 14 kind 8 flags 100 range 50 id 9 pos 100 100 50 recs 10
+owner 15 kind 9 flags 100 range 50 id 6 pos 0 50 50 recs 0,0,0
+loop L1 pairs 13
+pair 0.0 1.0
+pair 0.0 2.0
+pair 0.0 5.0
+pair 0.0 8.0
+pair 0.0 11.0
+pair 0.0 13.0
+pair 0.0 13.1
+pair 1.0 2.0
+pair 1.0 5.0
+pair 1.0 8.0
+pair 1.0 11.0
+pair 1.0 13.0
+pair 1.0 13.1
+loop L2 pairs 0
+loop L3 pairs 0
+loop L4 pairs 17
+pair 3.0 4.0
+pair 3.0 4.1
+pair 3.0 4.2
+pair 3.0 5.0
+pair 4.0 5.0
+pair 4.1 5.0
+pair 4.2 5.0
+pair 3.0 6.0
+pair 3.0 8.0
+pair 4.0 6.0
+pair 4.1 6.0
+pair 4.2 6.0
+pair 4.0 8.0
+pair 4.1 8.0
+pair 4.2 8.0
+pair 5.0 6.0
+pair 5.0 8.0
+loop L5 pairs 1
+pair 6.0 8.0
+loop L6 pairs 0
+scene seed49
+skip 400000 80000 c0000 200000 0 40000 0 0 0 100000 0 400000
+players - 9:1 0:1 0:1 - - - 9:0 - 0:0
+owner 0 kind 1 flags 0 range 150 id 8 pos 100 100 50 recs 0,0
+owner 1 kind 1 flags 0 range 50 id 9 pos 300 100 100 recs 80000,0,0
+owner 2 kind 2 flags 0 range 100 id 6 pos 0 100 0 recs 0,0,100000
+owner 3 kind 4 flags 0 range 50 id 5 pos 300 0 50 recs 10
+owner 4 kind 5 flags 0 range 50 id 10 pos 100 50 50 recs 0,0,0
+owner 5 kind 5 flags 0 range 150 id 8 pos 100 50 100 recs 10,400000,10
+owner 6 kind 7 flags 0 range 150 id 10 pos 100 0 0 recs 0,100000,0
+owner 7 kind 7 flags 0 range 100 id 0 pos 200 0 50 recs 0
+owner 8 kind 7 flags 0 range 50 id 6 pos 200 100 0 recs 0
+owner 9 kind 8 flags 0 range 150 id 1 pos 300 0 100 recs 0
+owner 10 kind 9 flags 0 range 100 id 11 pos 100 0 0 recs 0,400000
+owner 11 kind 9 flags 0 range 100 id 3 pos 200 0 0 recs 10
+loop L1 pairs 0
+loop L2 pairs 18
+pair 0.0 2.0
+pair 0.0 2.1
+pair 0.0 2.2
+pair 0.1 2.0
+pair 0.1 2.1
+pair 0.1 2.2
+pair 0.0 4.0
+pair 0.0 4.1
+pair 0.0 4.2
+pair 0.1 4.0
+pair 0.1 4.1
+pair 0.1 4.2
+pair 0.0 5.1
+pair 0.1 5.1
+pair 0.0 10.0
+pair 0.0 10.1
+pair 0.1 10.0
+pair 0.1 10.1
+loop L3 pairs 20
+pair 10.0 2.0
+pair 10.0 2.1
+pair 10.1 2.0
+pair 10.1 2.1
+pair 10.0 4.0
+pair 10.0 4.1
+pair 10.0 4.2
+pair 10.1 4.0
+pair 10.1 4.1
+pair 10.1 4.2
+pair 10.0 5.1
+pair 10.1 5.1
+pair 10.0 6.0
+pair 10.0 6.2
+pair 10.1 6.0
+pair 10.1 6.2
+pair 10.0 7.0
+pair 10.1 7.0
+pair 10.0 8.0
+pair 10.1 8.0
+loop L4 pairs 0
+loop L5 pairs 0
+loop L6 pairs 3
+pair 4.0 5.1
+pair 4.1 5.1
+pair 4.2 5.1
+scene seed50
+skip 100000 0 40000 40000 c0000 80000 200000 40000 0 40000 40000 c0000
+players 255:1 9:0 - - - - - - 9:0 -
+owner 0 kind 0 flags 0 range 50 id 5 pos 200 50 0 recs 0,0
+owner 1 kind 0 flags 0 range 100 id 9 pos 0 0 100 recs 0
+owner 2 kind 0 flags 100 range 150 id 4 pos 300 0 50 recs 0,0,0
+owner 3 kind 1 flags 0 range 150 id 9 pos 200 0 50 recs 0,0,400000
+owner 4 kind 2 flags 0 range 150 id 10 pos 100 0 100 recs 0
+owner 5 kind 4 flags 0 range 100 id 12 pos 300 0 50 recs 0,0
+owner 6 kind 6 flags 0 range 100 id 4 pos 200 100 100 recs 0
+owner 7 kind 6 flags 100 range 150 id 4 pos 200 0 0 recs 80010,0,0
+owner 8 kind 8 flags 100 range 100 id 7 pos 100 0 50 recs 0,100000,0
+owner 9 kind 9 flags 0 range 100 id 3 pos 100 100 100 recs 0,0,0
+owner 10 kind 9 flags 0 range 50 id 7 pos 100 0 100 recs 0
+owner 11 kind 9 flags 0 range 150 id 12 pos 0 100 50 recs 0,0
+loop L1 pairs 15
+pair 0.0 4.0
+pair 0.1 4.0
+pair 0.0 5.0
+pair 0.0 5.1
+pair 0.1 5.0
+pair 0.1 5.1
+pair 0.0 6.0
+pair 0.1 6.0
+pair 1.0 4.0
+pair 1.0 9.0
+pair 1.0 9.1
+pair 1.0 9.2
+pair 1.0 10.0
+pair 1.0 11.0
+pair 1.0 11.1
+loop L2 pairs 36
+pair 3.0 0.0
+pair 3.0 0.1
+pair 3.1 0.0
+pair 3.1 0.1
+pair 3.2 0.0
+pair 3.2 0.1
+pair 3.0 1.0
+pair 3.1 1.0
+pair 3.2 1.0
+pair 3.0 4.0
+pair 3.1 4.0
+pair 3.2 4.0
+pair 3.0 5.0
+pair 3.0 5.1
+pair 3.1 5.0
+pair 3.1 5.1
+pair 3.2 5.0
+pair 3.2 5.1
+pair 3.0 9.0
+pair 3.0 9.1
+pair 3.0 9.2
+pair 3.1 9.0
+pair 3.1 9.1
+pair 3.1 9.2
+pair 3.2 9.0
+pair 3.2 9.1
+pair 3.2 9.2
+pair 3.0 10.0
+pair 3.1 10.0
+pair 3.2 10.0
+pair 3.0 11.0
+pair 3.0 11.1
+pair 3.1 11.0
+pair 3.1 11.1
+pair 3.2 11.0
+pair 3.2 11.1
+loop L3 pairs 23
+pair 9.0 10.0
+pair 9.1 10.0
+pair 9.2 10.0
+pair 9.0 11.0
+pair 9.0 11.1
+pair 9.1 11.0
+pair 9.1 11.1
+pair 9.2 11.0
+pair 9.2 11.1
+pair 10.0 11.0
+pair 10.0 11.1
+pair 9.0 4.0
+pair 9.1 4.0
+pair 9.2 4.0
+pair 9.0 6.0
+pair 9.1 6.0
+pair 9.2 6.0
+pair 10.0 4.0
+pair 10.0 6.0
+pair 11.0 4.0
+pair 11.1 4.0
+pair 11.0 6.0
+pair 11.1 6.0
+loop L4 pairs 0
+loop L5 pairs 0
+loop L6 pairs 0
+scene seed51
+skip 40000 400000 80000 100000 c0000 0 200000 c0000 100000 100000 0 80000
+players 255:0 - 9:0 - 0:1 - 9:0 - 1:1 -
+owner 0 kind 0 flags 0 range 50 id 0 pos 0 100 50 recs 400000,0,0
+owner 1 kind 2 flags 0 range 150 id 12 pos 0 0 100 recs 0,40000,0
+owner 2 kind 2 flags 0 range 50 id 12 pos 200 50 50 recs 0,0
+owner 3 kind 2 flags 0 range 150 id 8 pos 0 100 50 recs 0
+owner 4 kind 3 flags 0 range 50 id 8 pos 200 50 50 recs 0,100000,0
+owner 5 kind 3 flags 100 range 100 id 10 pos 0 100 100 recs 0,0,20080000
+owner 6 kind 3 flags 0 range 150 id 6 pos 300 50 50 recs 0,80000,0
+owner 7 kind 4 flags 0 range 50 id 4 pos 300 100 50 recs 40000,0,0
+owner 8 kind 4 flags 0 range 150 id 7 pos 100 50 50 recs 0
+owner 9 kind 4 flags 0 range 50 id 12 pos 0 100 100 recs 100000
+owner 10 kind 5 flags 100 range 50 id 9 pos 100 100 0 recs 200000,80000,80000
+owner 11 kind 6 flags 0 range 100 id 12 pos 100 100 0 recs 0,0
+owner 12 kind 8 flags 0 range 50 id 2 pos 100 0 50 recs 0,0,40000
+owner 13 kind 9 flags 0 range 100 id 6 pos 0 100 100 recs 0
+owner 14 kind 9 flags 0 range 50 id 8 pos 300 100 50 recs 0,0
+loop L1 pairs 24
+pair 0.0 1.0
+pair 0.0 1.2
+pair 0.1 1.0
+pair 0.1 1.2
+pair 0.2 1.0
+pair 0.2 1.2
+pair 0.0 3.0
+pair 0.1 3.0
+pair 0.2 3.0
+pair 0.0 8.0
+pair 0.1 8.0
+pair 0.2 8.0
+pair 0.0 9.0
+pair 0.1 9.0
+pair 0.2 9.0
+pair 0.0 11.0
+pair 0.0 11.1
+pair 0.1 11.0
+pair 0.1 11.1
+pair 0.2 11.0
+pair 0.2 11.1
+pair 0.0 13.0
+pair 0.1 13.0
+pair 0.2 13.0
+loop L2 pairs 0
+loop L3 pairs 19
+pair 13.0 1.0
+pair 13.0 1.1
+pair 13.0 1.2
+pair 13.0 3.0
+pair 13.0 8.0
+pair 13.0 11.0
+pair 13.0 11.1
+pair 14.0 6.0
+pair 14.0 6.1
+pair 14.0 6.2
+pair 14.1 6.0
+pair 14.1 6.1
+pair 14.1 6.2
+pair 14.0 7.0
+pair 14.0 7.1
+pair 14.0 7.2
+pair 14.1 7.0
+pair 14.1 7.1
+pair 14.1 7.2
+loop L4 pairs 17
+pair 4.0 6.0
+pair 4.0 6.1
+pair 4.0 6.2
+pair 4.2 6.0
+pair 4.2 6.1
+pair 4.2 6.2
+pair 4.0 8.0
+pair 4.1 8.0
+pair 4.2 8.0
+pair 6.0 7.0
+pair 6.0 7.1
+pair 6.0 7.2
+pair 6.2 7.0
+pair 6.2 7.1
+pair 6.2 7.2
+pair 6.0 8.0
+pair 6.2 8.0
+loop L5 pairs 0
+loop L6 pairs 0
+scene seed52
+skip 80000 40000 400000 200000 200000 c0000 400000 80000 400000 c0000 0 400000
+players 9:1 - - 255:1 1:1 - 1:1 9:0 0:1 -
+owner 0 kind 0 flags 100 range 100 id 12 pos 100 50 50 recs 0
+owner 1 kind 0 flags 0 range 100 id 7 pos 0 0 100 recs 0,0,0
+owner 2 kind 1 flags 0 range 50 id 11 pos 200 0 50 recs 0
+owner 3 kind 1 flags 100 range 100 id 8 pos 300 0 0 recs 0
+owner 4 kind 1 flags 100 range 50 id 3 pos 100 100 50 recs 0,0,0
+owner 5 kind 2 flags 0 range 50 id 10 pos 0 100 100 recs 0
+owner 6 kind 4 flags 100 range 100 id 9 pos 0 0 50 recs 0,0
+owner 7 kind 4 flags 100 range 100 id 3 pos 100 50 50 recs 0,0
+owner 8 kind 5 flags 0 range 150 id 1 pos 100 0 100 recs 0
+owner 9 kind 6 flags 0 range 150 id 2 pos 200 50 50 recs 0,0
+owner 10 kind 6 flags 0 range 50 id 7 pos 0 100 100 recs 300000,200000
+owner 11 kind 7 flags 0 range 100 id 11 pos 100 0 0 recs 0,0,0
+owner 12 kind 7 flags 100 range 50 id 8 pos 200 100 100 recs 0,0,0
+owner 13 kind 8 flags 100 range 150 id 6 pos 100 0 50 recs 0,0
+owner 14 kind 9 flags 0 range 150 id 7 pos 0 100 50 recs 0
+owner 15 kind 9 flags 0 range 100 id 8 pos 300 100 50 recs 20000000,100000
+loop L1 pairs 30
+pair 1.0 5.0
+pair 1.1 5.0
+pair 1.2 5.0
+pair 1.0 8.0
+pair 1.1 8.0
+pair 1.2 8.0
+pair 1.0 9.0
+pair 1.0 9.1
+pair 1.1 9.0
+pair 1.1 9.1
+pair 1.2 9.0
+pair 1.2 9.1
+pair 1.0 10.0
+pair 1.0 10.1
+pair 1.1 10.0
+pair 1.1 10.1
+pair 1.2 10.0
+pair 1.2 10.1
+pair 1.0 11.0
+pair 1.0 11.1
+pair 1.0 11.2
+pair 1.1 11.0
+pair 1.1 11.1
+pair 1.1 11.2
+pair 1.2 11.0
+pair 1.2 11.1
+pair 1.2 11.2
+pair 1.0 14.0
+pair 1.1 14.0
+pair 1.2 14.0
+loop L2 pairs 3
+pair 2.0 8.0
+pair 2.0 15.0
+pair 2.0 15.1
+loop L3 pairs 15
+pair 14.0 5.0
+pair 14.0 8.0
+pair 14.0 9.0
+pair 14.0 9.1
+pair 14.0 10.0
+pair 14.0 10.1
+pair 14.0 11.0
+pair 14.0 11.1
+pair 14.0 11.2
+pair 15.0 8.0
+pair 15.1 8.0
+pair 15.0 9.0
+pair 15.0 9.1
+pair 15.1 9.0
+pair 15.1 9.1
+loop L4 pairs 0
+loop L5 pairs 0
+loop L6 pairs 0
+scene seed53
+skip 80000 80000 200000 40000 100000 100000 100000 100000 200000 400000 200000 400000
+players 9:0 9:0 - 0:0 255:1 0:0 255:0 0:1 9:0 9:0
+owner 0 kind 0 flags 100 range 50 id 0 pos 0 50 0 recs 0,0
+owner 1 kind 1 flags 0 range 150 id 5 pos 300 0 50 recs 0
+owner 2 kind 1 flags 100 range 100 id 10 pos 100 50 100 recs 0,100000
+owner 3 kind 1 flags 0 range 100 id 0 pos 300 100 50 recs 0
+owner 4 kind 2 flags 100 range 150 id 3 pos 200 100 50 recs 0
+owner 5 kind 2 flags 0 range 150 id 7 pos 100 50 0 recs 0,0,0
+owner 6 kind 3 flags 0 range 100 id 11 pos 0 0 0 recs 0,0,0
+owner 7 kind 5 flags 0 range 50 id 1 pos 300 50 0 recs 0,0
+owner 8 kind 5 flags 0 range 150 id 8 pos 200 0 50 recs 0,80000,0
+owner 9 kind 5 flags 0 range 150 id 11 pos 0 100 50 recs 0,100000
+owner 10 kind 6 flags 0 range 100 id 4 pos 100 0 100 recs 0,80000
+owner 11 kind 7 flags 0 range 50 id 2 pos 300 100 50 recs 0,0
+owner 12 kind 7 flags 0 range 150 id 5 pos 300 0 0 recs 0,0
+owner 13 kind 7 flags 0 range 150 id 1 pos 0 100 0 recs 0
+owner 14 kind 9 flags 0 range 150 id 1 pos 300 50 100 recs 80000
+owner 15 kind 9 flags 100 range 100 id 4 pos 0 0 0 recs 0,0
+loop L1 pairs 0
+loop L2 pairs 14
+pair 1.0 5.0
+pair 1.0 5.1
+pair 1.0 5.2
+pair 1.0 7.0
+pair 1.0 7.1
+pair 1.0 8.0
+pair 1.0 8.2
+pair 3.0 5.0
+pair 3.0 5.1
+pair 3.0 5.2
+pair 3.0 7.0
+pair 3.0 7.1
+pair 3.0 8.0
+pair 3.0 8.2
+loop L3 pairs 14
+pair 14.0 5.0
+pair 14.0 5.1
+pair 14.0 5.2
+pair 14.0 7.0
+pair 14.0 7.1
+pair 14.0 8.0
+pair 14.0 8.1
+pair 14.0 8.2
+pair 14.0 10.0
+pair 14.0 10.1
+pair 14.0 11.0
+pair 14.0 11.1
+pair 14.0 12.0
+pair 14.0 12.1
+loop L4 pairs 15
+pair 6.0 8.0
+pair 6.0 8.1
+pair 6.0 8.2
+pair 6.1 8.0
+pair 6.1 8.1
+pair 6.1 8.2
+pair 6.2 8.0
+pair 6.2 8.1
+pair 6.2 8.2
+pair 6.0 9.0
+pair 6.0 9.1
+pair 6.1 9.0
+pair 6.1 9.1
+pair 6.2 9.0
+pair 6.2 9.1
+loop L5 pairs 0
+loop L6 pairs 9
+pair 7.0 8.0
+pair 7.0 8.1
+pair 7.0 8.2
+pair 7.1 8.0
+pair 7.1 8.1
+pair 7.1 8.2
+pair 8.0 9.0
+pair 8.1 9.0
+pair 8.2 9.0
+scene seed54
+skip 200000 c0000 100000 0 c0000 80000 100000 40000 200000 40000 100000 80000
+players 0:0 9:1 1:1 0:1 255:0 9:1 - 1:1 1:0 1:0
+owner 0 kind 0 flags 0 range 50 id 3 pos 300 100 50 recs 0,0
+owner 1 kind 2 flags 0 range 100 id 2 pos 100 0 100 recs 0,0,0
+owner 2 kind 2 flags 0 range 150 id 0 pos 300 100 0 recs 0
+owner 3 kind 3 flags 0 range 50 id 1 pos 300 0 100 recs 80000,0
+owner 4 kind 3 flags 0 range 50 id 12 pos 0 100 50 recs 0,0
+owner 5 kind 4 flags 100 range 100 id 5 pos 200 100 100 recs 0,0
+owner 6 kind 4 flags 0 range 150 id 4 pos 200 0 50 recs 40000
+owner 7 kind 4 flags 100 range 150 id 3 pos 200 0 0 recs 0
+owner 8 kind 5 flags 0 range 100 id 7 pos 0 0 0 recs 0,0,0
+owner 9 kind 6 flags 0 range 100 id 3 pos 200 0 100 recs 0,0
+owner 10 kind 6 flags 100 range 100 id 3 pos 200 100 100 recs 0,20000000,0
+owner 11 kind 6 flags 0 range 150 id 10 pos 200 100 0 recs 0
+owner 12 kind 7 flags 0 range 150 id 0 pos 300 100 100 recs 0
+owner 13 kind 7 flags 0 range 100 id 6 pos 100 0 50 recs 0,40000,0
+owner 14 kind 8 flags 0 range 100 id 5 pos 300 50 50 recs 0
+owner 15 kind 8 flags 100 range 150 id 4 pos 0 50 100 recs 0,0
+owner 16 kind 8 flags 0 range 50 id 11 pos 100 50 100 recs 20100000
+owner 17 kind 9 flags 0 range 50 id 3 pos 300 100 0 recs 0,20000000,0
+owner 18 kind 9 flags 0 range 100 id 12 pos 200 100 100 recs 0,0
+loop L1 pairs 20
+pair 0.0 2.0
+pair 0.1 2.0
+pair 0.0 6.0
+pair 0.1 6.0
+pair 0.0 11.0
+pair 0.1 11.0
+pair 0.0 12.0
+pair 0.1 12.0
+pair 0.0 14.0
+pair 0.1 14.0
+pair 0.0 17.0
+pair 0.0 17.1
+pair 0.0 17.2
+pair 0.1 17.0
+pair 0.1 17.1
+pair 0.1 17.2
+pair 0.0 18.0
+pair 0.0 18.1
+pair 0.1 18.0
+pair 0.1 18.1
+loop L2 pairs 0
+loop L3 pairs 39
+pair 17.0 18.0
+pair 17.0 18.1
+pair 17.1 18.0
+pair 17.1 18.1
+pair 17.2 18.0
+pair 17.2 18.1
+pair 17.0 2.0
+pair 17.1 2.0
+pair 17.2 2.0
+pair 17.0 11.0
+pair 17.1 11.0
+pair 17.2 11.0
+pair 17.0 12.0
+pair 17.1 12.0
+pair 17.2 12.0
+pair 18.0 1.0
+pair 18.0 1.1
+pair 18.0 1.2
+pair 18.1 1.0
+pair 18.1 1.1
+pair 18.1 1.2
+pair 18.0 2.0
+pair 18.1 2.0
+pair 18.0 3.0
+pair 18.0 3.1
+pair 18.1 3.0
+pair 18.1 3.1
+pair 18.0 9.0
+pair 18.0 9.1
+pair 18.1 9.0
+pair 18.1 9.1
+pair 18.0 11.0
+pair 18.1 11.0
+pair 18.0 12.0
+pair 18.1 12.0
+pair 18.0 13.0
+pair 18.0 13.2
+pair 18.1 13.0
+pair 18.1 13.2
+loop L4 pairs 7
+pair 3.1 6.0
+pair 4.0 8.0
+pair 4.0 8.1
+pair 4.0 8.2
+pair 4.1 8.0
+pair 4.1 8.1
+pair 4.1 8.2
+loop L5 pairs 3
+pair 6.0 8.0
+pair 6.0 8.1
+pair 6.0 8.2
+loop L6 pairs 0
+scene seed55
+skip 400000 100000 0 c0000 200000 40000 c0000 100000 100000 0 80000 c0000
+players 0:0 - 9:0 255:1 - 9:1 0:0 9:1 0:1 9:1
+owner 0 kind 1 flags 0 range 100 id 10 pos 300 50 100 recs 0
+owner 1 kind 2 flags 100 range 50 id 3 pos 300 0 0 recs 0,0
+owner 2 kind 2 flags 0 range 50 id 2 pos 200 100 0 recs 0,0,40000
+owner 3 kind 2 flags 0 range 150 id 9 pos 0 50 100 recs 0,0
+owner 4 kind 4 flags 0 range 50 id 7 pos 300 50 100 recs 0
+owner 5 kind 4 flags 0 range 150 id 3 pos 200 50 50 recs 0,100000
+owner 6 kind 5 flags 0 range 150 id 3 pos 200 50 100 recs 0,100000,200000
+owner 7 kind 5 flags 0 range 100 id 3 pos 100 100 0 recs 0,0,20000000
+owner 8 kind 6 flags 0 range 50 id 5 pos 0 0 50 recs 0,0
+owner 9 kind 7 flags 0 range 100 id 11 pos 200 0 100 recs 0
+owner 10 kind 9 flags 0 range 150 id 8 pos 200 100 100 recs 0,0,600000
+owner 11 kind 9 flags 100 range 150 id 1 pos 0 100 100 recs 0
+owner 12 kind 9 flags 0 range 100 id 11 pos 200 0 0 recs 0,0
+loop L1 pairs 0
+loop L2 pairs 9
+pair 0.0 4.0
+pair 0.0 5.0
+pair 0.0 6.0
+pair 0.0 6.2
+pair 0.0 10.0
+pair 0.0 10.1
+pair 0.0 10.2
+pair 0.0 12.0
+pair 0.0 12.1
+loop L3 pairs 76
+pair 10.0 12.0
+pair 10.0 12.1
+pair 10.1 12.0
+pair 10.1 12.1
+pair 10.2 12.0
+pair 10.2 12.1
+pair 10.0 2.0
+pair 10.0 2.1
+pair 10.0 2.2
+pair 10.1 2.0
+pair 10.1 2.1
+pair 10.1 2.2
+pair 10.2 2.0
+pair 10.2 2.1
+pair 10.2 2.2
+pair 10.0 3.0
+pair 10.0 3.1
+pair 10.1 3.0
+pair 10.1 3.1
+pair 10.2 3.0
+pair 10.2 3.1
+pair 10.0 4.0
+pair 10.1 4.0
+pair 10.0 5.0
+pair 10.0 5.1
+pair 10.1 5.0
+pair 10.1 5.1
+pair 10.0 6.0
+pair 10.0 6.1
+pair 10.0 6.2
+pair 10.1 6.0
+pair 10.1 6.1
+pair 10.1 6.2
+pair 10.2 6.0
+pair 10.2 6.1
+pair 10.2 6.2
+pair 10.0 7.0
+pair 10.0 7.1
+pair 10.0 7.2
+pair 10.1 7.0
+pair 10.1 7.1
+pair 10.1 7.2
+pair 10.2 7.0
+pair 10.2 7.1
+pair 10.2 7.2
+pair 10.0 9.0
+pair 10.1 9.0
+pair 10.2 9.0
+pair 12.0 2.0
+pair 12.0 2.1
+pair 12.0 2.2
+pair 12.1 2.0
+pair 12.1 2.1
+pair 12.1 2.2
+pair 12.0 3.0
+pair 12.0 3.1
+pair 12.1 3.0
+pair 12.1 3.1
+pair 12.0 5.0
+pair 12.0 5.1
+pair 12.1 5.0
+pair 12.1 5.1
+pair 12.0 6.0
+pair 12.0 6.1
+pair 12.0 6.2
+pair 12.1 6.0
+pair 12.1 6.1
+pair 12.1 6.2
+pair 12.0 7.0
+pair 12.0 7.1
+pair 12.0 7.2
+pair 12.1 7.0
+pair 12.1 7.1
+pair 12.1 7.2
+pair 12.0 9.0
+pair 12.1 9.0
+loop L4 pairs 0
+loop L5 pairs 12
+pair 4.0 6.0
+pair 4.0 6.1
+pair 5.0 6.0
+pair 5.0 6.1
+pair 5.1 6.0
+pair 5.1 6.1
+pair 5.0 7.0
+pair 5.0 7.1
+pair 5.0 7.2
+pair 5.1 7.0
+pair 5.1 7.1
+pair 5.1 7.2
+loop L6 pairs 9
+pair 6.0 7.0
+pair 6.0 7.1
+pair 6.0 7.2
+pair 6.1 7.0
+pair 6.1 7.1
+pair 6.1 7.2
+pair 6.2 7.0
+pair 6.2 7.1
+pair 6.2 7.2
+scene seed56
+skip 40000 400000 100000 80000 40000 200000 c0000 200000 100000 200000 0 c0000
+players 0:0 255:1 0:0 0:1 - 1:1 - 1:0 9:0 -
+owner 0 kind 1 flags 0 range 50 id 0 pos 300 0 0 recs 0,100000,10
+owner 1 kind 1 flags 0 range 50 id 12 pos 100 0 0 recs 0
+owner 2 kind 1 flags 0 range 150 id 9 pos 0 100 100 recs 200000
+owner 3 kind 3 flags 100 range 50 id 7 pos 0 0 50 recs 0,200000
+owner 4 kind 3 flags 0 range 150 id 12 pos 0 0 100 recs c0000
+owner 5 kind 3 flags 0 range 150 id 2 pos 100 100 100 recs 0,0,300000
+owner 6 kind 7 flags 0 range 150 id 9 pos 0 50 100 recs 0,0
+owner 7 kind 7 flags 0 range 150 id 2 pos 0 0 50 recs 0
+owner 8 kind 7 flags 100 range 150 id 6 pos 200 100 0 recs 200000,0,0
+owner 9 kind 8 flags 0 range 50 id 7 pos 300 100 50 recs 0,0
+owner 10 kind 8 flags 0 range 100 id 4 pos 100 0 50 recs 0,0
+owner 11 kind 8 flags 0 range 150 id 1 pos 200 0 50 recs 0
+owner 12 kind 9 flags 0 range 50 id 9 pos 100 50 50 recs 0,0
+loop L1 pairs 0
+loop L2 pairs 10
+pair 1.0 4.0
+pair 1.0 5.0
+pair 1.0 5.1
+pair 1.0 5.2
+pair 1.0 12.0
+pair 1.0 12.1
+pair 2.0 4.0
+pair 2.0 5.0
+pair 2.0 5.1
+pair 2.0 5.2
+loop L3 pairs 12
+pair 12.0 4.0
+pair 12.1 4.0
+pair 12.0 5.0
+pair 12.0 5.1
+pair 12.1 5.0
+pair 12.1 5.1
+pair 12.0 6.0
+pair 12.0 6.1
+pair 12.1 6.0
+pair 12.1 6.1
+pair 12.0 7.0
+pair 12.1 7.0
+loop L4 pairs 0
+loop L5 pairs 0
+loop L6 pairs 0
+scene seed57
+skip 40000 c0000 80000 100000 40000 400000 c0000 400000 40000 40000 400000 40000
+players 1:0 0:1 9:1 1:0 9:1 1:1 255:1 - 255:0 9:1
+owner 0 kind 1 flags 100 range 150 id 9 pos 300 100 50 recs 0,0,0
+owner 1 kind 1 flags 0 range 150 id 0 pos 300 50 0 recs 20100000,0,0
+owner 2 kind 2 flags 0 range 100 id 4 pos 200 50 100 recs 0
+owner 3 kind 2 flags 0 range 50 id 12 pos 200 50 0 recs 0,40000,0
+owner 4 kind 2 flags 100 range 150 id 12 pos 300 100 0 recs 0,0,0
+owner 5 kind 4 flags 0 range 50 id 6 pos 0 0 0 recs 0
+owner 6 kind 4 flags 0 range 50 id 1 pos 200 100 100 recs 0
+owner 7 kind 4 flags 0 range 100 id 11 pos 200 100 50 recs 0
+owner 8 kind 5 flags 0 range 100 id 1 pos 0 0 100 recs 0,0
+owner 9 kind 8 flags 100 range 150 id 6 pos 100 50 50 recs 0,0,0
+owner 10 kind 9 flags 0 range 100 id 2 pos 100 100 0 recs 0
+owner 11 kind 9 flags 0 range 50 id 3 pos 300 100 0 recs 100000,0
+owner 12 kind 9 flags 100 range 150 id 9 pos 200 0 100 recs 0
+loop L1 pairs 0
+loop L2 pairs 24
+pair 1.0 2.0
+pair 1.1 2.0
+pair 1.2 2.0
+pair 1.0 3.0
+pair 1.0 3.2
+pair 1.1 3.0
+pair 1.1 3.2
+pair 1.2 3.0
+pair 1.2 3.2
+pair 1.0 6.0
+pair 1.1 6.0
+pair 1.2 6.0
+pair 1.0 7.0
+pair 1.1 7.0
+pair 1.2 7.0
+pair 1.0 10.0
+pair 1.1 10.0
+pair 1.2 10.0
+pair 1.0 11.0
+pair 1.0 11.1
+pair 1.1 11.0
+pair 1.1 11.1
+pair 1.2 11.0
+pair 1.2 11.1
+loop L3 pairs 10
+pair 10.0 2.0
+pair 10.0 3.0
+pair 10.0 3.2
+pair 10.0 5.0
+pair 10.0 6.0
+pair 10.0 7.0
+pair 10.0 8.0
+pair 10.0 8.1
+pair 11.0 7.0
+pair 11.1 7.0
+loop L4 pairs 0
+loop L5 pairs 2
+pair 5.0 8.0
+pair 5.0 8.1
+loop L6 pairs 0
+scene seed58
+skip 200000 80000 80000 0 c0000 100000 400000 200000 400000 80000 0 40000
+players 0:0 9:1 9:0 0:1 - - 9:1 9:0 0:0 9:0
+owner 0 kind 0 flags 0 range 150 id 7 pos 300 50 100 recs 0
+owner 1 kind 3 flags 0 range 150 id 1 pos 100 50 0 recs 400000
+owner 2 kind 3 flags 0 range 50 id 1 pos 100 50 0 recs 40000
+owner 3 kind 3 flags 0 range 150 id 4 pos 0 50 100 recs 0
+owner 4 kind 4 flags 0 range 100 id 4 pos 300 50 50 recs 0,0,0
+owner 5 kind 4 flags 100 range 150 id 0 pos 200 100 50 recs 0,0,20000010
+owner 6 kind 5 flags 0 range 150 id 1 pos 300 0 0 recs 0,0
+owner 7 kind 5 flags 100 range 150 id 9 pos 300 50 50 recs 20000000,400000,0
+owner 8 kind 7 flags 0 range 150 id 2 pos 300 100 0 recs 0
+owner 9 kind 7 flags 0 range 100 id 12 pos 0 0 50 recs 0
+owner 10 kind 9 flags 0 range 50 id 4 pos 200 50 0 recs 0
+owner 11 kind 9 flags 100 range 50 id 5 pos 100 50 50 recs 0
+loop L1 pairs 8
+pair 0.0 1.0
+pair 0.0 4.0
+pair 0.0 4.1
+pair 0.0 4.2
+pair 0.0 6.0
+pair 0.0 6.1
+pair 0.0 8.0
+pair 0.0 10.0
+loop L2 pairs 0
+loop L3 pairs 7
+pair 10.0 1.0
+pair 10.0 4.0
+pair 10.0 4.1
+pair 10.0 4.2
+pair 10.0 6.0
+pair 10.0 6.1
+pair 10.0 8.0
+loop L4 pairs 8
+pair 1.0 2.0
+pair 1.0 3.0
+pair 2.0 3.0
+pair 1.0 4.0
+pair 1.0 4.1
+pair 1.0 4.2
+pair 1.0 6.0
+pair 1.0 6.1
+loop L5 pairs 6
+pair 4.0 6.0
+pair 4.0 6.1
+pair 4.1 6.0
+pair 4.1 6.1
+pair 4.2 6.0
+pair 4.2 6.1
+loop L6 pairs 0
+scene seed59
+skip 100000 80000 40000 c0000 400000 40000 200000 200000 200000 400000 40000 c0000
+players - 1:0 1:0 9:0 0:1 9:0 9:1 - 9:0 -
+owner 0 kind 0 flags 0 range 100 id 7 pos 300 100 50 recs 0
+owner 1 kind 1 flags 0 range 100 id 4 pos 0 100 100 recs 40000,0,40010
+owner 2 kind 3 flags 0 range 150 id 6 pos 200 100 100 recs 0,0,0
+owner 3 kind 3 flags 0 range 150 id 7 pos 200 100 100 recs 0
+owner 4 kind 4 flags 0 range 150 id 3 pos 200 100 0 recs 0,100000
+owner 5 kind 4 flags 0 range 100 id 9 pos 0 50 50 recs 0,140000
+owner 6 kind 5 flags 100 range 50 id 3 pos 300 100 0 recs 0,10
+owner 7 kind 7 flags 100 range 150 id 12 pos 100 0 0 recs 0,0
+owner 8 kind 7 flags 0 range 50 id 3 pos 0 0 100 recs 0
+owner 9 kind 8 flags 0 range 100 id 10 pos 0 50 50 recs 0,0,0
+owner 10 kind 9 flags 0 range 100 id 2 pos 300 100 100 recs 0
+loop L1 pairs 6
+pair 0.0 2.0
+pair 0.0 2.1
+pair 0.0 2.2
+pair 0.0 3.0
+pair 0.0 4.0
+pair 0.0 10.0
+loop L2 pairs 12
+pair 1.1 2.0
+pair 1.1 2.1
+pair 1.1 2.2
+pair 1.1 3.0
+pair 1.0 4.0
+pair 1.0 4.1
+pair 1.1 4.0
+pair 1.1 4.1
+pair 1.0 5.0
+pair 1.0 5.1
+pair 1.1 5.0
+pair 1.1 5.1
+loop L3 pairs 6
+pair 10.0 2.0
+pair 10.0 2.1
+pair 10.0 2.2
+pair 10.0 3.0
+pair 10.0 4.0
+pair 10.0 4.1
+loop L4 pairs 15
+pair 2.0 3.0
+pair 2.1 3.0
+pair 2.2 3.0
+pair 2.0 4.0
+pair 2.0 4.1
+pair 2.1 4.0
+pair 2.1 4.1
+pair 2.2 4.0
+pair 2.2 4.1
+pair 2.0 5.0
+pair 2.1 5.0
+pair 2.2 5.0
+pair 3.0 4.0
+pair 3.0 4.1
+pair 3.0 5.0
+loop L5 pairs 0
+loop L6 pairs 0
+stress L1 id11 count 256 first 1 last 256
