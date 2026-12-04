@@ -49,7 +49,7 @@ Result World::Resolve(Vec3 center, Vec3 previous, float radius, const PushSide& 
             in.dims1 = mine; in.dims2 = r.dims;
             in.side1 = body; in.side2 = r.side;
             if (r.form == 1) {
-                const auto c = Resolve91(in, r.side.push_byte == 0);
+                const auto c = Resolve91(in, (r.side.push_byte & 1) == 0);
                 out.reacted |= c.reacted;
                 out.unmodelled |= c.unmodelled;
                 out.flags = static_cast<std::uint16_t>(out.flags | c.flags9);

@@ -1,0 +1,244 @@
+#include "port/ccl_engine.hpp"
+
+#include <cmath>
+#include <cstdio>
+#include <utility>
+
+namespace port::ccl_engine {
+namespace {
+using ccl_owner::Owner;
+using ccl_owner::Shape;
+using ccl_shapes::Vec3;
+namespace cs = ccl_shapes;
+
+constexpr std::uint32_t kHandler90 = 0x800308F0, kHandler99 = 0x8003A7B0, kHandler910 = 0x800282DC,
+                        kHandler91 = 0x8002FD44;
+
+struct Placed {
+    Vec3 position{};
+    Vec3 previous{};
+    std::uint16_t yaw = 0;
+    bool tilted = false;
+};
+
+void SinCos(std::uint16_t yaw, float& s, float& c) noexcept {
+    const double t = static_cast<double>(yaw) * (6.283185307179586 / 65536.0);
+    s = static_cast<float>(std::sin(t));
+    c = static_cast<float>(std::cos(t));
+}
+Vec3 ToLocal(Vec3 d, float s, float c) noexcept { return {c * d.x - s * d.z, d.y, s * d.x + c * d.z}; }
+Vec3 ToWorld(Vec3 d, float s, float c) noexcept { return {c * d.x + s * d.z, d.y, -s * d.x + c * d.z}; }
+Vec3 Add(Vec3 a, Vec3 b) noexcept { return {a.x + b.x, a.y + b.y, a.z + b.z}; }
+Vec3 Sub(Vec3 a, Vec3 b) noexcept { return {a.x - b.x, a.y - b.y, a.z - b.z}; }
+
+// Record placement, the same rule as ccl_owner::ExportToWorld.
+Placed Place(const Owner& o, const Shape& s) noexcept {
+    Placed p;
+    const bool fixed = (s.word4 & (ccl_owner::kWord4WorldSpace | ccl_owner::kWord4AddOffset)) != 0;
+    if (s.angle_x || s.angle_z || (!fixed && (o.pose.angle_x || o.pose.angle_z))) p.tilted = true;
+    const std::uint16_t oy = fixed ? 0 : o.pose.angle_y;
+    p.yaw = static_cast<std::uint16_t>(oy + s.angle_y);
+    Vec3 c = s.center;
+    if (s.word4 & ccl_owner::kWord4WorldSpace) {
+        p.position = c;
+        p.previous = c;
+        return p;
+    }
+    if (oy) {
+        float sn, cn;
+        SinCos(oy, sn, cn);
+        c = ToWorld(c, sn, cn);
+    }
+    p.position = Add(o.pose.position, c);
+    p.previous = Add(o.pose.previous, c);
+    return p;
+}
+
+cs::PushSide PushOf(const Owner& o, const Shape& s) noexcept { return {o.kind(), s.push_byte, s.damage_byte, s.word4}; }
+
+struct Side {
+    Owner* owner;
+    std::size_t index;
+    const Shape* shape;
+};
+
+bool LocalForm(std::uint32_t handler, int& form) noexcept {
+    switch (handler) {
+    case 0x80037490: form = 2; return true;
+    case 0x800361FC: form = 3; return true;
+    case 0x800383A4: form = 4; return true;
+    case 0x800311CC: form = 6; return true;
+    case 0x80032ADC: form = 7; return true;
+    case 0x8002C4C4: form = 8; return true;
+    case 0x8002B11C: form = 11; return true;
+    default: return false;
+    }
+}
+} // namespace
+
+Engine::Engine(Config config) : config_(std::move(config)) {}
+
+Body& Engine::Bind(const Owner& owner) {
+    auto it = bodies_.find(&owner);
+    if (it != bodies_.end()) return it->second;
+    Body& b = bodies_[&owner];
+    b.handle = static_cast<std::uint32_t>(bodies_.size());
+    return b;
+}
+
+Body* Engine::Find(const Owner& owner) {
+    auto it = bodies_.find(&owner);
+    return it == bodies_.end() ? nullptr : &it->second;
+}
+
+void Engine::ResetContacts(Body& body) noexcept { body.contacts = cs::ContactList{}; }
+
+Stats Engine::RunFrame(ccl_owner::Registry& registry) {
+    Stats stats;
+    ccl_pairs::Options options;
+    options.skip = config_.skip;
+    options.player_special = config_.player_special;
+    options.record_stale_target_stores = config_.record_stale_target_stores;
+    options.object_id = [this](const Owner& o) {
+        auto it = bodies_.find(&o);
+        return it == bodies_.end() ? 0u : it->second.object_id;
+    };
+    ccl_pairs::RunFrame(registry, options,
+                        [&](Owner& a, std::size_t ia, Owner& b, std::size_t ib) {
+                            ++stats.record_pairs;
+                            HandlePair(a, ia, b, ib, stats);
+                        },
+                        &targets_);
+    return stats;
+}
+
+void Engine::HandlePair(Owner& a, std::size_t ia, Owner& b, std::size_t ib, Stats& stats) {
+    const int fa = a.shape(ia).form, fb = b.shape(ib).form;
+    const ccl_pairs::RouteSet routes = ccl_pairs::RouteFor(fa, fb);
+    if (routes.count == 0) { ++stats.unrouted_pairs; return; }
+    for (int r = 0; r < routes.count; ++r) {
+        const ccl_pairs::Route route = routes.routes[static_cast<std::size_t>(r)];
+        ++stats.handler_calls;
+        const Side first = route.swapped ? Side{&b, ib, &b.shape(ib)} : Side{&a, ia, &a.shape(ia)};
+        const Side second = route.swapped ? Side{&a, ia, &a.shape(ia)} : Side{&b, ib, &b.shape(ib)};
+        const Placed p1 = Place(*first.owner, *first.shape), p2 = Place(*second.owner, *second.shape);
+        const cs::PushSide s1 = PushOf(*first.owner, *first.shape), s2 = PushOf(*second.owner, *second.shape);
+        bool reacted = false, modelled = true;
+        std::uint16_t add1 = 0, add2 = 0;
+        int local_form = 0;
+        if (p1.tilted || p2.tilted) {
+            modelled = false;
+        } else if (route.handler == kHandler90 || route.handler == kHandler99 || route.handler == kHandler910 ||
+                   route.handler == kHandler91) {
+            cs::PairInput in;
+            in.center1 = p1.position; in.center2 = p2.position;
+            in.dims1 = first.shape->dims; in.dims2 = second.shape->dims;
+            in.side1 = s1; in.side2 = s2;
+            cs::SpherePair c;
+            if (route.handler == kHandler91) {
+                // fn_80039D48 (form-1 push byte bit 0 set) only for 9/1 with owner A as the form-9 body.
+                const bool zero_push = !(fa == 9 && fb == 1 && (second.shape->push_byte & 1));
+                const cs::CylinderPair cp = cs::Resolve91(in, zero_push);
+                if (cp.unmodelled) {
+                    modelled = false;
+                } else {
+                    reacted = cp.reacted;
+                    add1 = cp.flags9; add2 = cp.flags1;
+                    if (cp.applied9) first.owner->pose.position = Add(first.owner->pose.position, cp.delta9);
+                    if (cp.applied1) second.owner->pose.position = Add(second.owner->pose.position, cp.delta1);
+                }
+            } else if (route.handler == kHandler910) {
+                // Form-10 owner comes first; the form-9/0 body is the "1" side of the host helper.
+                cs::PairInput sw;
+                sw.center1 = in.center2; sw.center2 = in.center1;
+                sw.dims1 = in.dims2; sw.dims2 = in.dims1;
+                sw.side1 = in.side2; sw.side2 = in.side1;
+                c = cs::Resolve910(sw);
+                reacted = c.reacted;
+                add2 = c.flags1; add1 = c.flags2;
+            } else {
+                c = route.handler == kHandler90 ? cs::Resolve90(in) : cs::Resolve99(in);
+                reacted = c.reacted;
+                add1 = c.flags1; add2 = c.flags2;
+                if (c.applied1) first.owner->pose.position = Add(first.owner->pose.position, c.delta1);
+                if (c.applied2) second.owner->pose.position = Add(second.owner->pose.position, c.delta2);
+            }
+        } else if (LocalForm(route.handler, local_form) && first.shape->form == 9) {
+            float ys = 0.0f, yc = 1.0f;
+            if (p2.yaw != 0) {
+                if (local_form != 2 && local_form != 3 && local_form != 8 && local_form != 11) {
+                    modelled = false;
+                } else {
+                    SinCos(p2.yaw, ys, yc);
+                }
+            }
+            if (modelled) {
+                cs::LocalInput in;
+                in.form9 = first.shape->dims; in.partner = second.shape->dims;
+                in.position = Sub(p1.position, p2.position);
+                in.previous = Sub(p1.previous, p2.position);
+                if (p2.yaw != 0) { in.position = ToLocal(in.position, ys, yc); in.previous = ToLocal(in.previous, ys, yc); }
+                in.receiver = s1; in.other = s2;
+                const cs::Contact c = local_form == 7 ? cs::Resolve97(in, s2.word4) : cs::ResolveLocal(local_form, in);
+                if (c.unmodelled) {
+                    modelled = false;
+                } else {
+                    reacted = c.reacted;
+                    add1 = c.form9_flags; add2 = c.partner_flags;
+                    if (c.moved) {
+                        Vec3 delta = Sub(c.position, in.position);
+                        if (p2.yaw != 0) delta = ToWorld(delta, ys, yc);
+                        first.owner->pose.position = Add(first.owner->pose.position, delta);
+                    }
+                }
+            }
+        } else {
+            modelled = false;
+        }
+        if (!modelled) {
+            ++stats.unmodelled_calls;
+            ++stats.unmodelled_by_handler[route.handler];
+            continue;
+        }
+        ++stats.modelled_calls;
+        if (config_.trace) std::fprintf(stderr, "trace %08x form %d/%d recs %zu/%zu reacted=%d add1=%x add2=%x\n", route.handler, first.shape->form, second.shape->form, first.index, second.index, reacted ? 1 : 0, add1, add2);
+        first.owner->ForceFlags(static_cast<std::uint16_t>(first.owner->flags() | add1));
+        second.owner->ForceFlags(static_cast<std::uint16_t>(second.owner->flags() | add2));
+        if (!reacted) continue;
+        ++stats.reactions;
+        Body& b1 = Bind(*first.owner);
+        Body& b2 = Bind(*second.owner);
+        // fn_8003B7C8: one contact entry per side.
+        const auto record = [](Body& self, Owner& so, std::size_t si, const cs::PushSide& ss, const cs::PushSide& os,
+                               std::size_t oi, const Body& other) {
+            self.contacts.flags = so.flags();
+            self.contacts.count = so.hit_count();
+            cs::RecordContact(self.contacts, ss, os, static_cast<std::int16_t>(si), static_cast<std::int16_t>(oi),
+                              other.handle);
+            so.ForceFlags(self.contacts.flags);
+            so.set_hit_count(self.contacts.count);
+        };
+        record(b1, *first.owner, first.index, s1, s2, second.index, b2);
+        record(b2, *second.owner, second.index, s2, s1, first.index, b1);
+        // fn_8003B97C: first hits second, then second hits first.
+        const auto damage = [this](Body& atk, Owner& ao, std::size_t ai, Body& vic, Owner& vo, std::size_t vi) {
+            cs::DamageInput d;
+            d.attacker = PushOf(ao, ao.shape(ai));
+            d.victim = PushOf(vo, vo.shape(vi));
+            d.victim_flags = vo.flags();
+            d.victim_hp = vic.hp;
+            d.attacker_strength = atk.attack;
+            d.kind_mask = vo.kind() < config_.damage_kind_mask.size() ? config_.damage_kind_mask[vo.kind()] : 0;
+            d.same_team = config_.same_team ? config_.same_team(atk.object_id, vic.object_id) : false;
+            const cs::DamageOutcome o = cs::ApplyDamage(d);
+            if (!o.damaged) return;
+            vo.ForceFlags(o.victim_flags);
+            vo.SetDamageByte(vi, o.victim_damage_byte);
+            vic.hp = o.victim_hp;
+        };
+        damage(b1, *first.owner, first.index, b2, *second.owner, second.index);
+        damage(b2, *second.owner, second.index, b1, *first.owner, first.index);
+    }
+}
+
+} // namespace port::ccl_engine

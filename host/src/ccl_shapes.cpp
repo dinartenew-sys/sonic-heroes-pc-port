@@ -167,13 +167,13 @@ Contact Resolve96(const LocalInput& in) noexcept {
     if (!(f5 > ap)) {
         const float f2 = 0.6f * f5 + 0.4f * (xc + b9);
         if (ap < f2 || ((xp - b9) > ap - 0.1f && xc < xp)) {
-            if (std::fabs(z) < c9 + cp && std::fabs(y) < c9 + bp) return Gate(Move(c, {-ap + 0.001f, y, z}, 0x19, 0), in);
+            if (std::fabs(z) < c9 + cp && std::fabs(y) < c9 + bp) return Gate(Move(c, {-ap + 0.001f, y, z}, 0x19, 0x3), in);
             return c;
         }
     }
     const float f2 = xc + b9;
     if (-ap < f2 && f2 < 2.0f - ap) {
-        if (std::fabs(z) < h + cp && std::fabs(y) < h + bp) return Gate(Move(c, {ap + 2.0f * b9, y, z}, 0x13, 0), in);
+        if (std::fabs(z) < h + cp && std::fabs(y) < h + bp) return Gate(Move(c, {ap + 2.0f * b9, y, z}, 0x13, 0x9), in);
         return c;
     }
     if (!(f2 > -ap && ap > f5)) return c;
@@ -201,10 +201,10 @@ Contact Resolve96(const LocalInput& in) noexcept {
                 else r = u < 0 ? 0 : 1;
             }
         }
-        if (r == 0) return Gate(Move(c, {x, y, -e1 + 0.001f}, 0x15, 0), in);
-        if (r == 1) return Gate(Move(c, {x, y, e1 - 0.001f}, 0x15, 0), in);
-        if (r == 2) return Gate(Move(c, {x, -e2 + 0.001f, z}, 0x15, 0), in);
-        return Gate(Move(c, {x, e2 - 0.001f, z}, 0x15, 0), in);
+        if (r == 0) return Gate(Move(c, {x, y, -e1 + 0.001f}, 0x15, 0x5), in);
+        if (r == 1) return Gate(Move(c, {x, y, e1 - 0.001f}, 0x15, 0x5), in);
+        if (r == 2) return Gate(Move(c, {x, -e2 + 0.001f, z}, 0x15, 0x5), in);
+        return Gate(Move(c, {x, e2 - 0.001f, z}, 0x15, 0x5), in);
     }
     const float dz = z - pz, dy = y - py;
     Vec3 out{x, y, z};
@@ -236,7 +236,7 @@ Contact Resolve96(const LocalInput& in) noexcept {
         }
     }
     if (!hit) return c;
-    return Gate(Move(c, out, 0x15, 0), in);
+    return Gate(Move(c, out, 0x15, 0x5), in);
 }
 
 // 9/4 fn_800383A4: landing blocks and swept side-push classification only

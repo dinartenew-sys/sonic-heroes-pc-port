@@ -53,8 +53,23 @@ struct TargetEntry {
 };
 // Side lists L1 fills for owners with object id 1..6 (slot = id - 1). `near` takes targetable
 // owners whose id is not 11, `id11` the ones whose id is 11. Entries past the cap are dropped.
+// A kind-0 owner whose object id is outside 1..6 skips the list selection and the cap but still
+// reaches the entry store of L1 (0x80024ADC), which writes through the pointer left in a stack
+// slot (0x28(r1)) by the previous store of the same L1 call: the entry lands one past the last
+// stored entry (and advances that pointer), with no count update, so it is invisible to readers
+// that use the counts and is overwritten by the next regular store to that list. When no store
+// happened yet in the call the pointer is whatever the stack held (not modelled: valid false).
+struct StaleStore {
+    const ccl_owner::Owner* owner = nullptr;
+    float distance_squared = 0;
+    bool id11 = false;       // list family the pointer points into
+    std::size_t slot = 0;    // list slot (id - 1 of the owner that did the last regular store)
+    std::size_t index = 0;   // entry index the store lands on (may equal the cap: terminator area)
+    bool valid = false;
+};
 struct TargetLists {
     std::array<std::vector<TargetEntry>, kTargetSlots> near, id11;
+    std::vector<StaleStore> stale;
     void Clear() noexcept;
 };
 
@@ -65,6 +80,7 @@ struct Options {
     // For a kind-0 owner with id 1..10: whether the player of slot id - 1 passes fn_800AB32C
     // (the "special" owner scan of L1/L2). Absent means no special owner.
     std::function<bool(std::uint32_t id)> player_special;
+    bool record_stale_target_stores = false; // fill TargetLists::stale (see StaleStore)
 };
 
 // Called for every record pair that passes all filters, with owner A the outer owner.

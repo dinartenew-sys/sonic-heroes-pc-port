@@ -126,6 +126,21 @@ wired to the host resolvers); record-byte-dependent handler choice; a reference 
 model; the 656 near-list cap; the frame function's own steps (static reading only).
 Full CTest: **76/76 passed in each of Win32 Release, Win32 Debug, Win32 Release ASan and x64 Release** (74 baseline plus `set_factory` and `ccl_pair_loop_synthetic_expectations`). Gate 12 stays unchecked; **11/20 (55%)** is unchanged.
 
+**Pair loops wired to the form-9 handlers, 4 December (partial Gate 12, unchecked):** New
+opt-in host engine (`port/ccl_engine.hpp`, `ccl_engine.cpp`, default off, not called by
+`Team`) drives the decoded pair loops into the decoded form-9 handlers over a `ccl_owner`
+registry, with hit recording and damage. `scripts/probe_pair_engine.py` runs the real
+`fn_800215A8` loops, dispatcher and handlers from the pinned `main.dol` in the Gekko
+interpreter on 80 synthetic scenes (golden `tests/data/pair_engine_expectations.txt`,
+synthetic numbers, not retail parity). **Honest result:** 36 scenes are skipped because they
+reach handlers the host does not model, and 28 of the other 44 still mismatch the interpreter
+(position deltas, partner-side flags, a few hit counts); the counts are pinned in
+`ccl_engine_synthetic_expectations`. Also decoded: the 9/1 variant choice uses push-byte bit 0
+(`stage_ccl.cpp` updated), and the L1 stale-pointer target store is now modelled. Not done:
+engine results are not connected to `Team::SetCclWorld`, tilt and non-form-9 handlers, partner
+flags, retail parity. Gate 12 stays unchecked: **11/20 (55%)**, bar unchanged.
+Full CTest: **77/77 passed in each of Win32 Release, Win32 Debug, Win32 Release ASan and x64 Release** (76 baseline plus `ccl_engine_synthetic_expectations`).
+
 **Crush policy decoded, 3 December (partial Gate 12, unchecked):** The reference
 DOL has no crush rule: pair handlers move owners in place in sequence, so opposing
 pushes are last-writer-wins, unclamped and order dependent, and nothing ejects or

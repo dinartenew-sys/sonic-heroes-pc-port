@@ -1662,3 +1662,47 @@ damage are recorded through the pair path (the routes are not wired to the host 
 whether handler choice depends on record bytes (not established); the stale-pointer quirk;
 the near-list cap 656; behaviour of the frame function; broad-phase coordinates beyond the
 synthetic scenes. Gate 12 stays unchecked (11/20).
+
+
+## Pair-loop engine wired to the form-9 handlers (4 December 2026)
+
+Source observations from the reference `main.dol` (SHA-1
+9214426b8a3fb1d6fe3dcff09bcc1a959e1e04a8) run in the Gekko interpreter; **synthetic
+scenes, not retail parity**. Probe `scripts/probe_pair_engine.py` (`emit` writes
+`tests/data/pair_engine_expectations.txt`, 80 scenes), host `host/include/port/ccl_engine.hpp`
+and `host/src/ccl_engine.cpp` (opt-in: a caller builds an `Engine`, binds owners and calls
+`RunFrame`; nothing in `Team` or stage code does), test `ccl_engine_synthetic_expectations`.
+
+**Scene construction.** Owners are written into interpreter memory (kind, hit count, attack,
+hit points, flags, range, record pointer, position, object id; records at +0x200 with
+form, push byte, damage byte, word4, centre, dimensions). The real `fn_800215A8` loops
+L1..L6 run with the real `fn_80026490` dispatcher and the real handlers; only the frame's
+ChangeWorld/PushMatrixEx/PopMatrixEx calls are replaced by no-ops. Afterwards owner flags, hit
+count and list, hit points, damage bytes and positions are read back. The kind table
+(0x80241370) is read from the DOL.
+
+**Decoded and verified against the interpreter (synthetic).**
+- Pair loops feed handler calls, each routed pair running the handler then recording through
+  `fn_8003B7C8` (hit list, count, flag 0x01) and `fn_8003B97C` (damage), in that order for both
+  sides.
+- 9/1 route `0x8002FD44` picks the cylinder-push variant `0x80039D48` when the form-1 record
+  push byte has bit 0 set (earlier host code used `push == 0`; `stage_ccl.cpp` now uses the bit).
+- The L1 stale-pointer store (A.id outside 1..6) is now modelled: the entry goes through the
+  pointer left by the previous append, no count update (`TargetLists::stale`); verified on the
+  quirk scene (near list count 3, entries 2,3,4, stale stores 2,3,4 at indexes 3.., terminator -1).
+
+**Result.** Of 80 scenes, **36 are skipped** (they call a handler the host does not model:
+0x8002FD44 variants other than the above, 0x8002B11C with tilt, 0x80029088, 0x8002D338,
+0x800298ac, 0x800268ec and others) and **28 of the remaining 44 still mismatch** the
+interpreter (printed per scene by the test; the counts are pinned so any change is seen). The
+mismatches are mostly position deltas after pushes (some small, possibly sequence/rounding
+differences across several calls on one owner), partner-side flags of the local handlers (the
+earlier probes verified only the form-9 side; 9/6 partner flags were corrected to the 0x3/0x9/0x5
+mirror pattern, which removed two mismatches) and a few hit-count/list and 9/9, 9/10 flag cases.
+The causes were not fully triaged. **The engine is therefore not a verified reproduction of the
+reference frame.**
+
+**Static only / unverified.** Retail parity; the unmodelled handlers (non-form-9 pairs); tilted
+owners or records; yaw for forms 4/6/7; partner-owner flags for most local handlers; the 656
+cap beyond the stale-store quirk; connection to `Team::SetCclWorld` (nothing wires engine
+results into the world export). Gate 12 stays unchecked (11/20).

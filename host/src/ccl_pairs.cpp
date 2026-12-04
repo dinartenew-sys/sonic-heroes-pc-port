@@ -26,6 +26,9 @@ struct Context {
     TargetLists* targets;
     const Owner* special;
     RunStats stats;
+    // Stale store pointer of L1 (stack slot 0x28(r1)).
+    bool have_ptr = false, ptr_id11 = false;
+    std::size_t ptr_slot = 0, ptr_index = 0;
 };
 
 std::uint32_t IdOf(const Context& cx, const Owner& o) {
@@ -35,11 +38,18 @@ std::uint32_t IdOf(const Context& cx, const Owner& o) {
 void AddTarget(Context& cx, const Owner& a, const Owner& b, float d2) {
     if (cx.targets == nullptr) return;
     const std::uint32_t id = IdOf(cx, a);
-    if (id < 1 || id > 6) return;
+    if (id < 1 || id > 6) {
+        if (cx.options.record_stale_target_stores) {
+            cx.targets->stale.push_back({&b, d2, cx.ptr_id11, cx.ptr_slot, cx.ptr_index, cx.have_ptr});
+            if (cx.have_ptr) ++cx.ptr_index;
+        }
+        return;
+    }
     const bool id11 = IdOf(cx, b) == 11;
     auto& list = (id11 ? cx.targets->id11 : cx.targets->near)[id - 1];
     if (list.size() >= (id11 ? kIdElevenCap : kNearCap)) return;
     list.push_back({&b, d2});
+    cx.have_ptr = true; cx.ptr_id11 = id11; cx.ptr_slot = id - 1; cx.ptr_index = list.size();
 }
 
 void TestPair(Context& cx, Owner& a, Owner& b) {
@@ -85,6 +95,7 @@ const Owner* FindSpecial(const Context& cx, const ccl_owner::Registry& registry)
 void TargetLists::Clear() noexcept {
     for (auto& l : near) l.clear();
     for (auto& l : id11) l.clear();
+    stale.clear();
 }
 
 RunStats RunLoop(std::size_t loop, const ccl_owner::Registry& registry, const Options& options,

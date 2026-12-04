@@ -60,6 +60,8 @@ public:
     // values itself, so these replace flags (+8) and range (+0xC) afterwards.
     void ForceFlags(std::uint16_t flags) noexcept { flags_ = flags; }
     void ForceRange(float range) noexcept { range_ = range; }
+    // Pair handlers edit a record's damage byte (+3) in place; the range is not recomputed.
+    void SetDamageByte(std::size_t i, std::uint8_t value) noexcept { shapes_[i].damage_byte = value; }
     // The reference re-runs CalcRange after SetCollisionParameter edits shapes.
     void EditShape(std::size_t i, const Shape& s) noexcept;
 private:
