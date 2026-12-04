@@ -1916,3 +1916,16 @@ Results (synthetic interpreter scenes, forms 6,1,8, 60 per form, 180 scenes per 
 scene golden (80 scenes) has 0 mismatches and 34 skips. The standard mode-0 goldens are unchanged
 (93/19, 440/44, 440/47, 300/77). 9/4 stays bounded as unmodelled for non-zero modes. This does not
 establish retail parity.
+
+## Pair handler 9/4 other axis modes (interpreter, 4 December)
+
+The 9/6 permutation does not carry over to 9/4 (a standalone permutation fit failed for modes 2 to 5). The listing at
+0x8003846C shows why: fn_800383A4 reads the same word (0x8042C1A0) only to pick how the form-9 centre (owner offset
++0x60..+0x68) is shifted by b9 (the form-9 record's +0x18): mode 0 x - b9, 1 x + b9, 2 y - b9, 3 y + b9, 4 z - b9,
+5 z + b9. The body after that is shared. Host: `Resolve94` runs the mode-0 body at the position moved by
+D = shift(m) - shift(0); a side push keeps that result, every other outcome moves back by D, and partner word4
+0x10000000 keeps x and z and moves only y. Standalone fit against the interpreter: 3500 random cases, 0 mismatches.
+Through the engine (fuzz forms 4, 100 scenes per mode, golden header `mode N`): modes 2 to 5 0 mismatches, mode 1 one
+(f4_37: the interpreter records two hits for owner 1, the host one; partner word4 0x04, kind-0 owner, cause not
+found). Mode-3 default scene set: 0 mismatches, 20 skips (was 34 with 9/4 bounded). Mode-0 goldens unchanged
+(93/19, 440/44, 440/47, 300/77). Modes outside 0..5 stay unmodelled. Synthetic interpreter scenes, not retail parity.

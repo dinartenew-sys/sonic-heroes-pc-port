@@ -313,7 +313,7 @@ Contact Resolve96(const LocalInput& in) noexcept {
 // 9/4 fn_800383A4: landing blocks and swept side-push classification only
 // (mode word 0, partner yaw 0, partner/record flag bits clear). Other cases that
 // the model leaves unclassified report no reaction; they are not "decoded no".
-Contact Resolve94(const LocalInput& in) noexcept {
+Contact Resolve94Body(const LocalInput& in) noexcept {
     Contact c = Start(in);
     const float a9 = in.form9.a, b9 = in.form9.b, c9 = in.form9.c;
     const float ap = in.partner.a, bp = in.partner.b, cp = in.partner.c;
@@ -363,6 +363,28 @@ Contact Resolve94(const LocalInput& in) noexcept {
     if (keep_xz) return Gate(Move(c, {x, y - b9, z}, 0x15, 0x4), in);
     if (axis == 'x') return Gate(Move(c, {sign * (hx - 0.001f), y - b9, z}, 0x15, 0x4), in);
     return Gate(Move(c, {X, y - b9, sign * (hz - 0.001f)}, 0x15, 0x4), in);
+}
+
+// fn_800383A4 mode word (global 0x8042C1A0, 0x8003846C): the form-9 centre is shifted by -b9 (even modes) or +b9
+// (odd) along x (0,1), y (2,3) or z (4,5); mode 0 is the body above. Mode m runs the mode-0 body at the position
+// moved by D = shift(m) - shift(0). A side push keeps that result; every other outcome moves back by D
+// (interpreter fit, 3500 random cases, 0 mismatches). Modes outside 0..5 are unmodelled.
+Contact Resolve94(const LocalInput& in) noexcept {
+    const int m = in.axis_mode;
+    if (m < 0 || m > 5) { Contact c = Start(in); c.unmodelled = true; return c; }
+    if (m == 0) return Resolve94Body(in);
+    const float b = in.form9.b;
+    float d[3] = {0.0f, 0.0f, 0.0f};
+    d[m / 2] = (m & 1) ? b : -b;
+    d[0] += b; // undo the mode-0 x shift
+    LocalInput t = in;
+    t.position = {in.position.x + d[0], in.position.y + d[1], in.position.z + d[2]};
+    Contact c = Resolve94Body(t);
+    const bool side = c.form9_flags == 0x15;
+    // Partner word4 0x10000000 (side reaction without an x/z move) keeps x and z and only moves y (interpreter, fuzz f4_62).
+    if (side && (in.other.word4 & 0x10000000u) != 0) c.position = {in.position.x, c.position.y, in.position.z};
+    else if (!side) c.position = {c.position.x - d[0], c.position.y - d[1], c.position.z - d[2]};
+    return c;
 }
 
 // 9/7 fn_80032ADC, box variant only (upright box, record flag 0x04000000 clear).

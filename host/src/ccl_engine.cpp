@@ -220,7 +220,7 @@ void Engine::HandlePair(Owner& a, std::size_t ia, Owner& b, std::size_t ib, Stat
             // bounded as unmodelled.
             // 9/4 also reads the mode word (0x8042C1A0, fn_800383A4 at 0x8003846C) and is only modelled for 0.
             if (hidden_owner_yaw || ((local_form == 13 || local_form == 5) && first.owner->kind() != 0) ||
-                (local_form == 4 && config_.form91_axis_select != 0)) {
+                (local_form == 4 && (config_.form91_axis_select < 0 || config_.form91_axis_select > 5))) {
                 modelled = false;
             } else if (p2.yaw != 0) {
                 if (local_form != 2 && local_form != 3 && local_form != 8 && local_form != 11) {
