@@ -692,8 +692,13 @@ owner flag word is a **halfword** at +8 (`lhz`/`sth`), not a 32-bit word.
   `(a9 + c7) - |z|` along Z, applied **in full to the form-9 owner** (O7 only
   receives the opposite push if the shared gating passes in the other direction).
   Probe: form 9 at x = 2.79 or 2.5 ends exactly at x = 2.8 (`a9 + a7`); at
-  x = -2.5 it ends at -2.8. If both axis components are below the epsilon a radial
-  fallback using `a7^2 + c7^2` is used (not exercised).
+  x = -2.5 it ends at -2.8. **Decoded from the listing (0x80033db8..0x80034048, 4 December):** the horizontal
+  direction is the current local `(x, 0, z)`, or the previous local one when `len^2 <= 0.01`, or `+x` when that
+  is also `<= 0.01` (so the "radial fallback" is just `+x`). It is normalised, the weaker axis is zeroed (a tie
+  keeps both), then normalised again. If the direction still has an x component the depth is `(a9 + a7) - |x|`,
+  else `(a9 + c7) - |z|`, and the push is `direction * depth`, so a tie pushes diagonally. The `a7^2 + c7^2`
+  radial branch at 0x80033fa4 needs a zero direction and is unreachable after the `+x` fallback. Partner word4
+  `0x10000000` skips only the form-9 position write (0x80034118); flags and the partner push stay.
 - **Vertical branch**, otherwise: one hit record. **The face is chosen by the sign
   of the previous local Y**, not the current one: previous Y above the box centre
   lands on top, at or below it lands on the underside. Final local Y is
@@ -722,8 +727,7 @@ first-class input, otherwise a surface that is entered from the side would
 snap to the top or bottom. The numbers above give a regression table for a
 future host implementation; they are not a claim about retail behaviour.
 
-Unverified: kind-0 owners through the object table (stubbed), the radial
-fallback, `fn_8003B7C8` hit-list contents (count stays 0 in the probe because
+Unverified: kind-0 owners through the object table (stubbed), `fn_8003B7C8` hit-list contents (count stays 0 in the probe because
 the list array is not modelled), and the push applied to O7.
 
 ## Remaining form-9 pair handlers probed in the interpreter (3 December)
@@ -1976,3 +1980,4 @@ inclusive too broke many scenes and was reverted. Results: seed 70002 0 mismatch
 Synthetic interpreter scenes, not retail parity.
 
 - Yawed 9/11 wall (4 December): the bail-out is removed and the damage-before-gate order for 9/11 is modelled. Synthetic interpreter numbers: golden 0 of 93 (17 skipped, was 19), fuzz 7000 and 41000 0 of 440 each (44 and 47 skipped), random scenes 1000..1299 0 of 300 (71 skipped, was 77), 838 fresh form-11 fuzz scenes (seeds 210000, 230000, 250000) 0 mismatches 0 skipped. Not retail parity; gate bar stays 11/20.
+- Pair handler 9/7 side-branch direction rules decoded (4 December): the radial fallback is `+x`, a tie between |x| and |z| pushes diagonally, and partner word4 `0x10000000` skips the form-9 position write. Synthetic interpreter numbers: golden 0 of 93 (17 skipped), fuzz 7000 and 41000 0 of 440 each, random scenes 0 of 300 (71 skipped), 120 targeted 9/7 side-branch scenes and 600 fresh form-7 fuzz scenes (seeds 310000, 330000) 0 mismatches (one fresh scene, f7_55, exposed the 0x10000000 rule). Not retail parity; gate bar stays 11/20.

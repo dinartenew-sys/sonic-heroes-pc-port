@@ -416,15 +416,27 @@ Contact Resolve97(const LocalInput& in, std::uint32_t partner_word4) noexcept {
     }
     const float f30 = c9, f29 = b9; // upright box
     if (std::fabs(x) >= a7 + f30 || std::fabs(z) >= c7 + f30) {
+        // Side branch (fn_80032ADC 0x80033db8): the horizontal direction is the current local (x, 0, z), or the previous
+        // one when its squared length is <= 0.01, or +x when that is also <= 0.01. It is normalised, the weaker axis is
+        // zeroed (a tie keeps both), then it is normalised again; the push depth comes from the x axis when the
+        // direction still has an x component, else from z.
         float dx = x, dz = z;
-        if (Hyp(dx, dz) < 0.1f) { dx = in.previous.x; dz = in.previous.z; }
-        if (std::fabs(dx) < 0.001f && std::fabs(dz) < 0.001f) return Unmodelled(c); // radial fallback
-        if (std::fabs(dx) >= std::fabs(dz)) {
-            const float depth = (a9 + a7) - std::fabs(x);
-            return Gate(Move(c, {x + (dx > 0 ? depth : -depth), y, z}, 0x15, 0x5), in);
+        if (dx * dx + dz * dz <= 0.01f) {
+            dx = in.previous.x; dz = in.previous.z;
+            if (dx * dx + dz * dz <= 0.01f) { dx = 1.0f; dz = 0.0f; }
         }
-        const float depth = (a9 + c7) - std::fabs(z);
-        return Gate(Move(c, {x, y, z + (dz > 0 ? depth : -depth)}, 0x15, 0x5), in);
+        float n = Hyp(dx, dz);
+        dx /= n; dz /= n;
+        if (std::fabs(dx) > std::fabs(dz)) dz = 0.0f;
+        else if (std::fabs(dz) > std::fabs(dx)) dx = 0.0f;
+        n = Hyp(dx, dz);
+        dx /= n; dz /= n;
+        const float depth = std::fabs(dx) > 0.0f ? (a9 + a7) - std::fabs(x) : (a9 + c7) - std::fabs(z);
+        c = Gate(Move(c, {x + dx * depth, y, z + dz * depth}, 0x15, 0x5), in);
+        // Partner word4 0x10000000 skips only the form-9 position write (0x80034118); the flags and the partner
+        // push (computed from the unwritten delta) stay (interpreter, fuzz f7_55).
+        if (c.moved && (partner_word4 & 0x10000000u) != 0) c.position = in.position;
+        return c;
     }
     const bool up = in.previous.y > 0.0f;
     const float ny = b7 + f29 - 0.05f;
