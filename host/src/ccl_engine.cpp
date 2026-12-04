@@ -193,6 +193,10 @@ void Engine::HandlePair(Owner& a, std::size_t ia, Owner& b, std::size_t ib, Stat
                 in.form9 = first.shape->dims; in.partner = second.shape->dims;
                 in.position = Sub(p1.position, p2.position);
                 in.previous = Sub(p1.previous, p2.position);
+                if (local_form == 4 || local_form == 6) {
+                    in.position = Sub(first.owner->pose.position, p2.position);
+                    in.previous = Sub(first.owner->pose.previous, p2.position);
+                }
                 if (p2.yaw != 0) { in.position = ToLocal(in.position, ys, yc); in.previous = ToLocal(in.previous, ys, yc); }
                 in.receiver = s1; in.other = s2;
                 if (config_.trace) std::fprintf(stderr, "L form%d pos %g %g %g prev %g %g %g d9 %g %g %g dp %g %g %g yaw %x push %x/%x w4 %x\n", local_form, in.position.x, in.position.y, in.position.z, in.previous.x, in.previous.y, in.previous.z, in.form9.a, in.form9.b, in.form9.c, in.partner.a, in.partner.b, in.partner.c, p2.yaw, s1.push_byte, s2.push_byte, s2.word4);

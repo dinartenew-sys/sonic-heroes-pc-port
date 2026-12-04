@@ -82,6 +82,10 @@ struct LocalInput {
 // Exact parts: 9/2, 9/3, 9/8 (full), 9/6 and 9/4 (mode word 0, record flag bits
 // clear), 9/7 box variant, 9/11 cap contact. Not implemented: 9/4 and 9/6 other
 // modes, 9/7 edge variant, 9/11 wall contact. Other forms return unmodelled.
+// Also bounded as unmodelled: 9/4 and 9/8 when partner word4 has 0x04000000 or 0x10000000.
+// Tie rules fitted to the interpreter: 9/4 top landing and 9/6 first branch are strict,
+// 9/11 cap is inclusive. 9/8 halves each move when both sides move. For forms 4 and 6 the
+// caller passes the owner position (not the record centre) as the form-9 centre.
 Contact ResolveLocal(int partner_form, const LocalInput& input) noexcept;
 Contact Resolve92(const LocalInput& input) noexcept;
 Contact Resolve93(const LocalInput& input) noexcept;
@@ -112,17 +116,18 @@ SpherePair Resolve90(const PairInput& input) noexcept;
 // 9/10: measured trigger only (a + a9 - 0.1 radius); sets 0x01, moves nothing.
 SpherePair Resolve910(const PairInput& input) noexcept;
 
-// 9/1 against a vertical form-1 cylinder. zero_push false is fn_80039D48 with
-// landing and head bump only; its side contact returns unmodelled. zero_push true
-// is fn_8002FD44 (form-1 push byte zero): only the overlap gate is connected and
-// every response branch returns unmodelled (the static read is ambiguous).
+// 9/1 against a vertical form-1 cylinder. zero_push false is fn_80039D48 (push&1 variant),
+// zero_push true is fn_8002FD44 (form-1 push byte zero); both are fitted to the interpreter
+// including the side contact. The caller passes the form-9 OWNER position as center1 (the
+// handlers ignore the record centre). axis_select mirrors global 0x8042C1A0 (-1: default).
+// Synthetic-interpreter fit, not retail parity.
 struct CylinderPair {
     bool reacted = false, unmodelled = false;
     Vec3 delta9{}, delta1{};
     bool applied9 = false, applied1 = false;
     std::uint16_t flags9 = 0, flags1 = 0;
 };
-CylinderPair Resolve91(const PairInput& input, bool zero_push) noexcept;
+CylinderPair Resolve91(const PairInput& input, bool zero_push, int axis_select = -1) noexcept;
 
 // ---------------------------------------------------------------------------
 // Contact recording and damage (fn_8003B7C8, fn_8003B97C). The reference has no

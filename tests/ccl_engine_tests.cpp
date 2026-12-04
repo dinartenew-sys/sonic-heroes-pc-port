@@ -22,8 +22,8 @@ namespace cp = port::ccl_pairs;
 
 // Honest state of the comparison, see docs/COLLISION_SHAPES.md "Pair-loop engine".
 constexpr int kExpectedScenes = 80;
-constexpr int kExpectedMismatches = 12; // measured: synthetic interpreter scenes where host != interpreter
-constexpr int kExpectedSkipped = 36;
+constexpr int kExpectedMismatches = 4;  // measured: synthetic interpreter scenes where host != interpreter
+constexpr int kExpectedSkipped = 25;
 
 int checks = 0;
 void Check(bool ok, const char* detail) {

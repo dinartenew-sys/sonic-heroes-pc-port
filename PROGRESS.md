@@ -1,6 +1,6 @@
 # Sonic Heroes Windows port progress
 
-Updated 1 December 2026 after source-backed form-9 and stage-probe audits.
+Updated 4 December 2026 after the collision groundwork rounds (pair responses, hit damage, materials, SET ownership, pair loops and the opt-in pair engine). Entries below are dated; later entries supersede earlier "remaining" lists.
 The last completed delivery gate remains gate 10 at checkpoint **0.44**.
 
 **11 of 20 delivery gates verified (55%)**
@@ -74,7 +74,7 @@ interpreter on 1239 synthetic words with 0 mismatches
 Host: `port/surface_material.hpp` and opt-in `Team::EnableSurfaceMaterials`
 (classification only). No friction, ice or slope-slide consumer was found, and
 death/water consequences are not decoded or applied; octree roles are static
-reading. SET ownership also remains. Gate 12 and **11/20 (55%)** are unchanged.
+reading. (SET ownership was decoded later the same day; see the entries below.) Gate 12 and **11/20 (55%)** are unchanged.
 Full CTest: **73/73 passed (72 plus the new `surface_material_synthetic_expectations`) in each of Win32 Release, Win32 Debug, Win32 Release ASan and x64 Release.**
 
 **SET record to object entry lookup, 4 December (partial Gate 12, unchecked):** The reference matches a SET record's ID halfword (`+0x28`) against the ID halfword (`+0x1C`) of each registered object entry in list order and calls that entry's create hook; this is verified in the interpreter on synthetic tables (47 rows, 0 mismatches, not retail parity) and modelled opt-in in `port/set_factory.hpp`. How the entry list is filled, the spawn conditions and the create hooks are not decoded, and no real stage object is wired in. Gate 12 and **11/20 (55%)** are unchanged.
@@ -94,8 +94,10 @@ stages ran from the real DOL in the Gekko interpreter on synthetic objects:
 `tests/data/set_ownership_expectations.txt` (synthetic interpreter numbers, not retail
 parity). Owner kind and the push/damage/word4 bytes are caller literals (a partial
 static survey of 38 upstream `Init` calls: kind 4 x22, kind 3 x12, kind 1 x4, kind 5 x1).
-Static reading only: the six pair loops and their kind pairs, the word4 category
-table, and the SET-ID to object-class factory are not executed. Host (opt-in, off by default):
+Static reading only at the time of this entry (the six pair loops and the word4 category
+table were executed afterwards, see the pair-loop entry below; the SET-ID to object-class
+factory is covered by the SET lookup entry): the six pair loops and their kind pairs, the word4 category
+table, and the SET-ID to object-class factory were not executed. Host (opt-in, off by default):
 `port/ccl_owner.hpp` (`Owner`, `Registry`, `UpdateFromParent`, `ExportToWorld` into
 `stage_ccl::World` for `Team::SetCclWorld`; tilted records skipped and counted).
 **Gate 12 assessment (unchecked, 11/20 stays):** met: sphere/box/cylinder pair
@@ -142,6 +144,12 @@ position offsets (listed in `docs/COLLISION_SHAPES.md`); the counts are pinned i
 (`stage_ccl.cpp` updated), and the L1 stale-pointer target store is now modelled. Not done:
 engine results are not connected to `Team::SetCclWorld`, tilt and non-form-9 handlers, partner
 flags, retail parity. Gate 12 stays unchecked: **11/20 (55%)**, bar unchanged.
+**Pair engine third pass, 4 December (Gate 12 still unchecked):** against the pinned DOL in the Gekko
+interpreter the opt-in engine now has **4 mismatching and 25 skipped of 80 golden scenes** (was 12 and 36);
+a 660-scene local fuzz shows 0 mismatches (205 skipped). Decoded: both 9/1 variants (owner-position centre,
+axis-select global), 9/3 landing flags, 9/4 and 9/6 and 9/11 tie rules, 9/8 half-split, 9/4 partner flag bits.
+Full CTest after this pass: **77/77 in Win32 Release, Win32 Debug, Win32 Release ASan and x64 Release**. Still wrong: seeds 40, 41, 51, 73; unmodelled and bounded: 9/5, 9/12, 9/13, 9/11 wall, 9/7 edge, some 9/6 modes,
+non-form-9 pairs. Not connected to `Team::SetCclWorld`. Synthetic numbers, not retail parity. **11/20 (55%)** unchanged.
 Full CTest: **77/77 passed in each of Win32 Release, Win32 Debug, Win32 Release ASan and x64 Release** (76 baseline plus `ccl_engine_synthetic_expectations`). Re-run after the second pass (4 December): **77/77 in all four configurations again**.
 
 **Crush policy decoded, 3 December (partial Gate 12, unchecked):** The reference
@@ -155,7 +163,7 @@ briefly overwritten by an outside process, then restored and hash-verified; the
 interpreter damage golden `tests/data/hit_damage_expectations.txt` (1500 rows) is
 emitted from it. Full CTest: **72/72 passed in each of Win32 Release, Win32 Debug,
 Win32 Release ASan and x64 Release.** Gate 12 and
-**11/20 (55%)** are unchanged; material mapping and SET ownership remain.
+**11/20 (55%)** are unchanged. (Material mapping and SET ownership were decoded in the entries above, dated later the same day.)
 
 **Matrix on merged `main`, 4 December:** Full CTest on `main` (`origin/main` 0e88632, containing the merged crush-policy, pair-loop and SET lookup work, PRs #11, #12 and #13): **76/76 groups passed in each of Win32 Release, Win32 Debug, Win32 Release ASan and x64 Release.** These are host builds with synthetic interpreter-derived expectations, not retail parity. No gate changed; **11/20 (55%)** is unchanged.
 

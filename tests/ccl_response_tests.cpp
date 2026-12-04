@@ -208,11 +208,12 @@ void CylinderPairs() {
     in.center1 = {0.5f, -1.5f, 0}; // bottom1 -2.5, top1 -0.5; bottom2 = -1
     c = Resolve91(in, false);
     Check(c.reacted && c.applied9 && Near(c.delta9.y, -1.0f + 0.01f + 0.5f) && (c.flags9 & kFlagBelow), "9/1 head bump");
-    // zero-push variant: gate only, every branch reported as not implemented.
+    // zero-push variant: fitted to the interpreter in the engine pass (see pair_engine golden);
+    // here only the gate and the fact that the branch is now modelled are checked.
     in.dims1 = {0.5f, 0, 0};
     in.center1 = {0.2f, 1.0f, 0};
     c = Resolve91(in, true);
-    Check(c.reacted && c.unmodelled && !c.applied9 && c.delta9.y == 0.0f, "9/1 zero-push reports not implemented");
+    Check(c.reacted && !c.unmodelled, "9/1 zero-push is modelled");
     in.center1 = {5.0f, 0, 0};
     Check(!Resolve91(in, true).reacted, "9/1 zero-push gate misses");
 }

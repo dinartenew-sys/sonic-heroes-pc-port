@@ -101,6 +101,15 @@ bool PushAllowed(const PushSide& receiver, const PushSide& other) noexcept {
     return true;
 }
 
+// 9/4 and 9/6 never push the partner in the interpreter (0 of 36 reacting calls where the
+// generic gate would allow it), so their partner push is cleared here.
+Contact NoPartnerPush(Contact c) noexcept {
+    c.partner_moved = false;
+    c.partner_delta = {};
+    c.partner_flags = static_cast<std::uint16_t>(c.partner_flags & ~kFlagPushed);
+    return c;
+}
+
 // 9/2 fn_80037490: cylinder. Partner record flag 0x10000000 assumed clear.
 Contact Resolve92(const LocalInput& in) noexcept {
     Contact c = Start(in);
@@ -116,7 +125,9 @@ Contact Resolve92(const LocalInput& in) noexcept {
     }
     if (rho < c9 + ap) {
         const bool top = y > 0.0f;
-        return Gate(Move(c, {x, std::copysign(t, y), z}, top ? 0x19 : 0x11, top ? 0x6 : 0x4), in);
+        // Cap contact never pushes the partner in the interpreter (3 of 3 fuzz scenes where the
+        // generic gate would have), unlike the side branch above.
+        return NoPartnerPush(Gate(Move(c, {x, std::copysign(t, y), z}, top ? 0x19 : 0x11, top ? 0x6 : 0x4), in));
     }
     return Flags(c, 0x1, 0x4); // ring between c9 + a and a9 + a: flags only
 }
@@ -130,15 +141,44 @@ Contact Resolve93(const LocalInput& in) noexcept {
     const float rho = Hyp(x, z), t = b9 + bp, r = a9 + ap;
     if (!(rho < r && std::fabs(y) < t)) return c;
     if (rho < c9 + ap) {
-        const bool up = in.previous.y > 0.0f;
-        return Gate(Move(c, {x, up ? (t - 0.05f) : -(t - 0.05f), z}, up ? 0x19 : 0x13, up ? 0x3 : 0x9), in);
+        // The target height follows the previous local y, the reported face the current y
+        // (interpreter: previous y above, current y below gives a move up with the "below" flags).
+        const bool up = in.previous.y > 0.0f, face_up = y > 0.0f && in.previous.y != 0.0f;
+        return Gate(Move(c, {x, up ? (t - 0.05f) : -(t - 0.05f), z}, face_up ? 0x19 : 0x13, face_up ? 0x3 : 0x9), in);
     }
     const float s = r - rho;
     return Gate(Move(c, Horizontal(x, y, z, x / rho * s, z / rho * s), 0x11, 0x5), in);
 }
 
 // 9/8 fn_8002C4C4: capsule on the partner Y axis, half length b, radius a9 + a.
+namespace {
+// Interpreter-verified for 9/8 (400 fuzz scenes: 8 with both sides gated): when the form-9 owner and
+// the partner can both be pushed, each moves half of the single-sided distance.
+Contact HalveWhenBothMove(Contact c, const LocalInput& in) noexcept {
+    if (c.moved && c.partner_moved) {
+        c.position = {in.position.x + 0.5f * (c.position.x - in.position.x), in.position.y + 0.5f * (c.position.y - in.position.y),
+                      in.position.z + 0.5f * (c.position.z - in.position.z)};
+        c.partner_delta = {0.5f * c.partner_delta.x, 0.5f * c.partner_delta.y, 0.5f * c.partner_delta.z};
+    }
+    return c;
+}
+Contact Resolve98Single(const LocalInput& in) noexcept;
+} // namespace
+
 Contact Resolve98(const LocalInput& in) noexcept {
+    // 0x04000000 and 0x10000000 on the partner record select other branches of fn_8002C4C4 (they move
+    // the pair along different axes); they are not decoded and are reported as unmodelled.
+    if ((in.other.word4 & 0x14000000u) != 0) {
+        Contact u;
+        u.position = in.position;
+        u.unmodelled = true;
+        return u;
+    }
+    return HalveWhenBothMove(Resolve98Single(in), in);
+}
+
+namespace {
+Contact Resolve98Single(const LocalInput& in) noexcept {
     Contact c = Start(in);
     const float a9 = in.form9.a;
     const float ap = in.partner.a, bp = in.partner.b;
@@ -159,6 +199,7 @@ Contact Resolve98(const LocalInput& in) noexcept {
     const float s = r / std::sqrt(x * x + dy * dy + z * z);
     return Gate(Move(c, {x * s, cy + dy * s, z * s}, 0x11, top ? 0x3 : 0x9), in);
 }
+} // namespace
 
 // 9/6 fn_800311CC, mode word 0, upright partner, record flag bit clear.
 Contact Resolve96(const LocalInput& in) noexcept {
@@ -170,7 +211,7 @@ Contact Resolve96(const LocalInput& in) noexcept {
     const float h = a9;
     const float xc = b9 - x, xp = b9 - px;
     const float f5 = xc - b9;
-    if (!(f5 > ap)) {
+    if (f5 < ap) { // strict: a tie (f5 == ap) does not react (interpreter, fuzz f6_40)
         const float f2 = 0.6f * f5 + 0.4f * (xc + b9);
         if (ap < f2 || ((xp - b9) > ap - 0.1f && xc < xp)) {
             if (std::fabs(z) < c9 + cp && std::fabs(y) < c9 + bp) return Gate(Move(c, {-ap + 0.001f, y, z}, 0x19, 0x3), in);
@@ -258,7 +299,7 @@ Contact Resolve94(const LocalInput& in) noexcept {
     const float f7 = (X * X + Z * Z) - (px * px + pz * pz);
     const float f19 = y - b9, f20 = y + b9, f4 = bp + b9 - 1.0f, PY = py + b9;
     bool top = false;
-    if (f19 <= bp + 0.01f && PY >= f4 && std::fabs(X) < c9 + ap && std::fabs(Z) < c9 + cp) top = true;
+    if (f19 <= bp + 0.01f && PY > f4 && std::fabs(X) < c9 + ap && std::fabs(Z) < c9 + cp) top = true;
     else if (f7 < 0.0f && f19 <= bp + 1.0f && y >= f4 && PY >= f4 && std::fabs(X) < a9 + ap && std::fabs(Z) < a9 + cp)
         top = true;
     if (top) return Gate(Move(c, {x, y + bp - 0.01f - f19, z}, 0x19, 0x2), in);
@@ -287,7 +328,7 @@ Contact Resolve94(const LocalInput& in) noexcept {
             if (t1 > ent) { ent = t1; axis = i == 0 ? 'x' : 'z'; sign = d[i] > 0 ? -1.0f : 1.0f; }
             if (t2 < ex) ex = t2;
         }
-        if (!(ent < ex) || ent < 0.0f || ent > 1.0f) return c;
+        if (ex < ent || ent < 0.0f || ent > 1.0f) return c; // tangent entry==exit still hits (interpreter, fuzz f4_11, f4_54)
     }
     if (axis == 'x') return Gate(Move(c, {sign * (hx - 0.001f), y - b9, z}, 0x15, 0x4), in);
     return Gate(Move(c, {X, y - b9, sign * (hz - 0.001f)}, 0x15, 0x4), in);
@@ -325,7 +366,7 @@ Contact Resolve911(const LocalInput& in) noexcept {
     const float a = in.partner.a, b = in.partner.b, cc = in.partner.c;
     const float x = in.position.x, y = in.position.y, z = in.position.z;
     const float d = Hyp(x, z);
-    if (!(d < a1 + a && d > cc - a1 && std::fabs(y) < b + a1)) return c;
+    if (!(d < a1 + a && d > cc - a1 && std::fabs(y) <= b + a1)) return c;
     if (std::fabs(y) > b - a1) {
         const bool up = y > 0.0f;
         const float ny = up ? (b + a1) - 0.05f : -(b + a1) + 0.05f;
@@ -334,21 +375,34 @@ Contact Resolve911(const LocalInput& in) noexcept {
     return Unmodelled(c);
 }
 
-// 9/4 and 9/6 never push the partner in the interpreter (0 of 36 reacting calls where the
-// generic gate would allow it), so their partner push is cleared here.
-Contact NoPartnerPush(Contact c) noexcept {
-    c.partner_moved = false;
-    c.partner_delta = {};
-    c.partner_flags = static_cast<std::uint16_t>(c.partner_flags & ~kFlagPushed);
-    return c;
-}
-
 Contact ResolveLocal(int partner_form, const LocalInput& input) noexcept {
     switch (partner_form) {
     case 2: return Resolve92(input);
     case 3: return Resolve93(input);
-    case 4: return NoPartnerPush(Resolve94(input));
-    case 6: return NoPartnerPush(Resolve96(input));
+    case 4: {
+        // Interpreter-verified: the partner flag bits that 9/4 writes are dropped when the
+        // partner record word4 has 0x08 (the same bit that suppresses contact recording).
+        // Partner word4 0x04 drops the form-9 side/above bits (0x0C), and 0x04000000 / 0x10000000
+        // select other code paths of the handler (they move or skip differently) that are not
+        // modelled, so they are bounded as unmodelled instead of guessed.
+        if ((input.other.word4 & 0x14000000u) != 0) {
+            Contact u;
+            u.position = input.position;
+            u.unmodelled = true;
+            return u;
+        }
+        Contact c = NoPartnerPush(Resolve94(input));
+        if ((input.other.word4 & 0x08u) != 0) c.partner_flags = 0;
+        if ((input.other.word4 & 0x04u) != 0) c.form9_flags &= static_cast<std::uint16_t>(~0x0Cu);
+        return c;
+    }
+    case 6: {
+        // Interpreter-verified: the partner overlap bit that 9/6 writes is dropped when the
+        // partner record word4 has 0x08; its other partner bits stay.
+        Contact c = NoPartnerPush(Resolve96(input));
+        if ((input.other.word4 & 0x08u) != 0) c.partner_flags &= static_cast<std::uint16_t>(~kFlagOverlap);
+        return c;
+    }
     case 7: return Resolve97(input, 0);
     case 8: return Resolve98(input);
     case 11: return Resolve911(input);

@@ -38,6 +38,10 @@ struct Config {
     // Records the L1 target stores through the stale pointer (object id outside 1..6) in
     // TargetLists::stale instead of ignoring them.
     bool record_stale_target_stores = true;
+    // Global word at 0x8042C1A0 read by fn_80039D48 (0..5 = shift the form-9 centre by -X +X -Y +Y -Z +Z
+    // by dimension b; negative = no shift). 0 is the value in the zeroed interpreter memory image the
+    // golden was generated with. Its runtime meaning in the retail game is not identified.
+    int form91_axis_select = 0;
     bool trace = false; // one stderr line per modelled handler call (debugging)
 };
 

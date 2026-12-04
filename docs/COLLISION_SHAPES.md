@@ -3,7 +3,7 @@
 Gate 12 still uses a host-authored four-unit sphere for every member. This
 audit does not establish original character dimensions or replace that sphere.
 Reference: Jovinull/sonicheroes commit
-`2bef91384a8b4bf9ad3cec57b8e8bd0f06c0c208`; source hashes are pinned in
+`c1a87472d74ce6a82051d9340e4c4f1e32276c53`; source hashes are pinned in
 [`upstream.lock.json`](../upstream.lock.json).
 
 ## What the reconstructed source establishes
@@ -365,7 +365,7 @@ That does not change any 9/9 finding. Pool constants used here: 0.6, 0.4, 0.01,
 2.0, 0.5, 0.1. Arguments: owner r28 / record r29 are the form-9 side (reads
 dims a, b, c at +0x14, +0x18, +0x1C); owner r30 / record r31 are the form-1 side
 (reads dims a, b). This handler runs when the form-1 record's push byte (+2) is
-non-zero; the zero-push variant `fn_8002FD44` is not decoded.
+non-zero; the zero-push variant `fn_8002FD44` is decoded in the third pass below; the centre statement here is superseded.
 
 - **Form-9 centre here:** the owner offset vector (+0x60..0x68), shifted by
   minus or plus b along one axis chosen by a global word at 0x8042C1A0
@@ -1330,7 +1330,7 @@ horizontal distance with delta2 = -delta1 (second side not reconciled); the 9/7
 previous-position fallback uses horizontal length < 0.1; the Team's owner kind
 and push bytes are a caller-supplied host choice.
 
-Not implemented (returns `unmodelled` or is refused): 9/5, 9/12, 9/13 (no record of
+Not implemented as of 3 December (returns `unmodelled` or is refused; the 4 December pair-engine sections below list what is still unmodelled and bounded): 9/5, 9/12, 9/13 (no record of
 forms 12/13 exists in reference data); 9/4 and 9/6 other modes; 9/7 edge variant
 and radial fallback; 9/11 wall contact; 9/1 side contact and the zero-push variant
 (`fn_8002FD44`; only its overlap gate is connected, the landing conditions are
@@ -1657,7 +1657,8 @@ slot or writing through an uninitialized pointer. The pair sequence is unaffecte
 avoid it, and an earlier statement that memory matched for ids 0..12 was weaker than
 claimed: it holds only for the quirk-free scene families above.
 
-**Static reading only.** `fn_800215A8` itself was not run: it calls ChangeWorld
+**Static reading only (the frame function's own steps).** The six loops L1..L6 were run
+from the DOL in the interpreter; the wrapper `fn_800215A8` itself was not run as a whole: it calls ChangeWorld
 `0x80052DD4`, sets `0x802AD060 = {0,-1,-1,-1}`, clears the target counters and first entry
 words for 8 slots, calls PushMatrixEx `0x8001F2EC`, L1..L6, PopMatrixEx `0x8001F2D4`, and
 then zeroes the kind counters (saving the kind-2/3 counts). A normal frame calls it **once**
@@ -1665,7 +1666,7 @@ per exec frame (`action.cpp` after `fn_80016BBC`); the earlier "three passes per
 was wrong: repeated calls appear only in restart/transition code.
 
 **Unverified / not done.** Retail parity; handler internals and how contacts, hit slots and
-damage are recorded through the pair path (the routes are not wired to the host resolvers);
+damage are recorded through the pair path (at the time of this section the routes were not wired to the host resolvers; the opt-in `ccl_engine` now wires them, with the remaining mismatches and skips listed in `PROGRESS.md`);
 whether handler choice depends on record bytes (not established); the stale-pointer quirk;
 the near-list cap 656; behaviour of the frame function; broad-phase coordinates beyond the
 synthetic scenes. Gate 12 stays unchecked (11/20).
@@ -1732,6 +1733,29 @@ Remaining bounded mismatches (interpreter against host, 16 scenes with a modelle
 These are scene-level numbers, not retail parity. Mismatch counts include cascades: one wrong flag
 early in a scene changes later calls.
 **The engine is therefore still not a verified reproduction of the reference frame.**
+
+**Third pass (4 December): 4 mismatches and 25 skipped on the 80 golden scenes** (was 12 and 36).
+A 660-scene local fuzz (`scripts/probe_pair_fuzz.py`, output ignored; partner forms 1 to 13) gives
+**0 compared-and-mismatching and 205 skipped** for the same host code. Decoded or corrected against the
+interpreter (synthetic, not retail parity):
+- 9/1: both variants are connected. The form-9 centre is the owner position, not the record centre
+  (earlier text in this file saying otherwise is superseded). The zero-push variant
+  `fn_8002FD44` has three branches (A, B, C) and the non-zero-push variant has a side contact; the global
+  `0x8042C1A0` is an axis select (`form91_axis_select`, default 0). 9/2 cap contact never pushes the partner.
+- 9/3 landing: target height follows the previous local y sign; the reported face is up only when current y > 0 and previous y != 0 (a previous y of exactly zero stays down, as the older `ccl_response_tests` case requires). The older test "9/1 zero-push reports not implemented" was updated to "is modelled".
+- 9/4: top landing is strict (`PY > f4`); the swept side push needs 0 <= entry <= 1 and exit >= entry; the
+  form-9 centre is the owner position; partner word4 0x08 clears partner flags, 0x04 clears the form-9 side/above
+  bits, 0x04000000/0x10000000 select undecoded paths (skipped). Neither 9/4 nor 9/6 pushes the partner.
+- 9/6 first branch is strict (`f5 < ap`); owner position is the centre; partner word4 0x08 clears overlap.
+- 9/8 halves each move when both the form-9 and the partner move pass the gate (8 of 8 fuzz cases); same
+  word4 0x04000000/0x10000000 skip as 9/4.
+- 9/11 cap is inclusive (`|y| <= b + a1`).
+Still mismatching (seeds 40, 41, 51, 73): 9/4 0.5 y offset when the record centre is non-zero (seed 40);
+hit-list count (seed 41); 9/3 with a rotated (yaw 0xC000) frame (seed 51); 9/0 push on the partner,
+0.47/0.43 against the host's 0.64/0.79 (seed 73). Handlers bounded as unmodelled and explicitly not implemented:
+9/5, 9/12, 9/13 (no records of forms 12/13 in the reference data, 9/5 not exactly decoded), 9/11 wall contact,
+9/6 other modes, 9/7 edge/radial, 0x800298AC, 0x80032ADC, 0x8002D338, 0x80029088, 0x8002C4C4, 0x800268EC, and
+every non-form-9 pair. Because mismatches are not zero, the engine is NOT connected to `Team::SetCclWorld`.
 
 **Static only / unverified.** Retail parity; the unmodelled handlers (non-form-9 pairs); tilted
 owners or records; yaw for forms 4/6/7; partner-owner flags for most local handlers; the 656
