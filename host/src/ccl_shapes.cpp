@@ -140,10 +140,26 @@ Contact Resolve93(const LocalInput& in) noexcept {
     const float x = in.position.x, y = in.position.y, z = in.position.z;
     const float rho = Hyp(x, z), t = b9 + bp, r = a9 + ap;
     if (!(rho < r && std::fabs(y) < t)) return c;
+    if ((in.other.word4 & 0x0C000000u) != 0) {
+        // Partner word4 0x04000000 / 0x08000000 (interpreter sweep, scripts-local y3): no landing; a radial
+        // side push to rho = a9 + a. 0x04000000 applies only the z component (x is zeroed after the
+        // direction is normalised, not renormalised); 0x08000000 alone pushes both. A direction shorter
+        // than 0.1 falls back to the previous (x, z), then to +z.
+        float dx = x, dz = z;
+        if (dx * dx + dz * dz <= 0.01f) {
+            dx = in.previous.x; dz = in.previous.z;
+            if (dx * dx + dz * dz <= 0.01f) { dx = 0.0f; dz = 1.0f; }
+        }
+        const float n = Hyp(dx, dz);
+        dx /= n; dz /= n;
+        if ((in.other.word4 & 0x04000000u) != 0) dx = 0.0f;
+        const float s = r - rho;
+        return Gate(Move(c, Horizontal(x, y, z, dx * s, dz * s), 0x11, 0x5), in);
+    }
     if (rho < c9 + ap) {
         // The target height follows the previous local y, the reported face the current y
         // (interpreter: previous y above, current y below gives a move up with the "below" flags).
-        const bool up = in.previous.y > 0.0f, face_up = y > 0.0f && in.previous.y != 0.0f;
+        const bool up = in.previous.y > 0.0f, face_up = y > 0.0f;
         return Gate(Move(c, {x, up ? (t - 0.05f) : -(t - 0.05f), z}, face_up ? 0x19 : 0x13, face_up ? 0x3 : 0x9), in);
     }
     const float s = r - rho;
@@ -579,14 +595,6 @@ Contact ResolveLocal(int partner_form, const LocalInput& input) noexcept {
     switch (partner_form) {
     case 2: return Resolve92(input);
     case 3:
-        // Partner word4 0x04000000 selects another branch of fn_800361FC (interpreter, fuzz 41000 f3_38:
-        // a z move of -0.112 instead of the landing); not decoded, bounded as unmodelled.
-        if ((input.other.word4 & 0x04000000u) != 0) {
-            Contact u;
-            u.position = input.position;
-            u.unmodelled = true;
-            return u;
-        }
         return Resolve93(input);
     case 4: {
         // Interpreter-verified: the partner flag bits that 9/4 writes are dropped when the

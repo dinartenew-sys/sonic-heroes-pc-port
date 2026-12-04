@@ -797,6 +797,13 @@ for a side push).
 - The listing has swept-crossing comparisons, but the early `abs(y) < T` gate
   makes them reduce to the landing case. A tilt-dependent branch (matrix element
   against a constant) swaps which dimensions are used; not modelled.
+- Partner word4 `0x0C000000` bits (4 December, listing `0x80036af0` tests the mask and jumps to the
+  contact tail at `0x800370e4`; fitted on 290 targeted interpreter scenes): the same reaction gate
+  (`rho < a9 + a`, `|y| < b9 + b`), but no landing at all, even for `rho < c9 + a`. The push is radial to
+  `rho = a9 + a` with flags 0x11/0x5. The direction is the normalised local `(x, z)`; a length squared
+  `<= 0.01` falls back to the previous `(x, z)`, then to `+z`. With bit `0x04000000` the x component is
+  zeroed after normalising (not renormalised), so only `z += n_z (R - rho)` moves; `0x08000000` alone
+  moves both axes. y never changes.
 
 **9/8 `fn_8002C4C4` (capsule).** Segment on the partner axis of half length
 `b`, radius `R = a9 + a`.
@@ -1746,7 +1753,7 @@ interpreter (synthetic, not retail parity):
   (earlier text in this file saying otherwise is superseded). The zero-push variant
   `fn_8002FD44` has three branches (A, B, C) and the non-zero-push variant has a side contact; the global
   `0x8042C1A0` is an axis select (`form91_axis_select`, default 0). 9/2 cap contact never pushes the partner.
-- 9/3 landing: target height follows the previous local y sign; the reported face is up only when current y > 0 and previous y != 0 (a previous y of exactly zero stays down, as the older `ccl_response_tests` case requires). The older test "9/1 zero-push reports not implemented" was updated to "is modelled".
+- 9/3 landing: target height follows the previous local y sign; the reported face is up when the current y > 0 (corrected 4 December: a previous y of exactly zero lands down but still reports the top face, seeds 160000/170000; the older rule `previous y != 0` was only a hand-written test expectation). The older test "9/1 zero-push reports not implemented" was updated to "is modelled".
 - 9/4: top landing is `PY >= f4` (corrected 4 December, seed 1001; it was strict before); the swept side push needs 0 <= entry <= 1 and exit >= entry; the
   form-9 centre is the owner position; partner word4 0x08 clears partner flags, 0x04 clears the form-9 side/above
   bits, 0x04000000/0x10000000 select undecoded paths (skipped). Neither 9/4 nor 9/6 pushes the partner.
@@ -1981,3 +1988,4 @@ Synthetic interpreter scenes, not retail parity.
 
 - Yawed 9/11 wall (4 December): the bail-out is removed and the damage-before-gate order for 9/11 is modelled. Synthetic interpreter numbers: golden 0 of 93 (17 skipped, was 19), fuzz 7000 and 41000 0 of 440 each (44 and 47 skipped), random scenes 1000..1299 0 of 300 (71 skipped, was 77), 838 fresh form-11 fuzz scenes (seeds 210000, 230000, 250000) 0 mismatches 0 skipped. Not retail parity; gate bar stays 11/20.
 - Pair handler 9/7 side-branch direction rules decoded (4 December): the radial fallback is `+x`, a tie between |x| and |z| pushes diagonally, and partner word4 `0x10000000` skips the form-9 position write. Synthetic interpreter numbers: golden 0 of 93 (17 skipped), fuzz 7000 and 41000 0 of 440 each, random scenes 0 of 300 (71 skipped), 120 targeted 9/7 side-branch scenes and 600 fresh form-7 fuzz scenes (seeds 310000, 330000) 0 mismatches (one fresh scene, f7_55, exposed the 0x10000000 rule). Not retail parity; gate bar stays 11/20.
+- Pair handler 9/3 with partner word4 `0x04000000` / `0x08000000` decoded (4 December): radial side push without landing, x zeroed for `0x04000000`; 9/3 landing face now follows the current y even when the previous y is exactly zero. Synthetic interpreter numbers: golden 0 of 93 (17 skipped), fuzz 7000 and 41000 0 of 440 each (41 and 43 skipped, were 44 and 47), random scenes 1000..1299 0 of 300 (71 skipped), 290 targeted scenes and fresh form-3 fuzz seeds 160000..190000 0 of 1200 mismatching with 0 skipped. Not retail parity.

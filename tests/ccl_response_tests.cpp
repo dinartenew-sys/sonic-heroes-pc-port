@@ -75,8 +75,15 @@ void Pair92_93_98() {
     Check(r.moved && NearV(r.position, 0.3f, 1.95f, 0) && r.form9_flags == 0x19 && r.partner_flags == 0x3,
           "9/3 lands on top from above");
     r = Resolve93(Make(d9, dp, {0.3f, 0.2f, 0}, {0.3f, 0, 0}));
-    Check(r.moved && NearV(r.position, 0.3f, -1.95f, 0) && r.form9_flags == 0x13 && r.partner_flags == 0x9,
-          "9/3 previous y of exactly zero goes down");
+    Check(r.moved && NearV(r.position, 0.3f, -1.95f, 0) && r.form9_flags == 0x19 && r.partner_flags == 0x3,
+          "9/3 previous y of exactly zero lands down but reports the face by the current y (interpreter)");
+    {
+        LocalInput in = Make(d9, dp, {0.6f, 0.2f, 0.8f}, {0.6f, 0, 0.8f});
+        in.other.word4 = 0x04000000u;
+        r = Resolve93(in);
+        Check(r.moved && !r.unmodelled && NearV(r.position, 0.6f, 0.2f, 0.8f + 0.8f * (2.8f - 1.0f)) && r.form9_flags == 0x11 && r.partner_flags == 0x5,
+              "9/3 word4 0x04000000 pushes only z, radially scaled, without landing");
+    }
     r = Resolve93(Make(d9, dp, {2.5f, 0.2f, 0}, {9, 0, 0}));
     Check(r.moved && NearV(r.position, 2.8f, 0.2f, 0) && r.form9_flags == 0x11 && r.partner_flags == 0x5,
           "9/3 side push to a9 + a");
