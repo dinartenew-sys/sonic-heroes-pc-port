@@ -46,6 +46,12 @@ float Hyp(float x, float z) noexcept { return std::sqrt(x * x + z * z); }
 
 // Gate for a form-9 move: a blocked push leaves the position and drops 0x10.
 Contact Gate(Contact contact, const LocalInput& in) noexcept {
+    if (contact.reacted && contact.moved && PushAllowed(in.other, in.receiver)) {
+        contact.partner_moved = true;
+        contact.partner_delta = {-(contact.position.x - in.position.x), -(contact.position.y - in.position.y),
+                                 -(contact.position.z - in.position.z)};
+        contact.partner_flags = static_cast<std::uint16_t>(contact.partner_flags | kFlagPushed);
+    }
     if (contact.reacted && contact.moved && !PushAllowed(in.receiver, in.other)) {
         contact.position = in.position;
         contact.moved = false;
@@ -293,7 +299,7 @@ Contact Resolve97(const LocalInput& in, std::uint32_t partner_word4) noexcept {
     const float a9 = in.form9.a, b9 = in.form9.b, c9 = in.form9.c;
     const float a7 = in.partner.a, b7 = in.partner.b, c7 = in.partner.c;
     const float x = in.position.x, y = in.position.y, z = in.position.z;
-    if (!(std::fabs(x) < a9 + a7 && std::fabs(y) < b9 + b7 && std::fabs(z) < a9 + c7)) return c;
+    if (!(std::fabs(x) <= a9 + a7 && std::fabs(y) <= b9 + b7 && std::fabs(z) <= a9 + c7)) return c; // inclusive at tangency (interpreter, seed 20)
     if ((partner_word4 & 0x04000000u) != 0) return Unmodelled(c); // edge variant
     const float f30 = c9, f29 = b9; // upright box
     if (std::fabs(x) >= a7 + f30 || std::fabs(z) >= c7 + f30) {
@@ -328,12 +334,21 @@ Contact Resolve911(const LocalInput& in) noexcept {
     return Unmodelled(c);
 }
 
+// 9/4 and 9/6 never push the partner in the interpreter (0 of 36 reacting calls where the
+// generic gate would allow it), so their partner push is cleared here.
+Contact NoPartnerPush(Contact c) noexcept {
+    c.partner_moved = false;
+    c.partner_delta = {};
+    c.partner_flags = static_cast<std::uint16_t>(c.partner_flags & ~kFlagPushed);
+    return c;
+}
+
 Contact ResolveLocal(int partner_form, const LocalInput& input) noexcept {
     switch (partner_form) {
     case 2: return Resolve92(input);
     case 3: return Resolve93(input);
-    case 4: return Resolve94(input);
-    case 6: return Resolve96(input);
+    case 4: return NoPartnerPush(Resolve94(input));
+    case 6: return NoPartnerPush(Resolve96(input));
     case 7: return Resolve97(input, 0);
     case 8: return Resolve98(input);
     case 11: return Resolve911(input);
@@ -373,16 +388,22 @@ SpherePair Finish(SpherePair p, const PairInput& in, Vec3 d1, Vec3 d2) noexcept 
 } // namespace
 
 SpherePair Resolve99(const PairInput& in) noexcept {
+    // fn_8003A7B0 (interpreter-verified): the overlap test and the depth use the full 3-D centre
+    // distance, the direction is the horizontal one; the first side moves by dir * 0.49 * depth,
+    // the second by the (ungated) first-side vector times 0.51 * depth with the opposite sign.
     SpherePair p;
-    p.second_side_exact = false;
+    p.second_side_exact = true;
     const Sep s = Separation(in);
     const float r = in.dims1.a + in.dims2.a;
     if (!(s.dist2 < r * r)) return p;
     p.reacted = true;
     float len;
     const Vec3 dir = HorizontalDir(s, len);
-    const float k = (r - len) * 0.49f;
-    return Finish(p, in, {dir.x * k, 0, dir.z * k}, {-dir.x * k, 0, -dir.z * k});
+    const float dist = s.dist2 > 0.0f ? std::sqrt(s.dist2) : 0.0f;
+    const float depth = r - dist;
+    const float k = depth * 0.49f, k2 = depth * 0.51f;
+    const Vec3 d1{dir.x * k, 0.0f, dir.z * k};
+    return Finish(p, in, d1, {-(d1.x * k2), -(d1.y * k2), -(d1.z * k2)});
 }
 
 SpherePair Resolve90(const PairInput& in) noexcept {

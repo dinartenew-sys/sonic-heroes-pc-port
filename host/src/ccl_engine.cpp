@@ -122,8 +122,22 @@ void Engine::HandlePair(Owner& a, std::size_t ia, Owner& b, std::size_t ib, Stat
         const Side first = route.swapped ? Side{&b, ib, &b.shape(ib)} : Side{&a, ia, &a.shape(ia)};
         const Side second = route.swapped ? Side{&a, ia, &a.shape(ia)} : Side{&b, ib, &b.shape(ib)};
         const Placed p1 = Place(*first.owner, *first.shape), p2 = Place(*second.owner, *second.shape);
+        struct CallTrace {
+            bool on; std::uint32_t handler; const Side &s1, &s2; Body *bd1, *bd2;
+            std::uint16_t f1, f2; Vec3 q1, q2; bool* modelled; const Engine* e;
+            ~CallTrace() {
+                if (!on) return;
+                std::fprintf(stderr, "T %08x %u.%zu/%u.%zu %s flags %x>%x %x>%x move %g %g %g | %g %g %g\n", handler, bd1->handle - 1, s1.index,
+                             bd2->handle - 1, s2.index, *modelled ? "ok" : "UNMODELLED", f1, s1.owner->flags(), f2, s2.owner->flags(),
+                             s1.owner->pose.position.x - q1.x, s1.owner->pose.position.y - q1.y, s1.owner->pose.position.z - q1.z,
+                             s2.owner->pose.position.x - q2.x, s2.owner->pose.position.y - q2.y, s2.owner->pose.position.z - q2.z);
+            }
+        };
         const cs::PushSide s1 = PushOf(*first.owner, *first.shape), s2 = PushOf(*second.owner, *second.shape);
         bool reacted = false, modelled = true;
+        CallTrace call_trace{config_.trace, route.handler, first, second, &Bind(*first.owner), &Bind(*second.owner),
+                             first.owner->flags(), second.owner->flags(), first.owner->pose.position,
+                             second.owner->pose.position, &modelled, this};
         std::uint16_t add1 = 0, add2 = 0;
         int local_form = 0;
         if (p1.tilted || p2.tilted) {
@@ -179,6 +193,7 @@ void Engine::HandlePair(Owner& a, std::size_t ia, Owner& b, std::size_t ib, Stat
                 in.previous = Sub(p1.previous, p2.position);
                 if (p2.yaw != 0) { in.position = ToLocal(in.position, ys, yc); in.previous = ToLocal(in.previous, ys, yc); }
                 in.receiver = s1; in.other = s2;
+                if (config_.trace) std::fprintf(stderr, "L form%d pos %g %g %g prev %g %g %g d9 %g %g %g dp %g %g %g yaw %x push %x/%x w4 %x\n", local_form, in.position.x, in.position.y, in.position.z, in.previous.x, in.previous.y, in.previous.z, in.form9.a, in.form9.b, in.form9.c, in.partner.a, in.partner.b, in.partner.c, p2.yaw, s1.push_byte, s2.push_byte, s2.word4);
                 const cs::Contact c = local_form == 7 ? cs::Resolve97(in, s2.word4) : cs::ResolveLocal(local_form, in);
                 if (c.unmodelled) {
                     modelled = false;
@@ -189,6 +204,11 @@ void Engine::HandlePair(Owner& a, std::size_t ia, Owner& b, std::size_t ib, Stat
                         Vec3 delta = Sub(c.position, in.position);
                         if (p2.yaw != 0) delta = ToWorld(delta, ys, yc);
                         first.owner->pose.position = Add(first.owner->pose.position, delta);
+                    }
+                    if (c.partner_moved) {
+                        Vec3 pd = c.partner_delta;
+                        if (p2.yaw != 0) pd = ToWorld(pd, ys, yc);
+                        second.owner->pose.position = Add(second.owner->pose.position, pd);
                     }
                 }
             }
@@ -201,7 +221,6 @@ void Engine::HandlePair(Owner& a, std::size_t ia, Owner& b, std::size_t ib, Stat
             continue;
         }
         ++stats.modelled_calls;
-        if (config_.trace) std::fprintf(stderr, "trace %08x form %d/%d recs %zu/%zu reacted=%d add1=%x add2=%x\n", route.handler, first.shape->form, second.shape->form, first.index, second.index, reacted ? 1 : 0, add1, add2);
         first.owner->ForceFlags(static_cast<std::uint16_t>(first.owner->flags() | add1));
         second.owner->ForceFlags(static_cast<std::uint16_t>(second.owner->flags() | add2));
         if (!reacted) continue;

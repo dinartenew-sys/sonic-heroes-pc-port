@@ -22,7 +22,7 @@ namespace cp = port::ccl_pairs;
 
 // Honest state of the comparison, see docs/COLLISION_SHAPES.md "Pair-loop engine".
 constexpr int kExpectedScenes = 80;
-constexpr int kExpectedMismatches = 28; // measured: synthetic interpreter scenes where host != interpreter
+constexpr int kExpectedMismatches = 12; // measured: synthetic interpreter scenes where host != interpreter
 constexpr int kExpectedSkipped = 36;
 
 int checks = 0;
@@ -231,6 +231,7 @@ Totals RunScenes(const Golden& g, bool verbose) {
         ce::Engine engine(ConfigFor(g));
         Built b;
         Place(b, engine, scene.owners);
+        if (g_trace) std::fprintf(stderr, "scene %s\n", scene.name.c_str());
         const ce::Stats stats = engine.RunFrame(b.registry);
         ++t.scenes;
         if (stats.unmodelled_calls) {

@@ -67,6 +67,10 @@ struct Contact {
     bool unmodelled = false;
     Vec3 position{};
     std::uint16_t form9_flags = 0, partner_flags = 0;
+    // Interpreter-verified: the partner receives the opposite of the (ungated) form-9 move
+    // when the partner-side push gate passes; position is the delta in the partner frame.
+    bool partner_moved = false;
+    Vec3 partner_delta{};
 };
 struct LocalInput {
     Dims form9{}, partner{};

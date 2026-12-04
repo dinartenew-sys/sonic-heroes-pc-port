@@ -132,14 +132,17 @@ opt-in host engine (`port/ccl_engine.hpp`, `ccl_engine.cpp`, default off, not ca
 registry, with hit recording and damage. `scripts/probe_pair_engine.py` runs the real
 `fn_800215A8` loops, dispatcher and handlers from the pinned `main.dol` in the Gekko
 interpreter on 80 synthetic scenes (golden `tests/data/pair_engine_expectations.txt`,
-synthetic numbers, not retail parity). **Honest result:** 36 scenes are skipped because they
-reach handlers the host does not model, and 28 of the other 44 still mismatch the interpreter
-(position deltas, partner-side flags, a few hit counts); the counts are pinned in
+synthetic numbers, not retail parity). **Honest result after a second pass:** 36 scenes are still
+skipped because they reach handlers the host does not model (mostly 0x8002FD44, 0x8002B11C, 0x800311CC,
+0x800383A4), and **12 of the other 44 mismatch** the interpreter (was 28): fixed the 9/9 depth, the 9/7
+tangency, a harness lookup bug, and the partner-side push; 33 of 80 scenes now match the interpreter on every
+handler call. Remaining mismatches are the unexplained 9/2 partner gate, 9/3 and 9/4 flag bits and a few
+position offsets (listed in `docs/COLLISION_SHAPES.md`); the counts are pinned in
 `ccl_engine_synthetic_expectations`. Also decoded: the 9/1 variant choice uses push-byte bit 0
 (`stage_ccl.cpp` updated), and the L1 stale-pointer target store is now modelled. Not done:
 engine results are not connected to `Team::SetCclWorld`, tilt and non-form-9 handlers, partner
 flags, retail parity. Gate 12 stays unchecked: **11/20 (55%)**, bar unchanged.
-Full CTest: **77/77 passed in each of Win32 Release, Win32 Debug, Win32 Release ASan and x64 Release** (76 baseline plus `ccl_engine_synthetic_expectations`).
+Full CTest: **77/77 passed in each of Win32 Release, Win32 Debug, Win32 Release ASan and x64 Release** (76 baseline plus `ccl_engine_synthetic_expectations`). Re-run after the second pass (4 December): **77/77 in all four configurations again**.
 
 **Crush policy decoded, 3 December (partial Gate 12, unchecked):** The reference
 DOL has no crush rule: pair handlers move owners in place in sequence, so opposing

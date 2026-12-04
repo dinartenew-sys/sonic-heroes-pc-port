@@ -323,6 +323,13 @@ from the image: r2-relative pool values 0.0, 0.5099999905, 0.4900000095 and
   0.01 the direction is the fixed constant (0, 0, 0.1-pool value) instead of a
   normalised vector. Depth is `(a1 + a2)` minus the centre distance (an
   frsqrte Newton sequence).
+  **Correction (4 December, whole-frame interpreter runs):** the centre distance in the depth is the
+  full three-dimensional distance (the Y component is dropped only from the direction), so
+  `depth = (a1 + a2) - |c1 - c2|` with `|.|` in 3-D; the direction is the horizontal part normalised
+  (fallback (0, 0, 0.1) when its squared length is below 0.01). The earlier wording above implied the
+  horizontal distance and was wrong. The first side gets `dir * 0.49 * depth`, the second
+  `-(that vector) * 0.51 * depth`, computed even when side 1 is gated out. Synthetic interpreter
+  observation, not retail parity.
 - **Gating:** owner halfword +0 is an object kind. Two byte tables
   (0x80241358 = 01 00 02 02 04 04 08 08 FF 02 00 00 and
   0x80241364 = 10 FF 20 20 40 40 80 80 00 80 00 00, indexed by kind) are ANDed
@@ -1691,16 +1698,40 @@ count and list, hit points, damage bytes and positions are read back. The kind t
   pointer left by the previous append, no count update (`TargetLists::stale`); verified on the
   quirk scene (near list count 3, entries 2,3,4, stale stores 2,3,4 at indexes 3.., terminator -1).
 
-**Result.** Of 80 scenes, **36 are skipped** (they call a handler the host does not model:
-0x8002FD44 variants other than the above, 0x8002B11C with tilt, 0x80029088, 0x8002D338,
-0x800298ac, 0x800268ec and others) and **28 of the remaining 44 still mismatch** the
-interpreter (printed per scene by the test; the counts are pinned so any change is seen). The
-mismatches are mostly position deltas after pushes (some small, possibly sequence/rounding
-differences across several calls on one owner), partner-side flags of the local handlers (the
-earlier probes verified only the form-9 side; 9/6 partner flags were corrected to the 0x3/0x9/0x5
-mirror pattern, which removed two mismatches) and a few hit-count/list and 9/9, 9/10 flag cases.
-The causes were not fully triaged. **The engine is therefore not a verified reproduction of the
-reference frame.**
+**Result (second pass, 4 December).** Of 80 scenes, **36 are still skipped** (they call a handler the
+host does not model) and **12 of the remaining 44 mismatch** the interpreter (was 28 of 44; printed per
+scene by the test; the counts are pinned in `ccl_engine_synthetic_expectations`). A per-call
+comparison (every handler call's flags and position moves, interpreter against host) finds **33 of the
+80 scenes identical on every call**; the other 47 have a first differing call that is either an
+unmodelled handler (31 scenes: 0x8002FD44 x9, 0x8002B11C x6, 0x800311CC x5, 0x800383A4 x3,
+0x800298AC x3, 0x80032ADC x2, and 0x8002C4C4, 0x8002D338, 0x800361FC one each) or a modelled handler that
+differs (16 scenes, below).
+
+Fixed in this pass (all verified against the interpreter on the 80 scenes):
+- Harness bug: the fn_8003E2E4 stub was keyed by object id, but the handlers pass id - 1; the
+  previous-position lookup returned no entry for kind-0 owners with local handlers. The golden file
+  was regenerated (80 lines of difference).
+- 9/9 depth and direction (see the 9/9 section), including the second-side push.
+- 9/7 broad test is inclusive (<=) at exact tangency on all three axes.
+- Partner-side push: the partner receives the opposite of the ungated form-9 move, with flag 0x10,
+  when `PushAllowed(partner as receiver, form-9 side)` passes. Verified for 9/9, 9/7, 9/3 (mostly),
+  9/11, 9/8 (4 of 5). 9/4 and 9/6 never push the partner in the interpreter (11 reacting calls where
+  the generic gate allows it, 0 pushes) and are cleared in `ResolveLocal`.
+
+Remaining bounded mismatches (interpreter against host, 16 scenes with a modelled first diff):
+- 9/2 partner push (seeds 52, 53, 56): the generic gate predicts a partner push (0x10 and an opposite
+  move) where the interpreter gives none; seeds 17, 23, 66 and 70 push the partner and agree. The
+  distinguishing condition was not found (handler `0x80037490` has three 0x10 store sites that load
+  r28/r30 with separate gate calls); the partner gate of 9/2 is therefore unexplained.
+- 9/3 `0x800361FC` landing flag bits (seeds 7, 30): host 0x13/0x1B where the interpreter gives 0x19/0x13.
+- 9/4 `0x800383A4` (seeds 9, 13, 21, 29, 32, 40, 49, 62): side/edge flag bits and one 0.5 position
+  offset (modes other than 0 and record flag bits are not modelled).
+- 9/6 `0x800311CC` (seed 61, 0.25 position difference), 9/8 `0x8002C4C4` (seed 8: the host moves
+  the pair twice the interpreter's distance; partner 0.25 push in the second call), 9/0 `0x800308F0`
+  (seed 73, 0.46 against 0.64 horizontal push on the partner).
+These are scene-level numbers, not retail parity. Mismatch counts include cascades: one wrong flag
+early in a scene changes later calls.
+**The engine is therefore still not a verified reproduction of the reference frame.**
 
 **Static only / unverified.** Retail parity; the unmodelled handlers (non-form-9 pairs); tilted
 owners or records; yaw for forms 4/6/7; partner-owner flags for most local handlers; the 656

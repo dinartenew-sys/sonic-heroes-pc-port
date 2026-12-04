@@ -166,8 +166,8 @@ void SpherePairs() {
     in.side2 = kOther;
     in.center1 = {0.5f, 0.3f, 0};
     auto s = Resolve99(in);
-    Check(s.reacted && s.applied1 && !s.second_side_exact, "9/9 reacts and marks the second side as not reconciled");
-    Check(Near(s.delta1.x, (2.0f - 0.5f) * 0.49f) && s.delta1.y == 0.0f, "9/9 horizontal 0.49 push on the first owner");
+    Check(s.reacted && s.applied1 && s.second_side_exact, "9/9 reacts; the second side is the interpreter-verified -0.51*depth push");
+    Check(Near(s.delta1.x, (2.0f - std::sqrt(0.5f * 0.5f + 0.3f * 0.3f)) * 0.49f) && s.delta1.y == 0.0f, "9/9 horizontal 0.49 push on the first owner");
     Check(s.flags1 == (kFlagOverlap | kFlagPushed), "9/9 flags");
     in.center1 = {2.0f, 0, 0};
     Check(!Resolve99(in).reacted, "9/9 exact tangency misses (strict compare)");

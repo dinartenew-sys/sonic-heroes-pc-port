@@ -139,7 +139,7 @@ def make_cpu(dol):
     for h in NOOP: c.hooks[h] = lambda cc: None
 
     def lookup_prev(cc):
-        prev = cc.prev_by_id.get(cc.r[3])
+        prev = cc.prev_by_id.get(cc.r[3] + 1)  # handlers pass owner id - 1 as the table index
         if prev is None:
             cc.r[3] = 0
             return
