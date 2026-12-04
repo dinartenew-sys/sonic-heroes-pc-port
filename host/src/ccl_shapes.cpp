@@ -474,6 +474,8 @@ SpherePair Resolve90(const PairInput& in) noexcept {
         if (s.dy * s.dy < 0.01f) len = 0.0f;
     } else {
         dir = HorizontalDir(s, len);
+        // The depth uses the full 3-D centre distance, the direction is horizontal (interpreter, seed 73).
+        len = s.dist2 > 0.0f ? std::sqrt(s.dist2) : 0.0f;
     }
     const float k = (r - len) * 0.49f;
     return Finish(p, in, {dir.x * k, dir.y * k, dir.z * k}, {-dir.x * k, -dir.y * k, -dir.z * k});

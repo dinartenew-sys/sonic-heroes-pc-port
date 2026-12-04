@@ -175,7 +175,9 @@ void SpherePairs() {
     in.center1 = {0.5f, 1.0f, 0};
     in.side2.word4 = 0;
     auto z = Resolve90(in);
-    Check(z.reacted && Near(z.delta1.x, 1.5f * 0.49f) && Near(z.delta2.x, -1.5f * 0.49f), "9/0 symmetric push");
+    // The depth is r minus the full 3-D centre distance (interpreter, seed 73), the direction is horizontal.
+    const float d9 = (2.0f - std::sqrt(0.5f * 0.5f + 1.0f)) * 0.49f;
+    Check(z.reacted && Near(z.delta1.x, d9) && Near(z.delta2.x, -d9), "9/0 symmetric push");
     in.side2.word4 = 0x10000000u;
     z = Resolve90(in);
     Check(z.reacted && z.delta1.x == 0.0f && Near(z.delta1.y, (2.0f - 1.0f) * 0.49f), "9/0 vertical direction variant");

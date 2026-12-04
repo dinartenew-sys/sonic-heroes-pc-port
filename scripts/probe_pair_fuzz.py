@@ -6,8 +6,9 @@ same format as pair_engine_expectations.txt so tests/ccl_engine_tests.cpp compar
 Synthetic interpreter numbers, not retail parity.
 
 Usage: python -I scripts/probe_pair_fuzz.py DOL emit OUT.txt [per_form]
+PAIR_FUZZ_BASE (default 7000) shifts the seeds to draw scenes beyond the fitted set.
 """
-import hashlib, random, sys
+import hashlib, os, random, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import verify_matrix_helpers as v
@@ -20,7 +21,7 @@ FORMS = {1: [1, 2, 3, 4, 5, 6, 7], 2: [2], 3: [3], 4: [4], 5: [5], 6: [6], 7: [7
 
 
 def scene(form, k, per):
-    rng = random.Random(7000 + form * 1000 + k)
+    rng = random.Random(int(os.environ.get("PAIR_FUZZ_BASE", "7000")) + form * 1000 + k)
     kinds_p = FORMS[form]
     ang = rng.random() < 0.0
     d9 = (rng.choice([0.5, 0.75, 1.0]), rng.choice([0.5, 1.0, 1.5]), rng.choice([0.5, 1.0]))

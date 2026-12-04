@@ -1757,6 +1757,16 @@ hit-list count (seed 41); 9/3 with a rotated (yaw 0xC000) frame (seed 51); 9/0 p
 9/6 other modes, 9/7 edge/radial, 0x800298AC, 0x80032ADC, 0x8002D338, 0x80029088, 0x8002C4C4, 0x800268EC, and
 every non-form-9 pair. Because mismatches are not zero, the engine is NOT connected to `Team::SetCclWorld`.
 
+**Fourth pass (4 December): 1 mismatch and 25 skipped on the 80 golden scenes** (was 4 and 25).
+Fixed against the interpreter (synthetic, not retail parity): 9/4 and 9/6 store the corrected position
+as the owner's previous position (+0x7C) for kind != 0 owners; a world-space record has no previous record
+position, so handlers fall back to the owner's +0x7C; 9/0 depth uses the full 3-D centre distance with a
+horizontal direction (`k = 0.49 * (r - dist3D)`). Seed 41 remains: 9/10 (0x800282DC) is a swept-sphere
+segment test (previous to current owner position, closest point to the other record, radii sum), host models
+a point test. Fresh-seed checks beyond the fitted set still FAIL: 2 of 200 scenes (fuzz base 41000) and
+10 of 180 (`random_scene` seeds 1000..1299 subset run) mismatch; these are open, uninvestigated. The default
+fuzz (440 scenes) shows 0. Not connected to `Team::SetCclWorld` (mismatches are not zero).
+
 **Static only / unverified.** Retail parity; the unmodelled handlers (non-form-9 pairs); tilted
 owners or records; yaw for forms 4/6/7; partner-owner flags for most local handlers; the 656
 cap beyond the stale-store quirk; connection to `Team::SetCclWorld` (nothing wires engine

@@ -41,7 +41,9 @@ Placed Place(const Owner& o, const Shape& s) noexcept {
     Vec3 c = s.center;
     if (s.word4 & ccl_owner::kWord4WorldSpace) {
         p.position = c;
-        p.previous = c;
+        // A world-space record has no previous record position; the handlers fall back to the owner's
+        // previous position (+0x7C), not the record centre (interpreter, seed 51).
+        p.previous = o.pose.previous;
         return p;
     }
     if (oy) {
@@ -127,10 +129,12 @@ void Engine::HandlePair(Owner& a, std::size_t ia, Owner& b, std::size_t ib, Stat
             std::uint16_t f1, f2; Vec3 q1, q2; bool* modelled; const Engine* e;
             ~CallTrace() {
                 if (!on) return;
-                std::fprintf(stderr, "T %08x %u.%zu/%u.%zu %s flags %x>%x %x>%x move %g %g %g | %g %g %g\n", handler, bd1->handle - 1, s1.index,
+                std::fprintf(stderr, "T %08x %u.%zu/%u.%zu %s flags %x>%x %x>%x move %g %g %g | %g %g %g w4 %x/%x yaw %x/%x\n", handler, bd1->handle - 1, s1.index,
                              bd2->handle - 1, s2.index, *modelled ? "ok" : "UNMODELLED", f1, s1.owner->flags(), f2, s2.owner->flags(),
                              s1.owner->pose.position.x - q1.x, s1.owner->pose.position.y - q1.y, s1.owner->pose.position.z - q1.z,
-                             s2.owner->pose.position.x - q2.x, s2.owner->pose.position.y - q2.y, s2.owner->pose.position.z - q2.z);
+                             s2.owner->pose.position.x - q2.x, s2.owner->pose.position.y - q2.y, s2.owner->pose.position.z - q2.z,
+                             static_cast<unsigned>(s1.shape->word4), static_cast<unsigned>(s2.shape->word4),
+                             static_cast<unsigned>(s1.shape->angle_y), static_cast<unsigned>(s2.shape->angle_y));
             }
         };
         const cs::PushSide s1 = PushOf(*first.owner, *first.shape), s2 = PushOf(*second.owner, *second.shape);
@@ -210,6 +214,10 @@ void Engine::HandlePair(Owner& a, std::size_t ia, Owner& b, std::size_t ib, Stat
                         Vec3 delta = Sub(c.position, in.position);
                         if (p2.yaw != 0) delta = ToWorld(delta, ys, yc);
                         first.owner->pose.position = Add(first.owner->pose.position, delta);
+                        // 9/4 and 9/6 also store the corrected position as the owner's previous position
+                        // (+0x7C); 16 of 16 moves each in the interpreter, no other handler does.
+                        // Kind-0 owners read the position-history lookup instead of +0x7C, so it is unaffected.
+                        if ((local_form == 4 || local_form == 6) && first.owner->kind() != 0) first.owner->pose.previous = first.owner->pose.position;
                     }
                     if (c.partner_moved) {
                         Vec3 pd = c.partner_delta;

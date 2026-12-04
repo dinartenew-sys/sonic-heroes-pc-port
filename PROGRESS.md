@@ -1,11 +1,28 @@
 # Sonic Heroes Windows port progress
 
 Updated 4 December 2026 after the collision groundwork rounds (pair responses, hit damage, materials, SET ownership, pair loops and the opt-in pair engine). Entries below are dated; later entries supersede earlier "remaining" lists.
-The last completed delivery gate remains gate 10 at checkpoint **0.44**.
+The last completed delivery gate is gate 11 (gameplay camera); the feature checkpoint remains **0.44**.
 
 **11 of 20 delivery gates verified (55%)**
 
 `███████████░░░░░░░░░ 55%`
+
+The gates are unweighted: they are not equal in size. Gates 1-11 are foundations; gates 12-20 include enemies, menus, audio, saving, cutscenes and acceptance. Treat the percentage as a count of checked gates, not as the share of work done.
+
+**Gate 12 sub-progress, 4 December (plain-language status, not a percentage and not part of the bar):** Gate 12 (player/object collision response and surface behavior) is the next gate and stays unchecked until all of it is verified. The bar does not move for partial work.
+
+Done (host code and synthetic tests; source observations, not retail parity):
+- Shape tests, pair responses, hit damage, rotated partners and moving platforms.
+- Polygon-attribute material mapping decoded and implemented.
+- SET object ownership and record lookup decoded and implemented.
+- The six pair loops of `fn_800215A8` decoded; an opt-in pair engine runs them and calls the pair handlers.
+- Engine versus the real DOL code on synthetic scenes: mismatches cut from 28 of 44 to about 1 of 80 golden scenes (round 3 pending final verification).
+
+Remaining before Gate 12 can be checked:
+- A final golden mismatch (seed 41), fuzz mismatches and 25 skipped scenes still differ from the interpreter.
+- The engine is not yet connected to `Team::SetCclWorld`, so it does not drive the running game.
+- Death, water and kill consequences, a terrain re-sweep, yawed and tilted partners, real SET factory objects and per-character shapes.
+- Retail parity, which is currently unverified.
 
 **Upstream re-pin, 4 December (no gate change, 11/20 stays):** `upstream/` and `upstream.lock.json` moved from `2bef9138...` to `c1a87472d74ce6a82051d9340e4c4f1e32276c53` (Jovinull/sonicheroes PR #694; 286 commits, 287 files, nothing edited in `upstream/`). Of the 102 hash-pinned files only `config/G9SE8P/symbols.txt` changed (new SHA-256 `d901e504...`, updated in the lock and the SET/TASK source manifests); `fetch-upstream.ps1` and `verify-reference.ps1` pass (102 hashes, 18/18 reference inputs). Licence text is identical. None of the collision sources we decoded (`C_COLLI`, `fn_800215A8`, `fn_8003B97C`, `fn_8003B7C8`, `fn_80026490`, pair handlers, `fn_800E299C`, octree/calc_colli files) or their symbols changed; only renames of unrelated code (TMD5, TDes, memory card, Bobsleigh, PLAYERWK ctor/dtor) plus `fn_8003EC84` now documented as `PlayerMaster::KeepPlayerPosition` (behaviour unchanged). Verified: full CTest **77/77 in each of Win32 Release, Win32 Debug, Win32 Release ASan and x64 Release**. Source observation only, not retail parity.
 
@@ -152,6 +169,7 @@ a 660-scene local fuzz shows 0 mismatches (205 skipped). Decoded: both 9/1 varia
 axis-select global), 9/3 landing flags, 9/4 and 9/6 and 9/11 tie rules, 9/8 half-split, 9/4 partner flag bits.
 Full CTest after this pass: **77/77 in Win32 Release, Win32 Debug, Win32 Release ASan and x64 Release**. Still wrong: seeds 40, 41, 51, 73; unmodelled and bounded: 9/5, 9/12, 9/13, 9/11 wall, 9/7 edge, some 9/6 modes,
 non-form-9 pairs. Not connected to `Team::SetCclWorld`. Synthetic numbers, not retail parity. **11/20 (55%)** unchanged.
+**Pair engine fourth pass, 4 December (Gate 12 still unchecked):** the opt-in engine now has **1 mismatching and 25 skipped of 80 golden scenes** (was 4 and 25). Fixed: 9/4 and 9/6 previous-position store, world-space record previous position, 9/0 3-D depth. Remaining: seed 41 (9/10 is a swept-sphere test, host uses a point test). Default 440-scene fuzz: 0 mismatches; fresh seeds expose more (2 of 200 and 10 of 180), so the engine is not verified and stays unconnected to `Team::SetCclWorld`. Synthetic numbers, not retail parity. **11/20 (55%)** unchanged.
 Full CTest: **77/77 passed in each of Win32 Release, Win32 Debug, Win32 Release ASan and x64 Release** (76 baseline plus `ccl_engine_synthetic_expectations`). Re-run after the second pass (4 December): **77/77 in all four configurations again**.
 
 **Crush policy decoded, 3 December (partial Gate 12, unchecked):** The reference
@@ -710,11 +728,12 @@ must be explained rather than silently changing the denominator.
 
 ## Next milestones
 
-1. The team modes (3, 4, 9, 12) and player fields `+0x9B0` (team rank, 0 = controlled member) and `+0x628` (follower state) are now named statically with confidence levels in `docs/COLLISION_SHAPES.md` (modes 7/8/9 triggers, the causes of follower states 0x11/0x12 and the skipped mode 0x1F stay open); next, trace those open triggers and use the 9/7 results (an oriented box surface; landing face chosen by the previous-frame local height, side push to the face; recorded in `docs/COLLISION_SHAPES.md`, run by emulation of the DOL code on synthetic inputs; 9/11 is an oriented cylinder-like surface; the oriented family, whose rotation and vector helpers are now verified by emulation; see the pattern census in `docs/COLLISION_SHAPES.md`) and then the exact formulas for 9/2 to 9/4, 9/6, 9/8 (9/4 now fully decoded for yaw 0, mode 0; extents were measured by emulation, see `docs/COLLISION_SHAPES.md`) (9/9 is decoded as an even horizontal sphere push; 9/1 decoded in both push variants as landing, head-bump and side contact; 9/0 as a symmetric sphere push; form 9 has no terrain route; it is object-versus-object only, see `docs/COLLISION_SHAPES.md`), then use the per-character sizes. The skipped modes of `fn_800E299C` are classed as formation-move/standby modes (idle 43 confirmed; others medium or low confidence), relate its sweep
-   radius (`5.0 + 0.5 * step length`) to the verified shape dimensions and confirm the class mapping, before changing support selection; then continue gate 12 player/object collision response and surface behavior,
-   including moving platforms, solid object collision and surface materials,
-   with verified host execution and rendering. Then gate 13 interactive
-   objects and gimmicks.
+1. Finish gate 12 (player/object collision response and surface behavior); see the Gate 12 sub-progress section above for what is done:
+   - close the last engine mismatches and the skipped scenes against the DOL interpreter,
+   - connect the engine to `Team::SetCclWorld` only once mismatches reach 0,
+   - death, water and kill consequences, terrain re-sweep, yawed and tilted partners, real SET factory objects and per-character shapes,
+   - trace the open team-mode triggers (modes 7/8/9, follower states 0x11/0x12, skipped mode 0x1F); decoding notes are in `docs/COLLISION_SHAPES.md`.
+   Then gate 13 interactive objects and gimmicks.
 2. Integrate the remaining object/combat dependencies and original ability
    semantics, then game startup, checkpoints, completion and progression.
 3. Expand to the remaining game content and complete compatibility and release
