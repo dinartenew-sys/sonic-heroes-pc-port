@@ -139,6 +139,8 @@ emitted from it. Full CTest: **72/72 passed in each of Win32 Release, Win32 Debu
 Win32 Release ASan and x64 Release.** Gate 12 and
 **11/20 (55%)** are unchanged; material mapping and SET ownership remain.
 
+**Matrix on merged `main`, 4 December:** Full CTest on `main` (`origin/main` 0e88632, containing the merged crush-policy, pair-loop and SET lookup work, PRs #11, #12 and #13): **76/76 groups passed in each of Win32 Release, Win32 Debug, Win32 Release ASan and x64 Release.** These are host builds with synthetic interpreter-derived expectations, not retail parity. No gate changed; **11/20 (55%)** is unchanged.
+
 **Stage probe callback audit, 1 December:** The tracked
 `scripts/audit_stage_probe_callbacks.py` statically inspects the local DOL
 (SHA-1 checked). `fn_800E59D0` and `fn_800E57CC` are each passed twice, as the
