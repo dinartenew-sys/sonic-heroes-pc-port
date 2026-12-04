@@ -474,6 +474,47 @@ SpherePair Resolve99(const PairInput& in) noexcept {
     return Finish(p, in, d1, {-(d1.x * k2), -(d1.y * k2), -(d1.z * k2)});
 }
 
+SpherePair Resolve912(const PairInput& in) noexcept {
+    SpherePair p;
+    const float A = in.dims1.a, a = in.dims2.a, b = in.dims2.b;
+    const float x = in.center2.x - in.center1.x, y = -(in.center2.y - in.center1.y), z = in.center2.z - in.center1.z;
+    const float rho = Hyp(x, z);
+    if (!(rho <= A + a && -(A + b) <= y && y <= A - b)) {
+        // The interpreter also reacts just above the plain gate (distance-to-segment path);
+        // that rule is not decoded, so the band is bounded as unmodelled.
+        if (rho <= A + a && A - b < y && y <= A + b) p.unmodelled = true;
+        return p;
+    }
+    const float py = -(in.previous2.y - in.previous1.y);
+    if (py < -(A + b)) {
+        // Vertical push path (0x80035B90..): the pair separates along Y by y + (A + b) - 0.05; flags 0x01 only.
+        const float dy = y + (A + b) - 0.05f;
+        p.reacted = true;
+        p.flags1 = p.flags2 = 0x01;
+        p.applied1 = PushAllowed(in.side1, in.side2);
+        p.applied2 = PushAllowed(in.side2, in.side1);
+        if (p.applied2) { p.delta2 = {0.0f, dy, 0.0f}; p.flags2 |= kFlagPushed; }
+        if (p.applied1) { p.delta1 = {0.0f, -dy, 0.0f}; p.flags1 |= kFlagPushed; }
+        return p;
+    }
+    const float f6 = y + b;
+    const float f30 = a == 2.0f * b ? 0.5f * (f6 - rho - a) : (4.0f * a * b * b + 2.0f * a * b * f6 - rho * a * a) / (a * a - 4.0f * b * b);
+    float ux = 1.0f, uz = 0.0f;
+    if (rho * rho > 0.01f) { ux = -x / rho; uz = -z / rho; }
+    else {
+        const float qx = in.previous2.x - in.previous1.x, qz = in.previous2.z - in.previous1.z, q = Hyp(qx, qz);
+        if (q * q > 0.01f) { ux = -qx / q; uz = -qz / q; }
+    }
+    const float d = rho - 2.0f * f30;
+    p.reacted = true;
+    p.flags1 = 0x01; p.flags2 = 0x05;
+    p.applied1 = PushAllowed(in.side1, in.side2);
+    p.applied2 = PushAllowed(in.side2, in.side1);
+    if (p.applied2) { p.delta2 = {ux * d, 0.0f, uz * d}; p.flags2 |= kFlagPushed; }
+    if (p.applied1) { p.delta1 = {-ux * d, 0.0f, -uz * d}; p.flags1 |= kFlagPushed; }
+    return p;
+}
+
 SpherePair Resolve90(const PairInput& in) noexcept {
     SpherePair p;
     const Sep s = Separation(in);

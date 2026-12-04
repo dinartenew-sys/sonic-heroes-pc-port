@@ -102,15 +102,21 @@ struct SpherePair {
     Vec3 delta1{}, delta2{};
     bool applied1 = false, applied2 = false;
     std::uint16_t flags1 = 0, flags2 = 0;
+    bool unmodelled = false;
     bool second_side_exact = true; // false: 9/9 second-side scale is not reconciled
 };
 struct PairInput {
     Vec3 center1{}, center2{};
     Dims dims1{}, dims2{};
     PushSide side1{}, side2{};
+    Vec3 previous1{}, previous2{}; // previous record centres (used by 9/12 only)
 };
 // 9/9: even-ish horizontal push, 0.49 of the penetration on each side.
 SpherePair Resolve99(const PairInput& input) noexcept;
+// 9/12 fn_800351F0 (form-9 record first = reference frame, form-12 record second), upright frames only:
+// contact segment from (rho 0, +b) to (rho a, -b), mirror push of rho - 2*f30 along the horizontal direction.
+// `unmodelled` is set for the vertical-push path (previous local height below -(A + b)).
+SpherePair Resolve912(const PairInput& input) noexcept;
 // 9/0: symmetric 0.49 push; a vertical direction when form-0 word4 has 0x10000000.
 SpherePair Resolve90(const PairInput& input) noexcept;
 // 9/10: measured trigger only (a + a9 - 0.1 radius); sets 0x01, moves nothing.

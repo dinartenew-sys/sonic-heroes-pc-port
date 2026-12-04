@@ -12,7 +12,7 @@ using ccl_shapes::Vec3;
 namespace cs = ccl_shapes;
 
 constexpr std::uint32_t kHandler90 = 0x800308F0, kHandler99 = 0x8003A7B0, kHandler910 = 0x800282DC,
-                        kHandler91 = 0x8002FD44;
+                        kHandler91 = 0x8002FD44, kHandler912 = 0x800351F0;
 
 struct Placed {
     Vec3 position{};
@@ -146,6 +146,26 @@ void Engine::HandlePair(Owner& a, std::size_t ia, Owner& b, std::size_t ib, Stat
         int local_form = 0;
         if (p1.tilted || p2.tilted) {
             modelled = false;
+        } else if (route.handler == kHandler912 && !(route.swapped) && first.shape->form == 9) {
+            // 9/12: reference frame is the form-9 record; only upright, unyawed frames are modelled.
+            if (p1.yaw != 0 || p2.yaw != 0) {
+                modelled = false;
+            } else {
+                cs::PairInput in;
+                in.center1 = p1.position; in.center2 = p2.position;
+                in.previous1 = p1.previous; in.previous2 = p2.previous;
+                in.dims1 = first.shape->dims; in.dims2 = second.shape->dims;
+                in.side1 = s1; in.side2 = s2;
+                const cs::SpherePair c = cs::Resolve912(in);
+                if (c.unmodelled) {
+                    modelled = false;
+                } else {
+                    reacted = c.reacted;
+                    add1 = c.flags1; add2 = c.flags2;
+                    if (c.applied1) first.owner->pose.position = Add(first.owner->pose.position, c.delta1);
+                    if (c.applied2) second.owner->pose.position = Add(second.owner->pose.position, c.delta2);
+                }
+            }
         } else if (route.handler == kHandler90 || route.handler == kHandler99 || route.handler == kHandler910 ||
                    route.handler == kHandler91) {
             cs::PairInput in;
