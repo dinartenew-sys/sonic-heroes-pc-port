@@ -86,7 +86,7 @@ cp::Options OptionsFor(const Scene& scene, const World& world) {
 
 struct Expect {
     std::vector<std::array<int, 4>> pairs;
-    struct List { std::size_t count = 0; std::vector<std::pair<int, float>> first; std::pair<int, float> last{-1, 0.0f}; };
+    struct List { std::size_t count = 0; std::vector<std::pair<int, float>> first; std::pair<int, float> last = std::make_pair(-1, 0.0f); };
     std::map<std::pair<std::string, int>, List> targets;
 };
 

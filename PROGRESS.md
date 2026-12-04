@@ -124,7 +124,7 @@ parity; handler internals and contact/hit recording through the pair path (route
 wired to the host resolvers); record-byte-dependent handler choice; a reference quirk
 (L1 target store through a stale pointer when A.id is outside 1..6) that the host does not
 model; the 656 near-list cap; the frame function's own steps (static reading only).
-Gate 12 stays unchecked; **11/20 (55%)** is unchanged. CTest results are listed below.
+Full CTest: **76/76 passed in each of Win32 Release, Win32 Debug, Win32 Release ASan and x64 Release** (74 baseline plus `set_factory` and `ccl_pair_loop_synthetic_expectations`). Gate 12 stays unchecked; **11/20 (55%)** is unchanged.
 
 **Crush policy decoded, 3 December (partial Gate 12, unchecked):** The reference
 DOL has no crush rule: pair handlers move owners in place in sequence, so opposing
