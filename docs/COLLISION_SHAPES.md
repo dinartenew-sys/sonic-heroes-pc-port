@@ -1743,7 +1743,7 @@ interpreter (synthetic, not retail parity):
   `fn_8002FD44` has three branches (A, B, C) and the non-zero-push variant has a side contact; the global
   `0x8042C1A0` is an axis select (`form91_axis_select`, default 0). 9/2 cap contact never pushes the partner.
 - 9/3 landing: target height follows the previous local y sign; the reported face is up only when current y > 0 and previous y != 0 (a previous y of exactly zero stays down, as the older `ccl_response_tests` case requires). The older test "9/1 zero-push reports not implemented" was updated to "is modelled".
-- 9/4: top landing is strict (`PY > f4`); the swept side push needs 0 <= entry <= 1 and exit >= entry; the
+- 9/4: top landing is `PY >= f4` (corrected 4 December, seed 1001; it was strict before); the swept side push needs 0 <= entry <= 1 and exit >= entry; the
   form-9 centre is the owner position; partner word4 0x08 clears partner flags, 0x04 clears the form-9 side/above
   bits, 0x04000000/0x10000000 select undecoded paths (skipped). Neither 9/4 nor 9/6 pushes the partner.
 - 9/6 first branch is strict (`f5 < ap`); owner position is the centre; partner word4 0x08 clears overlap.
@@ -1823,3 +1823,22 @@ move (1140), 9/4 form-9 word4 0x20 (1095), flag-only differences (1173), 9/1 wit
 interpreter makes no call (1255). Because mismatches are not zero the engine is still NOT connected to
 `Team::SetCclWorld`. Unexplained: the retail role of the 0.001 first-frame offset and which code refreshes the
 stored start centre, since `fn_800282DC` never writes it.
+
+## Pair engine root-cause pass for the 9/4 position differences (4 December, synthetic interpreter numbers)
+
+Scope: opt-in host pair engine versus the real DOL frame run in the Gekko interpreter on synthetic
+scenes. Not retail parity. Random-scene seeds 1000..1299 went from 8 of 300 mismatching to 0 of 300
+(skips 86 to 92). Golden 0 of 80 (25 skipped), fuzz 7000 0 of 440 (136 skipped), fuzz 41000 0 of 440
+(141 skipped) are unchanged.
+
+- 9/4 top landing ties: `PY >= f4` lands (seeds 1001, 1116, 1173). The earlier strict form was wrong.
+- 9/4 swept side push, previous point inside the box: when the two face distances are equal the axis
+  with the smaller half extent wins, x when those are equal (seed 1119, 1168, fuzz f4_14).
+- Form-9 record word4 0x08 or partner word4 0x04 drops mask 0x0E (not 0x0C) of the form-9 flags (seed 1095).
+- 9/1 non-zero-push side contact writes only the side flag, not overlap (seed 1255).
+- Unmodelled, listed skip: a world-space (word4 0x20) record whose partner owner has a non-zero yaw
+  turns the 9/4, 9/6 and 9/7 frames in the interpreter (seed 1023). Bounded as skip.
+- 9/0 `fn_800308F0` with a kind-0 owner: the pushed flag is set but the position is not moved
+  (seed 1140; a minimal sweep over word4, push byte, geometry and prev shows kind 2 is moved, kind 0 is not).
+  Empirical rule, mechanism not decoded; it matches every scene in all four golden sets.
+- Open caveat: the 9/1 above/below branches still set overlap; untested with partner word4 0x8.

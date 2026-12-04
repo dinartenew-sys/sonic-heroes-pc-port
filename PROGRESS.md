@@ -17,6 +17,7 @@ Done (host code and synthetic tests; source observations, not retail parity):
 - SET object ownership and record lookup decoded and implemented.
 - The six pair loops of `fn_800215A8` decoded; an opt-in pair engine runs them and calls the pair handlers.
 - Engine versus the real DOL code on synthetic scenes: mismatches cut from 28 of 44 to **0 of 80 golden scenes** (25 skipped as unmodelled); pair handler 9/10 is now the decoded swept-sphere segment test instead of a point test.
+- Root-cause pass on 9/4 position differences (4 December): random scenes 1000..1299 now 0 of 300 mismatching (was 8; 92 skipped as unmodelled); golden 0 of 80, fuzz 7000 and 41000 0 of 440 each. Synthetic interpreter numbers, not retail parity. The engine stays unconnected to the live team code.
 
 Remaining before Gate 12 can be checked:
 - 8 of 300 `random_scene` fresh-seed mismatches (seeds 1001, 1023, 1095, 1116, 1119, 1140, 1173, 1255; 0 of 440 on the default fuzz and fuzz base 41000) and 25 golden / 86 fresh skipped scenes still differ from or are not covered by the interpreter. Synthetic interpreter numbers, not retail parity; the details are in the sixth pass of `docs/COLLISION_SHAPES.md`.

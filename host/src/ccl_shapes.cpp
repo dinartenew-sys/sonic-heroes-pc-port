@@ -299,7 +299,7 @@ Contact Resolve94(const LocalInput& in) noexcept {
     const float f7 = (X * X + Z * Z) - (px * px + pz * pz);
     const float f19 = y - b9, f20 = y + b9, f4 = bp + b9 - 1.0f, PY = py + b9;
     bool top = false;
-    if (f19 <= bp + 0.01f && PY > f4 && std::fabs(X) < c9 + ap && std::fabs(Z) < c9 + cp) top = true;
+    if (f19 <= bp + 0.01f && PY >= f4 && std::fabs(X) < c9 + ap && std::fabs(Z) < c9 + cp) top = true;
     else if (f7 < 0.0f && f19 <= bp + 1.0f && y >= f4 && PY >= f4 && std::fabs(X) < a9 + ap && std::fabs(Z) < a9 + cp)
         top = true;
     if (top) return Gate(Move(c, {x, y + bp - 0.01f - f19, z}, 0x19, 0x2), in);
@@ -313,7 +313,10 @@ Contact Resolve94(const LocalInput& in) noexcept {
     float sign = 0;
     if (std::fabs(px) < hx && std::fabs(pz) < hz) {
         if (!(std::fabs(X) < hx && std::fabs(Z) < hz)) return c;
-        if (hx - std::fabs(px) < hz - std::fabs(pz)) { axis = 'x'; sign = px > 0 ? 1.0f : -1.0f; }
+        // Equal face distances go to the axis with the smaller half extent, x when they are equal (the same wedge
+        // structure as 9/6; interpreter seeds 1119 (x), fuzz 41000 f4_14 (z)).
+        const float dxf = hx - std::fabs(px), dzf = hz - std::fabs(pz);
+        if (dxf < dzf || (dxf == dzf && hx <= hz)) { axis = 'x'; sign = px > 0 ? 1.0f : -1.0f; }
         else { axis = 'z'; sign = pz > 0 ? 1.0f : -1.0f; }
     } else {
         float ent = -1e9f, ex = 1e9f;
@@ -404,7 +407,7 @@ Contact ResolveLocal(int partner_form, const LocalInput& input) noexcept {
         // The form-9 record bits act symmetrically (interpreter word4 sweep): form-9 0x04 behaves like
         // partner 0x08, form-9 0x08 like partner 0x04.
         if ((input.other.word4 & 0x08u) != 0 || (input.receiver.word4 & 0x04u) != 0) c.partner_flags = 0;
-        if ((input.other.word4 & 0x04u) != 0 || (input.receiver.word4 & 0x08u) != 0) c.form9_flags &= static_cast<std::uint16_t>(~0x0Cu);
+        if ((input.other.word4 & 0x04u) != 0 || (input.receiver.word4 & 0x08u) != 0) c.form9_flags &= static_cast<std::uint16_t>(~0x0Eu);
         return c;
     }
     case 6: {
@@ -567,7 +570,7 @@ CylinderPair Resolve91(const PairInput& in, bool zero_push, int axis_select) noe
             // Side contact (interpreter-fitted): the form-9 owner moves along the horizontal direction by
             // half of (a1 + a2 - distance - 0.1); the form-1 owner does not move. Flags 0x04 on both.
             out.reacted = true;
-            out.flags9 = out.flags1 = kFlagOverlap | kFlagSide;
+            out.flags9 = out.flags1 = kFlagSide;
             Vec3 dir{0.0f, 0.0f, 0.1f};
             float pen = a1 + a2;
             if (h2 >= 0.01f) {

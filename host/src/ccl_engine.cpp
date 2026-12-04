@@ -179,12 +179,23 @@ void Engine::HandlePair(Owner& a, std::size_t ia, Owner& b, std::size_t ib, Stat
                 c = route.handler == kHandler90 ? cs::Resolve90(in) : cs::Resolve99(in);
                 reacted = c.reacted;
                 add1 = c.flags1; add2 = c.flags2;
-                if (c.applied1) first.owner->pose.position = Add(first.owner->pose.position, c.delta1);
-                if (c.applied2) second.owner->pose.position = Add(second.owner->pose.position, c.delta2);
+                // Interpreter (seed 1140 and a minimal variant sweep): a kind-0 owner gets the pushed flag from
+                // fn_800308F0 but its position is not moved by the 9/0 push (kind 2 owners are moved).
+                if (c.applied1 && !(route.handler == kHandler90 && first.owner->kind() == 0))
+                    first.owner->pose.position = Add(first.owner->pose.position, c.delta1);
+                if (c.applied2 && !(route.handler == kHandler90 && second.owner->kind() == 0))
+                    second.owner->pose.position = Add(second.owner->pose.position, c.delta2);
             }
         } else if (LocalForm(route.handler, local_form) && first.shape->form == 9) {
             float ys = 0.0f, yc = 1.0f;
-            if (p2.yaw != 0) {
+            // Interpreter (seed 1023): 9/4 turns the frame by the partner owner's yaw (+0x70) even when the
+            // record is world-space (word4 0x20, which drops the owner yaw from the placement above), and the
+            // yawed 9/4, 9/6 and 9/7 frames are not modelled, so that combination is bounded as unmodelled.
+            const bool hidden_owner_yaw = p2.yaw == 0 && second.owner->pose.angle_y != 0 &&
+                                          (local_form == 4 || local_form == 6 || local_form == 7);
+            if (hidden_owner_yaw) {
+                modelled = false;
+            } else if (p2.yaw != 0) {
                 if (local_form != 2 && local_form != 3 && local_form != 8 && local_form != 11) {
                     modelled = false;
                 } else {
