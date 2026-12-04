@@ -1407,8 +1407,8 @@ Reference DOL `9214426b8a3fb1d6fe3dcff09bcc1a959e1e04a8` (read statically and ru
 the Gekko interpreter by `scripts/probe_hit_damage.py` while the local copy still
 had that hash). Synthetic owners; **not retail parity.**
 
-**The reference has no explicit crush rule.** `fn_800215A8` (three calls per step
-from `fn_80019034`) runs six sequential passes over the pair loop `fn_80021848`
+**The reference has no explicit crush rule.** `fn_800215A8` (one call per exec
+frame, see "Pair-loop engine" below) runs six distinct pair loops
 (sphere broad phase, per-record word4 category table at 0x8024137C, word4 bit
 0x10 skip, kind push tables). Each pair handler writes the owner position (+0x60)
 and flag halfword (+8) directly. There is no accumulation buffer, no clamp, no
@@ -1446,8 +1446,7 @@ emitted and `DamageGolden` in `tests/ccl_response_tests.cpp` checks it.
 `stage_ccl::World::Resolve` already applies records in insertion order;
 `OpposingPushesAreOrderDependent` in `tests/stage_ccl_tests.cpp` pins that.
 
-Not implemented: the three-pass-per-step repetition, the pair-loop word4 category
-filter, terrain re-sweep, wiring contact/damage into `Team` and stage crusher
+Not implemented here (the pair-loop filters are now in `port::ccl_pairs`, below): terrain re-sweep, wiring contact/damage into `Team` and stage crusher
 objects (SET ownership).
 
 ## Material mapping: polygon attribute predicates (4 December)
@@ -1557,10 +1556,109 @@ counted, and records with word4 bit 0x10 are skipped (static reading of the pair
 loops). Nothing connects it by default. Test `set_ownership_synthetic_expectations`
 (`tests/data/set_ownership_expectations.txt`).
 
-**Unverified / not done.** The pair loops (which kind pairs run, the word4
-category table at `0x8024137C`, the sphere broad phase, three passes per step) are
-static reading and not executed here; the host does not filter by kind pair, the
-caller selects kinds with a mask. Which stage SET IDs create which object classes
+**Unverified / not done.** The pair loops are decoded below ("Pair-loop engine"); the
+`ccl_owner` export itself still does not filter by kind pair, the caller selects kinds
+with a mask. Which stage SET IDs create which object classes
 and records is not decoded (the host has no object factory). Host limit of 16
 records per owner. The runtime sqrt table accuracy is unknown (the probe uses an
 exact sqrt).
+
+
+## SET record to object entry lookup (the factory step, 4 December 2026)
+
+Source observations on synthetic tables in the Gekko interpreter running the reference
+`main.dol` (SHA-1 9214426b8a3fb1d6fe3dcff09bcc1a959e1e04a8); not retail runtime evidence.
+Probe `scripts/probe_set_factory.py` (47 rows, 0 mismatches), golden
+`tests/data/set_factory_expectations.txt`, host model `host/include/port/set_factory.hpp`
+(opt-in; nothing in `Team` calls it), test `set_factory_tests`.
+
+- **Interpreter-verified.** In `fn_800595BC` (the per-record SET spawn step, loop at
+  `0x80059AAC..0x80059B28`, repeated at `0x80059C5C` and `0x8005A17C`): the record's flag
+  word at `+0x18` has bits `0x08000040` cleared; the record is stored in the current-record
+  global at `r13-27344`; the null-terminated list of entry pointers at `*(r13-27360)` is
+  scanned in order, comparing each entry's halfword `+0x1C` with the record halfword `+0x28`
+  (first match wins, duplicates are never reached); the entry's word `+0xC` (create hook) is
+  called through that index. An absent id gives index -1 and reads the word before the list
+  (the host does nothing instead).
+- **Static reading only.** Each object class in the stage RELs fills a 0x2C-byte
+  `ObjectEntry` from a `.ctors` function (`upstream/src/rel/*_register.cpp`, 279 files set
+  `+0x1C`): `+0` name, `+4/+8/+0xC/+0x10` load/unload/create/reset, `+0x14` flags, `+0x1C`
+  SET object ID word, `+0x1E` always 2 in the samples read, `+0x24/+0x28` editor field type
+  string and labels. Observed IDs: ring 3, hint ring 4, push/pull switch 6, jump panel 0xF,
+  iron ball 0x15, goal ring 0x1B, scroll ring 0x207; stage-specific classes put the stage
+  in the high byte (0x1405 s14 bomb switch, 0x909 spring mush). The entries are individual
+  `.bss` records, not a contiguous table, and the registration code does not call a DOL
+  registry; how the list at `r13-27360` is filled was not found.
+- **Not decoded.** The code that fills that list, the range test and other conditions gating
+  the spawn in `fn_800595BC`, what the create hooks do with the record, and the other
+  consumer of the same list at `0x8005B1EC` (it returns an index). The host `Spawn` only
+  applies the flag clear, the lookup and the hook; no stage RELs are loaded.
+
+
+## Pair-loop engine (4 December 2026)
+
+Source observations from running the reference `main.dol` (SHA-1
+9214426b8a3fb1d6fe3dcff09bcc1a959e1e04a8) in the Gekko interpreter on **synthetic**
+owner scenes; **not retail parity** (unverified). Probe `scripts/probe_pair_loops.py`
+(`check`: 366 scene/loop runs, 0 mismatches; `emit` writes the golden), golden
+`tests/data/pair_loop_expectations.txt`, host `host/include/port/ccl_pairs.hpp` /
+`host/src/ccl_pairs.cpp` (opt-in, nothing in `Team` calls it), test
+`ccl_pair_loop_synthetic_expectations`. Scenes were built from a description (owners per
+kind with flags, range, id, position, record word4 values, the word4 skip table and ten
+player slots), written into interpreter memory, and each loop function was run with only
+`fn_80026490` replaced by a logging stub; the real distance helper `0x800D71DC`, the
+player predicate `0x800AB32C` and the loop code ran. Seeds 0..39 use kind-0 ids 1..6 with
+0x40 flags; seeds 40..59 use ids 0..12 without 0x40 flags (see the quirk below); one
+stress scene overfills the 256-entry id-11 list.
+
+**Interpreter-verified.**
+- Six loops, called in this order from `fn_800215A8`: L1 `0x8002461C` outer kind 0,
+  same-list pass, inner kinds 2,3,4,5,6,7,8,9; L2 `0x8002358C` outer 1, no same-list
+  pass, inner 0,2,3,4,5,9; L3 `0x80022508` outer 9, same-list, inner 2..7; L4
+  `0x80021D9C` outer 3, same-list, inner 4,5; L5 `0x80021AF0` outer 4, no same-list,
+  inner 5; L6 `0x80021848` kind 5 same-list only.
+- Order: the same-list pass runs first (i, then j > i); then for each outer owner in list
+  order, the inner kinds in the listed order and their owners in list order.
+- Owner filter: skip when `(A.flags | B.flags) & 0x100`; broad phase is strict
+  `dist2 < (A.range + B.range)^2` in single precision (positions +0x60, range float +0xC).
+- Record filter (stride 0x30, count u16 +0xA, word4 at +4): skip when
+  `recB.w4 & T[A.kind]` or `recA.w4 & T[B.kind]` (T at `0x8024137C`, observed
+  0x40000,0,0x80000,0x80000,0x100000,0x100000,0x200000,0x200000,0,0x400000,0,0), or when
+  either word4 has 0x10. Survivors go to `fn_80026490(arg, A, recA, B, recB)`.
+- Special owner (L1 and L2 only): scan kind-0 entries 0..count-2 (the last is never
+  examined); ids 1..10 map to player slot id-1 through `*(0x802AD0F0 + slot*4)`; the
+  predicate `0x800AB32C` is true when the signed byte +0x761 is non-zero and not 9, or is 9
+  and byte +0x6A0 is non-zero. The first true owner is special. L1: A special and B kind
+  2..5 skip pairs where `(recA.w4 | recB.w4) & 0x20000000`; L2: the same when B is special
+  (inner kind 0).
+- Target side lists (L1 only; the other loops have the code dead because it needs
+  A.kind == 0): when `dist2 < 160000.0` and `B.flags & 0x40` and 1 <= A.id(+0x78) <= 6,
+  append (B, dist2, 0 terminator) to the per-slot list. B.id 11: counter `0x802AD050`,
+  cap 256, entries at `0x802A9000 + slot*2056`; otherwise counter `0x802AD040`, cap 656,
+  entries at `0x8029EBC0 + slot*5256`. At the cap the append is skipped. Only the 256 cap
+  was exercised.
+- Dispatch table of `fn_80026490`: 54 form-pair routes over record forms 0..13 (e.g. 9/0
+  `0x800308F0`, 9/9 `0x8003A7B0`, 0/1 `0x8002FD44`, 4/4 `0x80029088`; `swap` = args as B,A),
+  listed in the golden and in `kRoutes[]`. Forms 5,6,7,13 as owner A have no handler; forms
+  11 and 12 against 0/9 call two handlers. The routes name handlers only; no handler effect
+  is part of the engine.
+
+**Reference quirk, not modelled.** When A.id is outside 1..6 (including 0) the L1 target
+code skips the counter update but still stores the entry (B, dist, 0) through a stale
+pointer left from the previous append (register or stack slot), overwriting the next free
+slot or writing through an uninitialized pointer. The pair sequence is unaffected. Scenes
+avoid it, and an earlier statement that memory matched for ids 0..12 was weaker than
+claimed: it holds only for the quirk-free scene families above.
+
+**Static reading only.** `fn_800215A8` itself was not run: it calls ChangeWorld
+`0x80052DD4`, sets `0x802AD060 = {0,-1,-1,-1}`, clears the target counters and first entry
+words for 8 slots, calls PushMatrixEx `0x8001F2EC`, L1..L6, PopMatrixEx `0x8001F2D4`, and
+then zeroes the kind counters (saving the kind-2/3 counts). A normal frame calls it **once**
+per exec frame (`action.cpp` after `fn_80016BBC`); the earlier "three passes per step" claim
+was wrong: repeated calls appear only in restart/transition code.
+
+**Unverified / not done.** Retail parity; handler internals and how contacts, hit slots and
+damage are recorded through the pair path (the routes are not wired to the host resolvers);
+whether handler choice depends on record bytes (not established); the stale-pointer quirk;
+the near-list cap 656; behaviour of the frame function; broad-phase coordinates beyond the
+synthetic scenes. Gate 12 stays unchecked (11/20).

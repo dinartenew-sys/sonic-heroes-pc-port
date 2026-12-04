@@ -1,0 +1,10 @@
+# SET record -> object entry lookup, synthetic interpreter numbers, not retail parity.
+# DOL SHA-1 9214426b8a3fb1d6fe3dcff09bcc1a959e1e04a8; fn_800595BC loop 0x80059AAC..0x80059B28.
+# row: lookup <flags_in_hex> <record_id_hex> <found_index|-1> <flags_out_hex> <ids_hex...>
+lookup FFFFFFFF 3 0 F7FFFFBF 3 1 5 207
+lookup FFFFFFFF 207 3 F7FFFFBF 3 1 5 207
+lookup FFFFFFFF 9 -1 F7FFFFBF 3 1 5 207
+lookup FFFFFFFF 7 0 F7FFFFBF 7 7 7
+lookup FFFFFFFF 4 -1 F7FFFFBF 
+lookup FFFFFFFF 909 0 F7FFFFBF 909
+lookup FFFFFFFF 8 7 F7FFFFBF 1 2 3 4 5 6 7 8

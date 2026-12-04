@@ -77,6 +77,8 @@ death/water consequences are not decoded or applied; octree roles are static
 reading. SET ownership also remains. Gate 12 and **11/20 (55%)** are unchanged.
 Full CTest: **73/73 passed (72 plus the new `surface_material_synthetic_expectations`) in each of Win32 Release, Win32 Debug, Win32 Release ASan and x64 Release.**
 
+**SET record to object entry lookup, 4 December (partial Gate 12, unchecked):** The reference matches a SET record's ID halfword (`+0x28`) against the ID halfword (`+0x1C`) of each registered object entry in list order and calls that entry's create hook; this is verified in the interpreter on synthetic tables (47 rows, 0 mismatches, not retail parity) and modelled opt-in in `port/set_factory.hpp`. How the entry list is filled, the spawn conditions and the create hooks are not decoded, and no real stage object is wired in. Gate 12 and **11/20 (55%)** are unchanged.
+
 **SET ownership decoded, 4 December (partial Gate 12, unchecked):** A placed object
 owns its collision records through the C_COLLI object embedded in it: the
 constructor calls `Init(info, count, kind)` (private record copy, flags `0x8000`,
@@ -99,10 +101,28 @@ responses 9/0-9/4, 9/6-9/11 for upright and yawed 9/2, 9/3, 9/8, 9/11 partners
 (synthetic); hit damage and contact recording; crush decoded (no rule); material predicates
 decoded; owner lifecycle decoded and modelled. Missing: 9/5, 9/12, 9/13, yawed 9/4, 9/6, 9/7,
 tilted partners, carry on rotating or moving platforms (none exists in the pair path, so
-moving riders are unresolved), the pair-loop category filter and three passes per step,
+moving riders are unresolved), handler wiring behind the decoded pair dispatch,
 terrain re-sweep, death/water/kill consequences, per-character shapes, wiring of real
 SET objects (no factory) and contact/damage into `Team`, and any retail parity.
 Full CTest: **74/74 passed in each of Win32 Release, Win32 Debug, Win32 Release ASan and x64 Release** (73 baseline plus `set_ownership_synthetic_expectations`).
+
+**Collision pair-loop engine decoded, 4 December (partial Gate 12, unchecked):** The
+six pair loops called from `fn_800215A8` were run from the reference `main.dol` (SHA-1
+9214426b...) in the Gekko interpreter on synthetic multi-owner scenes:
+`scripts/probe_pair_loops.py` shows 366 scene/loop runs and 0 mismatches against its
+model. Decoded: the kind pairs and inner order of each loop, same-list pass first,
+the 0x100 owner skip, the strict squared-range broad phase, the word4 category table
+(0x8024137C) and 0x10 skip, the special-owner 0x20000000 rule (L1 and L2), the L1 target
+side lists (256-entry cap exercised), and a 54-row `fn_80026490` form-pair dispatch table.
+A normal frame calls `fn_800215A8` once; the earlier "three passes per step" was wrong.
+Host (opt-in, off by default): `port/ccl_pairs.hpp` and `ccl_pairs.cpp`; golden
+`tests/data/pair_loop_expectations.txt` (synthetic interpreter numbers, not retail parity),
+test `ccl_pair_loop_synthetic_expectations`. **Not decoded or not verified:** retail
+parity; handler internals and contact/hit recording through the pair path (routes are not
+wired to the host resolvers); record-byte-dependent handler choice; a reference quirk
+(L1 target store through a stale pointer when A.id is outside 1..6) that the host does not
+model; the 656 near-list cap; the frame function's own steps (static reading only).
+Gate 12 stays unchecked; **11/20 (55%)** is unchanged. CTest results are listed below.
 
 **Crush policy decoded, 3 December (partial Gate 12, unchecked):** The reference
 DOL has no crush rule: pair handlers move owners in place in sequence, so opposing
