@@ -1929,3 +1929,15 @@ Through the engine (fuzz forms 4, 100 scenes per mode, golden header `mode N`): 
 (f4_37: the interpreter records two hits for owner 1, the host one; partner word4 0x04, kind-0 owner, cause not
 found). Mode-3 default scene set: 0 mismatches, 20 skips (was 34 with 9/4 bounded). Mode-0 goldens unchanged
 (93/19, 440/44, 440/47, 300/77). Modes outside 0..5 stay unmodelled. Synthetic interpreter scenes, not retail parity.
+
+## Pair handler 9/1 mode-3 mismatches resolved (interpreter, 4 December)
+
+The two mode-3 9/1 mismatches had word4 causes, found by varying one record field at a time in the interpreter
+(`f1_21`, `f1_54`). In the non-zero-push variant (fn_80039D48, form-9 owner against form-1 record):
+- Form-1 record word4 0x08 (or form-9 record 0x04) drops the overlap bit written to the form-1 owner. The zero-push
+  variant keeps it (fresh scenes f1_7, f1_106, f1_116 showed this).
+- Form-1 record word4 0x10000000 keeps the side-contact reaction and its flags (0x15 / 0x05) but the form-9 owner does
+  not move (same bit as 9/4's keep-x/z case). Landing branches were not seen to change.
+Host: both rules sit in the 9/1 branch of `ccl_engine.cpp`. Results: mode-3 set (180 scenes) 0 mismatches; fresh seeds
+(PAIR_FUZZ_BASE 91000, 150 scenes) modes 0 and 3 0 mismatches; seeds 92000 (100 scenes) modes 1, 2, 4, 5 0 mismatches;
+the mode-0 goldens are unchanged (93/19, 440/44, 440/47, 300/77). Synthetic interpreter scenes, not retail parity.

@@ -180,13 +180,22 @@ void Engine::HandlePair(Owner& a, std::size_t ia, Owner& b, std::size_t ib, Stat
                 const bool zero_push = !(fa == 9 && fb == 1 && (second.shape->push_byte & 1));
                 // fn_80039D48 uses the form-9 owner offset vector (+0x60), not the record centre.
                 if (!zero_push) in.center1 = first.owner->pose.position;
+                bool cp2_zero = false;
                 const cs::CylinderPair cp = cs::Resolve91(in, zero_push, config_.form91_axis_select);
                 if (cp.unmodelled) {
                     modelled = false;
                 } else {
                     reacted = cp.reacted;
                     add1 = cp.flags9; add2 = cp.flags1;
-                    if (cp.applied9) first.owner->pose.position = Add(first.owner->pose.position, cp.delta9);
+                    if (fa == 9 && fb == 1) {
+                        // Interpreter (mode-3 fuzz f1_54, f1_21): form-1 record word4 0x08 (or form-9 0x04) drops the
+                        // overlap bit written to the form-1 owner (non-zero push variant only; the zero-push variant keeps it); 0x10000000 keeps the side-contact flags but moves nothing.
+                        if (!zero_push && ((second.shape->word4 & 0x08u) != 0 || (first.shape->word4 & 0x04u) != 0))
+                            add2 = static_cast<std::uint16_t>(add2 & ~cs::kFlagOverlap);
+                        if (!zero_push && (second.shape->word4 & 0x10000000u) != 0 && (cp.flags9 & cs::kFlagSide) != 0)
+                            cp2_zero = true;
+                    }
+                    if (cp.applied9 && !cp2_zero) first.owner->pose.position = Add(first.owner->pose.position, cp.delta9);
                     if (cp.applied1) second.owner->pose.position = Add(second.owner->pose.position, cp.delta1);
                 }
             } else if (route.handler == kHandler910) {
