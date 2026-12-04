@@ -346,6 +346,9 @@ Contact Resolve94Body(const LocalInput& in) noexcept {
         if (!force_z && (dxf < dzf || (dxf == dzf && hx <= hz))) { axis = 'x'; sign = px > 0 ? 1.0f : -1.0f; }
         else { axis = 'z'; sign = pz > 0 ? 1.0f : -1.0f; }
     } else {
+        // Forced-z (partner word4 0x04000000): a path that stays outside the x half extent at both ends does not react
+        // (interpreter, fresh seeds 60000 f4_42 / 60001 f4_41 / 60003 f4_39).
+        if (force_z && std::fabs(px) > hx && std::fabs(X) > hx) return c;
         float ent = -1e9f, ex = 1e9f;
         const float s0[2] = {px, pz}, d[2] = {X - px, Z - pz}, h[2] = {hx, hz};
         for (int i = force_z ? 1 : 0; i < 2; ++i) {

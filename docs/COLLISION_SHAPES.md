@@ -1953,6 +1953,15 @@ exactly the corner, easy to hit on the quarter-unit fuzz grid) fires both: the r
 the later z-face result is the stored position.
 Host: `Contact::repeat` set by `Resolve94Body` (slab-entry branch, force-z not set); `ccl_engine.cpp` runs the record
 and damage calls once per fired face. Results: f4_37 matches; 9/4 modes 1..5 (100 scenes each) 0 mismatches; mode-0
-goldens unchanged (93/19, 440/44, 440/47, 300/77). Fresh seeds 60000, 60001, 60003 (150 scenes, modes 0, 1, 3 respectively) each show one
-other mismatch: partner word4 0x04000000 with a 0x4000400 record, interpreter no reaction, host reaction (open).
+goldens unchanged (93/19, 440/44, 440/47, 300/77). Fresh seeds 60000, 60001, 60003 (150 scenes, modes 0, 1, 3 respectively) each showed one
+other mismatch, resolved below.
 Synthetic interpreter scenes, not retail parity.
+
+### 9/4 forced-z side push needs the path to touch the x slab (interpreter, 4 December)
+
+With partner word4 0x04000000 the host moved the owner while the interpreter did not react (fresh `f4_42`, `f4_41`,
+`f4_39`). All three had the path outside the x half extent hx = a_p + a9 at both ends. Treating x as a full slab
+constraint broke many scenes, so the narrow rule is kept: forced-z returns no reaction when |px| > hx and |X| > hx (strict;
+`f4_0` has px exactly on hx and does react). Results: seeds 60000/60001/60003 0 mismatches; seed 70000 (mode 0) 0;
+standard goldens unchanged. Open: seed 70002 (mode 2) `f4_59`, partner word4 0x1000, owner on the x boundary, the
+interpreter reacts (flags 0x15 / 0x05) and the host does not. Synthetic interpreter scenes, not retail parity.
