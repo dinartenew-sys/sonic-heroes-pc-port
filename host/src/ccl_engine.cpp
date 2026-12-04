@@ -140,7 +140,7 @@ void Engine::HandlePair(Owner& a, std::size_t ia, Owner& b, std::size_t ib, Stat
             }
         };
         const cs::PushSide s1 = PushOf(*first.owner, *first.shape), s2 = PushOf(*second.owner, *second.shape);
-        bool reacted = false, modelled = true;
+        bool reacted = false, modelled = true, repeat_post = false;
         CallTrace call_trace{config_.trace, route.handler, first, second, &Bind(*first.owner), &Bind(*second.owner),
                              first.owner->flags(), second.owner->flags(), first.owner->pose.position,
                              second.owner->pose.position, &modelled, this};
@@ -258,6 +258,7 @@ void Engine::HandlePair(Owner& a, std::size_t ia, Owner& b, std::size_t ib, Stat
                     modelled = false;
                 } else {
                     reacted = c.reacted;
+                    repeat_post = c.repeat;
                     add1 = c.form9_flags; add2 = c.partner_flags;
                     if (c.moved) {
                         Vec3 delta = Sub(c.position, in.position);
@@ -300,8 +301,6 @@ void Engine::HandlePair(Owner& a, std::size_t ia, Owner& b, std::size_t ib, Stat
             so.ForceFlags(self.contacts.flags);
             so.set_hit_count(self.contacts.count);
         };
-        record(b1, *first.owner, first.index, s1, s2, second.index, b2);
-        record(b2, *second.owner, second.index, s2, s1, first.index, b1);
         // fn_8003B97C: first hits second, then second hits first.
         const auto damage = [this](Body& atk, Owner& ao, std::size_t ai, Body& vic, Owner& vo, std::size_t vi) {
             cs::DamageInput d;
@@ -318,8 +317,13 @@ void Engine::HandlePair(Owner& a, std::size_t ia, Owner& b, std::size_t ib, Stat
             vo.SetDamageByte(vi, o.victim_damage_byte);
             vic.hp = o.victim_hp;
         };
-        damage(b1, *first.owner, first.index, b2, *second.owner, second.index);
-        damage(b2, *second.owner, second.index, b1, *first.owner, first.index);
+        // fn_800383A4 corner path: the record and damage calls run once per fired face.
+        for (int pass = 0; pass < (repeat_post ? 2 : 1); ++pass) {
+            record(b1, *first.owner, first.index, s1, s2, second.index, b2);
+            record(b2, *second.owner, second.index, s2, s1, first.index, b1);
+            damage(b1, *first.owner, first.index, b2, *second.owner, second.index);
+            damage(b2, *second.owner, second.index, b1, *first.owner, first.index);
+        }
     }
 }
 

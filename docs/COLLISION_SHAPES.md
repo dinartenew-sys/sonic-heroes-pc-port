@@ -1941,3 +1941,18 @@ The two mode-3 9/1 mismatches had word4 causes, found by varying one record fiel
 Host: both rules sit in the 9/1 branch of `ccl_engine.cpp`. Results: mode-3 set (180 scenes) 0 mismatches; fresh seeds
 (PAIR_FUZZ_BASE 91000, 150 scenes) modes 0 and 3 0 mismatches; seeds 92000 (100 scenes) modes 1, 2, 4, 5 0 mismatches;
 the mode-0 goldens are unchanged (93/19, 440/44, 440/47, 300/77). Synthetic interpreter scenes, not retail parity.
+
+## Pair handler 9/4 corner double hit (interpreter, 4 December)
+
+Fuzz scene `f4_37` (mode 1) showed two contact entries on the partner where the host recorded one. A call trace of the
+Gekko interpreter shows fn_800383A4 called once, then fn_8003B7C8 and fn_8003B97C each called twice from two different
+sites inside the handler (0x800394D8 and 0x80039894). The swept side push (DOL 0x80039428..0x80039A74) tests the entering
+x face (A when dx > 0, B otherwise) and then the entering z face (C when dz > 0, D otherwise) as independent tests with
+inclusive bounds, the crossing coordinate interpolated in float. A path through the slab corner (both faces crossed at
+exactly the corner, easy to hit on the quarter-unit fuzz grid) fires both: the record and damage calls run twice, and
+the later z-face result is the stored position.
+Host: `Contact::repeat` set by `Resolve94Body` (slab-entry branch, force-z not set); `ccl_engine.cpp` runs the record
+and damage calls once per fired face. Results: f4_37 matches; 9/4 modes 1..5 (100 scenes each) 0 mismatches; mode-0
+goldens unchanged (93/19, 440/44, 440/47, 300/77). Fresh seeds 60000, 60001, 60003 (150 scenes, modes 0, 1, 3 respectively) each show one
+other mismatch: partner word4 0x04000000 with a 0x4000400 record, interpreter no reaction, host reaction (open).
+Synthetic interpreter scenes, not retail parity.

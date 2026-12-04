@@ -359,6 +359,16 @@ Contact Resolve94Body(const LocalInput& in) noexcept {
             if (t2 < ex) ex = t2;
         }
         if (ex < ent || ent < 0.0f || ent > 1.0f) return c; // tangent entry==exit still hits (interpreter, fuzz f4_11, f4_54)
+        // fn_800383A4 tests the entering x face and the entering z face independently (inclusive bounds, the crossing
+        // coordinate interpolated in float); a corner path fires both, and the z face is stored last.
+        const float dxs = X - px, dzs = Z - pz;
+        if (!force_z && dxs != 0.0f && dzs != 0.0f) {
+            const float fx = dxs > 0.0f ? -hx : hx, fz = dzs > 0.0f ? -hz : hz;
+            const bool crx = dxs > 0.0f ? (px <= fx && fx <= X) : (X <= fx && fx <= px);
+            const bool crz = dzs > 0.0f ? (pz <= fz && fz <= Z) : (Z <= fz && fz <= pz);
+            const float zc = pz + (dzs / dxs) * (fx - px), xc = px + (dxs / dzs) * (fz - pz);
+            if (crx && crz && -hz <= zc && zc <= hz && -hx <= xc && xc <= hx) { axis = 'z'; sign = pz > 0 ? 1.0f : -1.0f; c.repeat = true; }
+        }
     }
     if (keep_xz) return Gate(Move(c, {x, y - b9, z}, 0x15, 0x4), in);
     if (axis == 'x') return Gate(Move(c, {sign * (hx - 0.001f), y - b9, z}, 0x15, 0x4), in);

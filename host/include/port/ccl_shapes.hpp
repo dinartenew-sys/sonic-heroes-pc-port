@@ -71,6 +71,9 @@ struct Contact {
     // when the partner-side push gate passes; position is the delta in the partner frame.
     bool partner_moved = false;
     Vec3 partner_delta{};
+    // 9/4 swept side push: the x-face and z-face tests are independent, so a segment through the slab corner fires both
+    // and fn_8003B7C8/fn_8003B97C run twice (interpreter, fuzz f4_37); the later z face decides the position.
+    bool repeat = false;
 };
 struct LocalInput {
     Dims form9{}, partner{};
