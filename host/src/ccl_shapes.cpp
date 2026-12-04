@@ -504,6 +504,31 @@ Contact Resolve915(const LocalInput& in) noexcept {
     return c;
 }
 
+namespace {
+// 9/6 reads the global mode word (0x8042C1A0) and runs the same body on a permuted frame
+// (interpreter fit, 2000 random cases): the plane axis is x for modes 0/1, y for 2/3, z for 4/5, and odd modes
+// mirror it. Mode-0 coordinates are (plane, other y-role, other z-role) = (+-p[P], p[F22], p[F24]).
+Contact Resolve96Mode(const LocalInput& in) noexcept {
+    const int m = in.axis_mode;
+    if (m < 0 || m > 5) { Contact c = Start(in); c.unmodelled = true; return c; }
+    if (m == 0) return Resolve96(in);
+    static constexpr int kP[6] = {0, 0, 1, 1, 2, 2}, kY[6] = {1, 1, 2, 2, 0, 0}, kZ[6] = {2, 2, 0, 0, 1, 1};
+    const float sg = (m & 1) ? -1.0f : 1.0f;
+    auto at = [](const Vec3& v, int i) { return i == 0 ? v.x : i == 1 ? v.y : v.z; };
+    auto fwd = [&](const Vec3& v) { return Vec3{sg * at(v, kP[m]), at(v, kY[m]), at(v, kZ[m])}; };
+    LocalInput t = in;
+    t.position = fwd(in.position);
+    t.previous = fwd(in.previous);
+    const float d[3] = {in.partner.a, in.partner.b, in.partner.c};
+    t.partner = {d[kP[m]], d[kY[m]], d[kZ[m]]};
+    Contact c = Resolve96(t);
+    float o[3];
+    o[kP[m]] = sg * c.position.x; o[kY[m]] = c.position.y; o[kZ[m]] = c.position.z;
+    c.position = {o[0], o[1], o[2]};
+    return c;
+}
+} // namespace
+
 Contact ResolveLocal(int partner_form, const LocalInput& input) noexcept {
     switch (partner_form) {
     case 2: return Resolve92(input);
@@ -533,7 +558,7 @@ Contact ResolveLocal(int partner_form, const LocalInput& input) noexcept {
     case 6: {
         // Interpreter-verified: the partner overlap bit that 9/6 writes is dropped when the
         // partner record word4 has 0x08; its other partner bits stay.
-        Contact c = NoPartnerPush(Resolve96(input));
+        Contact c = NoPartnerPush(Resolve96Mode(input));
         if ((input.other.word4 & 0x08u) != 0 || (input.receiver.word4 & 0x04u) != 0) c.partner_flags &= static_cast<std::uint16_t>(~kFlagOverlap);
         return c;
     }

@@ -1894,3 +1894,25 @@ The partner is never pushed. Host: `ccl_shapes::Resolve915` (`LocalInput::owner_
 Bounded as unmodelled: yawed or tilted frames and non-kind-0 owners (same harness limit as 9/13).
 Results: golden 93 scenes 0 mismatching, 19 skipped (unchanged); fuzz 7000 0 of 440 (44 skipped, was 66); fuzz 41000 0 of 440 (47, was 67); random scenes 1000..1299 0 of 300 (77); dense 9/5 set (400 scenes) 0 mismatches, 208 skipped; targeted side-branch set (400 scenes, large partner, owner near faces) 0 mismatches, 0 skipped, with 13 side pushes, 44 vertical moves and 343 flag-only reactions.
 
+
+## Pair handler 9/6 other axis modes (interpreter, 4 December)
+
+fn_800311CC (9/6) reads a mode word, the global at 0x8042C1A0 (r13 - 27584). The host carries it as
+`Config::form91_axis_select` / `LocalInput::axis_mode`; the interpreter image has it as 0. The only
+store to it in the DOL (0x8002181C, inside the init function at 0x8002171C, called from 0x8001D020)
+writes 3, so the retail value is probably 3 (static observation only). The same word is read by 9/4
+(0x8003846C), 9/1, 0x80032238 and helper 0x8003B688.
+
+Modes 0..5 are six axis permutations of the same body. With PRIM = [0,0,1,1,2,2],
+Y-role = [1,1,2,2,0,0], Z-role = [2,2,0,0,1,1], the mode-0 frame is (sg*p[PRIM], p[Y], p[Z]) with partner
+dims (d[PRIM], d[Y], d[Z]); odd modes negate the plane axis (sg = -1). `Resolve96Mode` runs
+`Resolve96` in that frame and maps the contact back. Fitted standalone against the interpreter
+(0 mismatches over 2000 random plus 7500 near-contact cases) and through the engine with the new
+golden header `mode N` (probe scripts take env `PAIR_AXIS_MODE`). A mode outside 0..5 is unmodelled.
+
+Results (synthetic interpreter scenes, forms 6,1,8, 60 per form, 180 scenes per mode): modes 1, 2, 4, 5
+0 mismatches; mode 3 two mismatches, both 9/1 scenes with a kind-9 form-9 owner and word4 0x4000
+(f1_21 position, f1_54 an extra overlap flag on the form-1 owner), cause not found. A mode-3 default
+scene golden (80 scenes) has 0 mismatches and 34 skips. The standard mode-0 goldens are unchanged
+(93/19, 440/44, 440/47, 300/77). 9/4 stays bounded as unmodelled for non-zero modes. This does not
+establish retail parity.

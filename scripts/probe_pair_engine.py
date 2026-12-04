@@ -26,7 +26,7 @@ PopMatrixEx of the frame function are no-ops. Synthetic interpreter numbers, not
 
 Usage: python -I scripts/probe_pair_engine.py DOL [check|emit OUT.txt [CCL_ENGINE_TESTS.exe]]
 """
-import hashlib, math, random, struct, sys
+import hashlib, math, os, random, struct, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import verify_matrix_helpers as v
@@ -131,12 +131,19 @@ def put(c, scene):
     return addrs
 
 
+# global word 0x8042C1A0 (r13-27584): axis mode read by 9/6, 9/4 and 9/1; the only store in the DOL writes 3.
+# PAIR_AXIS_MODE selects the value the interpreter runs with (default 0 = zeroed image, as the original goldens).
+AXIS_MODE_ADDR = 0x8042C1A0
+AXIS_MODE = int(os.environ.get("PAIR_AXIS_MODE", "0"))
+
+
 def make_cpu(dol):
     c = L.C(dol)
     L.DOL = dol
     v.gen_sin_table(c)
     for i, t in enumerate(SKIP): c.w32(L.T_ADDR + 4 * i, t)
     for h in NOOP: c.hooks[h] = lambda cc: None
+    c.w32(AXIS_MODE_ADDR, AXIS_MODE)
 
     def lookup_prev(cc):
         prev = cc.prev_by_id.get(cc.r[3] + 1)  # handlers pass owner id - 1 as the table index
@@ -231,6 +238,7 @@ def emit(dol, path):
         f.write("skip " + " ".join("%x" % t for t in SKIP) + "\n")
         f.write("kindmask " + " ".join("%d" % t for t in tbl) + "\n")
         f.write("team " + " ".join("%d:%d" % (k, team_map[k]) for k in sorted(team_map)) + "\n")
+        if AXIS_MODE: f.write("mode %d\n" % AXIS_MODE)
         for nm, sc, res in results: fmt(f, nm, sc, res)
         f.write("quirk owners %s\n" % " ".join("%d:%d:%d" % (o["kind"], o["id"], int(o["flags"] & 0x40 != 0)) for o in qs["owners"]))
         f.write("quirk near0 count %d entries %s\n" % (qn, ",".join(map(str, qents))))

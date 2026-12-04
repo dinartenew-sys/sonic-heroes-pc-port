@@ -66,6 +66,7 @@ struct Golden {
     cp::SkipTable skip{};
     std::array<std::uint8_t, 12> kind_mask{};
     int team[27] = {};
+    int axis_mode = 0; // global word 0x8042C1A0 the interpreter ran with (header line 'mode N', absent = 0)
     std::vector<Scene> scenes;
     std::vector<std::array<int, 3>> quirk_owners; // kind, id, targetable
     std::size_t quirk_count = 0;
@@ -79,6 +80,7 @@ ce::Config ConfigFor(const Golden& g) {
     c.trace = g_trace;
     c.skip = g.skip;
     c.damage_kind_mask = g.kind_mask;
+    c.form91_axis_select = g.axis_mode;
     c.same_team = [&g](std::uint32_t a, std::uint32_t b) {
         const int ia = static_cast<int>(a), ib = static_cast<int>(b);
         if (ia < -3 || ia > 23 || ib < -3 || ib > 23) return false;
@@ -102,6 +104,8 @@ Golden Parse(const char* path) {
             for (auto& v : g.skip) { std::string h; in >> h; v = static_cast<std::uint32_t>(std::stoul(h, nullptr, 16)); }
         } else if (tag == "kindmask") {
             for (auto& v : g.kind_mask) { int x; in >> x; v = static_cast<std::uint8_t>(x); }
+        } else if (tag == "mode") {
+            in >> g.axis_mode;
         } else if (tag == "team") {
             std::string kv;
             while (in >> kv) {

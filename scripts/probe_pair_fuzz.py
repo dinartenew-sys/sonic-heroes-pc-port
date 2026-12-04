@@ -61,6 +61,7 @@ def main():
         f.write("skip " + " ".join("%x" % t for t in P.SKIP) + "\n")
         f.write("kindmask " + " ".join("%d" % t for t in tbl) + "\n")
         f.write("team " + " ".join("%d:%d" % (k, team_map[k]) for k in sorted(team_map)) + "\n")
+        if P.AXIS_MODE: f.write("mode %d\n" % P.AXIS_MODE)
         for form in only:
             for k in range(per):
                 sc = scene(form, k, per)
