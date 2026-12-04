@@ -378,7 +378,16 @@ Contact Resolve911(const LocalInput& in) noexcept {
 Contact ResolveLocal(int partner_form, const LocalInput& input) noexcept {
     switch (partner_form) {
     case 2: return Resolve92(input);
-    case 3: return Resolve93(input);
+    case 3:
+        // Partner word4 0x04000000 selects another branch of fn_800361FC (interpreter, fuzz 41000 f3_38:
+        // a z move of -0.112 instead of the landing); not decoded, bounded as unmodelled.
+        if ((input.other.word4 & 0x04000000u) != 0) {
+            Contact u;
+            u.position = input.position;
+            u.unmodelled = true;
+            return u;
+        }
+        return Resolve93(input);
     case 4: {
         // Interpreter-verified: the partner flag bits that 9/4 writes are dropped when the
         // partner record word4 has 0x08 (the same bit that suppresses contact recording).
@@ -392,15 +401,17 @@ Contact ResolveLocal(int partner_form, const LocalInput& input) noexcept {
             return u;
         }
         Contact c = NoPartnerPush(Resolve94(input));
-        if ((input.other.word4 & 0x08u) != 0) c.partner_flags = 0;
-        if ((input.other.word4 & 0x04u) != 0) c.form9_flags &= static_cast<std::uint16_t>(~0x0Cu);
+        // The form-9 record bits act symmetrically (interpreter word4 sweep): form-9 0x04 behaves like
+        // partner 0x08, form-9 0x08 like partner 0x04.
+        if ((input.other.word4 & 0x08u) != 0 || (input.receiver.word4 & 0x04u) != 0) c.partner_flags = 0;
+        if ((input.other.word4 & 0x04u) != 0 || (input.receiver.word4 & 0x08u) != 0) c.form9_flags &= static_cast<std::uint16_t>(~0x0Cu);
         return c;
     }
     case 6: {
         // Interpreter-verified: the partner overlap bit that 9/6 writes is dropped when the
         // partner record word4 has 0x08; its other partner bits stay.
         Contact c = NoPartnerPush(Resolve96(input));
-        if ((input.other.word4 & 0x08u) != 0) c.partner_flags &= static_cast<std::uint16_t>(~kFlagOverlap);
+        if ((input.other.word4 & 0x08u) != 0 || (input.receiver.word4 & 0x04u) != 0) c.partner_flags &= static_cast<std::uint16_t>(~kFlagOverlap);
         return c;
     }
     case 7: return Resolve97(input, 0);
@@ -514,14 +525,17 @@ CylinderPair Resolve91(const PairInput& in, bool zero_push, int axis_select) noe
             out.reacted = true;
             out.flags9 = out.flags1 = kFlagOverlap;
             out.applied9 = gate(false);
-            if (out.applied9) { out.delta9.y = top2 - bot1 - 0.01f; out.flags9 |= kFlagAbove | kFlagPushed; out.flags1 |= kFlagBelow; }
+            // The above/below reports are set whether or not the push is allowed (interpreter, fuzz 41000 f1_15).
+            out.flags9 |= kFlagAbove; out.flags1 |= kFlagBelow;
+            if (out.applied9) { out.delta9.y = top2 - bot1 - 0.01f; out.flags9 |= kFlagPushed; }
             return out;
         }
         if (h2 < Sq(a1 + a2) && top1 > bot2 && top1 < bot2 + 2.0f) {
             out.reacted = true;
             out.flags9 = out.flags1 = kFlagOverlap;
             out.applied9 = gate(false);
-            if (out.applied9) { out.delta9.y = bot2 + 0.01f - top1; out.flags9 |= kFlagBelow | kFlagPushed; out.flags1 |= kFlagAbove; }
+            out.flags9 |= kFlagBelow; out.flags1 |= kFlagAbove;
+            if (out.applied9) { out.delta9.y = bot2 + 0.01f - top1; out.flags9 |= kFlagPushed; }
             return out;
         }
         if (h2 < Sq(a1 + a2) && top1 > bot2 && bot1 < top2) {

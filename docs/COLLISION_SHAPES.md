@@ -1767,6 +1767,30 @@ a point test. Fresh-seed checks beyond the fitted set still FAIL: 2 of 200 scene
 10 of 180 (`random_scene` seeds 1000..1299 subset run) mismatch; these are open, uninvestigated. The default
 fuzz (440 scenes) shows 0. Not connected to `Team::SetCclWorld` (mismatches are not zero).
 
+**Fifth pass (4 December): fresh-seed root causes** (synthetic interpreter numbers, not retail parity).
+Counts, all against the Gekko interpreter running the real DOL: fuzz base 41000 (440 scenes) 2 -> 0
+mismatching (141 skipped); `random_scene` seeds 1000..1299 (300 scenes) 18 -> 11 mismatching (86 skipped);
+80-scene golden 1 -> 1 (seed 41) with 25 skipped (the earlier "2 of 200 / 10 of 180" were counts on
+subsets; the numbers here are the full runs of the current files).
+- 9/1 non-zero push (`fn_80039D48`): the above/below reports (form-9 0x08, form-1 0x02, and the head-bump
+  mirror) are set whether or not the push is allowed; only the delta and the pushed flag 0x10 are gated
+  (fuzz 41000 f1_15, engine bug, fixed).
+- 9/3 with partner word4 0x04000000 selects another branch of `fn_800361FC` (interpreter z move -0.112 instead of
+  a landing, fuzz 41000 f3_38): bounded as unmodelled (explicit skip), not decoded.
+- Form-9 record word4 low bits act symmetrically to the partner bits (interpreter sweep over forms
+  2/3/4/6/7/8/11 x word4 bits {0,4,8,0xC} on both sides): in 9/4 form-9 0x04 clears the partner flags (like
+  partner 0x08) and form-9 0x08 clears the form-9 side/above bits (like partner 0x04); in 9/6 form-9 0x04 clears
+  the partner overlap bit. Forms 3, 7, 8, 11 show no effect. The fuzz generator never sets these bits on the
+  form-9 side, so only `random_scene` exercised them (fixed).
+- Tried and rejected: applying the same rule to 9/2 (form-9 0x08 or partner 0x04 clears the form-9 overlap)
+  fixes one sweep scene but breaks three others, so it is not in the engine.
+Still mismatching on `random_scene` 1000..1299 (11 seeds), classified but NOT fixed: 9/10 swept-segment test
+(1089, 1264, golden 41; host models a point test, hit counts differ); 9/4 position differences (1001, 1023,
+1116, 1119); 9/0 partner move (1140); 9/4 with form-9 word4 0x20 adds a partner bit the host sets (1095, one
+sample, bit not decoded); 9/1 with partner word4 0x08 where the interpreter makes no call at all yet its
+final flags differ (1255); flag-only differences in 1173; hit count only in 1236. Because mismatches are not
+zero the engine is still NOT connected to `Team::SetCclWorld`.
+
 **Static only / unverified.** Retail parity; the unmodelled handlers (non-form-9 pairs); tilted
 owners or records; yaw for forms 4/6/7; partner-owner flags for most local handlers; the 656
 cap beyond the stale-store quirk; connection to `Team::SetCclWorld` (nothing wires engine

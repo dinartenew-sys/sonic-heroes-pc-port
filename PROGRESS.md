@@ -19,7 +19,7 @@ Done (host code and synthetic tests; source observations, not retail parity):
 - Engine versus the real DOL code on synthetic scenes: mismatches cut from 28 of 44 to about 1 of 80 golden scenes (round 3 pending final verification).
 
 Remaining before Gate 12 can be checked:
-- A final golden mismatch (seed 41), fuzz mismatches and 25 skipped scenes still differ from the interpreter.
+- One golden mismatch (seed 41), 11 of 300 `random_scene` fresh-seed mismatches (0 of 440 on the default fuzz and fuzz base 41000) and 25 golden / 86 fresh skipped scenes still differ from or are not covered by the interpreter. Synthetic interpreter numbers, not retail parity; the details are in the fifth pass of `docs/COLLISION_SHAPES.md`.
 - The engine is not yet connected to `Team::SetCclWorld`, so it does not drive the running game.
 - Death, water and kill consequences, a terrain re-sweep, yawed and tilted partners, real SET factory objects and per-character shapes.
 - Retail parity, which is currently unverified.
