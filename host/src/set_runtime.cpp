@@ -112,6 +112,7 @@ class CannonTask;
 class BalloonTask;
 class FormGateTask;
 class BreakableTask;
+class DashPanelTask;
 struct Binding;
 struct Record {
     std::array<std::uint8_t, set_layout::kSlotBytes> raw{};
@@ -176,6 +177,9 @@ struct State {
     std::optional<BreakableInput> pending_breakable_input, breakable_input;
     std::vector<BreakableBreak> breakable_breaks;
     std::uint64_t breakable_break_count = 0, breakable_end_count = 0, breakable_score = 0;
+    std::optional<std::array<stage_dash_panel::Point, 3>> pending_dash_panel_feet, dash_panel_feet;
+    std::array<std::optional<DashPanelLaunch>, 3> dash_panel_launches{};
+    std::uint64_t dash_panel_launch_count = 0;
     std::array<bool, kMaxStageLayouts> stage_files_present{};
     std::array<Record, kSlotCount> records{};
     const std::thread::id thread = std::this_thread::get_id();
@@ -384,6 +388,7 @@ struct Binding {
     BalloonTask* balloon = nullptr;
     FormGateTask* form_gate = nullptr;
     BreakableTask* breakable = nullptr;
+    DashPanelTask* dash_panel = nullptr;
     StageFactory factory = StageFactory::Unsupported;
     tasks::TaskHandle task;
     std::uint64_t exec_calls = 0;
@@ -411,6 +416,7 @@ struct Binding {
         balloon = nullptr;
         form_gate = nullptr;
         breakable = nullptr;
+        dash_panel = nullptr;
         phase = Phase::Released;
     }
     void Commit(tasks::TaskHandle handle) noexcept {
@@ -480,6 +486,7 @@ struct Binding {
         balloon = nullptr;
         form_gate = nullptr;
         breakable = nullptr;
+        dash_panel = nullptr;
         phase = Phase::Released;
         state->Revise();
     }
@@ -881,6 +888,34 @@ private:
     }
     stage_breakable::Wall wall_;
 };
+
+// TObjDashpanel host stand-in (stage_dash_panel.hpp): objBoxTrigger's box test and dash against host member
+// feet (carried objects omitted).
+class DashPanelTask final : public NativeSetTask {
+public:
+    DashPanelTask(std::shared_ptr<Binding> binding, stage_dash_panel::Panel panel)
+        : NativeSetTask("TObjDashpanel/host", std::move(binding)), panel_(std::move(panel)) {
+        binding_->dash_panel = this;
+    }
+    DashPanelSnapshot Snapshot() const noexcept { return {binding_->slot, panel_.Snapshot()}; }
+private:
+    void InRange() override {
+        auto& context = *binding_->state;
+        if (!context.dash_panel_feet) return;
+        std::array<bool, 3> already{};
+        for (unsigned role = 0; role < 3; ++role) already[role] = context.dash_panel_launches[role].has_value();
+        const auto launches = panel_.Step(*context.dash_panel_feet, already);
+        bool any = false;
+        for (unsigned role = 0; role < 3; ++role) {
+            if (!launches[role]) continue;
+            context.dash_panel_launches[role] = DashPanelLaunch{binding_->slot, *launches[role]};
+            ++context.dash_panel_launch_count;
+            any = true;
+        }
+        if (any) context.Revise();
+    }
+    stage_dash_panel::Panel panel_;
+};
 } // namespace detail
 
 StageSetRuntime::StageSetRuntime(std::shared_ptr<detail::State> state) noexcept
@@ -1082,6 +1117,18 @@ FactoryResult SpawnSetTask(const std::shared_ptr<detail::State>& state, tasks::T
                                stage_jump_panel::Decode(state->stage_misc[record.stage_origin->misc_slot - 1u]));
         } catch (...) { return {{Error::InvalidObjectParameters}, {}}; }
     }
+    std::optional<stage_dash_panel::Panel> dash_panel;
+    if (factory == StageFactory::DashPanel) {
+        // Two editor parameters (fs); a placement without its parameter block is refused.
+        if (!record.stage_origin || record.stage_origin->misc_slot == 0)
+            return {{Error::InvalidObjectParameters}, {}};
+        try {
+            const auto& v = placement.value;
+            dash_panel.emplace(stage_dash_panel::Point{v.position.x, v.position.y, v.position.z},
+                               stage_dash_panel::Angles{v.angles.x, v.angles.y, v.angles.z},
+                               stage_dash_panel::Decode(state->stage_misc[record.stage_origin->misc_slot - 1u]));
+        } catch (...) { return {{Error::InvalidObjectParameters}, {}}; }
+    }
     std::optional<stage_balloon::Balloon> balloon;
     if (factory == StageFactory::Balloon) {
         // Item and size ("cf"); a placement without its parameter block is refused.
@@ -1201,6 +1248,8 @@ FactoryResult SpawnSetTask(const std::shared_ptr<detail::State>& state, tasks::T
             created = runtime.Spawn<detail::FormGateTask>(parent, binding, *form_gate);
         else if (factory == StageFactory::Breakable)
             created = runtime.Spawn<detail::BreakableTask>(parent, binding, *breakable);
+        else if (factory == StageFactory::DashPanel)
+            created = runtime.Spawn<detail::DashPanelTask>(parent, binding, *dash_panel);
         else if (factory == StageFactory::System1) created = runtime.Spawn<detail::System1Task>(parent, binding);
         else created = runtime.Spawn<detail::Sample2Task>(parent, binding);
         if (!created) {
@@ -1290,6 +1339,7 @@ private:
         if (id == stage_balloon::kObjectId && state_->config.enable_balloon) factory = StageFactory::Balloon;
         if (id == stage_form_gate::kObjectId && state_->config.enable_form_gate) factory = StageFactory::FormGate;
         if (id == stage_breakable::kObjectId && state_->config.enable_breakable) factory = StageFactory::Breakable;
+        if (id == stage_dash_panel::kObjectId && state_->config.enable_dash_panel) factory = StageFactory::DashPanel;
         if (id == 3 && state_->config.enable_rings) {
             factory = StageFactory::Ring;
             // Kind 4 has moving/scattered-ring behavior, not stationary pickups.
@@ -1334,6 +1384,8 @@ private:
         state_->form_gate_passes.clear();
         state_->breakable_input = std::exchange(state_->pending_breakable_input, std::nullopt);
         state_->breakable_breaks.clear();
+        state_->dash_panel_feet = std::exchange(state_->pending_dash_panel_feet, std::nullopt);
+        state_->dash_panel_launches.fill(std::nullopt);
         frame.status = {};
         frame.visited = frame.armed = frame.restored = 0;
         frame.requests.clear();
@@ -1631,6 +1683,30 @@ Query<BreakableFrame> StageSetRuntime::ObserveBreakables() const noexcept {
         for (const auto& record : state_->records)
             if (record.lease && record.lease->phase == detail::Binding::Phase::Committed && record.lease->breakable)
                 frame.live.push_back(record.lease->breakable->Snapshot());
+        return {{}, std::move(frame)};
+    } catch (...) { return {{Error::AllocationFailure}, {}}; }
+}
+Status StageSetRuntime::SetDashPanelFeet(const std::array<stage_dash_panel::Point, 3>& feet) noexcept {
+    detail::Operation operation(*state_);
+    if (!operation) return operation.GetStatus();
+    if (!state_->config.enable_dash_panel || !state_->generator_started) return {Error::InvalidConfig};
+    for (const auto& point : feet)
+        for (float v : point) if (!std::isfinite(v) || std::fabs(v) > 1e10f) return {Error::InvalidRangeInputs};
+    if (!state_->CanRevise()) return {Error::RevisionExhausted};
+    state_->pending_dash_panel_feet = feet;
+    state_->Revise();
+    return {};
+}
+Query<DashPanelFrame> StageSetRuntime::ObserveDashPanels() const noexcept {
+    detail::Operation operation(*state_, true);
+    if (!operation) return {operation.GetStatus(), {}};
+    try {
+        DashPanelFrame frame;
+        frame.launches = state_->dash_panel_launches;
+        frame.total_launches = state_->dash_panel_launch_count;
+        for (const auto& record : state_->records)
+            if (record.lease && record.lease->phase == detail::Binding::Phase::Committed && record.lease->dash_panel)
+                frame.live.push_back(record.lease->dash_panel->Snapshot());
         return {{}, std::move(frame)};
     } catch (...) { return {{Error::AllocationFailure}, {}}; }
 }

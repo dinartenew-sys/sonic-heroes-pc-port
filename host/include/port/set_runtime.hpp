@@ -13,6 +13,7 @@
 #include "port/stage_balloon.hpp"
 #include "port/stage_form_gate.hpp"
 #include "port/stage_breakable.hpp"
+#include "port/stage_dash_panel.hpp"
 
 #include <array>
 #include <cstddef>
@@ -52,7 +53,7 @@ struct SourceGuards {
     bool generator_available = true;
     bool set_buffer_available = true;
 };
-enum class StageFactory { Unsupported, System1, Sample2, Spring, Ring, Switch, Goal, Checkpoint, JumpPanel, Cannon, Balloon, FormGate, Breakable };
+enum class StageFactory { Unsupported, System1, Sample2, Spring, Ring, Switch, Goal, Checkpoint, JumpPanel, Cannon, Balloon, FormGate, Breakable, DashPanel };
 struct GeneratorEvent {
     SlotId slot = 0;
     std::uint16_t object_id = 0;
@@ -81,6 +82,7 @@ struct Config {
     float form_gate_body_radius = 4.0f; // Leader sphere radius for the gate trigger; the team's kBodyRadius.
     bool enable_breakable = false;  // Object 0x104, host breakable wall (stage_breakable.hpp).
     float breakable_body_radius = 4.0f; // Member sphere radius for wall contact; the team's kBodyRadius.
+    bool enable_dash_panel = false; // Object 0x0B, host dash box (stage_dash_panel.hpp).
 };
 enum class Error {
     None, ParseFailure, InvalidConfig, InvalidSlot, InvalidRangeInputs,
@@ -220,6 +222,14 @@ struct BreakableFrame {
     std::vector<BreakableBreak> breaks;
     std::uint64_t total_breaks = 0, total_ended = 0, score = 0;
     std::vector<BreakableSnapshot> live;
+};
+struct DashPanelSnapshot { SlotId slot = 0; stage_dash_panel::State state; };
+struct DashPanelLaunch { SlotId slot = 0; stage_spring::Launch impulse; };
+// Dashes of this generator frame by role (at most one per role), cleared each frame.
+struct DashPanelFrame {
+    std::array<std::optional<DashPanelLaunch>, 3> launches{};
+    std::uint64_t total_launches = 0;
+    std::vector<DashPanelSnapshot> live;
 };
 struct GroupState { bool all_set = false, all_active = false, none_active = true; };
 struct SwitchSnapshot { SlotId slot = 0; std::uint8_t group = 0; stage_switch::State state; };
@@ -361,6 +371,9 @@ public:
     Status SetBreakableMotions(const std::array<stage_breakable::Motion, 3>& motions,
                                const std::array<bool, 3>& attacking) noexcept;
     Query<BreakableFrame> ObserveBreakables() const noexcept;
+    // Member feet after movement for this frame's dash panel tests (enable_dash_panel).
+    Status SetDashPanelFeet(const std::array<stage_dash_panel::Point, 3>& feet) noexcept;
+    Query<DashPanelFrame> ObserveDashPanels() const noexcept;
     // Host restart rule: the ring count returns to zero; collected ring substances stay collected.
     Status ResetRingCount() noexcept;
     // Eligible SET records, including unloaded switches' retained work. Kinds

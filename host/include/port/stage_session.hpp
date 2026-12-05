@@ -48,6 +48,7 @@ struct SummaryData {
     std::optional<StageClear> clear; // Set once, on the frame the goal ring is reached.
     set_runtime::CheckpointFrame checkpoints;
     set_runtime::JumpPanelFrame jump_panels;
+    set_runtime::DashPanelFrame dash_panels;
     set_runtime::CannonFrame cannons;
     set_runtime::BalloonFrame balloons;
     set_runtime::FormGateFrame form_gates;

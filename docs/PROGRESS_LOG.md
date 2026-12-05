@@ -161,6 +161,32 @@ collision numbers are synthetic interpreter results, not retail parity.
   Win32 Release, Debug, ASan Release and x64 Release; `stage_breakable_tests`
   343 synthetic checks. 39 Seaside Hill walls; none in range of the idle
   start run, so no break on original terrain is verified.
+- Dash panels (5 December, step 4). Source facts (`dashpanel_object.cpp`,
+  `obj_box_trigger.cpp`, `fn_800E0880.cpp`; stage01D Exec 0x7BBC, rodata
+  0x130..0x15C): SET id 0x0B; parameters `fs` = power f32 (editor clamp -5..30)
+  and no-control time s16 (0..0x7FFF); speed 5 + power. Each frame
+  `objBoxTrigger` inverts the panel frame (yaw Y, pitch X, roll Z, then the
+  placement) and dashes a player whose point lies in |x| <= 15, |y| <= 1,
+  |z| <= 15 and whose wait is 0; the wait is set to 4 and every nonzero wait
+  drops by 1 after the trigger, so a member standing on a panel is dashed every
+  4 frames. The dash (`fn_800E0880`) sets action 3 with the time as no-control
+  and turns local (speed, 0, 0) by (x, 0x4000 - (yaw - 0x8000), z), the jump
+  panel path with the yaw reversed: yaw 0 dashes along -z. Host model (`port::
+  stage_dash_panel`, labelled simplifications): feet are the test point; the
+  player flag bit 1 test, carried objects, sound, voice and effects are not
+  modelled; the roll is passed through the jump panel's orientation
+  convention unverified. `Team::DashPanel` stands in for action 3: it ends any
+  spring or cannon flight and moves the member by the planar velocity through
+  the walking sweep for max(time, 1) ticks at constant speed, with pad input
+  locked for the time; the vertical part is ignored; a spring, cannon hold or
+  restart ends it. The session dashes a member unless a spring or jump panel
+  launched it that frame or it is held; an item balloon bounce does not
+  override a dash. Report `stage_dash_panels`. Data: 66 Seaside Hill
+  placements, power 3.9..12 (speed 8.9..17), time 0..310. Checks: CTest 86/86
+  in Win32 Release, Debug, ASan Release and x64 Release; `stage_dash_panel_tests`
+  87 synthetic checks. Real stage runs (idle and the four scripted demos, 400
+  to 600 frames) exit 0 with two live panels and no dash; a dash on original
+  terrain is not yet exercised.
 - Unnamed Seaside Hill ids (5 December, static reading). A scan of the
   revision-0 modules and DOL for `li rX, id` followed by `sth rX, 0x1C(...)`
   finds 89 registered editor ids in stage01D; it names the ids the inventory

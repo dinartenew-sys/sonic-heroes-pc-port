@@ -42,9 +42,10 @@ the collision engine as the default stage path (team members push each other;
    (object 0x26, 6 placements) that make the matching member leader when the
    leader passes through; breakable walls (`s01_koware`, object 0x104, 39
    placements) that break when the leader's speed dash or power strike reaches
-   them (not yet solid). **Next:** dash panels (0x0B), then dash rings (0x0C),
-   item boxes (0x18), signals (0x25) and collision volumes (0x50); their
-   registrations are in assembly only. Id 0x105 (55 placements) has no
+   them (not yet solid); dash panels (object 0x0B, 66 placements) that send
+   a member along the ground at the panel speed for its no-control time.
+   **Next:** dash rings (0x0C), then item boxes (0x18), signals (0x25) and
+   collision volumes (0x50); their registrations are in assembly only. Id 0x105 (55 placements) has no
    registration in any module or the DOL, so the original most likely never
    creates it.
 5. Enemies on the route: `searcher` (21) and id 0x1510 (47), with defeat by
@@ -75,6 +76,12 @@ retail parity.
 
 ## Latest verified checks
 
+- 5 December (dash panels): full CTest 86/86 in each of Win32 Release,
+  Win32 Debug, Win32 Release AddressSanitizer and x64 Release. The dash panel
+  test passes 87 synthetic checks (settings clamp, box, dash direction, wait,
+  team ground dash, SET task). All 66 Seaside Hill panels decode; the real
+  stage run creates the two nearest (z 1980), but no scripted run reaches
+  them, so no dash on original terrain has been exercised.
 - 5 December (breakable walls): full CTest 85/85 in each of Win32 Release,
   Win32 Debug, Win32 Release AddressSanitizer and x64 Release. The wall test
   passes 343 synthetic checks (swept attack contact on the rotated box,

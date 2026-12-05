@@ -80,6 +80,10 @@ struct State {
     std::array<std::optional<set_runtime::Vec3>,3> held{};
     std::array<bool,3> cannon_flight{};
     std::array<std::uint64_t,3> cannon_launches{};
+    // Dash panel (DashPanel): a planar velocity applied by the walking sweep for the remaining ticks.
+    std::array<set_runtime::Vec3,3> panel_dash_velocity{};
+    std::array<std::uint16_t,3> panel_dash_ticks{};
+    std::array<std::uint64_t,3> panel_dashes{};
     // Opt-in form-9 record response (SetCclWorld). Counts ticks per role; the
     // flags are the last owner flag halfword. Synthetic expectation, not retail.
     std::array<std::uint64_t,3> ccl_contacts{}, ccl_landings{}, ccl_unmodelled{};
@@ -146,6 +150,12 @@ public:
     // Speeds up to stage_cannon::kMaxSpeed (50) are accepted.
     void LaunchCannon(std::size_t role, set_runtime::Vec3 origin, stage_spring::Launch impulse);
     bool AnyHeld() const noexcept;
+    // Dash panel (fn_800E0880, action 3) host stand-in: drops any spring or cannon flight and moves `role` by
+    // the impulse's planar part each tick, through the walking sweep (slopes, walls, ledges), for
+    // max(no_control_ticks, 1) ticks; the no-control time locks pad input as a spring does. The vertical
+    // part is ignored. Constant speed with no deceleration is a host simplification, not retail parity.
+    // Speeds up to stage_dash_panel::kMaxSpeed (35) are accepted. Requires terrain.
+    void DashPanel(std::size_t role, stage_spring::Launch impulse);
     // Form gate formation change (fn_80091830 with an absolute form): makes `role` leader the way a pad switch
     // does (companion jump cues cleared, action cancelled, handoff transition started, `switches` counted) but
     // ignores the transition lock. Returns false, changing nothing, when `role` already leads.

@@ -2,6 +2,7 @@
 #include "port/stage_ground.hpp"
 #include "port/stage_body.hpp"
 #include "port/stage_cannon.hpp"
+#include "port/stage_dash_panel.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -169,6 +170,8 @@ void Team::LaunchSpring(std::size_t role, stage_spring::Launch impulse) {
     state_.spring_airborne[role] = true;
     state_.spring_no_control[role] = impulse.no_control_ticks;
     state_.cannon_flight[role] = false;
+    state_.panel_dash_ticks[role] = 0;
+    state_.panel_dash_velocity[role] = {};
     ++state_.spring_launches[role];
 }
 
@@ -204,6 +207,8 @@ void Team::Hold(std::size_t role, Vec3 feet) {
     state_.spring_airborne[role] = false;
     state_.spring_no_control[role] = 0;
     state_.cannon_flight[role] = false;
+    state_.panel_dash_ticks[role] = 0;
+    state_.panel_dash_velocity[role] = {};
 }
 
 void Team::LaunchCannon(std::size_t role, Vec3 origin, stage_spring::Launch impulse) {
@@ -225,7 +230,26 @@ void Team::LaunchCannon(std::size_t role, Vec3 origin, stage_spring::Launch impu
     state_.spring_airborne[role] = true;
     state_.spring_no_control[role] = impulse.no_control_ticks;
     state_.cannon_flight[role] = true;
+    state_.panel_dash_ticks[role] = 0;
+    state_.panel_dash_velocity[role] = {};
     ++state_.cannon_launches[role];
+}
+
+void Team::DashPanel(std::size_t role, stage_spring::Launch impulse) {
+    const auto& v = impulse.velocity;
+    if (!ground_ || role >= 3 || state_.held[role] || !std::isfinite(v[0]) || !std::isfinite(v[1]) ||
+        !std::isfinite(v[2]) || std::hypot(v[0],v[1],v[2]) > stage_dash_panel::kMaxSpeed + 1e-4f ||
+        impulse.no_control_ticks > 0x7fff)
+        throw std::invalid_argument("Invalid dash panel impulse");
+    CancelAction();
+    ClearCompanionJumps();
+    state_.spring_planar_velocity[role] = {};
+    state_.spring_airborne[role] = false;
+    state_.cannon_flight[role] = false;
+    state_.spring_no_control[role] = impulse.no_control_ticks;
+    state_.panel_dash_velocity[role] = {v[0],0,v[2]};
+    state_.panel_dash_ticks[role] = (std::max)(impulse.no_control_ticks, std::uint16_t{1});
+    ++state_.panel_dashes[role];
 }
 
 Team::Team(stage_locator::Start locator, const stage_ground::Ground* ground, std::uint8_t roster, const stage_solids::World* solids)
@@ -272,6 +296,8 @@ void Team::ResetMotion() {
     state_.spring_airborne.fill(false);
     state_.held.fill(std::nullopt);
     state_.cannon_flight.fill(false);
+    state_.panel_dash_ticks.fill(0);
+    state_.panel_dash_velocity.fill({});
     ClearCompanionJumps();
     CancelAction();
     state_.flight_remaining = kFlightTicks;
@@ -762,11 +788,19 @@ void Team::StepCore(const input::PadStatus& pad) {
         previous_buttons_ = teamButtons;
         if (pad.error != 0) ClearCompanionJumps();
     }
+    std::array<bool,3> panel_dashed{};
+    for (unsigned role = 0; role < 3; ++role) {
+        if (!state_.panel_dash_ticks[role] || state_.held[role]) continue;
+        panel_dashed[role] = true;
+        const auto step = state_.panel_dash_velocity[role];
+        if (!--state_.panel_dash_ticks[role]) state_.panel_dash_velocity[role] = {};
+        MovePlanar(role, step.x, step.z);
+    }
     state_.strike_active = state_.action == Action::PowerStrike &&
                            state_.action_tick >= 6 && state_.action_tick < 14;
     for (std::uint8_t role = 0; role < state_.positions.size(); ++role) {
         if (role == state_.leader) continue;
-        if (state_.spring_no_control[role] || state_.held[role]) continue;
+        if (state_.spring_no_control[role] || state_.held[role] || panel_dashed[role]) continue;
         const auto target = FollowerTarget(state_, role,air_planar_[state_.leader]);
         const auto& position = state_.positions[role];
         // fn_800EE4D0 turns a leader-relative slot and applies one quarter of
