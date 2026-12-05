@@ -114,6 +114,7 @@ std::unique_ptr<Session> Session::Open(const std::filesystem::path& prefix, std:
     config.enable_checkpoint = stage->ground_ != nullptr;
     config.checkpoint_body_radius = stage_team::Team::kBodyRadius;
     config.enable_jump_panel = stage->ground_ != nullptr;
+    config.enable_cannon = stage->ground_ != nullptr;
     auto loaded = sr::StageSetRuntime::LoadStageFiles(paths.value, inputs, config, sr::MissingLayout::EmptyLayer);
     if (!loaded) throw std::runtime_error(std::string("Loading stage layouts: ") +
                                          sr::ErrorName(loaded.status.error) + " " + loaded.detail);
@@ -265,6 +266,7 @@ void Session::Tick(const input::PadStatus& normalized, const std::vector<stage_s
             Check(set_->SetGoalMotions(motions), "Recording goal contact motion");
             Check(set_->SetCheckpointFeet(feet), "Recording checkpoint positions");
             Check(set_->SetJumpPanelFeet(feet), "Recording jump panel positions");
+            Check(set_->SetCannonTeam(feet, team_->Snapshot().leader), "Recording cannon team");
         }
         history = set_->RecordTeamPositions(0, state.leader, state.positions);
         summary_.formation = state;
@@ -289,6 +291,15 @@ void Session::Tick(const input::PadStatus& normalized, const std::vector<stage_s
             if (panels.value.launches[role] && !summary_.springs.launches[role])
                 team_->LaunchSpring(role, panels.value.launches[role]->impulse);
         summary_.jump_panels = std::move(panels.value);
+        auto cannons = set_->ObserveCannons();
+        Check(cannons.status, "Reading cannons");
+        // A caught member is held at the barrel pivot; a fired member leaves from the barrel tip.
+        for (unsigned role = 0; role < 3; ++role) {
+            if (const auto& c = cannons.value.caught[role]) team_->Hold(role, {c->pivot[0], c->pivot[1], c->pivot[2]});
+            if (const auto& s = cannons.value.shots[role])
+                team_->LaunchCannon(role, {s->shot.origin[0], s->shot.origin[1], s->shot.origin[2]}, s->shot.launch);
+        }
+        summary_.cannons = std::move(cannons.value);
         auto rings = set_->ObserveRings();
         Check(rings.status, "Reading ring pickups");
         summary_.rings = std::move(rings.value);

@@ -1,6 +1,7 @@
 #include "port/stage_team.hpp"
 #include "port/stage_ground.hpp"
 #include "port/stage_body.hpp"
+#include "port/stage_cannon.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -167,7 +168,52 @@ void Team::LaunchSpring(std::size_t role, stage_spring::Launch impulse) {
     state_.spring_planar_velocity[role] = {v[0],0,v[2]};
     state_.spring_airborne[role] = true;
     state_.spring_no_control[role] = impulse.no_control_ticks;
+    state_.cannon_flight[role] = false;
     ++state_.spring_launches[role];
+}
+
+bool Team::AnyHeld() const noexcept {
+    return std::any_of(state_.held.begin(), state_.held.end(), [](const auto& h) { return h.has_value(); });
+}
+
+void Team::Hold(std::size_t role, Vec3 feet) {
+    if (!ground_ || role >= 3 || !std::isfinite(feet.x) || !std::isfinite(feet.y) || !std::isfinite(feet.z))
+        throw std::invalid_argument("Invalid cannon hold");
+    CancelAction();
+    ClearCompanionJumps();
+    state_.held[role] = feet;
+    state_.positions[role] = feet;
+    state_.grounded[role] = false;
+    state_.ground_polygon[role].reset();
+    state_.ground_solid[role].reset();
+    state_.ground_surface[role].reset();
+    state_.vertical_speed[role] = 0;
+    state_.spring_planar_velocity[role] = {};
+    state_.spring_airborne[role] = false;
+    state_.spring_no_control[role] = 0;
+    state_.cannon_flight[role] = false;
+}
+
+void Team::LaunchCannon(std::size_t role, Vec3 origin, stage_spring::Launch impulse) {
+    const auto& v = impulse.velocity;
+    if (!ground_ || role >= 3 || !std::isfinite(origin.x) || !std::isfinite(origin.y) || !std::isfinite(origin.z) ||
+        !std::isfinite(v[0]) || !std::isfinite(v[1]) || !std::isfinite(v[2]) ||
+        std::hypot(v[0],v[1],v[2]) > stage_cannon::kMaxSpeed + 1e-4f || impulse.no_control_ticks > 0x7fff)
+        throw std::invalid_argument("Invalid cannon launch");
+    CancelAction();
+    ClearCompanionJumps();
+    state_.held[role].reset();
+    state_.positions[role] = origin;
+    state_.grounded[role] = false;
+    state_.ground_polygon[role].reset();
+    state_.ground_solid[role].reset();
+    state_.ground_surface[role].reset();
+    state_.vertical_speed[role] = v[1];
+    state_.spring_planar_velocity[role] = {v[0],0,v[2]};
+    state_.spring_airborne[role] = true;
+    state_.spring_no_control[role] = impulse.no_control_ticks;
+    state_.cannon_flight[role] = true;
+    ++state_.cannon_launches[role];
 }
 
 Team::Team(stage_locator::Start locator, const stage_ground::Ground* ground, std::uint8_t roster, const stage_solids::World* solids)
@@ -212,6 +258,8 @@ void Team::ResetMotion() {
     state_.spring_no_control.fill(0);
     state_.spring_planar_velocity.fill({});
     state_.spring_airborne.fill(false);
+    state_.held.fill(std::nullopt);
+    state_.cannon_flight.fill(false);
     ClearCompanionJumps();
     CancelAction();
     state_.flight_remaining = kFlightTicks;
@@ -329,7 +377,8 @@ void Team::StepSpring(std::size_t role) {
     auto& p = state_.positions[role];
     auto& planar = state_.spring_planar_velocity[role];
     auto& speed = state_.vertical_speed[role];
-    speed = (std::max)(-maxFallSpeed,speed-gravity);
+    speed = state_.cannon_flight[role] ? (std::max)(-stage_cannon::kBallMaxFall,speed-stage_cannon::kBallGravity)
+                                       : (std::max)(-maxFallSpeed,speed-gravity);
     const auto steering = std::exchange(air_planar_[role],{});
     const Vec3 delta{planar.x+steering.x,speed,planar.z+steering.z};
     const auto foot = ground_->SweepSupport({p.x,p.y,p.z},{p.x+delta.x,p.y+delta.y,p.z+delta.z});
@@ -343,6 +392,7 @@ void Team::StepSpring(std::size_t role) {
         p = {foot->position[0],foot->position[1],foot->position[2]};
         planar = {}; speed = 0;
         state_.spring_airborne[role] = false;
+        state_.cannon_flight[role] = false;
         state_.grounded[role] = true;
         state_.ground_polygon[role] = foot->polygon;
         ++state_.landings;
@@ -502,6 +552,7 @@ void Team::MoveSolidSegment(std::size_t role, stage_solids::Vector delta, stage_
                 else state_.ground_polygon[role]=final_terrain->polygon;
                 state_.vertical_speed[role]=0;
                 state_.spring_airborne[role]=false;
+                state_.cannon_flight[role]=false;
                 state_.spring_planar_velocity[role]={};
                 if (!was_supported) ++state_.landings;
             }
@@ -563,7 +614,7 @@ bool Team::ConsumeCompanionJump(std::size_t role, Vec3 step) {
 
 void Team::Step(const input::PadStatus& pad) {
     previous_feet_ = state_.positions;
-    StepCore(pad);
+    StepCore(AnyHeld() ? input::PadStatus{} : pad);
     if (ccl_) ApplyCcl(previous_feet_);
 }
 
@@ -579,7 +630,7 @@ void Team::ApplyCcl(const std::array<Vec3,3>& before) {
 }
 
 void Team::ApplyCollision(std::size_t role, const CollisionResult& r) {
-    if (role >= 3) return;
+    if (role >= 3 || state_.held[role]) return;
     state_.ccl_flags[role] = r.flags;
     state_.ccl_unmodelled[role] += r.unmodelled ? 1 : 0;
     if (!r.reacted && !r.moved) return;
@@ -663,6 +714,7 @@ void Team::StepCore(const input::PadStatus& pad) {
                 if (state_.action == Action::Flight) {
                     ClearCompanionJumps();
                     state_.spring_airborne.fill(false);
+                    state_.cannon_flight.fill(false);
                     state_.spring_planar_velocity.fill({});
                 }
                 jump = false;
@@ -702,7 +754,7 @@ void Team::StepCore(const input::PadStatus& pad) {
                            state_.action_tick >= 6 && state_.action_tick < 14;
     for (std::uint8_t role = 0; role < state_.positions.size(); ++role) {
         if (role == state_.leader) continue;
-        if (state_.spring_no_control[role]) continue;
+        if (state_.spring_no_control[role] || state_.held[role]) continue;
         const auto target = FollowerTarget(state_, role,air_planar_[state_.leader]);
         const auto& position = state_.positions[role];
         // fn_800EE4D0 turns a leader-relative slot and applies one quarter of
@@ -719,7 +771,11 @@ void Team::StepCore(const input::PadStatus& pad) {
             // Resolve the leader first so flight followers use its final height.
             for (unsigned index=0;index<3;++index) {
                 const auto role=static_cast<unsigned>((state_.leader+index)%3);
-                float vertical=state_.grounded[role] ? 0.f : (std::max)(-maxFallSpeed,state_.vertical_speed[role]-gravity);
+                if (state_.held[role]) continue;
+                const bool ball=state_.cannon_flight[role] && state_.spring_airborne[role];
+                float vertical=state_.grounded[role] ? 0.f : ball ?
+                    (std::max)(-stage_cannon::kBallMaxFall,state_.vertical_speed[role]-stage_cannon::kBallGravity) :
+                    (std::max)(-maxFallSpeed,state_.vertical_speed[role]-gravity);
                 if (state_.action == Action::Flight) {
                     vertical=role==state_.leader ? flightRise : std::clamp(.25f*(state_.positions[state_.leader].y-state_.positions[role].y),-1.5f,1.5f);
                     state_.ground_solid[role].reset();
@@ -747,6 +803,7 @@ void Team::StepCore(const input::PadStatus& pad) {
             if (state_.ceiling_contacts[state_.leader] != ceilings) CancelAction();
         } else {
             for (std::size_t role = 0; role < state_.positions.size(); ++role) {
+                if (state_.held[role]) continue;
                 if (state_.spring_airborne[role]) StepSpring(role);
                 else StepGravity(role);
             }
@@ -768,6 +825,7 @@ void Team::StepCore(const input::PadStatus& pad) {
     for (unsigned role=0;role<3;++role) state_.pending_companion_jump[role]=jump_cues_[role].remaining!=0;
     for (unsigned role=0;role<3;++role) {
         auto& p=state_.positions[role];
+        if (state_.held[role]) { state_.body_overlap[role].reset(); continue; }
         state_.body_overlap[role]=solid_frame_ ?
             solids_->Overlap({p.x,p.y+bodyRadius,p.z},bodyRadius,1,ground_) : std::nullopt;
         if (!state_.body_overlap[role]) continue;
@@ -777,6 +835,7 @@ void Team::StepCore(const input::PadStatus& pad) {
         state_.vertical_speed[role]=0;
         state_.spring_planar_velocity[role]={};
         state_.spring_airborne[role]=false;
+        state_.cannon_flight[role]=false;
         if (role==state_.leader) CancelAction();
         // An initially impossible gap may have reopened by the final pose.
         // Try only bounded local depenetration there, never another full frame

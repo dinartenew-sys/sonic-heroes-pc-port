@@ -35,7 +35,9 @@ the collision engine as the default stage path (team members push each other;
    animation, lives or fade.
 4. **In progress:** the objects the route depends on. Done: jump panels
    (object 0x0F, 11 placements) as a SET task that launches a member through
-   the spring launch path. **Next:** cannons (4), item balloons (15), form gates (6), the breakable `s01_koware` pieces (39) and
+   the spring launch path; cannons (object 0x10, 4 placements) that catch the
+   team, aim the barrel and fire each member in a cannonball arc. **Next:** item
+   balloons (15), form gates (6), the breakable `s01_koware` pieces (39) and
    the unnamed common classes with many placements (ids 0x0B, 0x0C, 0x18, 0x25,
    0x50, 0x105).
 5. Enemies on the route: `searcher` (21) and id 0x1510 (47), with defeat by
@@ -66,6 +68,11 @@ retail parity.
 
 ## Latest verified checks
 
+- 5 December (cannons): full CTest 82/82 in each of Win32 Release,
+  Win32 Debug, Win32 Release AddressSanitizer and x64 Release. The cannon test
+  passes 230 synthetic checks (settings, barrel aim, catch, fire order, SET
+  task, team hold and cannonball flight). All four Seaside Hill cannons are far
+  from the start, so no cannon on original terrain has been exercised.
 - 5 December (jump panels): full CTest 81/81 in each of Win32 Release,
   Win32 Debug, Win32 Release AddressSanitizer and x64 Release. The jump panel
   test passes 75 synthetic checks (box, launch direction, 4-frame wait, SET

@@ -9,6 +9,7 @@
 #include "port/stage_goal.hpp"
 #include "port/stage_checkpoint.hpp"
 #include "port/stage_jump_panel.hpp"
+#include "port/stage_cannon.hpp"
 
 #include <array>
 #include <cstddef>
@@ -48,7 +49,7 @@ struct SourceGuards {
     bool generator_available = true;
     bool set_buffer_available = true;
 };
-enum class StageFactory { Unsupported, System1, Sample2, Spring, Ring, Switch, Goal, Checkpoint, JumpPanel };
+enum class StageFactory { Unsupported, System1, Sample2, Spring, Ring, Switch, Goal, Checkpoint, JumpPanel, Cannon };
 struct GeneratorEvent {
     SlotId slot = 0;
     std::uint16_t object_id = 0;
@@ -70,6 +71,7 @@ struct Config {
     bool enable_checkpoint = false; // Object 0x0E, host pass check (stage_checkpoint.hpp).
     float checkpoint_body_radius = 4.0f; // Feet-to-body-centre lift for the pass point.
     bool enable_jump_panel = false; // Object 0x0F, host launch box (stage_jump_panel.hpp).
+    bool enable_cannon = false;     // Object 0x10, host cannon (stage_cannon.hpp).
 };
 enum class Error {
     None, ParseFailure, InvalidConfig, InvalidSlot, InvalidRangeInputs,
@@ -163,6 +165,16 @@ struct JumpPanelFrame {
     std::array<std::optional<JumpPanelLaunch>, 3> launches{};
     std::uint64_t total_launches = 0;
     std::vector<JumpPanelSnapshot> live;
+};
+struct CannonSnapshot { SlotId slot = 0; stage_cannon::State state; };
+struct CannonCatch { SlotId slot = 0; stage_cannon::Point pivot{}; };
+struct CannonShot { SlotId slot = 0; stage_cannon::Shot shot; };
+// Catches and shots of this generator frame by role (one cannon per role per frame), cleared each frame.
+struct CannonFrame {
+    std::array<std::optional<CannonCatch>, 3> caught{};
+    std::array<std::optional<CannonShot>, 3> shots{};
+    std::uint64_t total_catches = 0, total_shots = 0;
+    std::vector<CannonSnapshot> live;
 };
 struct GroupState { bool all_set = false, all_active = false, none_active = true; };
 struct SwitchSnapshot { SlotId slot = 0; std::uint8_t group = 0; stage_switch::State state; };
@@ -291,6 +303,9 @@ public:
     // Member feet after movement for this frame's jump panel tests (enable_jump_panel).
     Status SetJumpPanelFeet(const std::array<stage_jump_panel::Point, 3>& feet) noexcept;
     Query<JumpPanelFrame> ObserveJumpPanels() const noexcept;
+    // Member feet after movement and the leader role for this frame's cannons (enable_cannon).
+    Status SetCannonTeam(const std::array<stage_cannon::Point, 3>& feet, std::uint8_t leader) noexcept;
+    Query<CannonFrame> ObserveCannons() const noexcept;
     // Host restart rule: the ring count returns to zero; collected ring substances stay collected.
     Status ResetRingCount() noexcept;
     // Eligible SET records, including unloaded switches' retained work. Kinds

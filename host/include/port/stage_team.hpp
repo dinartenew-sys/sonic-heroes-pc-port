@@ -75,6 +75,11 @@ struct State {
     std::array<std::uint16_t, 3> spring_no_control{};
     std::array<set_runtime::Vec3,3> spring_planar_velocity{};
     std::array<bool,3> spring_airborne{};
+    // Cannon (Hold, LaunchCannon): a held member stays at its feet until fired; cannon flight uses the
+    // cannonball rule (objCalculateVelocityAsCannonBall: -0.1 a tick, never below -5) until it lands.
+    std::array<std::optional<set_runtime::Vec3>,3> held{};
+    std::array<bool,3> cannon_flight{};
+    std::array<std::uint64_t,3> cannon_launches{};
     // Opt-in form-9 record response (SetCclWorld). Counts ticks per role; the
     // flags are the last owner flag halfword. Synthetic expectation, not retail.
     std::array<std::uint64_t,3> ccl_contacts{}, ccl_landings{}, ccl_unmodelled{};
@@ -134,6 +139,13 @@ public:
     // Task contact response: starts a directional impulse at the current feet.
     // Existing wall/ceiling/landing sweeps integrate it on subsequent ticks.
     void LaunchSpring(std::size_t role, stage_spring::Launch impulse);
+    // Cannon entry: pins `role` at `feet` (no sweep) with its motion cleared until LaunchCannon or a restart.
+    // While any member is held the team ignores pad input. Requires terrain.
+    void Hold(std::size_t role, set_runtime::Vec3 feet);
+    // Cannon fire: releases `role`, sets its feet at `origin` (no sweep) and starts a cannonball flight.
+    // Speeds up to stage_cannon::kMaxSpeed (50) are accepted.
+    void LaunchCannon(std::size_t role, set_runtime::Vec3 origin, stage_spring::Launch impulse);
+    bool AnyHeld() const noexcept;
     BreakableTarget PlaceStrikeTarget() const;
     const State& Snapshot() const noexcept { return state_; }
 private:

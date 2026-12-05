@@ -102,6 +102,7 @@ class SwitchTask;
 class GoalTask;
 class CheckpointTask;
 class JumpPanelTask;
+class CannonTask;
 struct Binding;
 struct Record {
     std::array<std::uint8_t, set_layout::kSlotBytes> raw{};
@@ -148,6 +149,11 @@ struct State {
     std::optional<std::array<stage_jump_panel::Point, 3>> pending_jump_panel_feet, jump_panel_feet;
     std::array<std::optional<JumpPanelLaunch>, 3> jump_panel_launches{};
     std::uint64_t jump_panel_launch_count = 0;
+    struct CannonInput { std::array<stage_cannon::Point, 3> feet{}; std::uint8_t leader = 0; };
+    std::optional<CannonInput> pending_cannon_team, cannon_team;
+    std::array<std::optional<CannonCatch>, 3> cannon_caught{};
+    std::array<std::optional<CannonShot>, 3> cannon_shots{};
+    std::uint64_t cannon_catch_count = 0, cannon_shot_count = 0;
     std::array<bool, kMaxStageLayouts> stage_files_present{};
     std::array<Record, kSlotCount> records{};
     const std::thread::id thread = std::this_thread::get_id();
@@ -352,6 +358,7 @@ struct Binding {
     GoalTask* goal = nullptr;
     CheckpointTask* checkpoint = nullptr;
     JumpPanelTask* jump_panel = nullptr;
+    CannonTask* cannon = nullptr;
     StageFactory factory = StageFactory::Unsupported;
     tasks::TaskHandle task;
     std::uint64_t exec_calls = 0;
@@ -375,6 +382,7 @@ struct Binding {
         goal = nullptr;
         checkpoint = nullptr;
         jump_panel = nullptr;
+        cannon = nullptr;
         phase = Phase::Released;
     }
     void Commit(tasks::TaskHandle handle) noexcept {
@@ -440,6 +448,7 @@ struct Binding {
         goal = nullptr;
         checkpoint = nullptr;
         jump_panel = nullptr;
+        cannon = nullptr;
         phase = Phase::Released;
         state->Revise();
     }
@@ -691,6 +700,41 @@ private:
     }
     stage_jump_panel::Panel panel_;
 };
+
+// TObjCannon host stand-in (stage_cannon.hpp): catch, aim and fire against host member feet. A role another
+// cannon already caught or fired this frame is left to that cannon.
+class CannonTask final : public NativeSetTask {
+public:
+    CannonTask(std::shared_ptr<Binding> binding, stage_cannon::Cannon cannon)
+        : NativeSetTask("TObjCannon/host", std::move(binding)), cannon_(std::move(cannon)) {
+        binding_->cannon = this;
+    }
+    CannonSnapshot Snapshot() const noexcept { return {binding_->slot, cannon_.Snapshot()}; }
+private:
+    void InRange() override {
+        auto& context = *binding_->state;
+        if (!context.cannon_team) return;
+        const auto before = cannon_.Snapshot().phase;
+        if (before == stage_cannon::Phase::Idle)
+            for (const auto& caught : context.cannon_caught) if (caught) return;
+        const auto frame = cannon_.Step(context.cannon_team->feet, context.cannon_team->leader);
+        bool any = false;
+        for (unsigned role = 0; role < 3; ++role) {
+            if (frame.caught[role]) {
+                context.cannon_caught[role] = CannonCatch{binding_->slot, cannon_.Pivot()};
+                any = true;
+            }
+            if (frame.shots[role]) {
+                context.cannon_shots[role] = CannonShot{binding_->slot, *frame.shots[role]};
+                ++context.cannon_shot_count;
+                any = true;
+            }
+        }
+        if (frame.caught[0] || frame.caught[1] || frame.caught[2]) ++context.cannon_catch_count;
+        if (any || cannon_.Snapshot().phase != before) context.Revise();
+    }
+    stage_cannon::Cannon cannon_;
+};
 } // namespace detail
 
 StageSetRuntime::StageSetRuntime(std::shared_ptr<detail::State> state) noexcept
@@ -892,6 +936,18 @@ FactoryResult SpawnSetTask(const std::shared_ptr<detail::State>& state, tasks::T
                                stage_jump_panel::Decode(state->stage_misc[record.stage_origin->misc_slot - 1u]));
         } catch (...) { return {{Error::InvalidObjectParameters}, {}}; }
     }
+    std::optional<stage_cannon::Cannon> cannon;
+    if (factory == StageFactory::Cannon) {
+        // Twelve editor parameters (s x 12); a placement without its parameter block is refused.
+        if (!record.stage_origin || record.stage_origin->misc_slot == 0)
+            return {{Error::InvalidObjectParameters}, {}};
+        try {
+            const auto& v = placement.value;
+            cannon.emplace(stage_cannon::Point{v.position.x, v.position.y, v.position.z},
+                           stage_cannon::Angles{v.angles.x, v.angles.y, v.angles.z},
+                           stage_cannon::Decode(state->stage_misc[record.stage_origin->misc_slot - 1u]));
+        } catch (...) { return {{Error::InvalidObjectParameters}, {}}; }
+    }
     if (factory == StageFactory::Spring) {
         if (!record.stage_origin || record.stage_origin->misc_slot == 0)
             return {{Error::InvalidObjectParameters}, {}};
@@ -957,6 +1013,8 @@ FactoryResult SpawnSetTask(const std::shared_ptr<detail::State>& state, tasks::T
             created = runtime.Spawn<detail::CheckpointTask>(parent, binding, *checkpoint);
         else if (factory == StageFactory::JumpPanel)
             created = runtime.Spawn<detail::JumpPanelTask>(parent, binding, *jump_panel);
+        else if (factory == StageFactory::Cannon)
+            created = runtime.Spawn<detail::CannonTask>(parent, binding, *cannon);
         else if (factory == StageFactory::System1) created = runtime.Spawn<detail::System1Task>(parent, binding);
         else created = runtime.Spawn<detail::Sample2Task>(parent, binding);
         if (!created) {
@@ -1042,6 +1100,7 @@ private:
         if (id == stage_goal::kObjectId && state_->config.enable_goal) factory = StageFactory::Goal;
         if (id == stage_checkpoint::kObjectId && state_->config.enable_checkpoint) factory = StageFactory::Checkpoint;
         if (id == stage_jump_panel::kObjectId && state_->config.enable_jump_panel) factory = StageFactory::JumpPanel;
+        if (id == stage_cannon::kObjectId && state_->config.enable_cannon) factory = StageFactory::Cannon;
         if (id == 3 && state_->config.enable_rings) {
             factory = StageFactory::Ring;
             // Kind 4 has moving/scattered-ring behavior, not stationary pickups.
@@ -1076,6 +1135,9 @@ private:
         state_->checkpoint_feet = std::exchange(state_->pending_checkpoint_feet, std::nullopt);
         state_->jump_panel_feet = std::exchange(state_->pending_jump_panel_feet, std::nullopt);
         state_->jump_panel_launches.fill(std::nullopt);
+        state_->cannon_team = std::exchange(state_->pending_cannon_team, std::nullopt);
+        state_->cannon_caught.fill(std::nullopt);
+        state_->cannon_shots.fill(std::nullopt);
         frame.status = {};
         frame.visited = frame.armed = frame.restored = 0;
         frame.requests.clear();
@@ -1270,6 +1332,33 @@ Query<JumpPanelFrame> StageSetRuntime::ObserveJumpPanels() const noexcept {
         for (const auto& record : state_->records)
             if (record.lease && record.lease->phase == detail::Binding::Phase::Committed && record.lease->jump_panel)
                 frame.live.push_back(record.lease->jump_panel->Snapshot());
+        return {{}, std::move(frame)};
+    } catch (...) { return {{Error::AllocationFailure}, {}}; }
+}
+Status StageSetRuntime::SetCannonTeam(const std::array<stage_cannon::Point, 3>& feet, std::uint8_t leader) noexcept {
+    detail::Operation operation(*state_);
+    if (!operation) return operation.GetStatus();
+    if (!state_->config.enable_cannon || !state_->generator_started) return {Error::InvalidConfig};
+    if (leader >= 3) return {Error::InvalidRangeInputs};
+    for (const auto& point : feet)
+        for (float v : point) if (!std::isfinite(v) || std::fabs(v) > 1e10f) return {Error::InvalidRangeInputs};
+    if (!state_->CanRevise()) return {Error::RevisionExhausted};
+    state_->pending_cannon_team = detail::State::CannonInput{feet, leader};
+    state_->Revise();
+    return {};
+}
+Query<CannonFrame> StageSetRuntime::ObserveCannons() const noexcept {
+    detail::Operation operation(*state_, true);
+    if (!operation) return {operation.GetStatus(), {}};
+    try {
+        CannonFrame frame;
+        frame.caught = state_->cannon_caught;
+        frame.shots = state_->cannon_shots;
+        frame.total_catches = state_->cannon_catch_count;
+        frame.total_shots = state_->cannon_shot_count;
+        for (const auto& record : state_->records)
+            if (record.lease && record.lease->phase == detail::Binding::Phase::Committed && record.lease->cannon)
+                frame.live.push_back(record.lease->cannon->Snapshot());
         return {{}, std::move(frame)};
     } catch (...) { return {{Error::AllocationFailure}, {}}; }
 }

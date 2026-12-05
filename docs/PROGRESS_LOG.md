@@ -69,6 +69,29 @@ collision numbers are synthetic interpreter results, not retail parity.
   units from the start). All 11 panel payloads decode within the model's
   limits (largest speed about 11.3). The session's launch path is compiled and
   wired, but no member has been launched by a panel inside a stage session.
+- Cannons (5 December, step 4). Source facts (`cannon_*.cpp`, stage01D
+  `cannonCtor` and state machine `fn_3_191B0`, still assembly): SET id 0x10;
+  twelve s16 in groups S, F, P of elevation (degrees), azimuth (degrees),
+  no-control time and power. Angles become `(int)(182.04445 * deg)`; speed is
+  5 + 0.1 * power; the formation index is the leader's role (speed S, power P,
+  fly F). Idle: the barrel turns back to pitch 0 and the placement yaw, then
+  catches the leader within squared distance 1225. Aim: each axis turns at
+  most 512 units a frame (16-bit wrap) and the cannon is ready on the first
+  unchanged frame. Fire: one queued member a frame leaves the barrel tip
+  (pivot + 1 up, 25 along the barrel) at the formation speed along the
+  barrel's up axis; each fire sets a 15-frame wait. Cannonball flight falls
+  0.1 a frame, never faster than 5. Host model (`port::stage_cannon`, labelled
+  simplifications): the whole team enters on the catch frame (queue: leader,
+  then the others in role order) and is held at the pivot with pad input
+  ignored; the power formation fires automatically (the original waits for a
+  button); recoil, smoke, camera shake, sound and the 0x22 game flag are not
+  modelled; speeds above 50 are rejected. A `TObjCannon/host` SET task reports
+  catches and shots; the session applies them through `Team::Hold` and
+  `Team::LaunchCannon`; the host report adds `stage_cannons`. Checks: CTest
+  82/82 in Win32 Release, Debug, ASan Release and x64 Release;
+  `stage_cannon_tests` 230 synthetic checks. Seaside Hill's four cannons decode
+  within the limits (fastest 21.6); the asset run idles 600 frames with no
+  cannon in range, so no cannon flight on original terrain is verified.
 
 ## Gate 12 collision log (1-5 December 2026)
 
