@@ -1093,13 +1093,90 @@ void SessionDeath(const char* zeroPrefix, const char* terrain, const char* death
     session->Close();
     Check(session->Summary().shutdown_clean, "Session with death surfaces shuts down cleanly");
 }
+
+// Synthetic enemy damage (host policy, stage_enemy.hpp): a non-solid ten-ring item box at the settled leader and a
+// pawn on the walking path. A touch with rings loses them and knocks the member back; without rings it is a death.
+struct Placement { std::uint16_t id; port::set_runtime::Vec3 at; std::array<std::uint8_t, 2> payload; };
+std::string WriteLayout(const std::filesystem::path& dir, const std::vector<Placement>& objects) {
+    std::filesystem::create_directories(dir);
+    std::vector<std::uint8_t> b(0x18000 + (objects.size() + 1) * 0x24);
+    const auto word = [&](std::size_t o, std::uint32_t v) {
+        for (unsigned i = 0; i < 4; ++i) b.at(o + i) = static_cast<std::uint8_t>(v >> (24 - 8 * i));
+    };
+    for (std::size_t i = 0; i < objects.size(); ++i) {
+        const auto& o = objects[i];
+        const std::size_t s = i * 0x30;
+        const float at[3]{o.at.x, o.at.y, o.at.z};
+        for (unsigned axis = 0; axis < 3; ++axis) {
+            std::uint32_t bits; std::memcpy(&bits, &at[axis], 4); word(s + axis * 4, bits);
+        }
+        word(s + 24, 1); word(s + 32, 1);
+        b[s + 40] = static_cast<std::uint8_t>(o.id >> 8); b[s + 41] = static_cast<std::uint8_t>(o.id); b[s + 43] = 20;
+        word(s + 0x2C, static_cast<std::uint32_t>(i + 1));
+        b.at(0x18000 + (i + 1) * 0x24 + 4) = o.payload[0];
+        b.at(0x18000 + (i + 1) * 0x24 + 5) = o.payload[1];
+    }
+    std::ofstream out(dir / "s01_PB.bin", std::ios::binary);
+    out.write(reinterpret_cast<const char*>(b.data()), static_cast<std::streamsize>(b.size()));
+    return (dir / "s01").string();
+}
+void SessionEnemy(const char* zeroPrefix, const char* terrain) {
+    using port::stage_session::Session;
+    using port::stage_session::DeathCause;
+    namespace se = port::stage_enemy;
+    port::set_runtime::Vec3 start{}, path{};
+    {
+        auto probe = Session::Open(zeroPrefix, 0, true, terrain);
+        for (int tick = 0; tick < 120; ++tick) probe->Tick();
+        const auto& f = probe->Summary().formation;
+        start = f.positions[f.leader];
+        for (int tick = 0; tick < 30; ++tick) probe->Tick(Sample(0, 72));
+        const auto& g = probe->Summary().formation;
+        path = g.positions[g.leader];
+        Check(std::hypot(path.x - start.x, path.z - start.z) > 40, "The probe leader walks away from the start");
+        probe->Close();
+    }
+    const auto root = std::filesystem::path(zeroPrefix).parent_path();
+    {
+        auto session = Session::Open(WriteLayout(root / "enemy-rings", {{0x18, start, {2, 1}}, {se::kPawnId, path, {0, 0}}}),
+                                     0, true, terrain);
+        for (int tick = 0; tick < 120; ++tick) session->Tick();
+        Check(session->Summary().rings.counter.rings == 10 && session->Summary().hurts == 0,
+              "The ten-ring box opens at the start");
+        const auto launches = session->Summary().formation.spring_launches;
+        for (int tick = 0; tick < 200 && !session->Summary().hurts; ++tick) session->Tick(Sample(0, 72));
+        const auto& s = session->Summary();
+        Check(s.hurts == 1 && s.rings_lost == 10 && s.rings.counter.rings == 0 && s.deaths == 0 && s.last_hurt &&
+              s.last_hurt->rings == 10 && s.last_hurt->frame == s.frames && s.protection == se::kHurtFrames &&
+              s.enemies.total_defeats == 0, "Touching the pawn with rings loses them, without a death");
+        const unsigned m = s.last_hurt->member;
+        Check(s.formation.spring_launches[m] == launches[m] + 1, "The touching member is knocked back");
+        for (int tick = 0; tick < 20; ++tick) session->Tick(Sample(0, 72));
+        Check(session->Summary().hurts == 1 && session->Summary().deaths == 0 &&
+              session->Summary().protection == se::kHurtFrames - 20, "The team is protected after a hit");
+        session->Close();
+        Check(session->Summary().shutdown_clean, "Hurt session shuts down cleanly");
+    }
+    {
+        auto session = Session::Open(WriteLayout(root / "enemy-death", {{se::kPawnId, path, {0, 0}}}), 0, true, terrain);
+        for (int tick = 0; tick < 120; ++tick) session->Tick();
+        for (int tick = 0; tick < 200 && !session->Summary().deaths; ++tick) session->Tick(Sample(0, 72));
+        const auto& d = session->Summary();
+        Check(d.deaths == 1 && d.hurts == 0 && d.last_death && d.last_death->cause == DeathCause::Enemy &&
+              d.last_death->frame == d.frames && !d.last_death->checkpoint && d.formation.restarts == 1,
+              "Touching the pawn without rings is a death at the start");
+        session->Close();
+        Check(session->Summary().shutdown_clean, "Enemy death session shuts down cleanly");
+    }
+}
 } // namespace
 
 int main(int argc, char* argv[]) {
     try {
         if (argc==5 && std::string(argv[1])=="--death") {
             SessionDeath(argv[2],argv[3],argv[4]);
-            std::printf("Stage death session: %d checks passed (synthetic)\n",checks);
+            SessionEnemy(argv[2],argv[3]);
+            std::printf("Stage death and enemy session: %d checks passed (synthetic)\n",checks);
             return 0;
         }
         if (argc==3) {

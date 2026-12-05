@@ -271,6 +271,7 @@ struct EnemyDefeat {
 struct EnemyFrame {
     std::vector<EnemyDefeat> defeats;
     std::array<bool, 3> touched{};
+    std::array<std::optional<stage_enemy::Point>, 3> touched_centre; // hit centre of the first enemy each member touched
     std::uint64_t total_defeats = 0, score = 0, touch_frames = 0; // touch_frames: member-frames of plain touches
     std::vector<EnemySnapshot> live;
 };

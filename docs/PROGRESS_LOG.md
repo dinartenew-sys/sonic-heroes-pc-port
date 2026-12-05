@@ -317,6 +317,25 @@ collision numbers are synthetic interpreter results, not retail parity.
   team damage. Checks: CTest 92/92 in Win32 Release, Debug, ASan Release and
   x64 Release; `stage_enemy_tests` 109 synthetic checks. The real stage run
   (600 frames, team demo) exits 0 with no enemy in range.
+- Enemy damage (5 December, step 5). Host policy, not source data (the
+  original CheckDamage2 response and ring scatter are assembly only): a
+  member touching a live enemy without defeating it, while the team is not
+  protected, makes the team lose every ring; the lowest touching role is
+  knocked back through the spring launch path (2 units per frame away from
+  the hit centre, lift 3, 30 frames without control) and the team is
+  protected for 120 frames. With no rings the touch is a death
+  (`DeathCause::Enemy`, restart at the latest post). Nothing happens after
+  the clear, to a held member, or on a frame that already restarted the
+  team. `EnemyFrame` reports each member's touched hit centre; the session
+  summary adds hurts, rings lost, protection and the last hurt; the host
+  report's `stage_enemies` adds `hurts`, `rings_lost` and `protection`, and
+  `last_death.cause` may be `enemy`. Not modelled: scattered rings, hurt
+  animation, blinking, lives, shields, enemy attacks. Checks: CTest 92/92 in
+  Win32 Release, Debug, ASan Release and x64 Release; `stage_enemy_tests`
+  112 synthetic checks; the death session (`stage_solids_session`) adds 8
+  synthetic checks (ten-ring box, hit, knock-back, protection, enemy death
+  at the start). The real stage run (600 frames, team demo) exits 0 with no
+  enemy in range.
 - Unnamed Seaside Hill ids (5 December, static reading). A scan of the
   revision-0 modules and DOL for `li rX, id` followed by `sth rX, 0x1C(...)`
   finds 89 registered editor ids in stage01D; it names the ids the inventory

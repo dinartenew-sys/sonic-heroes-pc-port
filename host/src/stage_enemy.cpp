@@ -32,6 +32,17 @@ Parameters DecodeSearcher(const std::array<std::uint8_t, 32>& p) noexcept {
     return out;
 }
 
+stage_spring::Launch Knockback(const Point& centre, const Point& feet) noexcept {
+    const float dx = feet[0] - centre[0], dz = feet[2] - centre[2];
+    const float length = std::hypot(dx, dz);
+    stage_spring::Launch out;
+    if (std::isfinite(length) && length > 1e-4f)
+        out.velocity = {kKnockSpeed * dx / length, kKnockLift, kKnockSpeed * dz / length};
+    else out.velocity = {0, kKnockLift, -kKnockSpeed};
+    out.no_control_ticks = kKnockNoControl;
+    return out;
+}
+
 unsigned Score(const Parameters& p) noexcept {
     if (p.kind == Kind::Searcher) return p.weapon == 6 ? 200 : 100;
     return p.type == 2 || p.type == 3 ? 400 : 200;

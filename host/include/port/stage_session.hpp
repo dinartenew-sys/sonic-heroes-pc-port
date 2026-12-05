@@ -28,13 +28,18 @@ struct StageClear {
 };
 // Host death and restart, not the original death sequence (no animation, lives or fade): on a death the
 // ring count returns to zero and the team restarts at the latest passed checkpoint, else the stage start.
-enum class DeathCause : std::uint8_t { Surface, Void };
+enum class DeathCause : std::uint8_t { Surface, Void, Enemy };
 struct StageDeath {
     std::uint64_t frame = 0;  // Stage frame (generator frame number) of the death.
-    unsigned member = 0;      // Role that crossed the death surface (the void test does not name one: 0).
+    unsigned member = 0;      // Role that crossed the death surface or touched the enemy (void: 0).
     DeathCause cause = DeathCause::Surface;
     std::uint32_t polygon = 0; // Death surface polygon, for DeathCause::Surface.
     std::optional<set_runtime::SlotId> checkpoint; // Post restarted at; empty means the stage start.
+};
+struct StageHurt {
+    std::uint64_t frame = 0; // Stage frame of the hit.
+    unsigned member = 0;     // Role knocked back.
+    unsigned rings = 0;      // Rings lost.
 };
 struct SummaryData {
     int stage_id = 0;
@@ -66,6 +71,10 @@ struct SummaryData {
     set_runtime::FormGateFrame form_gates;
     set_runtime::BreakableFrame breakables;
     set_runtime::EnemyFrame enemies;
+    // Host damage policy (stage_enemy.hpp): ring-losing hits, rings lost by them and the protection left.
+    std::uint64_t hurts = 0, rings_lost = 0;
+    unsigned protection = 0;
+    std::optional<StageHurt> last_hurt;
     std::uint64_t deaths = 0;
     std::optional<StageDeath> last_death;
     std::size_t death_polygons = 0; // Accepted death surface polygons (EnableDeathSurfaces), 0 when off.
@@ -131,6 +140,7 @@ private:
     // session-owned engine world, after its write-back.
     stage_object_solids::World host_solids_;
     void PushOutOfHostSolids();
+    void HurtByEnemies();
     std::unique_ptr<set_runtime::StageSetRuntime> set_;
     tasks::TaskRuntime tasks_; // Destroy tasks before their stage.
 };

@@ -21,13 +21,22 @@
 // modelled. A host enemy stands still at its placement with a host-chosen hit sphere (radius kRadius, centred
 // kCentreY up); the team leader defeats it during a speed dash or power strike when its body sphere, swept along
 // its frame motion, touches that sphere (earliest contact wins, lower role on ties); the placement then ends for
-// good. Any other touch is only counted (no damage, ring loss or knock-back). Shields, weapons, movement, the
-// pawn variant (taken as 0), effects, sound and graphics are not modelled. The enemy is not solid.
+// good. Any other touch hurts the team (host damage policy, below). Shields, weapons, movement, the pawn variant
+// (taken as 0), effects, sound and graphics are not modelled. The enemy is not solid.
+// Host damage policy (stage session; host choices, not the original CheckDamage2 response or ring scatter):
+// a member touching a live enemy without defeating it, while the team is not protected, loses every ring and is
+// knocked away from the enemy (Knockback); the team is then protected for kHurtFrames. With no rings the touch
+// is a death (restart at the latest post). No scattered rings, hurt animation, blinking or lives.
 namespace port::stage_enemy {
 inline constexpr std::uint16_t kPawnId = 0x1510, kSearcherId = 0x1500;
 inline constexpr float kRadius = 8, kCentreY = 8; // host choice, not source data
 using Point = stage_spring::Point;
 using Motion = stage_spring::Motion;
+inline constexpr unsigned kHurtFrames = 120;                       // host choice
+inline constexpr float kKnockSpeed = 2, kKnockLift = 3;            // host choice, units per frame
+inline constexpr std::uint16_t kKnockNoControl = 30;               // host choice
+// Horizontal push away from the hit centre plus a lift; straight back along -z when the feet are on the axis.
+stage_spring::Launch Knockback(const Point& centre, const Point& feet) noexcept;
 
 enum class Kind : std::uint8_t { Pawn, Searcher };
 struct Parameters {

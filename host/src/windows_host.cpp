@@ -407,7 +407,8 @@ void WriteReport(const std::filesystem::path& path, const Report& report) {
                 << ",\"engine_overflow\":" << s.engine_overflow << "},\n";
             out << "  \"stage_enemies\": {\"live\":" << s.enemies.live.size() << ",\"total_defeats\":"
                 << s.enemies.total_defeats << ",\"score\":" << s.enemies.score << ",\"touch_frames\":"
-                << s.enemies.touch_frames << "},\n";
+                << s.enemies.touch_frames << ",\"hurts\":" << s.hurts << ",\"rings_lost\":" << s.rings_lost
+                << ",\"protection\":" << s.protection << "},\n";
             out << "  \"stage_object_solids\": {\"engine_records\":" << s.object_records << ",\"host_solids\":"
                 << s.host_solids << ",\"host_overflow\":" << s.host_overflow << ",\"host_pushes\":" << s.host_pushes
                 << "},\n";
@@ -445,7 +446,8 @@ void WriteReport(const std::filesystem::path& path, const Report& report) {
                 << ",\"death_polygons\":" << s.death_polygons << ",\"last_death\":";
             if (const auto& d = s.last_death)
                 out << "{\"frame\":" << d->frame << ",\"member\":" << d->member << ",\"cause\":\""
-                    << (d->cause == port::stage_session::DeathCause::Void ? "void" : "surface")
+                    << (d->cause == port::stage_session::DeathCause::Void ? "void"
+                        : d->cause == port::stage_session::DeathCause::Enemy ? "enemy" : "surface")
                     << "\",\"polygon\":" << d->polygon << ",\"checkpoint\":"
                     << (d->checkpoint ? std::to_string(*d->checkpoint) : std::string("null")) << '}';
             else out << "null";

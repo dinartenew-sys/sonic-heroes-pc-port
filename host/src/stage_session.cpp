@@ -226,6 +226,30 @@ void Session::Die(DeathCause cause, unsigned member, std::uint32_t polygon) {
     summary_.last_death = StageDeath{summary_.frames + 1, member, cause, polygon, post};
 }
 
+void Session::HurtByEnemies() {
+    // Host damage policy (stage_enemy.hpp). The lowest touching role takes the hit; nothing happens after the
+    // clear, during protection, or on a frame that already restarted the team.
+    if (summary_.protection) --summary_.protection;
+    if (summary_.clear || summary_.protection) return;
+    if (summary_.last_death && summary_.last_death->frame == summary_.frames + 1) return;
+    const auto& state = team_->Snapshot();
+    for (unsigned role = 0; role < 3; ++role) {
+        const auto& centre = summary_.enemies.touched_centre[role];
+        if (!summary_.enemies.touched[role] || !centre || state.held[role]) continue;
+        const unsigned rings = summary_.rings.counter.rings;
+        if (!rings) { Die(DeathCause::Enemy, role, 0); return; }
+        Check(set_->ResetRingCount(), "Resetting the ring count");
+        summary_.rings.counter.rings = 0;
+        const auto& p = state.positions[role];
+        team_->LaunchSpring(role, stage_enemy::Knockback(*centre, {p.x, p.y, p.z}));
+        ++summary_.hurts;
+        summary_.rings_lost += rings;
+        summary_.last_hurt = StageHurt{summary_.frames + 1, role, rings};
+        summary_.protection = stage_enemy::kHurtFrames;
+        return;
+    }
+}
+
 void Session::PushOutOfHostSolids() {
     // Host approximation after the engine's write-back: each member's body sphere leaves the rotated walls and
     // signals; its flags join the engine's for this frame (overlap, and above when pushed up).
@@ -450,6 +474,7 @@ void Session::Tick(const input::PadStatus& normalized, const std::vector<stage_s
         auto checkpoints = set_->ObserveCheckpoints();
         Check(checkpoints.status, "Reading checkpoints");
         summary_.checkpoints = std::move(checkpoints.value);
+        HurtByEnemies();
         summary_.formation = team_->Snapshot();
     }
     const auto activity = set_->ObserveGenerator();

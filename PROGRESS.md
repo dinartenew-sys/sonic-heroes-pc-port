@@ -59,10 +59,13 @@ the collision engine as the default stage path (team members push each other;
 5. **In progress:** enemies on the route. Done: Egg Pawns (object 0x1510,
    47 placements) and searchers (object 0x1500, 21 placements) as SET
    tasks that the leader's speed dash or power strike defeats on contact,
-   adding the source score (pawn 200 or 400, searcher 100 or 200). They do
-   not move, attack, take several hits or hurt the team yet; their hit
-   sphere is a host choice. **Next:** enemy behaviour the route needs
-   (team damage on contact), then the remaining route check.
+   adding the source score (pawn 200 or 400, searcher 100 or 200). Any
+   other touch hurts the team (host policy): it loses every ring, the
+   member is knocked back and the team is protected for 120 frames; with
+   no rings the touch is a death. Enemies do not move, attack or take
+   several hits; the hit sphere, knock-back and protection are host
+   choices, and lost rings are not scattered. **Next:** check the route
+   from the start towards the goal and fix what blocks it.
 Decoration and sound-only types (lights, lens flare, seagulls, waves, hint
 rings) come last. 17 of the 37 types (springs among them) have no register
 record in the reconstruction's stage modules, so their classes must be found
@@ -89,6 +92,11 @@ retail parity.
 
 ## Latest verified checks
 
+- 5 December (enemy damage): full CTest 92/92 in each of Win32 Release,
+  Win32 Debug, Win32 Release AddressSanitizer and x64 Release. The enemy
+  test passes 112 synthetic checks; a synthetic session loses ten rings to
+  a pawn, is knocked back and protected, and dies to a pawn with no rings
+  (8 new session checks). No enemy is in range of the Seaside Hill start.
 - 5 December (enemies): full CTest 92/92 in each of Win32 Release, Win32
   Debug, Win32 Release AddressSanitizer and x64 Release. The enemy test
   passes 109 synthetic checks (settings clamps, scores, attack defeat,

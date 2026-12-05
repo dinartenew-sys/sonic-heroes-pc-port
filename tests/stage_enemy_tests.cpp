@@ -3,6 +3,7 @@
 #include "task_runtime_test_services.hpp"
 
 #include <chrono>
+#include <cmath>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
@@ -60,6 +61,12 @@ void Model() {
     se::Enemy tie({0, 0, 0}, {}, 4);
     c = tie.Step({kAway, Move({20, 4, 0}, {0, 4, 0}), Move({-20, 4, 0}, {0, 4, 0})}, {false, true, true});
     Check(c.defeated_by == 1u, "Ties go to the lower role");
+    auto k = se::Knockback({0, 8, 0}, {3, 0, 4});
+    Check(std::abs(k.velocity[0] - 1.2f) < 1e-5f && k.velocity[1] == se::kKnockLift &&
+          std::abs(k.velocity[2] - 1.6f) < 1e-5f && k.no_control_ticks == se::kKnockNoControl,
+          "Knock-back points away from the hit centre with a lift");
+    k = se::Knockback({0, 8, 0}, {0, 0, 0});
+    Check(k.velocity == se::Point{0, se::kKnockLift, -se::kKnockSpeed}, "On the axis the knock-back goes back along -z");
 }
 
 // One enemy at the origin in misc record 1.
@@ -107,6 +114,7 @@ void Runtime() {
     s.Tick();
     frame = s.Frame();
     Check(frame.live.size() == 1 && frame.touched[0] && frame.touch_frames == 1 && frame.defeats.empty(), "Touch counted");
+    Check(frame.touched_centre[0] == se::Point{0, 8, 0} && !frame.touched_centre[1], "The touched hit centre is reported");
     s.Tick();
     Check(!s.Frame().touched[0], "Touches are per frame");
     // The attacking leader defeats it: score 400 (kind 2), the placement ends.

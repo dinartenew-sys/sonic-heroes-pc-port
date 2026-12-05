@@ -197,6 +197,7 @@ struct State {
     std::optional<BreakableInput> pending_enemy_input, enemy_input;
     std::vector<EnemyDefeat> enemy_defeats;
     std::array<bool, 3> enemy_touched{};
+    std::array<std::optional<stage_enemy::Point>, 3> enemy_touch_centre;
     std::uint64_t enemy_defeat_count = 0, enemy_score = 0, enemy_touch_frames = 0;
     std::uint64_t item_box_open_count = 0, item_box_item_rings = 0;
     std::array<std::uint64_t, stage_item_box::kItemKinds> item_box_items{};
@@ -949,6 +950,7 @@ private:
         for (unsigned role = 0; role < 3; ++role) {
             if (!contact.touched[role] || context.enemy_touched[role]) continue;
             context.enemy_touched[role] = true;
+            context.enemy_touch_centre[role] = enemy_.Centre();
             ++context.enemy_touch_frames;
         }
         if (!contact.defeated_by) return;
@@ -1656,6 +1658,7 @@ private:
         state_->enemy_input = std::exchange(state_->pending_enemy_input, std::nullopt);
         state_->enemy_defeats.clear();
         state_->enemy_touched.fill(false);
+        state_->enemy_touch_centre.fill(std::nullopt);
         frame.status = {};
         frame.visited = frame.armed = frame.restored = 0;
         frame.requests.clear();
@@ -2007,6 +2010,7 @@ Query<EnemyFrame> StageSetRuntime::ObserveEnemies() const noexcept {
         EnemyFrame frame;
         frame.defeats = state_->enemy_defeats;
         frame.touched = state_->enemy_touched;
+        frame.touched_centre = state_->enemy_touch_centre;
         frame.total_defeats = state_->enemy_defeat_count;
         frame.score = state_->enemy_score;
         frame.touch_frames = state_->enemy_touch_frames;
