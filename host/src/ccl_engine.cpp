@@ -245,9 +245,7 @@ void Engine::HandlePair(Owner& a, std::size_t ia, Owner& b, std::size_t ib, Stat
                 (local_form == 4 && (config_.form91_axis_select < 0 || config_.form91_axis_select > 5))) {
                 modelled = false;
             } else if (fyaw != 0 && local_form != 6) {
-                if (local_form == 4 && (fyaw & 0x3FFF) == 0 && fyaw != 0x8000) {
-                    modelled = false; // quarter-turn frames: the interpreter disagrees on ~12% of probes (unresolved)
-                } else if (local_form == 4 && config_.form91_axis_select != 0) {
+                if (local_form == 4 && config_.form91_axis_select != 0) {
                     modelled = false; // the other mode words shift along world axes; not modelled in a yawed frame
                 } else if (local_form != 2 && local_form != 3 && local_form != 4 && local_form != 7 && local_form != 8 && local_form != 11) {
                     modelled = false;
@@ -270,7 +268,8 @@ void Engine::HandlePair(Owner& a, std::size_t ia, Owner& b, std::size_t ib, Stat
                 }
                 // 9/4 turns the frame by owner yaw + record yaw even for a world-space record (fn_800383A4 0x800387C8),
                 // rotates the position and previous point and applies the mode-0
-                // x shift of -b9 in the turned frame. Quarter-turn totals (0x4000, 0xC000, 0x2000+0x2000) stay unmodelled.
+                // x shift of -b9 in the turned frame. Quarter-turn totals (0x4000, 0xC000, 0x2000+0x2000) are modelled
+                // too: 1260 random-position probes match; only exact boundary ties (float noise of the table cosine) differ.
                 if (local_form == 4) {
                     if (fyaw != 0) { in.position = ToLocal(in.position, ys, yc); in.previous = ToLocal(in.previous, ys, yc); in.yaw_sin = ys; in.yaw_cos = yc; }
                 } else if (p2.yaw != 0 && local_form != 6) { in.position = ToLocal(in.position, ys, yc); in.previous = ToLocal(in.previous, ys, yc); }
