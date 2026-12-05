@@ -21,7 +21,17 @@ struct Placed {
     bool tilted = false;
 };
 
-void SinCos(std::uint16_t yaw, float& s, float& c) noexcept {
+// The game's sine table (njInitSinTable): float expression with pi truncated to 3.141592f, indexed by the low 16 bits.
+float TableSin(std::uint32_t index) noexcept {
+    const float radians = 3.141592f * static_cast<float>((index & 0xFFFFu) * 2u) / 65536.0f;
+    return static_cast<float>(std::sin(static_cast<double>(radians)));
+}
+void SinCos(std::uint16_t yaw, float& s, float& c, bool game_table = false) noexcept {
+    if (game_table) { // 9/7 matches the game table values (interpreter, y7 probe); the other handlers fit the exact double values
+        s = TableSin(yaw);
+        c = TableSin(static_cast<std::uint32_t>(yaw) + 0x4000u);
+        return;
+    }
     const double t = static_cast<double>(yaw) * (6.283185307179586 / 65536.0);
     s = static_cast<float>(std::sin(t));
     c = static_cast<float>(std::cos(t));
@@ -222,20 +232,23 @@ void Engine::HandlePair(Owner& a, std::size_t ia, Owner& b, std::size_t ib, Stat
             // Interpreter (seed 1023): 9/4 turns the frame by the partner owner's yaw (+0x70) even when the
             // record is world-space (word4 0x20, which drops the owner yaw from the placement above), and the
             // yawed 9/4, 9/6 and 9/7 frames are not modelled, so that combination is bounded as unmodelled.
+            std::uint16_t fyaw = p2.yaw;
             const bool hidden_owner_yaw = p2.yaw == 0 && second.owner->pose.angle_y != 0 &&
-                                          (local_form == 4 || local_form == 5 || local_form == 7 || local_form == 13);
+                                          (local_form == 4 || local_form == 5 || local_form == 13);
             // 9/13 reads its previous point through the position-history lookup (fn_8003E2E4) and ignores the
             // result flag; only kind-0 owners have an entry, other kinds leave a stale stack value, so they are
             // bounded as unmodelled.
             // 9/4 also reads the mode word (0x8042C1A0, fn_800383A4 at 0x8003846C) and is only modelled for 0.
-            if (hidden_owner_yaw || ((local_form == 13 || local_form == 5) && first.owner->kind() != 0) ||
+            // A yawed 9/7 with a world-space form-9 record (word4 0x20) disagrees with the interpreter (golden seed 43,
+            // the vertical push side), so that combination is bounded as unmodelled.
+            if (hidden_owner_yaw || (local_form == 7 && (p2.yaw != 0 || second.owner->pose.angle_y != 0) && (first.shape->word4 & ccl_owner::kWord4WorldSpace)) || ((local_form == 13 || local_form == 5) && first.owner->kind() != 0) ||
                 (local_form == 4 && (config_.form91_axis_select < 0 || config_.form91_axis_select > 5))) {
                 modelled = false;
-            } else if (p2.yaw != 0 && local_form != 6) {
-                if (local_form != 2 && local_form != 3 && local_form != 8 && local_form != 11) {
+            } else if (fyaw != 0 && local_form != 6) {
+                if (local_form != 2 && local_form != 3 && local_form != 7 && local_form != 8 && local_form != 11) {
                     modelled = false;
                 } else {
-                    SinCos(p2.yaw, ys, yc);
+                    SinCos(fyaw, ys, yc, local_form == 7);
                 }
             }
             if (modelled) {
@@ -251,9 +264,9 @@ void Engine::HandlePair(Owner& a, std::size_t ia, Owner& b, std::size_t ib, Stat
                     in.position = Sub(first.owner->pose.position, ref);
                     in.previous = Sub(first.owner->pose.previous, ref);
                 }
-                if (p2.yaw != 0 && local_form != 6) { in.position = ToLocal(in.position, ys, yc); in.previous = ToLocal(in.previous, ys, yc); }
+                if (fyaw != 0 && local_form != 6) { in.position = ToLocal(in.position, ys, yc); in.previous = ToLocal(in.previous, ys, yc); }
                 in.receiver = s1; in.other = s2;
-                in.yawed = p2.yaw != 0 && local_form != 6;
+                in.yawed = fyaw != 0 && local_form != 6;
                 in.owner_flags = first.owner->flags();
                 in.axis_mode = config_.form91_axis_select;
                 if (config_.trace) std::fprintf(stderr, "L form%d pos %g %g %g prev %g %g %g d9 %g %g %g dp %g %g %g yaw %x push %x/%x w4 %x\n", local_form, in.position.x, in.position.y, in.position.z, in.previous.x, in.previous.y, in.previous.z, in.form9.a, in.form9.b, in.form9.c, in.partner.a, in.partner.b, in.partner.c, p2.yaw, s1.push_byte, s2.push_byte, s2.word4);
@@ -287,7 +300,7 @@ void Engine::HandlePair(Owner& a, std::size_t ia, Owner& b, std::size_t ib, Stat
                     add1 = c.form9_flags; add2 = c.partner_flags;
                     if (c.moved) {
                         Vec3 delta = Sub(c.position, in.position);
-                        if (p2.yaw != 0 && local_form != 6) delta = ToWorld(delta, ys, yc);
+                        if (fyaw != 0 && local_form != 6) delta = ToWorld(delta, ys, yc);
                         first.owner->pose.position = Add(first.owner->pose.position, delta);
                         // 9/4 and 9/6 also store the corrected position as the owner's previous position
                         // (+0x7C); 16 of 16 moves each in the interpreter, no other handler does.
@@ -296,7 +309,7 @@ void Engine::HandlePair(Owner& a, std::size_t ia, Owner& b, std::size_t ib, Stat
                     }
                     if (c.partner_moved) {
                         Vec3 pd = c.partner_delta;
-                        if (p2.yaw != 0 && local_form != 6) pd = ToWorld(pd, ys, yc);
+                        if (fyaw != 0 && local_form != 6) pd = ToWorld(pd, ys, yc);
                         second.owner->pose.position = Add(second.owner->pose.position, pd);
                     }
                 }
