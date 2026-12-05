@@ -124,7 +124,7 @@ struct PairInput {
 };
 // 9/9: even-ish horizontal push, 0.49 of the penetration on each side.
 SpherePair Resolve99(const PairInput& input) noexcept;
-// 9/12 fn_800351F0 (form-9 record first = reference frame, form-12 record second), upright frames only:
+// 9/12 fn_800351F0 (form-9 record first = reference frame, form-12 record second), any yaw (the result is yaw-invariant), tilt unmodelled:
 // contact segment from (rho 0, +b) to (rho a, -b), mirror push of rho - 2*f30 along the horizontal direction.
 // The reaction gate is the plain box test or the distance-to-segment test (foot (f30, yseg) closer than A with f30 > 0 and |yseg| < b); the vertical push path (previous local height below -(A + b)) is modelled too.
 SpherePair Resolve912(const PairInput& input) noexcept;
