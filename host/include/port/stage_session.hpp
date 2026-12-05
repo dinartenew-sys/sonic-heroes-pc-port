@@ -49,8 +49,10 @@ struct SummaryData {
     set_runtime::CheckpointFrame checkpoints;
     set_runtime::JumpPanelFrame jump_panels;
     set_runtime::DashPanelFrame dash_panels;
+    set_runtime::DashRingFrame dash_rings;
     set_runtime::CannonFrame cannons;
     set_runtime::BalloonFrame balloons;
+    set_runtime::ItemBoxFrame item_boxes;
     set_runtime::FormGateFrame form_gates;
     set_runtime::BreakableFrame breakables;
     std::uint64_t deaths = 0;

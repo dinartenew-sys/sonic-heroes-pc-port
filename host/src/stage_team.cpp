@@ -3,6 +3,7 @@
 #include "port/stage_body.hpp"
 #include "port/stage_cannon.hpp"
 #include "port/stage_dash_panel.hpp"
+#include "port/stage_dash_ring.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -159,6 +160,21 @@ void Team::LaunchSpring(std::size_t role, stage_spring::Launch impulse) {
     if (!ground_ || role >= 3 || !std::isfinite(v[0]) || !std::isfinite(v[1]) || !std::isfinite(v[2]) ||
         std::hypot(v[0],v[1],v[2]) > 15.00001f || impulse.no_control_ticks > 0x7fff)
         throw std::invalid_argument("Invalid terrain spring impulse");
+    StartFlight(role, impulse);
+    ++state_.spring_launches[role];
+}
+
+void Team::LaunchDashRing(std::size_t role, stage_spring::Launch impulse) {
+    const auto& v = impulse.velocity;
+    if (!ground_ || role >= 3 || !std::isfinite(v[0]) || !std::isfinite(v[1]) || !std::isfinite(v[2]) ||
+        std::hypot(v[0],v[1],v[2]) > stage_dash_ring::kMaxSpeed + 1e-4f || impulse.no_control_ticks > 0x7fff)
+        throw std::invalid_argument("Invalid dash ring impulse");
+    StartFlight(role, impulse);
+    ++state_.ring_launches[role];
+}
+
+void Team::StartFlight(std::size_t role, stage_spring::Launch impulse) {
+    const auto& v = impulse.velocity;
     CancelAction();
     ClearCompanionJumps();
     state_.grounded[role] = false;
@@ -172,7 +188,6 @@ void Team::LaunchSpring(std::size_t role, stage_spring::Launch impulse) {
     state_.cannon_flight[role] = false;
     state_.panel_dash_ticks[role] = 0;
     state_.panel_dash_velocity[role] = {};
-    ++state_.spring_launches[role];
 }
 
 bool Team::SetLeader(std::size_t role) {

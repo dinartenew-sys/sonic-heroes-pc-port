@@ -372,6 +372,9 @@ void WriteReport(const std::filesystem::path& path, const Report& report) {
             out << "  \"stage_dash_panels\": {\"total_launches\":" << s.dash_panels.total_launches
                 << ",\"member_dashes\":[" << s.formation.panel_dashes[0] << ',' << s.formation.panel_dashes[1] << ','
                 << s.formation.panel_dashes[2] << "],\"live\":" << s.dash_panels.live.size() << "},\n";
+            out << "  \"stage_dash_rings\": {\"total_launches\":" << s.dash_rings.total_launches
+                << ",\"member_launches\":[" << s.formation.ring_launches[0] << ',' << s.formation.ring_launches[1]
+                << ',' << s.formation.ring_launches[2] << "],\"live\":" << s.dash_rings.live.size() << "},\n";
             out << "  \"stage_cannons\": {\"total_catches\":" << s.cannons.total_catches
                 << ",\"total_shots\":" << s.cannons.total_shots << ",\"live\":[";
             for (std::size_t i = 0; i < s.cannons.live.size(); ++i) {
@@ -393,6 +396,10 @@ void WriteReport(const std::filesystem::path& path, const Report& report) {
                     << b.position[1] << ',' << b.position[2] << "]}";
             }
             out << "]},\n";
+            out << "  \"stage_item_boxes\": {\"total_opened\":" << s.item_boxes.total_opened
+                << ",\"item_rings\":" << s.item_boxes.item_rings << ",\"items\":[";
+            for (std::size_t i = 0; i < s.item_boxes.items.size(); ++i) out << (i ? "," : "") << s.item_boxes.items[i];
+            out << "],\"live\":" << s.item_boxes.live.size() << "},\n";
             out << "  \"stage_form_gates\": {\"total_passes\":" << s.form_gates.total_passes << ",\"live\":[";
             for (std::size_t i = 0; i < s.form_gates.live.size(); ++i) {
                 const auto& g = s.form_gates.live[i];

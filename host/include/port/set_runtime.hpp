@@ -14,6 +14,8 @@
 #include "port/stage_form_gate.hpp"
 #include "port/stage_breakable.hpp"
 #include "port/stage_dash_panel.hpp"
+#include "port/stage_dash_ring.hpp"
+#include "port/stage_item_box.hpp"
 
 #include <array>
 #include <cstddef>
@@ -53,7 +55,7 @@ struct SourceGuards {
     bool generator_available = true;
     bool set_buffer_available = true;
 };
-enum class StageFactory { Unsupported, System1, Sample2, Spring, Ring, Switch, Goal, Checkpoint, JumpPanel, Cannon, Balloon, FormGate, Breakable, DashPanel };
+enum class StageFactory { Unsupported, System1, Sample2, Spring, Ring, Switch, Goal, Checkpoint, JumpPanel, Cannon, Balloon, FormGate, Breakable, DashPanel, DashRing, ItemBox };
 struct GeneratorEvent {
     SlotId slot = 0;
     std::uint16_t object_id = 0;
@@ -83,6 +85,9 @@ struct Config {
     bool enable_breakable = false;  // Object 0x104, host breakable wall (stage_breakable.hpp).
     float breakable_body_radius = 4.0f; // Member sphere radius for wall contact; the team's kBodyRadius.
     bool enable_dash_panel = false; // Object 0x0B, host dash box (stage_dash_panel.hpp).
+    bool enable_dash_ring = false;  // Object 0x0C, host dash ring (stage_dash_ring.hpp).
+    bool enable_item_box = false;   // Object 0x18, host item box (stage_item_box.hpp).
+    float item_box_body_radius = 4.0f; // Member sphere radius for item box contact; the team's kBodyRadius.
 };
 enum class Error {
     None, ParseFailure, InvalidConfig, InvalidSlot, InvalidRangeInputs,
@@ -231,6 +236,26 @@ struct DashPanelFrame {
     std::uint64_t total_launches = 0;
     std::vector<DashPanelSnapshot> live;
 };
+struct DashRingSnapshot { SlotId slot = 0; stage_dash_ring::State state; };
+struct DashRingLaunch { SlotId slot = 0; stage_spring::Launch impulse; };
+struct ItemBoxSnapshot { SlotId slot = 0; stage_item_box::Point position{}; stage_item_box::Parameters parameters; bool open = false; };
+struct ItemBoxOpen {
+    SlotId slot = 0; unsigned member = 0; stage_item_box::Item item = stage_item_box::Item::None;
+    std::uint64_t generator_frame = 0;
+};
+// Boxes opened in this generator frame (cleared each frame) and running totals.
+struct ItemBoxFrame {
+    std::vector<ItemBoxOpen> opened;
+    std::uint64_t total_opened = 0, item_rings = 0;
+    std::array<std::uint64_t, stage_item_box::kItemKinds> items{}; // Items awarded by kind (recorded only).
+    std::vector<ItemBoxSnapshot> live;
+};
+// Launches of this generator frame by role (at most one per role), cleared each frame.
+struct DashRingFrame {
+    std::array<std::optional<DashRingLaunch>, 3> launches{};
+    std::uint64_t total_launches = 0;
+    std::vector<DashRingSnapshot> live;
+};
 struct GroupState { bool all_set = false, all_active = false, none_active = true; };
 struct SwitchSnapshot { SlotId slot = 0; std::uint8_t group = 0; stage_switch::State state; };
 struct SwitchFrame { std::vector<SwitchSnapshot> live; }; // Includes hidden reference switches.
@@ -374,6 +399,12 @@ public:
     // Member feet after movement for this frame's dash panel tests (enable_dash_panel).
     Status SetDashPanelFeet(const std::array<stage_dash_panel::Point, 3>& feet) noexcept;
     Query<DashPanelFrame> ObserveDashPanels() const noexcept;
+    // Member feet after movement for this frame's dash ring tests (enable_dash_ring).
+    Status SetDashRingFeet(const std::array<stage_dash_ring::Point, 3>& feet) noexcept;
+    Query<DashRingFrame> ObserveDashRings() const noexcept;
+    // Member motions for this frame's item boxes (enable_item_box); ring items add to the ring count.
+    Status SetItemBoxMotions(const std::array<stage_item_box::Motion, 3>& motions) noexcept;
+    Query<ItemBoxFrame> ObserveItemBoxes() const noexcept;
     // Host restart rule: the ring count returns to zero; collected ring substances stay collected.
     Status ResetRingCount() noexcept;
     // Eligible SET records, including unloaded switches' retained work. Kinds

@@ -187,6 +187,51 @@ collision numbers are synthetic interpreter results, not retail parity.
   87 synthetic checks. Real stage runs (idle and the four scripted demos, 400
   to 600 frames) exit 0 with two live panels and no dash; a dash on original
   terrain is not yet exercised.
+- Dash rings (5 December, step 4). Source facts (`dash_ring_edit.cpp`,
+  `fn_800E0710.cpp`; stage01D vtable 0x1424, Exec 0xD678, trigger 0xD064,
+  rodata 0x250..0x284): SET id 0x0C; parameters `fs` = power f32 (editor clamp
+  -5..30) and no-control time s16; speed 5 + power. The trigger inverts the
+  ring frame (rotate about Z, then X, then Y, then translate; the display frame
+  adds 0x8000 to the yaw, the trigger does not) and launches a player with a
+  zero wait whose point satisfies x*x + y*y <= 400 and -40 <= z <= 20; the wait
+  is 4 and drops after the trigger, as for the dash panel. The launch
+  (`fn_800E0710`, action 0x28) takes local speed (speed cos x, speed sin x, 0)
+  (`fn_800D7AE4`/`fn_800D7B00` are cosine and sine) with angles (0, y, 0), so
+  the pitch sets the climb and the roll only turns the trigger. A team-mode
+  branch (`fn_80091FAC` == 2 and `fn_80091F54`) also gives two other members a
+  wait; carried objects use radius 25, z -45..25. Host model (`port::
+  stage_dash_ring`, labelled simplifications): feet are the test point; the
+  team-mode wait and carried objects are not modelled; `Team::LaunchDashRing`
+  flies the member as a spring (limit 35, counted in `ring_launches`) rather
+  than the unrecovered action 0x28 motion. Under the host's RenderWare
+  rotation convention a positive pitch tilts the trigger axis down while the
+  launch climbs; this is the literal reading and is unverified. The session
+  launches a member unless a spring or jump panel launched it that frame; a
+  ring launch takes precedence over a dash panel and a balloon bounce. Report
+  `stage_dash_rings`. Data: 23 Seaside Hill rings, speed 5..25, pitch mostly
+  positive, most yaws near 0x8000 (launch along -z). Checks: CTest 87/87 in
+  Win32 Release, Debug, ASan Release and x64 Release; `stage_dash_ring_tests`
+  84 synthetic checks. The real stage run (600 idle frames) exits 0 with no
+  ring in range; a launch on original terrain is not yet exercised.
+- Item boxes (5 December, step 4). Source facts (`item_box_ctor.cpp`,
+  `item_box_edit.cpp`, `item_box_player.cpp`, `item_box_assets.cpp`; stage01D
+  `itemBoxCclInfo` .data 0x3D14, `itemBoxIcons` 0x3B88, rodata 0x940): SET id
+  0x18 ("ITEMBOX OBJECT"), parameters `cc` = item index (editor clamp 0..12)
+  and a flag; flag 0 marks the collision solid (0x40). The collision is one
+  record of kind 0x15, form 0: a sphere of radius 8 centred 9 above the
+  placement. `ItemboxPlayer` opens the box on the first player hit; a player
+  that is not invincible is stopped (`fn_800AB42C`) outside formation modes 5
+  and 6, the item (`itemBoxIcons`, index 0 none) goes to the team once with a
+  burst effect 12.5 above, sound 0x1033, then the box ends (state 1 -> 2, frame
+  flag 0x10000, SetEnd). Host model (`port::stage_item_box`, labelled
+  simplifications): swept body-sphere contact as for balloons, earliest member
+  opens it; not solid, no stop, no invincibility or formation exceptions; only
+  ring items change the ring count. Report `stage_item_boxes`. Data: 26
+  Seaside Hill boxes (18 five-ring, 2 ten-ring, 1 twenty-ring, 2 presumed extra life,
+  1 speed up, 2 team blast; one extra-life box has flag 1). Checks: CTest 88/88
+  in Win32 Release, Debug, ASan Release and x64 Release; `stage_item_box_tests`
+  112 synthetic checks. The real stage runs (600 frames idle and with the team
+  demo) exit 0 with no box in range.
 - Unnamed Seaside Hill ids (5 December, static reading). A scan of the
   revision-0 modules and DOL for `li rX, id` followed by `sth rX, 0x1C(...)`
   finds 89 registered editor ids in stage01D; it names the ids the inventory

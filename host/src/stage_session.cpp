@@ -117,11 +117,14 @@ std::unique_ptr<Session> Session::Open(const std::filesystem::path& prefix, std:
     config.enable_cannon = stage->ground_ != nullptr;
     config.enable_balloon = stage->ground_ != nullptr;
     config.balloon_body_radius = stage_team::Team::kBodyRadius;
+    config.enable_item_box = stage->ground_ != nullptr;
+    config.item_box_body_radius = stage_team::Team::kBodyRadius;
     config.enable_form_gate = stage->ground_ != nullptr;
     config.form_gate_body_radius = stage_team::Team::kBodyRadius;
     config.enable_breakable = stage->ground_ != nullptr;
     config.breakable_body_radius = stage_team::Team::kBodyRadius;
     config.enable_dash_panel = stage->ground_ != nullptr;
+    config.enable_dash_ring = stage->ground_ != nullptr;
     auto loaded = sr::StageSetRuntime::LoadStageFiles(paths.value, inputs, config, sr::MissingLayout::EmptyLayer);
     if (!loaded) throw std::runtime_error(std::string("Loading stage layouts: ") +
                                          sr::ErrorName(loaded.status.error) + " " + loaded.detail);
@@ -272,9 +275,11 @@ void Session::Tick(const input::PadStatus& normalized, const std::vector<stage_s
             Check(set_->SetSwitchMotions(motions), "Recording switch contact motion");
             Check(set_->SetGoalMotions(motions), "Recording goal contact motion");
             Check(set_->SetBalloonMotions(motions), "Recording item balloon contact motion");
+            Check(set_->SetItemBoxMotions(motions), "Recording item box contact motion");
             Check(set_->SetCheckpointFeet(feet), "Recording checkpoint positions");
             Check(set_->SetJumpPanelFeet(feet), "Recording jump panel positions");
             Check(set_->SetDashPanelFeet(feet), "Recording dash panel positions");
+            Check(set_->SetDashRingFeet(feet), "Recording dash ring positions");
             Check(set_->SetCannonTeam(feet, team_->Snapshot().leader), "Recording cannon team");
             Check(set_->SetFormGateLeader(motions[state.leader], state.leader), "Recording form gate leader");
             // Host attack policy: the leader during a speed dash or power strike.
@@ -306,12 +311,21 @@ void Session::Tick(const input::PadStatus& normalized, const std::vector<stage_s
             if (panels.value.launches[role] && !summary_.springs.launches[role])
                 team_->LaunchSpring(role, panels.value.launches[role]->impulse);
         summary_.jump_panels = std::move(panels.value);
+        auto rings_launch = set_->ObserveDashRings();
+        Check(rings_launch.status, "Reading dash rings");
+        // A member a spring or jump panel launched this frame keeps that launch (host order).
+        for (unsigned role = 0; role < 3; ++role)
+            if (rings_launch.value.launches[role] && !summary_.springs.launches[role] &&
+                !summary_.jump_panels.launches[role])
+                team_->LaunchDashRing(role, rings_launch.value.launches[role]->impulse);
+        summary_.dash_rings = std::move(rings_launch.value);
         auto dashes = set_->ObserveDashPanels();
         Check(dashes.status, "Reading dash panels");
         // A member a spring or jump panel launched this frame, or a held member, is not dashed.
         for (unsigned role = 0; role < 3; ++role)
             if (dashes.value.launches[role] && !summary_.springs.launches[role] &&
-                !summary_.jump_panels.launches[role] && !team_->Snapshot().held[role])
+                !summary_.jump_panels.launches[role] && !summary_.dash_rings.launches[role] &&
+                !team_->Snapshot().held[role])
                 team_->DashPanel(role, dashes.value.launches[role]->impulse);
         summary_.dash_panels = std::move(dashes.value);
         auto cannons = set_->ObserveCannons();
@@ -328,9 +342,13 @@ void Session::Tick(const input::PadStatus& normalized, const std::vector<stage_s
         // A burst bounces each touching member up unless a spring, panel or cannon moved it this frame.
         for (unsigned role = 0; role < 3; ++role)
             if (balloons.value.bounces[role] && !summary_.springs.launches[role] && !summary_.jump_panels.launches[role] &&
-                !summary_.dash_panels.launches[role] && !summary_.cannons.caught[role] && !summary_.cannons.shots[role] && !team_->Snapshot().held[role])
+                !summary_.dash_panels.launches[role] && !summary_.dash_rings.launches[role] &&
+                !summary_.cannons.caught[role] && !summary_.cannons.shots[role] && !team_->Snapshot().held[role])
                 team_->LaunchSpring(role, stage_balloon::Balloon::Bounce());
         summary_.balloons = std::move(balloons.value);
+        auto boxes = set_->ObserveItemBoxes();
+        Check(boxes.status, "Reading item boxes");
+        summary_.item_boxes = std::move(boxes.value);
         auto gates = set_->ObserveFormGates();
         Check(gates.status, "Reading form gates");
         // The leader passing a gate sets the formation; a held team (cannon) changes nothing.

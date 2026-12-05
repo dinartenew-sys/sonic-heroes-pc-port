@@ -84,6 +84,7 @@ struct State {
     std::array<set_runtime::Vec3,3> panel_dash_velocity{};
     std::array<std::uint16_t,3> panel_dash_ticks{};
     std::array<std::uint64_t,3> panel_dashes{};
+    std::array<std::uint64_t,3> ring_launches{};
     // Opt-in form-9 record response (SetCclWorld). Counts ticks per role; the
     // flags are the last owner flag halfword. Synthetic expectation, not retail.
     std::array<std::uint64_t,3> ccl_contacts{}, ccl_landings{}, ccl_unmodelled{};
@@ -143,6 +144,10 @@ public:
     // Task contact response: starts a directional impulse at the current feet.
     // Existing wall/ceiling/landing sweeps integrate it on subsequent ticks.
     void LaunchSpring(std::size_t role, stage_spring::Launch impulse);
+    // Dash ring launch: the spring flight above with the ring's higher limit, speeds up to
+    // stage_dash_ring::kMaxSpeed (35). Counted in `ring_launches`, not `spring_launches`. Host stand-in for
+    // the unrecovered action 0x28 motion, not retail parity.
+    void LaunchDashRing(std::size_t role, stage_spring::Launch impulse);
     // Cannon entry: pins `role` at `feet` (no sweep) with its motion cleared until LaunchCannon or a restart.
     // While any member is held the team ignores pad input. Requires terrain.
     void Hold(std::size_t role, set_runtime::Vec3 feet);
@@ -195,6 +200,7 @@ private:
     std::array<JumpCue,3> jump_cues_{};
     std::array<set_runtime::Vec3,3> air_planar_{};
     void CancelAction() noexcept;
+    void StartFlight(std::size_t role, stage_spring::Launch impulse);
     void UpdateSurfaces();
     bool MoveBody(std::size_t role, set_runtime::Vec3 delta, bool slide);
     std::int32_t start_yaw_ = 0;
