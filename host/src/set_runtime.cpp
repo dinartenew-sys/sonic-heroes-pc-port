@@ -118,6 +118,7 @@ class DashPanelTask;
 class DashRingTask;
 class ItemBoxTask;
 class SignalTask;
+class SetCollisionTask;
 struct Binding;
 struct Record {
     std::array<std::uint8_t, set_layout::kSlotBytes> raw{};
@@ -405,6 +406,7 @@ struct Binding {
     DashRingTask* dash_ring = nullptr;
     ItemBoxTask* item_box = nullptr;
     SignalTask* signal = nullptr;
+    SetCollisionTask* set_collision = nullptr;
     StageFactory factory = StageFactory::Unsupported;
     tasks::TaskHandle task;
     std::uint64_t exec_calls = 0;
@@ -436,6 +438,7 @@ struct Binding {
         dash_ring = nullptr;
         item_box = nullptr;
         signal = nullptr;
+        set_collision = nullptr;
         phase = Phase::Released;
     }
     void Commit(tasks::TaskHandle handle) noexcept {
@@ -509,6 +512,7 @@ struct Binding {
         dash_ring = nullptr;
         item_box = nullptr;
         signal = nullptr;
+        set_collision = nullptr;
         phase = Phase::Released;
         state->Revise();
     }
@@ -837,6 +841,23 @@ private:
         if (!killed) throw std::logic_error(tasks::ErrorName(killed.error));
     }
     stage_balloon::Balloon balloon_;
+};
+
+// TObjSetCollision host stand-in (stage_set_collision.hpp): holds the volume's engine record while in range;
+// the stage session adds live records to its pair-engine world. Exec does only the range and kill tests.
+class SetCollisionTask final : public NativeSetTask {
+public:
+    SetCollisionTask(std::shared_ptr<Binding> binding, stage_set_collision::Volume volume)
+        : NativeSetTask("TObjSetCollision/host", std::move(binding)), volume_(std::move(volume)) {
+        binding_->set_collision = this;
+    }
+    SetCollisionSnapshot Snapshot() const noexcept {
+        return {binding_->slot, volume_.Position(), volume_.Rotation(), volume_.Settings(), volume_.Chosen(),
+                volume_.Record()};
+    }
+private:
+    void InRange() override {}
+    stage_set_collision::Volume volume_;
 };
 
 // TObjSignal host stand-in (stage_signal.hpp): bobs about its placement each in-range frame; its capsule is
@@ -1252,6 +1273,18 @@ FactoryResult SpawnSetTask(const std::shared_ptr<detail::State>& state, tasks::T
                                stage_dash_ring::Decode(state->stage_misc[record.stage_origin->misc_slot - 1u]));
         } catch (...) { return {{Error::InvalidObjectParameters}, {}}; }
     }
+    std::optional<stage_set_collision::Volume> volume;
+    if (factory == StageFactory::SetCollision) {
+        // Shape and sizes; a placement without its parameter block is refused.
+        if (!record.stage_origin || record.stage_origin->misc_slot == 0)
+            return {{Error::InvalidObjectParameters}, {}};
+        try {
+            const auto& v = placement.value;
+            volume.emplace(stage_set_collision::Point{v.position.x, v.position.y, v.position.z},
+                           stage_set_collision::Angles{v.angles.x, v.angles.y, v.angles.z},
+                           set_collision::Decode(state->stage_misc[record.stage_origin->misc_slot - 1u]));
+        } catch (...) { return {{Error::InvalidObjectParameters}, {}}; }
+    }
     std::optional<stage_signal::Signal> signal;
     if (factory == StageFactory::Signal) {
         // Kind ("c"); a placement without its parameter block is refused.
@@ -1403,6 +1436,8 @@ FactoryResult SpawnSetTask(const std::shared_ptr<detail::State>& state, tasks::T
             created = runtime.Spawn<detail::ItemBoxTask>(parent, binding, *item_box);
         else if (factory == StageFactory::Signal)
             created = runtime.Spawn<detail::SignalTask>(parent, binding, *signal);
+        else if (factory == StageFactory::SetCollision)
+            created = runtime.Spawn<detail::SetCollisionTask>(parent, binding, *volume);
         else if (factory == StageFactory::System1) created = runtime.Spawn<detail::System1Task>(parent, binding);
         else created = runtime.Spawn<detail::Sample2Task>(parent, binding);
         if (!created) {
@@ -1496,6 +1531,8 @@ private:
         if (id == stage_dash_ring::kObjectId && state_->config.enable_dash_ring) factory = StageFactory::DashRing;
         if (id == stage_item_box::kObjectId && state_->config.enable_item_box) factory = StageFactory::ItemBox;
         if (id == stage_signal::kObjectId && state_->config.enable_signal) factory = StageFactory::Signal;
+        if (id == stage_set_collision::kObjectId && state_->config.enable_set_collision)
+            factory = StageFactory::SetCollision;
         if (id == 3 && state_->config.enable_rings) {
             factory = StageFactory::Ring;
             // Kind 4 has moving/scattered-ring behavior, not stationary pickups.
@@ -1793,6 +1830,17 @@ Query<BalloonFrame> StageSetRuntime::ObserveBalloons() const noexcept {
         for (const auto& record : state_->records)
             if (record.lease && record.lease->phase == detail::Binding::Phase::Committed && record.lease->balloon)
                 frame.live.push_back(record.lease->balloon->Snapshot());
+        return {{}, std::move(frame)};
+    } catch (...) { return {{Error::AllocationFailure}, {}}; }
+}
+Query<SetCollisionFrame> StageSetRuntime::ObserveSetCollisions() const noexcept {
+    detail::Operation operation(*state_, true);
+    if (!operation) return {operation.GetStatus(), {}};
+    try {
+        SetCollisionFrame frame;
+        for (const auto& record : state_->records)
+            if (record.lease && record.lease->phase == detail::Binding::Phase::Committed && record.lease->set_collision)
+                frame.live.push_back(record.lease->set_collision->Snapshot());
         return {{}, std::move(frame)};
     } catch (...) { return {{Error::AllocationFailure}, {}}; }
 }

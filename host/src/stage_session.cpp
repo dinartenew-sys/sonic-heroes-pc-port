@@ -120,6 +120,7 @@ std::unique_ptr<Session> Session::Open(const std::filesystem::path& prefix, std:
     config.enable_item_box = stage->ground_ != nullptr;
     config.item_box_body_radius = stage_team::Team::kBodyRadius;
     config.enable_signal = stage->ground_ != nullptr;
+    config.enable_set_collision = stage->ground_ != nullptr;
     config.enable_form_gate = stage->ground_ != nullptr;
     config.form_gate_body_radius = stage_team::Team::kBodyRadius;
     config.enable_breakable = stage->ground_ != nullptr;
@@ -190,6 +191,7 @@ Session::~Session() = default;
 bool Session::EnableCclEngine(const stage_ccl::World& world, ccl_shapes::PushSide body) {
     if (!team_ || team_->HasCclWorld()) return false;
     ccl_frame_ = std::make_unique<stage_ccl_frame::Shadow>(world, body, stage_team::Team::kBodyRadius);
+    ccl_world_ = &world;
     const std::uint32_t base = static_cast<std::uint32_t>(summary_.team) * 3u;
     ccl_frame_->SetBodyIds({base + 1, base + 2, base + 3});
     return true;
@@ -225,6 +227,7 @@ void Session::Die(DeathCause cause, unsigned member, std::uint32_t polygon) {
 bool Session::DisableCclEngine() noexcept {
     const bool was = ccl_frame_ != nullptr;
     ccl_frame_.reset();
+    ccl_world_ = nullptr;
     return was;
 }
 
@@ -353,6 +356,20 @@ void Session::Tick(const input::PadStatus& normalized, const std::vector<stage_s
         auto signals = set_->ObserveSignals();
         Check(signals.status, "Reading signals");
         summary_.signals = std::move(signals.value);
+        auto volumes = set_->ObserveSetCollisions();
+        Check(volumes.status, "Reading collision volumes");
+        // The session-owned engine world holds the live volumes' records (from the next frame's engine run); a
+        // world given to EnableCclEngine is the caller's and is left alone.
+        summary_.volume_records = 0;
+        if (ccl_world_ == &default_ccl_world_) {
+            default_ccl_world_.Clear();
+            for (const auto& v : volumes.value.live) {
+                if (!v.record) { ++summary_.volume_unmodelled_frames; continue; }
+                if (default_ccl_world_.Add(*v.record)) ++summary_.volume_records;
+                else ++summary_.volume_overflow;
+            }
+        }
+        summary_.set_collisions = std::move(volumes.value);
         auto gates = set_->ObserveFormGates();
         Check(gates.status, "Reading form gates");
         // The leader passing a gate sets the formation; a held team (cannon) changes nothing.

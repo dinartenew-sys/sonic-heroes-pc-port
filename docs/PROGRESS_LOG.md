@@ -248,6 +248,28 @@ collision numbers are synthetic interpreter results, not retail parity.
   Checks: CTest 89/89 in Win32 Release, Debug, ASan Release and x64 Release;
   `stage_signal_tests` 84 synthetic checks. The real stage runs (600 frames
   idle and with the team demo) exit 0 with no signal in range.
+- Collision volumes (5 December, step 4). Source facts (stage01D
+  `setCollisionCtor` 0x5AFC, record templates .data 0x8A8): SET id 0x50
+  (`TObjSetCollision`), settings shape (0 sphere, 1 cylinder, 2 rectangle,
+  3 cylinder XZ) and SizeX/Y/Z. In the game the constructor builds one record,
+  owner kind 4, from template `shape`, or `shape + 3` for a cylinder or
+  rectangle with any nonzero placement angle; it writes the sizes into the
+  record dimensions and recomputes the range. Templates: sphere form 0,
+  cylinder form 1, rectangle form 4, cylinder XZ form 3 (word4 0x08000000),
+  turned cylinder form 3, turned rectangle form 7; all push 0xFF, damage 0xE0,
+  centred on the placement. Host model (`port::stage_set_collision`, labelled
+  simplifications): a `TObjSetCollision/host` SET task holds the record; each
+  frame the stage session rebuilds its default engine world from the live
+  volumes, so they push the team from the next frame's engine run (one-frame
+  lag). Pitched or rolled volumes add nothing (counted as unmodelled); the
+  placement yaw is the record yaw, which the engine turns for forms 2, 3, 8
+  and 11 only. A session given its own world by `EnableCclEngine` keeps it
+  unchanged. Report `stage_set_collisions` (live, records, unmodelled frames,
+  overflow). Data: 28 Seaside Hill volumes (sphere 4, cylinder 12, rectangle
+  11, cylinder XZ 1); 4 are pitched or rolled. Checks: CTest 90/90 in Win32
+  Release, Debug, ASan Release and x64 Release; `stage_set_collision_tests` 77
+  synthetic checks. The real stage run (600 frames, team demo) exits 0 with
+  the engine on every frame and no volume in range.
 - Unnamed Seaside Hill ids (5 December, static reading). A scan of the
   revision-0 modules and DOL for `li rX, id` followed by `sth rX, 0x1C(...)`
   finds 89 registered editor ids in stage01D; it names the ids the inventory

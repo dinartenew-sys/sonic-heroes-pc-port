@@ -48,9 +48,11 @@ the collision engine as the default stage path (team members push each other;
    ring in a spring-style arc; item boxes (object 0x18, 26 placements) that
    open on touch and add ring items to the count (other items are recorded
    only; not yet solid); signals (object 0x25, 22 placements) that bob in
-   place and report their capsule (not yet solid). **Next:** collision
-   volumes (0x50); then making walls, boxes and signals solid, which needs
-   tilted shapes in the collision engine. Id 0x105 (55 placements) has no
+   place and report their capsule (not yet solid); collision volumes
+   (object 0x50, 28 placements) that add their record to the collision
+   engine each frame (4 pitched or rolled volumes are not modelled).
+   **Next:** making walls, boxes and signals solid, which needs tilted
+   shapes in the collision engine. Id 0x105 (55 placements) has no
    registration in any module or the DOL, so the original most likely never
    creates it.
 5. Enemies on the route: `searcher` (21) and id 0x1510 (47), with defeat by
@@ -81,6 +83,11 @@ retail parity.
 
 ## Latest verified checks
 
+- 5 December (collision volumes): full CTest 90/90 in each of Win32
+  Release, Win32 Debug, Win32 Release AddressSanitizer and x64 Release. The
+  volume test passes 77 synthetic checks (settings, template choice, engine
+  record, push-out, SET task). No Seaside Hill volume is in range of the
+  start, so no contact on original terrain has been exercised.
 - 5 December (signals): full CTest 89/89 in each of Win32 Release, Win32
   Debug, Win32 Release AddressSanitizer and x64 Release. The signal test
   passes 84 synthetic checks (kind, bob, capsule placement, SET task). No

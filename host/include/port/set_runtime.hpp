@@ -17,6 +17,7 @@
 #include "port/stage_dash_ring.hpp"
 #include "port/stage_item_box.hpp"
 #include "port/stage_signal.hpp"
+#include "port/stage_set_collision.hpp"
 
 #include <array>
 #include <cstddef>
@@ -56,7 +57,7 @@ struct SourceGuards {
     bool generator_available = true;
     bool set_buffer_available = true;
 };
-enum class StageFactory { Unsupported, System1, Sample2, Spring, Ring, Switch, Goal, Checkpoint, JumpPanel, Cannon, Balloon, FormGate, Breakable, DashPanel, DashRing, ItemBox, Signal };
+enum class StageFactory { Unsupported, System1, Sample2, Spring, Ring, Switch, Goal, Checkpoint, JumpPanel, Cannon, Balloon, FormGate, Breakable, DashPanel, DashRing, ItemBox, Signal, SetCollision };
 struct GeneratorEvent {
     SlotId slot = 0;
     std::uint16_t object_id = 0;
@@ -88,6 +89,7 @@ struct Config {
     bool enable_dash_panel = false; // Object 0x0B, host dash box (stage_dash_panel.hpp).
     bool enable_dash_ring = false;  // Object 0x0C, host dash ring (stage_dash_ring.hpp).
     bool enable_item_box = false;   // Object 0x18, host item box (stage_item_box.hpp).
+    bool enable_set_collision = false; // Object 0x50, host collision volume (stage_set_collision.hpp).
     bool enable_signal = false;     // Object 0x25, host signal (stage_signal.hpp); reported, not solid.
     float item_box_body_radius = 4.0f; // Member sphere radius for item box contact; the team's kBodyRadius.
 };
@@ -244,6 +246,12 @@ struct SignalSnapshot {
     SlotId slot = 0; stage_signal::Parameters parameters; stage_signal::Point base{}, position{};
     stage_signal::Capsule capsule;
 };
+struct SetCollisionSnapshot {
+    SlotId slot = 0; stage_set_collision::Point position{}; stage_set_collision::Angles angles{};
+    stage_set_collision::Parameters parameters; stage_set_collision::Template chosen;
+    std::optional<stage_ccl::Record> record; // Empty when pitched or rolled (not modelled).
+};
+struct SetCollisionFrame { std::vector<SetCollisionSnapshot> live; };
 struct SignalFrame { std::uint64_t steps = 0; std::vector<SignalSnapshot> live; };
 struct ItemBoxSnapshot { SlotId slot = 0; stage_item_box::Point position{}; stage_item_box::Parameters parameters; bool open = false; };
 struct ItemBoxOpen {
@@ -414,6 +422,8 @@ public:
     Query<ItemBoxFrame> ObserveItemBoxes() const noexcept;
     // Signals in range (enable_signal): bobbed position and reported capsule; Exec runs every frame.
     Query<SignalFrame> ObserveSignals() const noexcept;
+    // Collision volumes in range (enable_set_collision) with their engine records.
+    Query<SetCollisionFrame> ObserveSetCollisions() const noexcept;
     // Host restart rule: the ring count returns to zero; collected ring substances stay collected.
     Status ResetRingCount() noexcept;
     // Eligible SET records, including unloaded switches' retained work. Kinds

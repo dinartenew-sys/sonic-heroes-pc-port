@@ -54,6 +54,10 @@ struct SummaryData {
     set_runtime::BalloonFrame balloons;
     set_runtime::ItemBoxFrame item_boxes;
     set_runtime::SignalFrame signals;
+    set_runtime::SetCollisionFrame set_collisions;
+    std::uint64_t volume_records = 0;           // volume records in the session engine world this frame
+    std::uint64_t volume_unmodelled_frames = 0; // live pitched/rolled volumes, summed over frames
+    std::uint64_t volume_overflow = 0;          // records refused by a full world, summed over frames
     set_runtime::FormGateFrame form_gates;
     set_runtime::BreakableFrame breakables;
     std::uint64_t deaths = 0;
@@ -116,6 +120,7 @@ private:
     std::optional<stage_camera::Follow> camera_;
     stage_ccl::World default_ccl_world_; // Empty; the default engine world until EnableCclEngine replaces it.
     std::unique_ptr<stage_ccl_frame::Shadow> ccl_frame_;
+    const stage_ccl::World* ccl_world_ = nullptr; // The world ccl_frame_ reads.
     std::unique_ptr<set_runtime::StageSetRuntime> set_;
     tasks::TaskRuntime tasks_; // Destroy tasks before their stage.
 };
