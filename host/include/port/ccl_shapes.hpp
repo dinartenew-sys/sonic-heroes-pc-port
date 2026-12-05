@@ -87,7 +87,7 @@ struct LocalInput {
 // Partner forms 2, 3, 4, 6, 7, 8 and 11 against an upright partner at the frame
 // origin (tilt is not modelled; yaw for forms 2, 3, 7, 8 and 11; form 6 ignores yaw).
 // Exact parts: 9/2, 9/3 (including partner word4 0x04000000 and 0x08000000), 9/8 (full, including word4
-// 0x04000000 and 0x10000000), 9/6 (mode words 0..5 as a permuted and mirrored mode-0 frame; partner yaw and owner yaw are ignored) and 9/4 (mode word 0, record flag bits clear; 9/4 also
+// 0x04000000, 0x10000000 and both together), 9/6 (mode words 0..5 as a permuted and mirrored mode-0 frame; partner yaw and owner yaw are ignored) and 9/4 (mode word 0, record flag bits clear; 9/4 also
 // with partner word4 0x04000000 or 0x10000000 in the swept side-push branch), 9/7 box
 // and edge variants (yawed frames use the game sine table in the host engine), 9/11 cap contact and the wall contact (upright and yawed frames).
 // 9/4 also models frames turned by owner yaw plus record yaw (game sine table, mode word 0), except quarter-turn totals (0x4000, 0xC000).

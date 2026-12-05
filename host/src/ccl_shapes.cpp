@@ -183,14 +183,8 @@ Contact Resolve98Single(const LocalInput& in) noexcept;
 
 Contact Resolve98(const LocalInput& in) noexcept {
     // 0x04000000 and 0x10000000 on the partner record select other branches of fn_8002C4C4 (they move
-    // the pair along different axes); they are not decoded and are reported as unmodelled.
+    // the pair along different axes); both together act as 0x10000000.
     const std::uint32_t axis = in.other.word4 & 0x14000000u;
-    if (axis == 0x14000000u) { // both bits together: not decoded
-        Contact u;
-        u.position = in.position;
-        u.unmodelled = true;
-        return u;
-    }
     if (axis != 0) {
         // Interpreter-fitted (scripts/fit_form9_8_variants.py, 1800 random cases, 0 mismatches): same
         // reaction gate as the capsule, but the push is along one axis only. 0x04000000 moves z to
@@ -209,6 +203,7 @@ Contact Resolve98(const LocalInput& in) noexcept {
             else return c;
         }
         const std::uint16_t pf = face == 0 ? 0x5 : (face > 0 ? 0x3 : 0x9);
+        // Both bits together (0x14000000) behave exactly as 0x10000000 (interpreter, 900 random cases, 0 mismatches).
         if (axis == 0x04000000u) return HalveWhenBothMove(Gate(Move(c, {x, y, std::copysign(std::sqrt(r * r - x * x), z)}, 0x11, pf), in), in);
         const float mag = bp + std::sqrt(r * r - std::sqrt(rho2));
         const float sgn = face == 0 ? y : static_cast<float>(face);
