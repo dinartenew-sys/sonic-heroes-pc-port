@@ -23,6 +23,50 @@ sc::Record Sphere(float x, float y, float z, std::uint8_t push) {
     r.side = {0, push, 0, 0};
     return r;
 }
+
+// Deterministic sweep: one record per scene, body on a grid around it, previous position a short step back.
+struct Sweep { int scenes = 0, both_quiet = 0, agree = 0, differ = 0, engine_unmodelled = 0, legacy_unmodelled = 0; };
+Sweep RunSweep(bool verbose) {
+    Sweep t;
+    constexpr float kRadius = 4.0f;
+    const int forms[] = {0, 1, 2, 3, 4, 6, 7, 8, 9, 10, 11};
+    unsigned rng = 12345;
+    auto rnd = [&](float lo, float hi) {
+        rng = rng * 1664525u + 1013904223u;
+        return lo + (hi - lo) * static_cast<float>((rng >> 8) & 0xFFFF) / 65535.0f;
+    };
+    for (int form : forms) for (int n = 0; n < 60; ++n) {
+        sc::Record r;
+        r.form = form;
+        r.position = {rnd(-3, 3), rnd(-3, 3), rnd(-3, 3)};
+        r.dims = {rnd(2, 8), rnd(2, 8), rnd(2, 8)};
+        const std::uint8_t push = static_cast<std::uint8_t>(1 + n % 3);
+        r.side = {0, push, 0, 0};
+        sc::World world;
+        if (!world.Add(r)) continue;
+        const shapes::PushSide body{0, 1, 0, 0};
+        const shapes::Vec3 feet{rnd(-8, 8), rnd(-8, 8) - kRadius, rnd(-8, 8)};
+        const shapes::Vec3 prev{feet.x + rnd(-1, 1), feet.y + rnd(-1, 1), feet.z + rnd(-1, 1)};
+        sf::Shadow shadow(world, body, kRadius);
+        const auto e = shadow.Run({feet, feet, feet}, {prev, prev, prev})[0];
+        const auto l = world.Resolve({feet.x, feet.y + kRadius, feet.z}, {prev.x, prev.y + kRadius, prev.z}, kRadius, body);
+        ++t.scenes;
+        if (e.unmodelled_calls) { ++t.engine_unmodelled; continue; }
+        if (l.unmodelled) { ++t.legacy_unmodelled; continue; }
+        const shapes::Vec3 lc = l.position;
+        const bool same = std::fabs(lc.x - e.position.x) < 2e-3f && std::fabs(lc.y - e.position.y) < 2e-3f &&
+                          std::fabs(lc.z - e.position.z) < 2e-3f && l.flags == e.flags;
+        if (!l.reacted && !l.moved && !e.moved && e.flags == 0) ++t.both_quiet;
+        else if (same) ++t.agree;
+        else {
+            ++t.differ;
+            if (verbose)
+                std::printf("  differ form %d n %d: legacy moved=%d (%g,%g,%g) f=%x | engine moved=%d (%g,%g,%g) f=%x\n", form, n,
+                            l.moved, lc.x, lc.y, lc.z, l.flags, e.moved, e.position.x, e.position.y, e.position.z, e.flags);
+        }
+    }
+    return t;
+}
 } // namespace
 
 int main() {
@@ -58,6 +102,15 @@ int main() {
                           std::fabs(legacy.position.z - shadowed[0].position.z) < 1e-3f,
                       "legacy and engine disagree on position");
             Check(world.Size() == 1, "shadow changed the world");
+        }
+        {
+            const Sweep t = RunSweep(true);
+            std::printf("sweep: scenes %d quiet %d agree %d differ %d engine-unmodelled %d legacy-unmodelled %d\n", t.scenes,
+                        t.both_quiet, t.agree, t.differ, t.engine_unmodelled, t.legacy_unmodelled);
+            // Pinned measured state. 17 differences are form-1 partners where the engine also sets the 0x01
+            // overlap bit (flags 0x15 vs legacy 0x14, same position); 1 is a form-11 case where legacy moves and
+            // the engine does not. Legacy World is the unexplained side: the engine matches the interpreter goldens.
+            Check(t.scenes == 660 && t.both_quiet == 258 && t.agree == 384 && t.differ == 18, "sweep counts changed");
         }
     } catch (const std::exception& e) {
         std::fprintf(stderr, "stage_ccl_frame_tests failed: %s\n", e.what());
