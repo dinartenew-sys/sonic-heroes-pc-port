@@ -37,6 +37,15 @@ bool Form9Form0Overlap(const RecordView& first, const RecordView& second) noexce
 // Form-9 pair responses. See docs/COLLISION_SHAPES.md. Synthetic-interpreter
 // expectations of the reference handlers, not retail parity.
 namespace port::ccl_shapes {
+float RecordReach(int form, const Dims& d) noexcept {
+    switch (form) {
+    case 0: return d.a;
+    case 8: return d.a + d.b;
+    case 1: case 2: case 3: case 10: case 11: return std::sqrt(d.a * d.a + d.b * d.b);
+    default: return std::sqrt(d.a * d.a + d.b * d.b + d.c * d.c);
+    }
+}
+
 namespace {
 
 constexpr float kNaN = std::numeric_limits<float>::quiet_NaN();

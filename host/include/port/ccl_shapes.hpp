@@ -32,6 +32,10 @@ struct Dims {
     float a = 0, b = 0, c = 0; // record dimensions +0x14, +0x18, +0x1C
 };
 
+// Radial reach of one record about its centre, as CalcRange (0x80021384) sums it: form 0 a, form 8 a+b,
+// forms 1/2/3/10/11 sqrt(a^2+b^2), every other form sqrt(a^2+b^2+c^2) (probe_set_ownership.py goldens).
+float RecordReach(int form, const Dims& dims) noexcept;
+
 // Owner flag halfword (+8). Names are working names.
 inline constexpr std::uint16_t kFlagOverlap = 0x01;
 inline constexpr std::uint16_t kFlagBelow = 0x02;  // the other body is above this owner

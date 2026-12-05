@@ -140,8 +140,11 @@ the extra component.
 1. [ ] Define the pose interface on `Team` (read feet and previous, apply delta
        and landing) and keep `ccl_engine.hpp` out of `stage_team.hpp`.
 2. [x] Implement `stage_ccl_frame` (shadow mode: `Shadow::Run`; takes feet positions, so no `Team` pose interface is needed yet).
-3. [~] Add a shadow-diff test (one 9/9 case so far; wider scenes pending): authored upright records, engine versus `World`,
-       with expected differences listed (team pairs, damage).
+3. [~] Add a shadow-diff test: authored upright records, engine versus `World`,
+       with expected differences listed (team pairs, damage). Done for one body against one record:
+       a 660-scene sweep over 11 forms with 0 differences. The 18 earlier differences were legacy `World` bugs,
+       traced in the interpreter: the missing overlap bit on form 1, and no owner range test.
+       Team-versus-team pairs and multi-record scenes are still pending.
 4. [ ] Decide where the stage session calls it (once per frame, after owner updates).
 5. [ ] Add opt-in `WriteBack` behind a flag; run full CTest in Win32 Release,
        Win32 Debug, Win32 Release ASan and x64 Release.

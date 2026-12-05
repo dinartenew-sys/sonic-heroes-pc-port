@@ -38,9 +38,16 @@ Result World::Resolve(Vec3 center, Vec3 previous, float radius, const PushSide& 
     out.position = center;
     if (!Finite(center) || !Finite(previous) || !std::isfinite(radius)) return out;
     Vec3 pos = center;
+    // Owner ranges as Init's CalcRange stores them (0x80021384): 1.01 x reach, 25 below 0.1. The pair
+    // loop (fn_800215A8) skips a pair unless the centre distance is below the summed ranges.
+    const auto owner_range = [](float reach) { return reach < 0.1f ? 25.0f : 1.01f * reach; };
+    const float body_range = owner_range(radius);
     for (std::size_t i = 0; i < count_; ++i) {
         const Record& r = records_[i];
         const Dims mine{radius, 0, 0};
+        const float sum = body_range + owner_range(RecordReach(r.form, r.dims));
+        const float dx = pos.x - r.position.x, dy = pos.y - r.position.y, dz = pos.z - r.position.z;
+        if (!(dx * dx + dy * dy + dz * dz < sum * sum)) continue;
         if (r.form == 9 || r.form == 0 || r.form == 10 || r.form == 1) {
             // Centre-based pairs: both owners in world space. Only the form-9
             // body's own delta is applied; the partner is a fixed record.
@@ -52,7 +59,9 @@ Result World::Resolve(Vec3 center, Vec3 previous, float radius, const PushSide& 
                 const auto c = Resolve91(in, (r.side.push_byte & 1) == 0);
                 out.reacted |= c.reacted;
                 out.unmodelled |= c.unmodelled;
-                out.flags = static_cast<std::uint16_t>(out.flags | c.flags9);
+                // fn_8003B7C8 records the contact and sets the overlap bit on every reaction; the
+                // form-1 handler itself does not return it (interpreter: 17 shadow scenes, 0x15 not 0x14).
+                out.flags = static_cast<std::uint16_t>(out.flags | c.flags9 | (c.reacted ? kFlagOverlap : 0));
                 if (c.applied9) {
                     pos.x += c.delta9.x; pos.y += c.delta9.y; pos.z += c.delta9.z;
                     out.moved = true;
@@ -64,7 +73,7 @@ Result World::Resolve(Vec3 center, Vec3 previous, float radius, const PushSide& 
             else if (r.form == 0) c = Resolve90(in);
             else c = Resolve910(in);
             out.reacted |= c.reacted;
-            out.flags = static_cast<std::uint16_t>(out.flags | c.flags1);
+            out.flags = static_cast<std::uint16_t>(out.flags | c.flags1 | (c.reacted ? kFlagOverlap : 0));
             if (c.applied1) {
                 pos.x += c.delta1.x; pos.y += c.delta1.y; pos.z += c.delta1.z;
                 out.moved = true;
@@ -86,7 +95,7 @@ Result World::Resolve(Vec3 center, Vec3 previous, float radius, const PushSide& 
         const Contact c = r.form == 7 ? Resolve97(in, r.side.word4) : ResolveLocal(r.form, in);
         out.reacted |= c.reacted;
         out.unmodelled |= c.unmodelled;
-        out.flags = static_cast<std::uint16_t>(out.flags | c.form9_flags);
+        out.flags = static_cast<std::uint16_t>(out.flags | c.form9_flags | (c.reacted ? kFlagOverlap : 0));
         if (c.moved) {
             const Vec3 back = r.yaw != 0 ? ToWorld(c.position, ys, yc) : c.position;
             pos = {back.x + r.position.x, back.y + r.position.y, back.z + r.position.z};

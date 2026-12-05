@@ -63,6 +63,10 @@ Sweep RunSweep(bool verbose) {
             if (verbose)
                 std::printf("  differ form %d n %d: legacy moved=%d (%g,%g,%g) f=%x | engine moved=%d (%g,%g,%g) f=%x\n", form, n,
                             l.moved, lc.x, lc.y, lc.z, l.flags, e.moved, e.position.x, e.position.y, e.position.z, e.flags);
+            if (verbose)
+                std::printf("  scene form=%d push=%d rpos=%.9g,%.9g,%.9g dims=%.9g,%.9g,%.9g centre=%.9g,%.9g,%.9g prev=%.9g,%.9g,%.9g\n",
+                            form, push, r.position.x, r.position.y, r.position.z, r.dims.a, r.dims.b, r.dims.c, feet.x,
+                            feet.y + kRadius, feet.z, prev.x, prev.y + kRadius, prev.z);
         }
     }
     return t;
@@ -107,10 +111,11 @@ int main() {
             const Sweep t = RunSweep(true);
             std::printf("sweep: scenes %d quiet %d agree %d differ %d engine-unmodelled %d legacy-unmodelled %d\n", t.scenes,
                         t.both_quiet, t.agree, t.differ, t.engine_unmodelled, t.legacy_unmodelled);
-            // Pinned measured state. 17 differences are form-1 partners where the engine also sets the 0x01
-            // overlap bit (flags 0x15 vs legacy 0x14, same position); 1 is a form-11 case where legacy moves and
-            // the engine does not. Legacy World is the unexplained side: the engine matches the interpreter goldens.
-            Check(t.scenes == 660 && t.both_quiet == 258 && t.agree == 384 && t.differ == 18, "sweep counts changed");
+            // Pinned measured state. The 18 earlier differences were traced through fn_800215A8 in the
+            // interpreter (scripts/replay_shadow_scenes.py); in each, the legacy World was wrong. 17 form-1 partners
+            // lacked the 0x01 overlap bit fn_8003B7C8 sets, and 1 form-11 pair reacted although the owner range
+            // test (CalcRange sums) rejects it. Any new difference prints its scene line for replay.
+            Check(t.scenes == 660 && t.both_quiet == 259 && t.agree == 401 && t.differ == 0, "sweep counts changed");
         }
     } catch (const std::exception& e) {
         std::fprintf(stderr, "stage_ccl_frame_tests failed: %s\n", e.what());

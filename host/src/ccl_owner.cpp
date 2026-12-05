@@ -4,23 +4,12 @@
 #include <cmath>
 
 namespace port::ccl_owner {
-namespace {
-float Extent(int form, const ccl_shapes::Dims& d) noexcept {
-    switch (form) {
-    case 0: return d.a;
-    case 8: return d.a + d.b;
-    case 1: case 2: case 3: case 10: case 11: return std::sqrt(d.a * d.a + d.b * d.b);
-    default: return std::sqrt(d.a * d.a + d.b * d.b + d.c * d.c);
-    }
-}
-} // namespace
-
 void Owner::CalcRange() noexcept {
     float m = 0.0f;
     for (std::size_t i = 0; i < count_; ++i) {
         const Shape& s = shapes_[i];
         const float c = std::sqrt(s.center.x * s.center.x + s.center.y * s.center.y + s.center.z * s.center.z);
-        m = std::max(m, c + Extent(s.form, s.dims));
+        m = std::max(m, c + ccl_shapes::RecordReach(s.form, s.dims));
     }
     range_ = m < 0.1f ? 25.0f : 1.01f * m;
 }
