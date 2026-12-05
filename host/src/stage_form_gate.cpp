@@ -22,6 +22,26 @@ bool ValidParameters(const Parameters& p) noexcept {
 }
 } // namespace
 
+std::optional<double> SweptBoxEntry(const Point& a, const Point& b, const std::array<float, 3>& half) noexcept {
+    double enter = 0, leave = 1;
+    for (unsigned axis = 0; axis < 3; ++axis) {
+        const double from = a[axis], delta = double(b[axis]) - a[axis];
+        if (delta == 0) {
+            if (std::fabs(from) > half[axis]) return std::nullopt;
+            continue;
+        }
+        double t0 = (-half[axis] - from) / delta, t1 = (half[axis] - from) / delta;
+        if (t0 > t1) std::swap(t0, t1);
+        enter = std::max(enter, t0);
+        leave = std::min(leave, t1);
+        if (enter > leave) return std::nullopt;
+    }
+    return enter;
+}
+bool InsideBox(const Point& p, const std::array<float, 3>& half) noexcept {
+    return std::fabs(p[0]) <= half[0] && std::fabs(p[1]) <= half[1] && std::fabs(p[2]) <= half[2];
+}
+
 unsigned FormationRole(Kind kind) noexcept {
     switch (kind) {
     case Kind::Fly: return 2;
@@ -64,32 +84,17 @@ Point Gate::Local(const Point& feet) const noexcept {
 std::optional<unsigned> Gate::Step(const Motion& leader) {
     if (!stage_spring::Valid(leader)) throw std::invalid_argument("Invalid form gate leader motion");
     const Point a = Local(leader.before), b = Local(leader.after);
-    const float half[3] = {HalfWidth() + body_radius_, kBoxHalfY + body_radius_, kBoxHalfZ + body_radius_};
-    const auto inside = [&](const Point& p) {
-        return std::fabs(p[0]) <= half[0] && std::fabs(p[1]) <= half[1] && std::fabs(p[2]) <= half[2];
-    };
+    const std::array<float, 3> half{HalfWidth() + body_radius_, kBoxHalfY + body_radius_, kBoxHalfZ + body_radius_};
     if (passed_) {
-        if (!inside(b)) passed_ = false;
+        if (!InsideBox(b, half)) passed_ = false;
         return std::nullopt;
     }
     // Slab test of the swept centre against the grown box.
-    double enter = 0, leave = 1;
-    for (unsigned axis = 0; axis < 3; ++axis) {
-        const double from = a[axis], delta = double(b[axis]) - a[axis];
-        if (delta == 0) {
-            if (std::fabs(from) > half[axis]) return std::nullopt;
-            continue;
-        }
-        double t0 = (-half[axis] - from) / delta, t1 = (half[axis] - from) / delta;
-        if (t0 > t1) std::swap(t0, t1);
-        enter = std::max(enter, t0);
-        leave = std::min(leave, t1);
-        if (enter > leave) return std::nullopt;
-    }
+    if (!SweptBoxEntry(a, b, half)) return std::nullopt;
     passed_ = true;
     ++passes_;
     // A leader that crossed the whole trigger this frame leaves the gate armed again at once.
-    if (!inside(b)) passed_ = false;
+    if (!InsideBox(b, half)) passed_ = false;
     return FormationRole(parameters_.kind);
 }
 } // namespace port::stage_form_gate

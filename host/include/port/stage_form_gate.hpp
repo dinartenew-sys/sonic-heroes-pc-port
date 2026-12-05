@@ -29,6 +29,11 @@ using Point = stage_spring::Point;
 using Angles = stage_spring::Angles;
 using Motion = stage_spring::Motion;
 
+// Shared swept box test: the earliest fraction (0..1) at which the segment a -> b, in the box frame with the box
+// centred at the origin, is inside the half extents; nothing when it never is.
+std::optional<double> SweptBoxEntry(const Point& a, const Point& b, const std::array<float, 3>& half) noexcept;
+bool InsideBox(const Point& p, const std::array<float, 3>& half) noexcept;
+
 enum class Kind : std::uint8_t { Speed = 0, Fly = 1, Power = 2 };
 // Team role (0 speed, 1 power, 2 fly) the gate makes leader.
 unsigned FormationRole(Kind kind) noexcept;

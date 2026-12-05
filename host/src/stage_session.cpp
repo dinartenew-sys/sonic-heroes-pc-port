@@ -119,6 +119,8 @@ std::unique_ptr<Session> Session::Open(const std::filesystem::path& prefix, std:
     config.balloon_body_radius = stage_team::Team::kBodyRadius;
     config.enable_form_gate = stage->ground_ != nullptr;
     config.form_gate_body_radius = stage_team::Team::kBodyRadius;
+    config.enable_breakable = stage->ground_ != nullptr;
+    config.breakable_body_radius = stage_team::Team::kBodyRadius;
     auto loaded = sr::StageSetRuntime::LoadStageFiles(paths.value, inputs, config, sr::MissingLayout::EmptyLayer);
     if (!loaded) throw std::runtime_error(std::string("Loading stage layouts: ") +
                                          sr::ErrorName(loaded.status.error) + " " + loaded.detail);
@@ -273,6 +275,11 @@ void Session::Tick(const input::PadStatus& normalized, const std::vector<stage_s
             Check(set_->SetJumpPanelFeet(feet), "Recording jump panel positions");
             Check(set_->SetCannonTeam(feet, team_->Snapshot().leader), "Recording cannon team");
             Check(set_->SetFormGateLeader(motions[state.leader], state.leader), "Recording form gate leader");
+            // Host attack policy: the leader during a speed dash or power strike.
+            std::array<bool, 3> attacking{};
+            attacking[state.leader] = state.action == stage_team::Action::SpeedDash ||
+                                      state.action == stage_team::Action::PowerStrike;
+            Check(set_->SetBreakableMotions(motions, attacking), "Recording breakable wall contact");
         }
         history = set_->RecordTeamPositions(0, state.leader, state.positions);
         summary_.formation = state;
@@ -319,6 +326,9 @@ void Session::Tick(const input::PadStatus& normalized, const std::vector<stage_s
         // The leader passing a gate sets the formation; a held team (cannon) changes nothing.
         if (gates.value.request && !team_->AnyHeld()) team_->SetLeader(*gates.value.request);
         summary_.form_gates = std::move(gates.value);
+        auto walls = set_->ObserveBreakables();
+        Check(walls.status, "Reading breakable walls");
+        summary_.breakables = std::move(walls.value);
         auto rings = set_->ObserveRings();
         Check(rings.status, "Reading ring pickups");
         summary_.rings = std::move(rings.value);

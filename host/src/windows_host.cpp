@@ -399,6 +399,15 @@ void WriteReport(const std::filesystem::path& path, const Report& report) {
                     << g.position[1] << ',' << g.position[2] << "]}";
             }
             out << "]},\n";
+            out << "  \"stage_breakables\": {\"total_breaks\":" << s.breakables.total_breaks
+                << ",\"total_ended\":" << s.breakables.total_ended << ",\"score\":" << s.breakables.score
+                << ",\"live\":[";
+            for (std::size_t i = 0; i < s.breakables.live.size(); ++i) {
+                const auto& w = s.breakables.live[i];
+                out << (i ? ",{" : "{") << "\"slot\":" << w.slot << ",\"phase\":" << unsigned(w.phase)
+                    << ",\"position\":[" << w.position[0] << ',' << w.position[1] << ',' << w.position[2] << "]}";
+            }
+            out << "]},\n";
             out << "  \"stage_checkpoints\": {\"live\":[";
             for (std::size_t i = 0; i < s.checkpoints.live.size(); ++i) {
                 const auto& c = s.checkpoints.live[i];

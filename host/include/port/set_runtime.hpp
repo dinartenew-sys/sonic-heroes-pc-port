@@ -12,6 +12,7 @@
 #include "port/stage_cannon.hpp"
 #include "port/stage_balloon.hpp"
 #include "port/stage_form_gate.hpp"
+#include "port/stage_breakable.hpp"
 
 #include <array>
 #include <cstddef>
@@ -51,7 +52,7 @@ struct SourceGuards {
     bool generator_available = true;
     bool set_buffer_available = true;
 };
-enum class StageFactory { Unsupported, System1, Sample2, Spring, Ring, Switch, Goal, Checkpoint, JumpPanel, Cannon, Balloon, FormGate };
+enum class StageFactory { Unsupported, System1, Sample2, Spring, Ring, Switch, Goal, Checkpoint, JumpPanel, Cannon, Balloon, FormGate, Breakable };
 struct GeneratorEvent {
     SlotId slot = 0;
     std::uint16_t object_id = 0;
@@ -78,6 +79,8 @@ struct Config {
     float balloon_body_radius = 4.0f; // Member sphere radius for balloon contact; the team's kBodyRadius.
     bool enable_form_gate = false;  // Object 0x26, host form gate trigger (stage_form_gate.hpp).
     float form_gate_body_radius = 4.0f; // Leader sphere radius for the gate trigger; the team's kBodyRadius.
+    bool enable_breakable = false;  // Object 0x104, host breakable wall (stage_breakable.hpp).
+    float breakable_body_radius = 4.0f; // Member sphere radius for wall contact; the team's kBodyRadius.
 };
 enum class Error {
     None, ParseFailure, InvalidConfig, InvalidSlot, InvalidRangeInputs,
@@ -206,6 +209,17 @@ struct FormGateFrame {
     std::optional<unsigned> request;
     std::uint64_t total_passes = 0;
     std::vector<FormGateSnapshot> live;
+};
+struct BreakableSnapshot {
+    SlotId slot = 0; stage_breakable::Point position{}; stage_breakable::Angles angles{};
+    stage_breakable::Phase phase = stage_breakable::Phase::Standing;
+};
+struct BreakableBreak { SlotId slot = 0; unsigned member = 0; std::uint64_t generator_frame = 0; };
+// Breaks of this generator frame, cleared each frame. `score` is the recorded addPlayerScore total.
+struct BreakableFrame {
+    std::vector<BreakableBreak> breaks;
+    std::uint64_t total_breaks = 0, total_ended = 0, score = 0;
+    std::vector<BreakableSnapshot> live;
 };
 struct GroupState { bool all_set = false, all_active = false, none_active = true; };
 struct SwitchSnapshot { SlotId slot = 0; std::uint8_t group = 0; stage_switch::State state; };
@@ -343,6 +357,10 @@ public:
     // Leader role and its motion for this frame's form gates (enable_form_gate).
     Status SetFormGateLeader(const stage_form_gate::Motion& motion, std::uint8_t leader) noexcept;
     Query<FormGateFrame> ObserveFormGates() const noexcept;
+    // Member motions and attacking members for this frame's breakable walls (enable_breakable).
+    Status SetBreakableMotions(const std::array<stage_breakable::Motion, 3>& motions,
+                               const std::array<bool, 3>& attacking) noexcept;
+    Query<BreakableFrame> ObserveBreakables() const noexcept;
     // Host restart rule: the ring count returns to zero; collected ring substances stay collected.
     Status ResetRingCount() noexcept;
     // Eligible SET records, including unloaded switches' retained work. Kinds

@@ -48,7 +48,9 @@ bool ValidConfig(const Config& config) noexcept {
            std::isfinite(config.balloon_body_radius) && config.balloon_body_radius >= 0 &&
            config.balloon_body_radius <= 100 &&
            std::isfinite(config.form_gate_body_radius) && config.form_gate_body_radius >= 0 &&
-           config.form_gate_body_radius <= 100;
+           config.form_gate_body_radius <= 100 &&
+           std::isfinite(config.breakable_body_radius) && config.breakable_body_radius >= 0 &&
+           config.breakable_body_radius <= 100;
 }
 std::uint32_t BigWord(const std::uint8_t* bytes) noexcept {
     return (static_cast<std::uint32_t>(bytes[0]) << 24) |
@@ -109,6 +111,7 @@ class JumpPanelTask;
 class CannonTask;
 class BalloonTask;
 class FormGateTask;
+class BreakableTask;
 struct Binding;
 struct Record {
     std::array<std::uint8_t, set_layout::kSlotBytes> raw{};
@@ -169,6 +172,10 @@ struct State {
     std::optional<FormGateInput> pending_form_gate_leader, form_gate_leader;
     std::vector<FormGatePass> form_gate_passes;
     std::uint64_t form_gate_pass_count = 0;
+    struct BreakableInput { std::array<stage_breakable::Motion, 3> motions{}; std::array<bool, 3> attacking{}; };
+    std::optional<BreakableInput> pending_breakable_input, breakable_input;
+    std::vector<BreakableBreak> breakable_breaks;
+    std::uint64_t breakable_break_count = 0, breakable_end_count = 0, breakable_score = 0;
     std::array<bool, kMaxStageLayouts> stage_files_present{};
     std::array<Record, kSlotCount> records{};
     const std::thread::id thread = std::this_thread::get_id();
@@ -376,6 +383,7 @@ struct Binding {
     CannonTask* cannon = nullptr;
     BalloonTask* balloon = nullptr;
     FormGateTask* form_gate = nullptr;
+    BreakableTask* breakable = nullptr;
     StageFactory factory = StageFactory::Unsupported;
     tasks::TaskHandle task;
     std::uint64_t exec_calls = 0;
@@ -402,6 +410,7 @@ struct Binding {
         cannon = nullptr;
         balloon = nullptr;
         form_gate = nullptr;
+        breakable = nullptr;
         phase = Phase::Released;
     }
     void Commit(tasks::TaskHandle handle) noexcept {
@@ -470,6 +479,7 @@ struct Binding {
         cannon = nullptr;
         balloon = nullptr;
         form_gate = nullptr;
+        breakable = nullptr;
         phase = Phase::Released;
         state->Revise();
     }
@@ -826,6 +836,51 @@ private:
     }
     stage_form_gate::Gate gate_;
 };
+
+// s01_koware host stand-in (stage_breakable.hpp): an attacking member breaks the wall, which then counts its end
+// timer down and ends the placement (record flag 0x10000 and task end in the source), so it does not return.
+class BreakableTask final : public NativeSetTask {
+public:
+    BreakableTask(std::shared_ptr<Binding> binding, stage_breakable::Wall wall)
+        : NativeSetTask("TObjS01Koware/host", std::move(binding)), wall_(std::move(wall)) {
+        binding_->breakable = this;
+    }
+    BreakableSnapshot Snapshot() const noexcept {
+        return {binding_->slot, wall_.Position(), wall_.Rotation(), wall_.State()};
+    }
+private:
+    void InRange() override {
+        auto& context = *binding_->state;
+        if (wall_.State() == stage_breakable::Phase::Ended) return;
+        // Without published motions the timer still runs; nobody attacks.
+        const auto input = context.breakable_input ? *context.breakable_input : State::BreakableInput{};
+        const auto before = wall_.State();
+        const auto member = wall_.Step(input.motions, input.attacking);
+        if (member) {
+            context.breakable_breaks.push_back({binding_->slot, *member, context.generator_frame.number});
+            ++context.breakable_break_count;
+            context.breakable_score += stage_breakable::kScore;
+        }
+        if (wall_.State() != stage_breakable::Phase::Ended) {
+            if (wall_.State() != before) context.Revise();
+            return;
+        }
+        if (!context.config.source_guards.generator_available || !context.CanRevise())
+            throw std::logic_error("Cannot end broken wall placement");
+        ++context.breakable_end_count;
+        auto& record = context.records[binding_->slot];
+        record.conditions[0] &= ~1u;
+        context.dirty[record.raw[0x2a]] = true;
+        binding_->SourceDestroy();
+        context.FreeWork(record);
+        context.Revise();
+        const auto rebuilt = context.Rebuild(record.raw[0x2a]);
+        if (!rebuilt) throw std::logic_error(ErrorName(rebuilt.status.error));
+        const auto killed = Runtime().RequestKill(Handle());
+        if (!killed) throw std::logic_error(tasks::ErrorName(killed.error));
+    }
+    stage_breakable::Wall wall_;
+};
 } // namespace detail
 
 StageSetRuntime::StageSetRuntime(std::shared_ptr<detail::State> state) noexcept
@@ -1052,6 +1107,15 @@ FactoryResult SpawnSetTask(const std::shared_ptr<detail::State>& state, tasks::T
                               state->config.form_gate_body_radius);
         } catch (...) { return {{Error::InvalidObjectParameters}, {}}; }
     }
+    std::optional<stage_breakable::Wall> breakable;
+    if (factory == StageFactory::Breakable) {
+        try {
+            const auto& v = placement.value;
+            breakable.emplace(stage_breakable::Point{v.position.x, v.position.y, v.position.z},
+                              stage_breakable::Angles{v.angles.x, v.angles.y, v.angles.z},
+                              state->config.breakable_body_radius);
+        } catch (...) { return {{Error::InvalidObjectParameters}, {}}; }
+    }
     std::optional<stage_cannon::Cannon> cannon;
     if (factory == StageFactory::Cannon) {
         // Twelve editor parameters (s x 12); a placement without its parameter block is refused.
@@ -1135,6 +1199,8 @@ FactoryResult SpawnSetTask(const std::shared_ptr<detail::State>& state, tasks::T
             created = runtime.Spawn<detail::BalloonTask>(parent, binding, *balloon);
         else if (factory == StageFactory::FormGate)
             created = runtime.Spawn<detail::FormGateTask>(parent, binding, *form_gate);
+        else if (factory == StageFactory::Breakable)
+            created = runtime.Spawn<detail::BreakableTask>(parent, binding, *breakable);
         else if (factory == StageFactory::System1) created = runtime.Spawn<detail::System1Task>(parent, binding);
         else created = runtime.Spawn<detail::Sample2Task>(parent, binding);
         if (!created) {
@@ -1223,6 +1289,7 @@ private:
         if (id == stage_cannon::kObjectId && state_->config.enable_cannon) factory = StageFactory::Cannon;
         if (id == stage_balloon::kObjectId && state_->config.enable_balloon) factory = StageFactory::Balloon;
         if (id == stage_form_gate::kObjectId && state_->config.enable_form_gate) factory = StageFactory::FormGate;
+        if (id == stage_breakable::kObjectId && state_->config.enable_breakable) factory = StageFactory::Breakable;
         if (id == 3 && state_->config.enable_rings) {
             factory = StageFactory::Ring;
             // Kind 4 has moving/scattered-ring behavior, not stationary pickups.
@@ -1265,6 +1332,8 @@ private:
         state_->balloon_bounces.fill(std::nullopt);
         state_->form_gate_leader = std::exchange(state_->pending_form_gate_leader, std::nullopt);
         state_->form_gate_passes.clear();
+        state_->breakable_input = std::exchange(state_->pending_breakable_input, std::nullopt);
+        state_->breakable_breaks.clear();
         frame.status = {};
         frame.visited = frame.armed = frame.restored = 0;
         frame.requests.clear();
@@ -1536,6 +1605,32 @@ Query<FormGateFrame> StageSetRuntime::ObserveFormGates() const noexcept {
         for (const auto& record : state_->records)
             if (record.lease && record.lease->phase == detail::Binding::Phase::Committed && record.lease->form_gate)
                 frame.live.push_back(record.lease->form_gate->Snapshot());
+        return {{}, std::move(frame)};
+    } catch (...) { return {{Error::AllocationFailure}, {}}; }
+}
+Status StageSetRuntime::SetBreakableMotions(const std::array<stage_breakable::Motion, 3>& motions,
+                                            const std::array<bool, 3>& attacking) noexcept {
+    detail::Operation operation(*state_);
+    if (!operation) return operation.GetStatus();
+    if (!state_->config.enable_breakable || !state_->generator_started) return {Error::InvalidConfig};
+    for (const auto& motion : motions) if (!stage_spring::Valid(motion)) return {Error::InvalidRangeInputs};
+    if (!state_->CanRevise()) return {Error::RevisionExhausted};
+    state_->pending_breakable_input = detail::State::BreakableInput{motions, attacking};
+    state_->Revise();
+    return {};
+}
+Query<BreakableFrame> StageSetRuntime::ObserveBreakables() const noexcept {
+    detail::Operation operation(*state_, true);
+    if (!operation) return {operation.GetStatus(), {}};
+    try {
+        BreakableFrame frame;
+        frame.breaks = state_->breakable_breaks;
+        frame.total_breaks = state_->breakable_break_count;
+        frame.total_ended = state_->breakable_end_count;
+        frame.score = state_->breakable_score;
+        for (const auto& record : state_->records)
+            if (record.lease && record.lease->phase == detail::Binding::Phase::Committed && record.lease->breakable)
+                frame.live.push_back(record.lease->breakable->Snapshot());
         return {{}, std::move(frame)};
     } catch (...) { return {{Error::AllocationFailure}, {}}; }
 }

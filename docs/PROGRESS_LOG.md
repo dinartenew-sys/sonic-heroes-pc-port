@@ -138,6 +138,38 @@ collision numbers are synthetic interpreter results, not retail parity.
   93 synthetic checks. Seaside Hill's 6 gates (kinds 0-2, widths 20-50) are
   out of range of the idle start run, so no pass on original terrain is
   verified.
+- Breakable walls (5 December, step 4). Source facts (`s01_koware_*.cpp`,
+  `fn_8001FAE0.cpp`; stage01D `s01KowareCreate`, Exec at .text 0x85348 and
+  data 0xac2c, still assembly): SET id 0x104 (editor id 260, no fields); one
+  record, owner kind 5, kind byte 0x13, form 4 box, push 0xFF, word4 0x2400,
+  centre (0, 25, 0), half extents 25. Exec state 1 asks `fn_8001FAE0` for a
+  hit against a shape of kind 0xC or 0x10, else 0xE (the hitter's type names a
+  character or team leader); a hit adds 20 to that player's score, spawns the
+  13 piece models, hides the wall, plays 0x5004 and starts an 80-frame timer
+  (data 0xab20); when the timer value before the decrement is below zero the
+  SET record gets flag 0x10000 and the task ends. Host model
+  (`port::stage_breakable`, labelled simplifications): the kinds 0xC/0xE/0x10
+  are not identified, so the leader during a speed dash or power strike breaks
+  the wall when its body sphere centre, swept along its frame motion, enters
+  the box grown by the body radius in the placement's full rotation; earliest
+  contact wins. The wall is not solid (the host collision world models no
+  yawed box partner and has no removal); debris, effects and sound are not
+  modelled; score is recorded only. The swept box test is now shared with the
+  form gate (`stage_form_gate::SweptBoxEntry`). A `TObjS01Koware/host` SET
+  task reports breaks and ends its placement like a collected ring after the
+  timer; the host report adds `stage_breakables`. Checks: CTest 85/85 in
+  Win32 Release, Debug, ASan Release and x64 Release; `stage_breakable_tests`
+  343 synthetic checks. 39 Seaside Hill walls; none in range of the idle
+  start run, so no break on original terrain is verified.
+- Unnamed Seaside Hill ids (5 December, static reading). A scan of the
+  revision-0 modules and DOL for `li rX, id` followed by `sth rX, 0x1C(...)`
+  finds 89 registered editor ids in stage01D; it names the ids the inventory
+  left unknown because their register code is still assembly: 0x0B
+  `dashpanelRegister`, 0x0C `dashRingRegister`, 0x18 `itemBoxRegister`, 0x25
+  `signalRegister`, 0x50 `setCollisionRegister`. Id 0x105 (55 placements) is
+  the only layout id with no registration in any module or the DOL (its only
+  `li 0x105` uses are a RenderWare plugin), so the generator most likely finds
+  no entry for it (hypothesis; not checked by running the original lookup).
 
 ## Gate 12 collision log (1-5 December 2026)
 
