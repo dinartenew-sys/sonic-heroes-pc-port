@@ -17,8 +17,8 @@
 //   goes to the player's team once, with a burst effect 12.5 above the box. The box then sounds (0x1033) and
 //   ends (state 1 -> 2, frame flag 0x10000, SetEnd).
 // Host simplifications, not retail parity: contact is the member body sphere swept along its frame motion (not
-// the CCL hit list); the earliest contact opens it (lower role on ties); the box is not solid, the opening member
-// is not stopped, and invincibility and formation exceptions are not modelled; only ring items change host
+// the CCL hit list); the earliest contact opens it (lower role on ties); a closed solid box is an engine record
+// (port::stage_object_solids), but the opening member is not stopped, and invincibility and formation exceptions are not modelled; only ring items change host
 // state, other items are recorded only; the cage search (type 0x24 within 100), effect, sound and graphics are
 // not modelled.
 namespace port::stage_item_box {

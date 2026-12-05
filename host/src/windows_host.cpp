@@ -404,7 +404,10 @@ void WriteReport(const std::filesystem::path& path, const Report& report) {
                 << "},\n";
             out << "  \"stage_set_collisions\": {\"live\":" << s.set_collisions.live.size()
                 << ",\"records\":" << s.volume_records << ",\"unmodelled_frames\":" << s.volume_unmodelled_frames
-                << ",\"overflow\":" << s.volume_overflow << "},\n";
+                << ",\"engine_overflow\":" << s.engine_overflow << "},\n";
+            out << "  \"stage_object_solids\": {\"engine_records\":" << s.object_records << ",\"host_solids\":"
+                << s.host_solids << ",\"host_overflow\":" << s.host_overflow << ",\"host_pushes\":" << s.host_pushes
+                << "},\n";
             out << "  \"stage_form_gates\": {\"total_passes\":" << s.form_gates.total_passes << ",\"live\":[";
             for (std::size_t i = 0; i < s.form_gates.live.size(); ++i) {
                 const auto& g = s.form_gates.live[i];

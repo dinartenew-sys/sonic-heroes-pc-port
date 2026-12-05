@@ -14,8 +14,8 @@
 // - Collision: one record, owner kind 4, form 8 (capsule), centre (0, 0, 2), radius 4, axis half length 10,
 //   record angles (0, 0, 0x4000): the capsule axis is turned from +y onto the placement's local -x, so it lies
 //   level across the sign.
-// Host simplifications, not retail parity: the capsule is reported, not solid (tilted form-8 records are not in
-// the host collision engine); only the placement yaw turns it (Seaside Hill signals have no pitch or roll); the
+// Host simplifications, not retail parity: the capsule is solid only through the host push-out approximation
+// (port::stage_object_solids; tilted form-8 records are not in the host collision engine); only the placement yaw turns it (Seaside Hill signals have no pitch or roll); the
 // host generator frame number stands in for the game frame counter; the model, shadow and blinking are not drawn.
 namespace port::stage_signal {
 inline constexpr std::uint16_t kObjectId = 0x25;

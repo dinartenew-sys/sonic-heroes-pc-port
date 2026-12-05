@@ -19,8 +19,8 @@
 // Host simplifications, not retail parity: the shapes of kind 0xC/0xE/0x10 are not identified, so a member
 // breaks the wall when it is the leader during a speed dash or power strike and its body sphere centre, swept
 // along its frame motion, enters the box grown by the body radius (placement's full rotation); the earliest
-// contact wins (lower role on ties). The wall is not solid (yawed box partners are not modelled by the host
-// collision world). Score is recorded only; debris, effects and sound are not modelled.
+// contact wins (lower role on ties). A standing wall is solid through port::stage_object_solids (engine record
+// when unrotated, host push-out approximation when rotated). Score is recorded only; debris, effects and sound are not modelled.
 namespace port::stage_breakable {
 inline constexpr std::uint16_t kObjectId = 0x104;
 inline constexpr float kHalfExtent = 25, kCentreY = 25; // data 0xac2c record

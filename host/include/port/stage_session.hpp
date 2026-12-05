@@ -5,6 +5,7 @@
 #include "port/stage_ground.hpp"
 #include "port/stage_death.hpp"
 #include "port/stage_locator.hpp"
+#include "port/stage_object_solids.hpp"
 #include "port/stage_team.hpp"
 
 #include <cstdint>
@@ -57,7 +58,11 @@ struct SummaryData {
     set_runtime::SetCollisionFrame set_collisions;
     std::uint64_t volume_records = 0;           // volume records in the session engine world this frame
     std::uint64_t volume_unmodelled_frames = 0; // live pitched/rolled volumes, summed over frames
-    std::uint64_t volume_overflow = 0;          // records refused by a full world, summed over frames
+    std::uint64_t object_records = 0;           // unrotated wall and solid item box records in that world this frame
+    std::uint64_t engine_overflow = 0;          // records refused by a full engine world, summed over frames
+    std::uint64_t host_solids = 0;              // rotated walls and signals in the host push-out world this frame
+    std::uint64_t host_overflow = 0;            // host solids refused by a full world, summed over frames
+    std::uint64_t host_pushes = 0;              // members moved by the host push-out, summed over frames
     set_runtime::FormGateFrame form_gates;
     set_runtime::BreakableFrame breakables;
     std::uint64_t deaths = 0;
@@ -121,6 +126,10 @@ private:
     stage_ccl::World default_ccl_world_; // Empty; the default engine world until EnableCclEngine replaces it.
     std::unique_ptr<stage_ccl_frame::Shadow> ccl_frame_;
     const stage_ccl::World* ccl_world_ = nullptr; // The world ccl_frame_ reads.
+    // Host approximation for rotated walls and signals (port::stage_object_solids); used only with the
+    // session-owned engine world, after its write-back.
+    stage_object_solids::World host_solids_;
+    void PushOutOfHostSolids();
     std::unique_ptr<set_runtime::StageSetRuntime> set_;
     tasks::TaskRuntime tasks_; // Destroy tasks before their stage.
 };

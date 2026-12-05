@@ -270,6 +270,31 @@ collision numbers are synthetic interpreter results, not retail parity.
   Release, Debug, ASan Release and x64 Release; `stage_set_collision_tests` 77
   synthetic checks. The real stage run (600 frames, team demo) exits 0 with
   the engine on every frame and no volume in range.
+- Solid walls, item boxes and signals (5 December, step 4). Source records
+  (stage01D .data; kind, form, push, damage; word4; centre; dims): wall 0xAC2C
+  0x13, form 4, 0xFF, 0x00; 0x2400; (0, 25, 0); half 25 (owner kind 5); item
+  box 0x3D14 0x15, form 0, 0xFF, 0xE0; 0; (0, 9, 0); radius 8 (owner kind 5,
+  settings flag 1 not solid); signal 0x4B2C 0x00, form 8, 0xFF, 0xE0;
+  0x04000000; (0, 0, 2); radius 4, half length 10; record angles
+  (0, 0, 0x4000). Host model (`port::stage_object_solids`): each frame the
+  session adds standing unrotated walls and closed solid item boxes to its
+  engine world (interpreter-checked 9/4 and 9/0 responses). Rotated walls
+  and every signal go to a host push-out world applied after the engine's
+  write-back: the body sphere leaves the oriented box or capsule by the
+  shortest way, ending 0.01 inside so the wall's inclusive break test still
+  sees a pressed leader; its flags join the engine's (overlap, above). This
+  is a labelled approximation: the engine's yawed 9/4 and tilted responses
+  are unresolved (docs/COLLISION_SHAPES.md), and the signal's single-axis
+  word4 0x04000000 push, wall word4 0x2400 and the item box centre's
+  rotation are not modelled. The opening member is not stopped. Report
+  `stage_object_solids` (engine records, host solids, overflow, pushes);
+  `stage_set_collisions.overflow` is now `engine_overflow` and counts every
+  refused engine record. Data: 39 walls (16 unrotated, 23 rotated), 26 item
+  boxes (25 solid), 22 signals. Checks: CTest 91/91 in Win32 Release, Debug,
+  ASan Release and x64 Release; `stage_object_solids_tests` 28 synthetic
+  checks, including a dashing leader pushed out of an unrotated (engine) and
+  a rotated (host) wall that still breaks it. The real stage run (600 frames,
+  team demo) exits 0 with none of these objects in range.
 - Unnamed Seaside Hill ids (5 December, static reading). A scan of the
   revision-0 modules and DOL for `li rX, id` followed by `sth rX, 0x1C(...)`
   finds 89 registered editor ids in stage01D; it names the ids the inventory

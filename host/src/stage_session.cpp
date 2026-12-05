@@ -224,6 +224,26 @@ void Session::Die(DeathCause cause, unsigned member, std::uint32_t polygon) {
     summary_.last_death = StageDeath{summary_.frames + 1, member, cause, polygon, post};
 }
 
+void Session::PushOutOfHostSolids() {
+    // Host approximation after the engine's write-back: each member's body sphere leaves the rotated walls and
+    // signals; its flags join the engine's for this frame (overlap, and above when pushed up).
+    const float radius = stage_team::Team::kBodyRadius;
+    for (std::size_t role = 0; role < 3; ++role) {
+        const auto& state = team_->Snapshot();
+        if (state.held[role]) continue;
+        const auto& feet = state.positions[role];
+        const auto r = host_solids_.Resolve({feet.x, feet.y + radius, feet.z}, radius);
+        if (!r.moved) continue;
+        stage_team::Team::CollisionResult c;
+        c.moved = c.reacted = true;
+        c.flags = static_cast<std::uint16_t>(state.ccl_flags[role] | ccl_shapes::kFlagOverlap |
+                                             (r.above ? ccl_shapes::kFlagAbove : 0));
+        c.feet = {r.position.x, r.position.y - radius, r.position.z};
+        team_->ApplyCollision(role, c);
+        ++summary_.host_pushes;
+    }
+}
+
 bool Session::DisableCclEngine() noexcept {
     const bool was = ccl_frame_ != nullptr;
     ccl_frame_.reset();
@@ -249,7 +269,10 @@ void Session::Tick(const input::PadStatus& normalized, const std::vector<stage_s
         // Host results state: after the clear the team gets no player input (no original results screen).
         team_->Step(summary_.clear ? input::PadStatus{} : normalized);
         // Once per frame after the team (the only collision owner here) has moved, as fn_800215A8 runs.
-        if (ccl_frame_ && ccl_frame_->WriteBack(*team_)) ++summary_.ccl_engine_frames;
+        if (ccl_frame_ && ccl_frame_->WriteBack(*team_)) {
+            ++summary_.ccl_engine_frames;
+            if (ccl_world_ == &default_ccl_world_ && host_solids_.Size()) PushOutOfHostSolids();
+        }
         bool restarted = team_->Snapshot().void_recoveries != before.void_recoveries;
         if (ground_ && !summary_.clear) {
             // A void recovery is a death too; it restarts at the latest checkpoint rather than the spawn.
@@ -366,7 +389,7 @@ void Session::Tick(const input::PadStatus& normalized, const std::vector<stage_s
             for (const auto& v : volumes.value.live) {
                 if (!v.record) { ++summary_.volume_unmodelled_frames; continue; }
                 if (default_ccl_world_.Add(*v.record)) ++summary_.volume_records;
-                else ++summary_.volume_overflow;
+                else ++summary_.engine_overflow;
             }
         }
         summary_.set_collisions = std::move(volumes.value);
@@ -378,6 +401,33 @@ void Session::Tick(const input::PadStatus& normalized, const std::vector<stage_s
         auto walls = set_->ObserveBreakables();
         Check(walls.status, "Reading breakable walls");
         summary_.breakables = std::move(walls.value);
+        // Standing walls, closed solid item boxes and signals are solid from the next frame: unrotated walls and
+        // boxes in the engine world, rotated walls and signals in the host push-out world.
+        summary_.object_records = 0;
+        summary_.host_solids = 0;
+        host_solids_.Clear();
+        if (ccl_world_ == &default_ccl_world_) {
+            const auto engine = [&](const stage_ccl::Record& r) {
+                if (default_ccl_world_.Add(r)) ++summary_.object_records;
+                else ++summary_.engine_overflow;
+            };
+            const auto host = [&](const auto& solid) {
+                if (host_solids_.Add(solid)) ++summary_.host_solids;
+                else ++summary_.host_overflow;
+            };
+            for (const auto& w : summary_.breakables.live) {
+                if (w.phase != stage_breakable::Phase::Standing) continue;
+                if (stage_object_solids::Upright(w.angles)) engine(stage_object_solids::WallRecord(w.position));
+                else host(stage_object_solids::WallBox(w.position, w.angles));
+            }
+            for (const auto& b : summary_.item_boxes.live)
+                if (b.parameters.solid && !b.open) engine(stage_object_solids::BoxRecord(b.position));
+            for (const auto& s : summary_.signals.live) {
+                const auto& c = s.capsule;
+                host(stage_object_solids::Capsule{{c.centre[0], c.centre[1], c.centre[2]},
+                                                  {c.axis[0], c.axis[1], c.axis[2]}, c.radius, c.half_length});
+            }
+        }
         auto rings = set_->ObserveRings();
         Check(rings.status, "Reading ring pickups");
         summary_.rings = std::move(rings.value);

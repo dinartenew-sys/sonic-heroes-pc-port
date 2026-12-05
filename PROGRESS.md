@@ -42,17 +42,19 @@ the collision engine as the default stage path (team members push each other;
    (object 0x26, 6 placements) that make the matching member leader when the
    leader passes through; breakable walls (`s01_koware`, object 0x104, 39
    placements) that break when the leader's speed dash or power strike reaches
-   them (not yet solid); dash panels (object 0x0B, 66 placements) that send
+   them; dash panels (object 0x0B, 66 placements) that send
    a member along the ground at the panel speed for its no-control time;
    dash rings (object 0x0C, 23 placements) that launch a member through the
    ring in a spring-style arc; item boxes (object 0x18, 26 placements) that
    open on touch and add ring items to the count (other items are recorded
-   only; not yet solid); signals (object 0x25, 22 placements) that bob in
-   place and report their capsule (not yet solid); collision volumes
+   only); signals (object 0x25, 22 placements) that bob in place; collision
+   volumes
    (object 0x50, 28 placements) that add their record to the collision
-   engine each frame (4 pitched or rolled volumes are not modelled).
-   **Next:** making walls, boxes and signals solid, which needs tilted
-   shapes in the collision engine. Id 0x105 (55 placements) has no
+   engine each frame (4 pitched or rolled volumes are not modelled). Walls,
+   solid item boxes and signals are solid: unrotated walls and boxes through
+   the collision engine, rotated walls and signals through a labelled host
+   push-out approximation (the engine has no turned or tilted boxes yet).
+   **Next:** step 5, enemies. Id 0x105 (55 placements) has no
    registration in any module or the DOL, so the original most likely never
    creates it.
 5. Enemies on the route: `searcher` (21) and id 0x1510 (47), with defeat by
@@ -83,6 +85,11 @@ retail parity.
 
 ## Latest verified checks
 
+- 5 December (solid walls, boxes and signals): full CTest 91/91 in each of
+  Win32 Release, Win32 Debug, Win32 Release AddressSanitizer and x64
+  Release. The solids test passes 28 synthetic checks (records, push-out
+  from turned boxes and capsules, a wall still breaking after the push). No
+  wall, box or signal is in range of the Seaside Hill start.
 - 5 December (collision volumes): full CTest 90/90 in each of Win32
   Release, Win32 Debug, Win32 Release AddressSanitizer and x64 Release. The
   volume test passes 77 synthetic checks (settings, template choice, engine
