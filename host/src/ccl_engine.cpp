@@ -317,11 +317,18 @@ void Engine::HandlePair(Owner& a, std::size_t ia, Owner& b, std::size_t ib, Stat
                 c = route.handler == kHandler90 ? cs::Resolve90(in) : cs::Resolve99(in);
                 reacted = c.reacted;
                 add1 = c.flags1; add2 = c.flags2;
-                // Interpreter (seed 1140 and a minimal variant sweep): a kind-0 owner gets the pushed flag from
-                // fn_800308F0 but its position is not moved by the 9/0 push (kind 2 owners are moved).
-                if (c.applied1 && !(route.handler == kHandler90 && first.owner->kind() == 0))
+                // fn_800308F0 (0x80030F98..0x80031034): a kind-0 owner whose object id (+0x78) is at least 1
+                // moves the object in pointer table 0x802BD0D0[id-1] (+0x48..0x50) instead of its own
+                // position (+0x60); kind 0 with id 0 and every other kind move their own position.
+                auto movesSelf = [this](const Owner& o) {
+                    if (o.kind() != 0) return true;
+                    auto it = bodies_.find(&o);
+                    const std::int32_t id = it == bodies_.end() ? 0 : static_cast<std::int32_t>(it->second.object_id);
+                    return id < 1;
+                };
+                if (c.applied1 && !(route.handler == kHandler90 && !movesSelf(*first.owner)))
                     first.owner->pose.position = Add(first.owner->pose.position, c.delta1);
-                if (c.applied2 && !(route.handler == kHandler90 && second.owner->kind() == 0))
+                if (c.applied2 && !(route.handler == kHandler90 && !movesSelf(*second.owner)))
                     second.owner->pose.position = Add(second.owner->pose.position, c.delta2);
             }
         } else if (LocalForm(route.handler, local_form) && first.shape->form == 9) {
