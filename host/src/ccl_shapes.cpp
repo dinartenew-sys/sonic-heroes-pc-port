@@ -296,34 +296,37 @@ Contact Resolve96(const LocalInput& in) noexcept {
     const float dz = z - pz, dy = y - py;
     Vec3 out{x, y, z};
     bool hit = false;
+    int faces = 0;
     if (dz > 0.0f) {
         const float fz = -e1;
         if (pz <= fz && fz <= z) {
             const float yi = py + (dy / dz) * (fz - pz);
-            if (-e2 <= yi && yi <= e2) { out.z = fz + 0.001f; hit = true; }
+            if (-e2 <= yi && yi <= e2) { out.z = fz + 0.001f; hit = true; ++faces; }
         }
     } else {
         const float fz = e1;
         if (z <= fz && fz <= pz && dz != 0.0f) {
             const float yi = py + (dy / dz) * (fz - pz);
-            if (-e2 <= yi && yi <= e2) { out.z = fz - 0.001f; hit = true; }
+            if (-e2 <= yi && yi <= e2) { out.z = fz - 0.001f; hit = true; ++faces; }
         }
     }
     if (dy > 0.0f) {
         const float fy = -e2;
         if (py <= fy && fy <= y && dy != 0.0f) {
             const float zi = pz + (dz / dy) * (fy - py);
-            if (-e1 <= zi && zi <= e1) { out.y = fy + 0.001f; hit = true; }
+            if (-e1 <= zi && zi <= e1) { out.y = fy + 0.001f; hit = true; ++faces; }
         }
     } else {
         const float fy = e2;
         if (y <= fy && fy <= py && dy != 0.0f) {
             const float zi = pz + (dz / dy) * (fy - py);
-            if (-e1 <= zi && zi <= e1) { out.y = fy - 0.001f; hit = true; }
+            if (-e1 <= zi && zi <= e1) { out.y = fy - 0.001f; hit = true; ++faces; }
         }
     }
     if (!hit) return c;
-    return Gate(Move(c, out, 0x15, 0x5), in);
+    c = Gate(Move(c, out, 0x15, 0x5), in);
+    c.repeat = faces > 1;
+    return c;
 }
 
 // 9/4 fn_800383A4: landing blocks and swept side-push classification only

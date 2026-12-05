@@ -93,6 +93,7 @@ struct LocalInput {
 // 9/4 also models frames turned by owner yaw plus record yaw (game sine table, mode word 0), including quarter-turn totals (0x4000, 0xC000, 0x2000+0x2000); only exact boundary ties differ.
 // Not implemented (unmodelled): 9/6 with a mode word outside 0..5; yawed 9/4 with another mode word.
 // 9/2 also covers the mid-plane band (|y| <= 0.1 when b9 + b is near 3): +z by 0.1 * (t - |y|), no partner push.
+// 9/6 sets Contact.repeat when two swept faces (z and y) fire in one call, so the contact is recorded twice.
 // Tie rules fitted to the interpreter: 9/4 top landing and 9/6 first branch are strict,
 // 9/11 cap is inclusive. 9/8 halves each move when both sides move. For forms 4 and 6 the
 // caller passes the owner position (not the record centre) as the form-9 centre.
