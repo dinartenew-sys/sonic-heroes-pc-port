@@ -6,6 +6,9 @@
 #include "port/stage_spring.hpp"
 #include "port/stage_ring.hpp"
 #include "port/stage_switch.hpp"
+#include "port/stage_goal.hpp"
+#include "port/stage_checkpoint.hpp"
+#include "port/stage_jump_panel.hpp"
 
 #include <array>
 #include <cstddef>
@@ -45,7 +48,7 @@ struct SourceGuards {
     bool generator_available = true;
     bool set_buffer_available = true;
 };
-enum class StageFactory { Unsupported, System1, Sample2, Spring, Ring, Switch };
+enum class StageFactory { Unsupported, System1, Sample2, Spring, Ring, Switch, Goal, Checkpoint, JumpPanel };
 struct GeneratorEvent {
     SlotId slot = 0;
     std::uint16_t object_id = 0;
@@ -62,6 +65,11 @@ struct Config {
     bool enable_springs = false; // Controlled terrain sessions opt in.
     bool enable_rings = false;
     bool enable_switches = false;
+    bool enable_goal = false; // Object 0x1B, host contact (stage_goal.hpp).
+    float goal_body_radius = 4.0f; // Member sphere radius for goal contact; the team's kBodyRadius.
+    bool enable_checkpoint = false; // Object 0x0E, host pass check (stage_checkpoint.hpp).
+    float checkpoint_body_radius = 4.0f; // Feet-to-body-centre lift for the pass point.
+    bool enable_jump_panel = false; // Object 0x0F, host launch box (stage_jump_panel.hpp).
 };
 enum class Error {
     None, ParseFailure, InvalidConfig, InvalidSlot, InvalidRangeInputs,
@@ -123,6 +131,38 @@ struct RingSnapshot { SlotId slot = 0; unsigned index = 0; stage_ring::Point pos
 struct RingFrame {
     stage_ring::Counter counter;
     std::vector<RingSnapshot> live; // Only uncollected substances of active tasks.
+};
+struct GoalSnapshot { SlotId slot = 0; stage_goal::Point position{}; stage_goal::State state = stage_goal::State::Waiting; };
+// The first reach of any goal ring in this runtime; it persists after the task retires.
+struct GoalReach { SlotId slot = 0; unsigned member = 0; std::uint64_t generator_frame = 0; };
+struct GoalFrame {
+    std::optional<GoalReach> reached;
+    std::vector<GoalSnapshot> live;
+};
+struct CheckpointSnapshot {
+    SlotId slot = 0;
+    stage_checkpoint::Point position{};
+    stage_checkpoint::State state = stage_checkpoint::State::Waiting;
+};
+// The latest post passed in this runtime and its restart; it persists after the task retires.
+struct CheckpointPass {
+    SlotId slot = 0;
+    unsigned member = 0;
+    std::uint64_t generator_frame = 0;
+    stage_checkpoint::Save save;
+};
+struct CheckpointFrame {
+    std::optional<CheckpointPass> latest;
+    std::uint64_t passes = 0;
+    std::vector<CheckpointSnapshot> live;
+};
+struct JumpPanelSnapshot { SlotId slot = 0; stage_jump_panel::State state; };
+struct JumpPanelLaunch { SlotId slot = 0; stage_spring::Launch impulse; };
+// Launches of this generator frame by role (at most one per role), cleared each frame.
+struct JumpPanelFrame {
+    std::array<std::optional<JumpPanelLaunch>, 3> launches{};
+    std::uint64_t total_launches = 0;
+    std::vector<JumpPanelSnapshot> live;
 };
 struct GroupState { bool all_set = false, all_active = false, none_active = true; };
 struct SwitchSnapshot { SlotId slot = 0; std::uint8_t group = 0; stage_switch::State state; };
@@ -242,6 +282,17 @@ public:
     Query<RingFrame> ObserveRings() const noexcept;
     Status SetSwitchMotions(const std::array<stage_switch::Motion, 3>& motions) noexcept;
     Query<SwitchFrame> ObserveSwitches() const noexcept;
+    // Goal ring contact sample for the next task Exec; once reached, later samples change nothing.
+    Status SetGoalMotions(const std::array<stage_goal::Motion, 3>& motions) noexcept;
+    Query<GoalFrame> ObserveGoal() const noexcept;
+    // Member feet after movement for the next task Exec; passed posts stay passed when reloaded.
+    Status SetCheckpointFeet(const std::array<stage_checkpoint::Point, 3>& feet) noexcept;
+    Query<CheckpointFrame> ObserveCheckpoints() const noexcept;
+    // Member feet after movement for this frame's jump panel tests (enable_jump_panel).
+    Status SetJumpPanelFeet(const std::array<stage_jump_panel::Point, 3>& feet) noexcept;
+    Query<JumpPanelFrame> ObserveJumpPanels() const noexcept;
+    // Host restart rule: the ring count returns to zero; collected ring substances stay collected.
+    Status ResetRingCount() noexcept;
     // Eligible SET records, including unloaded switches' retained work. Kinds
     // 5, 6, 7 and 0x1104 participate; a nonempty group with no switches passes.
     Query<GroupState> ObserveGroup(std::uint8_t id) const noexcept;

@@ -171,11 +171,57 @@ void Team::LaunchSpring(std::size_t role, stage_spring::Launch impulse) {
 }
 
 Team::Team(stage_locator::Start locator, const stage_ground::Ground* ground, std::uint8_t roster, const stage_solids::World* solids)
-    : ground_(ground), solids_(solids), start_yaw_(WrapYaw(locator.yaw)) {
-    if (!std::isfinite(locator.x) || !std::isfinite(locator.y) || !std::isfinite(locator.z) ||
-        locator.formation < 0 || locator.formation >= 13 || roster >= kRosters.size())
-        throw std::invalid_argument("Invalid team start locator");
+    : ground_(ground), solids_(solids) {
+    if (roster >= kRosters.size()) throw std::invalid_argument("Invalid team start locator");
     state_.characters = kRosters[roster].members;
+    Place(locator);
+}
+
+void Team::Restart(stage_locator::Start locator) {
+    // Strong guarantee: a locator without support leaves the team unchanged.
+    const auto saved_state = state_;
+    const auto saved_positions = spawn_positions_;
+    const auto saved_polygons = spawn_polygons_;
+    const auto saved_leader = start_leader_;
+    const auto saved_yaw = start_yaw_;
+    try {
+        state_.positions = {};
+        state_.grounded.fill(false);
+        state_.ground_polygon.fill(std::nullopt);
+        Place(locator);
+    } catch (...) {
+        state_ = saved_state;
+        spawn_positions_ = saved_positions;
+        spawn_polygons_ = saved_polygons;
+        start_leader_ = saved_leader;
+        start_yaw_ = saved_yaw;
+        throw;
+    }
+    ResetMotion();
+    air_planar_.fill({});
+    state_.switch_transition = 0;
+    previous_feet_ = state_.positions;
+    ++state_.restarts;
+}
+
+void Team::ResetMotion() {
+    state_.ground_solid.fill(std::nullopt);
+    for (std::size_t role = 0; role < state_.grounded.size(); ++role)
+        state_.grounded[role] = state_.ground_polygon[role].has_value();
+    state_.vertical_speed.fill(0);
+    state_.spring_no_control.fill(0);
+    state_.spring_planar_velocity.fill({});
+    state_.spring_airborne.fill(false);
+    ClearCompanionJumps();
+    CancelAction();
+    state_.flight_remaining = kFlightTicks;
+}
+
+void Team::Place(const stage_locator::Start& locator) {
+    if (!std::isfinite(locator.x) || !std::isfinite(locator.y) || !std::isfinite(locator.z) ||
+        locator.formation < 0 || locator.formation >= 13)
+        throw std::invalid_argument("Invalid team start locator");
+    start_yaw_ = WrapYaw(locator.yaw);
     state_.leader = roleForMode[locator.formation];
     state_.yaw = start_yaw_;
     state_.positions[state_.leader] = {locator.x, locator.y, locator.z};
@@ -713,16 +759,7 @@ void Team::StepCore(const input::PadStatus& pad) {
             state_.yaw = start_yaw_;
             state_.positions = spawn_positions_;
             state_.ground_polygon = spawn_polygons_;
-            state_.ground_solid.fill(std::nullopt);
-            for (std::size_t role = 0; role < spawn_polygons_.size(); ++role)
-                state_.grounded[role] = spawn_polygons_[role].has_value();
-            state_.vertical_speed.fill(0);
-            state_.spring_no_control.fill(0);
-            state_.spring_planar_velocity.fill({});
-            state_.spring_airborne.fill(false);
-            ClearCompanionJumps();
-            CancelAction();
-            state_.flight_remaining = kFlightTicks;
+            ResetMotion();
             ++state_.void_recoveries;
             break;
         }

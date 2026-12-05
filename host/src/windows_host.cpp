@@ -350,6 +350,46 @@ void WriteReport(const std::filesystem::path& path, const Report& report) {
                     << ",\"position\":[" << v.position[0] << ',' << v.position[1] << ',' << v.position[2] << "]}";
             }
             out << "]},\n";
+            out << "  \"stage_goal\": {\"live\":[";
+            for (std::size_t i = 0; i < s.goal.live.size(); ++i) {
+                const auto& g = s.goal.live[i];
+                out << (i ? ",{" : "{") << "\"slot\":" << g.slot << ",\"state\":" << unsigned(g.state)
+                    << ",\"position\":[" << g.position[0] << ',' << g.position[1] << ',' << g.position[2] << "]}";
+            }
+            out << "],\"clear\":";
+            if (s.clear) out << "{\"frame\":" << s.clear->frame << ",\"member\":" << s.clear->member
+                             << ",\"rings\":" << s.clear->rings << ",\"slot\":" << s.clear->slot << '}';
+            else out << "null";
+            out << "},\n";
+            out << "  \"stage_jump_panels\": {\"total_launches\":" << s.jump_panels.total_launches << ",\"live\":[";
+            for (std::size_t i = 0; i < s.jump_panels.live.size(); ++i) {
+                const auto& j = s.jump_panels.live[i];
+                out << (i ? ",{" : "{") << "\"slot\":" << j.slot << ",\"launches\":" << j.state.launches
+                    << ",\"position\":[" << j.state.position[0] << ',' << j.state.position[1] << ','
+                    << j.state.position[2] << "]}";
+            }
+            out << "]},\n";
+            out << "  \"stage_checkpoints\": {\"live\":[";
+            for (std::size_t i = 0; i < s.checkpoints.live.size(); ++i) {
+                const auto& c = s.checkpoints.live[i];
+                out << (i ? ",{" : "{") << "\"slot\":" << c.slot << ",\"state\":" << unsigned(c.state)
+                    << ",\"position\":[" << c.position[0] << ',' << c.position[1] << ',' << c.position[2] << "]}";
+            }
+            out << "],\"passes\":" << s.checkpoints.passes << ",\"latest\":";
+            if (const auto& l = s.checkpoints.latest)
+                out << "{\"slot\":" << l->slot << ",\"member\":" << l->member << ",\"frame\":" << l->generator_frame
+                    << ",\"yaw\":" << l->save.yaw << ",\"kind\":" << l->save.kind << ",\"position\":["
+                    << l->save.position[0] << ',' << l->save.position[1] << ',' << l->save.position[2] << "]}";
+            else out << "null";
+            out << ",\"deaths\":" << s.deaths << ",\"restarts\":" << s.formation.restarts
+                << ",\"death_polygons\":" << s.death_polygons << ",\"last_death\":";
+            if (const auto& d = s.last_death)
+                out << "{\"frame\":" << d->frame << ",\"member\":" << d->member << ",\"cause\":\""
+                    << (d->cause == port::stage_session::DeathCause::Void ? "void" : "surface")
+                    << "\",\"polygon\":" << d->polygon << ",\"checkpoint\":"
+                    << (d->checkpoint ? std::to_string(*d->checkpoint) : std::string("null")) << '}';
+            else out << "null";
+            out << "},\n";
             out << "  \"stage_rings\": {\"count\":" << s.rings.counter.rings
                 << ",\"collected\":" << s.rings.counter.collected << ",\"member_collected\":[";
             for (unsigned i = 0; i < 3; ++i) out << (i ? "," : "") << s.rings.counter.members[i];
@@ -1541,7 +1581,7 @@ struct Options {
     int controllerSlot = -1;
     unsigned int frameLimit = 0;
     std::size_t textureIndex = 0;
-    std::filesystem::path stagePrefix, teamAssets, teamGround;
+    std::filesystem::path stagePrefix, teamAssets, teamGround, teamDeath;
     std::optional<std::uint8_t> stageTeam;
     std::filesystem::path report, capture, texture, model, modelTextures, animation, scene, world, worldTextures, collision;
 };
@@ -1600,6 +1640,11 @@ Options ParseOptions() {
             if (++i == args.size() || args[i].empty() || !options.teamGround.empty())
                 throw std::runtime_error("Choose one stage ground collision resource");
             options.teamGround = args[i];
+        }
+        else if (arg == L"--team-death") {
+            if (++i == args.size() || args[i].empty() || !options.teamDeath.empty())
+                throw std::runtime_error("Choose one stage death collision resource");
+            options.teamDeath = args[i];
         }
         else if (arg == L"--stage-prefix" || arg == L"--stage-team") {
             if (++i == args.size() || args[i].empty()) throw std::runtime_error("A stage option value is missing");
@@ -1663,6 +1708,8 @@ Options ParseOptions() {
         throw std::runtime_error("Stage mode requires both --stage-prefix and --stage-team");
     if (!options.teamGround.empty() && options.teamAssets.empty())
         throw std::runtime_error("--team-ground requires --team-assets");
+    if (!options.teamDeath.empty() && options.teamGround.empty())
+        throw std::runtime_error("--team-death requires --team-ground");
     if (options.teamTarget && options.teamGround.empty())
         throw std::runtime_error("--team-target requires --team-ground and --team-assets");
     if (options.teamFollowCamera && options.teamAssets.empty())
@@ -2585,6 +2632,7 @@ int Interactive(HINSTANCE instance, int show, const Options& options, Report& re
             stage = port::stage_session::Session::Open(options.stagePrefix, *options.stageTeam, team.has_value(),
                                                        options.teamGround, options.teamFollowCamera, options.teamTarget);
         if (stage && options.noCclEngine) stage->DisableCclEngine();
+        if (stage && !options.teamDeath.empty()) stage->EnableDeathSurfaces(options.teamDeath);
         if (team) model = team->Bind(stage->Summary());
         if (options.teamSolidDemo || options.teamConcurrentSolidDemo) {
             const auto& p=stage->Summary().formation.positions[0];

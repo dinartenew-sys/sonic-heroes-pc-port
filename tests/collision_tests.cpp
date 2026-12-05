@@ -168,6 +168,37 @@ Bytes SurfaceFixture(bool room, bool excluded = true) {
     return bytes;
 }
 
+// Four vertical walls with the death attribute 0x10000 at x = +-60 and z = 2900 / 3020, around the Seaside Hill
+// locator. Synthetic death-surface fixture for the stage session; not original data.
+Bytes DeathBox() {
+    constexpr std::uint16_t count = 8, verticesCount = 16;
+    const std::uint32_t node = HeaderSize + count * 2, polygons = node + NodeSize;
+    const std::uint32_t vertices = polygons + count * PolygonSize;
+    Bytes bytes(vertices + verticesCount * PositionSize, 0);
+    Header(bytes, node, polygons, vertices, 1, count, verticesCount);
+    Position(bytes, 16, {0, 5, 2960}); F32(bytes, 28, 32768);
+    U16(bytes, node + 14, count); U32(bytes, node + 16, HeaderSize);
+    for (std::uint16_t i = 0; i < count; ++i) U16(bytes, HeaderSize + i * 2, i);
+    const std::array<std::array<std::array<float, 3>, 2>, 4> walls{{
+        {{{-60, 0, 2900}, {-60, 0, 3020}}}, {{{60, 0, 2900}, {60, 0, 3020}}},
+        {{{-60, 0, 2900}, {60, 0, 2900}}}, {{{-60, 0, 3020}, {60, 0, 3020}}}}};
+    for (std::uint16_t w = 0; w < 4; ++w) {
+        const auto& a = walls[w][0];
+        const auto& b = walls[w][1];
+        const std::array<float, 3> normal = a[0] == b[0] ? std::array<float, 3>{1, 0, 0} : std::array<float, 3>{0, 0, 1};
+        const std::uint16_t v = w * 4;
+        Position(bytes, vertices + v * PositionSize, {a[0], -1000, a[2]});
+        Position(bytes, vertices + (v + 1) * PositionSize, {b[0], -1000, b[2]});
+        Position(bytes, vertices + (v + 2) * PositionSize, {b[0], 1000, b[2]});
+        Position(bytes, vertices + (v + 3) * PositionSize, {a[0], 1000, a[2]});
+        Polygon(bytes, polygons + w * 2 * PolygonSize, {v, static_cast<std::uint16_t>(v + 1), static_cast<std::uint16_t>(v + 2)},
+                normal, 0x10000u, 0);
+        Polygon(bytes, polygons + (w * 2 + 1) * PolygonSize,
+                {v, static_cast<std::uint16_t>(v + 2), static_cast<std::uint16_t>(v + 3)}, normal, 0x10000u, 0);
+    }
+    return bytes;
+}
+
 Fixture SmallFixture(bool secondLevel = false)
 {
     // Three perpendicular quads: a floor, rear wall and side wall. This gives
@@ -607,6 +638,7 @@ int wmain(int argc, wchar_t* argv[])
 {
     try {
         std::filesystem::path fixturePath;
+        if (argc == 3 && std::wstring(argv[1]) == L"--write-death-box") { PutFile(argv[2], DeathBox()); return 0; }
         if (argc==3 && (std::wstring(argv[1])==L"--write-surface-room" || std::wstring(argv[1])==L"--write-surface-solid-room" ||
                        std::wstring(argv[1])==L"--write-surface-support")) {
             PutFile(argv[2],SurfaceFixture(std::wstring(argv[1])!=L"--write-surface-support",

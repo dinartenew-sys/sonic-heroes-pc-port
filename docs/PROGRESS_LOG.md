@@ -5,6 +5,71 @@ historical record: later entries supersede earlier "remaining" lists, and the cu
 status, gate bar and next milestone are in [PROGRESS.md](../PROGRESS.md). All
 collision numbers are synthetic interpreter results, not retail parity.
 
+## Seaside Hill milestone log (5 December 2026)
+
+- Goal ring and clear state (5 December, step 2). Source facts: object id 0x1B
+  (`TObjGoalring`), collision info form 0 sphere radius 20, owner kind 5; `state`
+  goes 1 to 2 for the first counting player; plain ring calls `fn_80019898` and
+  `addVictory` (sound 0x103A), two-part ring `fn_800196AC` (sound 0x103F). No
+  editable parameters; Exec stays in assembly. Host model (`port::stage_goal`,
+  labelled simplification): each member's body sphere (radius 4, 4 above the
+  feet) is swept along its frame motion against the radius-20 sphere; the
+  earliest contact wins and ties go to the lower role. A `TObjGoalring/host` SET
+  task reports the reach once; the clear survives range unloading and a reloaded
+  ring cannot clear again. The stage session records `{frame, member, rings,
+  slot}` and then feeds neutral input to the team; the host report adds
+  `stage_goal`. This is a host clear state, not the original results screen or
+  victory flow. Checks: CTest 79/79 in Win32 Release, Debug, ASan Release and
+  x64 Release; `stage_goal_tests` 118 synthetic checks; asset stage-team run 23
+  checks (goal out of range at the start). Travelling from the start to the
+  goal is not verified.
+- Checkpoints, death and restart (5 December, step 3). Source facts: checkpoint
+  post is SET id 0x0E; the pass centre is the post raised by 8 (star) + 5 (pass
+  height) with squared reach 256 (inclusive); the star goes 1 to 2 on a pass and
+  a reloaded passed post starts in 3; the save keeps the post position, yaw
+  (placement angle y) and its editor parameter (big-endian s16, negatives
+  clamped to 0). Death surfaces are the stage's `sNN_xx.cl` polygons with
+  attribute bit 0x10000 (query callback `fn_80056C38`); Seaside Hill's
+  `s01_xx.cl` has 48. Host model (labelled simplifications): `port::
+  stage_checkpoint` tests feet + body radius 4; a `TObjCheckpoint/host` SET task
+  records the latest pass, which outlives range unloading. `port::stage_death`
+  kills a member whose feet segment over one tick crosses a death polygon (two
+  sided, nearest crossing only); the existing void test also counts as a death.
+  The session then calls `Team::Restart` at the latest post (its position and
+  yaw, neutral start state) or the original start locator, resets the ring
+  count to 0 (collected rings stay collected) and records `{frame, member,
+  cause, polygon, checkpoint}`. No death animation, lives, fade or timer; the
+  post's editor parameter is recorded but not interpreted. Host options:
+  `--team-death <sNN_xx.cl>` (requires `--team-ground`) and report
+  `stage_checkpoints`. Checks: CTest 80/80 in Win32 Release, Debug, ASan
+  Release and x64 Release; `stage_checkpoint_tests` 107 synthetic checks;
+  `stage_team_tests` 1137 checks including team restart; a synthetic session
+  (post at the start, four death walls) passes 9 checks: pass, surface death,
+  restart at the post with its yaw and zero rings. Asset run: Seaside Hill with
+  `s01_xx.cl` loads 48 death polygons and idles 600 frames with no death; no
+  post is in range at the start. A death or post pass on original terrain is
+  not yet exercised.
+- Jump panels (5 December, step 4, first object). Source facts
+  (`jump_panel_player.cpp`, `jump_panel_create.cpp`, stage01D rodata): SET id
+  0x0F; parameters `ffs` = horizontal speed 5 + f32, vertical speed 5 + f32,
+  jump time s16. The trigger box is the placement turned by pitch (angle x -
+  0x1200, i.e. 25.3125 degrees up) then yaw, spanning x +-20, y +-3, z -5..50;
+  a player inside with a zero wait counter is launched and waits 4 frames.
+  Launch (`fn_800E04F4`): local velocity (H, V, 0) turned by angles (x, y -
+  0x4000, 0), no control for the jump time. Host model (`port::
+  stage_jump_panel`, labelled simplifications): the feet are the test point;
+  the wait counts down at the start of each frame; a negative time becomes 0;
+  a speed above 15 is rejected; sleds, sound and rumble are not modelled. A
+  `TObjJumppanel/host` SET task reports at most one launch per member per frame
+  (a spring launch the same frame wins) and the session applies it through
+  `Team::LaunchSpring`; the host report adds `stage_jump_panels`. Checks: CTest
+  81/81 in Win32 Release, Debug, ASan Release and x64 Release;
+  `stage_jump_panel_tests` 75 synthetic checks. Asset run: Seaside Hill idles
+  600 frames with 48 death polygons and no panel in range (nearest about 6000
+  units from the start). All 11 panel payloads decode within the model's
+  limits (largest speed about 11.3). The session's launch path is compiled and
+  wired, but no member has been launched by a panel inside a stage session.
+
 ## Gate 12 collision log (1-5 December 2026)
 
 Done (host code and synthetic tests; source observations, not retail parity):

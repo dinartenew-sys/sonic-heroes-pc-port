@@ -26,10 +26,16 @@ Already running: springs (33), stationary rings (84) and, since 5 December,
 the collision engine as the default stage path (team members push each other;
 `--no-ccl-engine` turns it off). Needed for the goal, in order:
 1. Done: the collision engine as the default stage path (ADR-0001 phase 3).
-2. **Next:** goal ring (1), stage start and a results/clear state (gate 16).
-3. Falling out of the stage, death and restart at a checkpoint (5 checkpoints).
-4. The objects the route depends on: jump panels (11), cannons (4), item
-   balloons (15), form gates (6), the breakable `s01_koware` pieces (39) and
+2. Done: goal ring (object 0x1B) as a SET task, stage start at the original
+   start locator, and a host clear state (input frozen, rings recorded). The
+   original results screen is not running.
+3. Done: checkpoint posts (object 0x0E), death on the stage's death surfaces
+   (`s01_xx.cl`, opt-in `--team-death`) or by falling into the void, and
+   restart at the latest post or the start with the ring count reset. No death
+   animation, lives or fade.
+4. **In progress:** the objects the route depends on. Done: jump panels
+   (object 0x0F, 11 placements) as a SET task that launches a member through
+   the spring launch path. **Next:** cannons (4), item balloons (15), form gates (6), the breakable `s01_koware` pieces (39) and
    the unnamed common classes with many placements (ids 0x0B, 0x0C, 0x18, 0x25,
    0x50, 0x105).
 5. Enemies on the route: `searcher` (21) and id 0x1510 (47), with defeat by
@@ -60,11 +66,24 @@ retail parity.
 
 ## Latest verified checks
 
-- 5 December (engine on by default): full CTest 78/78 in each of Win32
-  Release, Win32 Debug, Win32 Release AddressSanitizer and x64 Release. The
-  role-action render test asserts the engine ran every frame; its leader-hold
-  check runs with `--no-ccl-engine`. The asset-backed stage-team run (Seaside
-  Hill files, local only) passes 22 checks.
+- 5 December (jump panels): full CTest 81/81 in each of Win32 Release,
+  Win32 Debug, Win32 Release AddressSanitizer and x64 Release. The jump panel
+  test passes 75 synthetic checks (box, launch direction, 4-frame wait, SET
+  task). All 11 Seaside Hill panel settings fit the model's limits; none is in
+  range at the start, so no launch on original terrain has been exercised.
+- 5 December (checkpoints, death and restart): full CTest 80/80 in each of
+  Win32 Release, Win32 Debug, Win32 Release AddressSanitizer and x64 Release.
+  Checkpoint test 107 synthetic checks; a synthetic session passes a post, dies
+  on a death wall and restarts at the post (9 checks). Seaside Hill loads its 48
+  death polygons; no death or post pass on original terrain has been exercised.
+- 5 December (goal ring and clear state): full CTest 79/79 in each of Win32
+  Release, Win32 Debug, Win32 Release AddressSanitizer and x64 Release. The new
+  goal test passes 118 synthetic checks; the asset-backed stage-team run
+  (Seaside Hill files, local only) passes 23 checks. Nobody has yet travelled
+  from the Seaside Hill start to its goal ring in the port.
+- 5 December (engine on by default): full CTest 78/78 in the same four
+  configurations; the role-action render test asserts the engine ran every
+  frame.
 - 5 December (authored records and damage): the shadow/write-back test passes
   45 synthetic checks; the real-id interpreter replay of 2564 scenes shows 0
   mismatches (id-0 replay: 26 position differences from its history stand-in).
@@ -102,7 +121,7 @@ retail parity.
 | Object loading and behavior | The stage session runs switches, grouped directional springs and stationary ring pickups. Moving rings/parents, original graphics/sound and other interactive object classes remain unfinished. |
 | Playable teams and camera | Gate 10 checked: four rosters, three formation families, position-preserving handoffs with a six-tick transition, a focus-blended follow camera, per-character action dispatch and terrain movement are verified. Character-specific combat, enemy reactions and special formation gates remain under gates 13, 14 and 19. |
 | Gameplay collision | Feet support slopes and swept landings; a common sphere handles terrain and authored translating solids. Platform carry, spring impacts, surface masks and bounded local overlap recovery are tested. Rotating solids, character-specific shapes, material responses and crush damage remain open. |
-| Game startup and stage flow | Menus, integrated stage loading, checkpoints, deaths, goals, results and progression are not running in this port. |
+| Game startup and stage flow | Stage sessions start at the original start locator; checkpoint posts record a restart point; a death restarts the team there; touching the goal ring sets a host clear state. Menus, lives, the original death and results sequences and progression are not running. |
 | Other game systems | Audio, saving, cutscenes and the rest of the original runtime need host implementations and integration. |
 | Complete game coverage | All content, graphics/control options, performance, packaging and end-to-end compatibility testing remain after the first playable stage. |
 

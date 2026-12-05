@@ -85,6 +85,7 @@ std::unique_ptr<Session> Session::Open(const std::filesystem::path& prefix, std:
             stage->ground_ = std::make_unique<stage_ground::Ground>(std::move(decoded.resource));
         }
         stage->team_.emplace(*start, stage->ground_.get(), team, &stage->solids_);
+        stage->start_ = *start;
         // ADR-0001 phase 3: terrain sessions run the pair engine by default (team bodies only until stage objects
         // contribute records). Host convenience, not a parity claim; DisableCclEngine turns it off.
         if (stage->ground_) stage->EnableCclEngine(stage->default_ccl_world_, kDefaultCclBody);
@@ -108,6 +109,11 @@ std::unique_ptr<Session> Session::Open(const std::filesystem::path& prefix, std:
     config.enable_springs = stage->ground_ != nullptr;
     config.enable_rings = stage->ground_ != nullptr;
     config.enable_switches = stage->ground_ != nullptr;
+    config.enable_goal = stage->ground_ != nullptr;
+    config.goal_body_radius = stage_team::Team::kBodyRadius;
+    config.enable_checkpoint = stage->ground_ != nullptr;
+    config.checkpoint_body_radius = stage_team::Team::kBodyRadius;
+    config.enable_jump_panel = stage->ground_ != nullptr;
     auto loaded = sr::StageSetRuntime::LoadStageFiles(paths.value, inputs, config, sr::MissingLayout::EmptyLayer);
     if (!loaded) throw std::runtime_error(std::string("Loading stage layouts: ") +
                                          sr::ErrorName(loaded.status.error) + " " + loaded.detail);
@@ -177,6 +183,33 @@ bool Session::EnableCclEngine(const stage_ccl::World& world, ccl_shapes::PushSid
     return true;
 }
 
+void Session::EnableDeathSurfaces(const std::filesystem::path& path) {
+    if (summary_.shutdown_clean || !ground_ || summary_.frames != 0)
+        throw std::logic_error("Death surfaces require a fresh terrain stage");
+    auto decoded = collision::ReadFile(path);
+    if (!decoded.ok) throw std::runtime_error("Loading stage death surfaces: " + decoded.error);
+    death_ = std::make_unique<stage_death::Surfaces>(std::move(decoded.resource));
+    summary_.death_polygons = death_->Accepted();
+}
+
+void Session::Die(DeathCause cause, unsigned member, std::uint32_t polygon) {
+    // Restart at the latest passed post, facing its yaw, else at the original start locator. The post's
+    // editor parameter (save kind) is recorded by the checkpoint but not interpreted here.
+    auto locator = *start_;
+    std::optional<sr::SlotId> post;
+    if (const auto& latest = summary_.checkpoints.latest) {
+        const auto& save = latest->save;
+        locator.x = save.position[0]; locator.y = save.position[1]; locator.z = save.position[2];
+        locator.yaw = save.yaw;
+        locator.state = 0; // Neutral start: an airborne post over a floor keeps its height.
+        post = latest->slot;
+    }
+    team_->Restart(locator);
+    Check(set_->ResetRingCount(), "Resetting the ring count");
+    ++summary_.deaths;
+    summary_.last_death = StageDeath{summary_.frames + 1, member, cause, polygon, post};
+}
+
 bool Session::DisableCclEngine() noexcept {
     const bool was = ccl_frame_ != nullptr;
     ccl_frame_.reset();
@@ -198,24 +231,40 @@ void Session::Tick(const input::PadStatus& normalized, const std::vector<stage_s
     sr::Query<std::uint8_t> history;
     if (team_) {
         const auto before = team_->Snapshot();
-        team_->Step(normalized);
+        // Host results state: after the clear the team gets no player input (no original results screen).
+        team_->Step(summary_.clear ? input::PadStatus{} : normalized);
         // Once per frame after the team (the only collision owner here) has moved, as fn_800215A8 runs.
         if (ccl_frame_ && ccl_frame_->WriteBack(*team_)) ++summary_.ccl_engine_frames;
+        bool restarted = team_->Snapshot().void_recoveries != before.void_recoveries;
+        if (ground_ && !summary_.clear) {
+            // A void recovery is a death too; it restarts at the latest checkpoint rather than the spawn.
+            if (restarted) Die(DeathCause::Void, 0, 0);
+            else if (death_) {
+                if (const auto hit = death_->Crossed(before.positions, team_->Snapshot().positions)) {
+                    Die(DeathCause::Surface, hit->member, hit->polygon);
+                    restarted = true;
+                }
+            }
+        }
         const auto& state = team_->Snapshot();
         if (ground_) {
             std::array<stage_spring::Motion, 3> motions;
+            std::array<stage_checkpoint::Point, 3> feet;
             for (unsigned role = 0; role < 3; ++role) {
                 const auto& p = state.positions[role];
-                // Void recovery restores spawn positions, not swept travel.
+                // Void recovery and restarts move to spawn positions, not swept travel.
                 // Handoffs keep every member's position, so their normal
                 // motion is recorded on the handoff tick.
-                const auto& old = state.void_recoveries != before.void_recoveries
-                    ? p : before.positions[role];
+                const auto& old = restarted ? p : before.positions[role];
                 motions[role] = {{old.x,old.y,old.z}, {p.x,p.y,p.z}};
+                feet[role] = {p.x, p.y, p.z};
             }
             Check(set_->SetSpringMotions(motions), "Recording spring contact motion");
             Check(set_->SetRingMotions(motions), "Recording ring contact motion");
             Check(set_->SetSwitchMotions(motions), "Recording switch contact motion");
+            Check(set_->SetGoalMotions(motions), "Recording goal contact motion");
+            Check(set_->SetCheckpointFeet(feet), "Recording checkpoint positions");
+            Check(set_->SetJumpPanelFeet(feet), "Recording jump panel positions");
         }
         history = set_->RecordTeamPositions(0, state.leader, state.positions);
         summary_.formation = state;
@@ -233,12 +282,29 @@ void Session::Tick(const input::PadStatus& normalized, const std::vector<stage_s
         for (unsigned role = 0; role < 3; ++role)
             if (springs.value.launches[role]) team_->LaunchSpring(role, springs.value.launches[role]->impulse);
         summary_.springs = std::move(springs.value);
+        auto panels = set_->ObserveJumpPanels();
+        Check(panels.status, "Reading jump panels");
+        // A member a spring launched this frame keeps the spring impulse (host order: springs first).
+        for (unsigned role = 0; role < 3; ++role)
+            if (panels.value.launches[role] && !summary_.springs.launches[role])
+                team_->LaunchSpring(role, panels.value.launches[role]->impulse);
+        summary_.jump_panels = std::move(panels.value);
         auto rings = set_->ObserveRings();
         Check(rings.status, "Reading ring pickups");
         summary_.rings = std::move(rings.value);
         auto switches = set_->ObserveSwitches();
         Check(switches.status, "Reading stage switches");
         summary_.switches = std::move(switches.value);
+        auto goal = set_->ObserveGoal();
+        Check(goal.status, "Reading goal ring");
+        summary_.goal = std::move(goal.value);
+        if (!summary_.clear && summary_.goal.reached) {
+            const auto& reach = *summary_.goal.reached;
+            summary_.clear = StageClear{reach.generator_frame, reach.member, summary_.rings.counter.rings, reach.slot};
+        }
+        auto checkpoints = set_->ObserveCheckpoints();
+        Check(checkpoints.status, "Reading checkpoints");
+        summary_.checkpoints = std::move(checkpoints.value);
         summary_.formation = team_->Snapshot();
     }
     const auto activity = set_->ObserveGenerator();

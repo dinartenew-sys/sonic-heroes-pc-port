@@ -11,3 +11,8 @@ $prefix=Join-Path $scratch 's01'
 if ($LASTEXITCODE) { throw 'Solid session terrain fixture failed' }
 & $TeamTool $prefix $ground
 if ($LASTEXITCODE) { throw 'Solid session checks failed' }
+$death=Join-Path $scratch 'death-box.cl'
+& $CollisionTool --write-death-box $death
+if ($LASTEXITCODE) { throw 'Death box fixture failed' }
+& $TeamTool --death $prefix $ground $death
+if ($LASTEXITCODE) { throw 'Session death checks failed' }

@@ -40,7 +40,11 @@ bool ValidConfig(const Config& config) noexcept {
            config.max_work_bytes_per_slot <= config.max_total_work_bytes &&
            config.layout_limits.max_objects != 0 &&
            config.layout_limits.max_objects <= kSlotCount &&
-           config.layout_limits.max_misc_records <= 65536;
+           config.layout_limits.max_misc_records <= 65536 &&
+           std::isfinite(config.goal_body_radius) && config.goal_body_radius >= 0 &&
+           config.goal_body_radius <= 100 &&
+           std::isfinite(config.checkpoint_body_radius) && config.checkpoint_body_radius >= 0 &&
+           config.checkpoint_body_radius <= 100;
 }
 std::uint32_t BigWord(const std::uint8_t* bytes) noexcept {
     return (static_cast<std::uint32_t>(bytes[0]) << 24) |
@@ -95,6 +99,9 @@ class Sample2Task;
 class SpringTask;
 class RingTask;
 class SwitchTask;
+class GoalTask;
+class CheckpointTask;
+class JumpPanelTask;
 struct Binding;
 struct Record {
     std::array<std::uint8_t, set_layout::kSlotBytes> raw{};
@@ -132,6 +139,15 @@ struct State {
     std::optional<std::array<stage_ring::Motion, 3>> pending_ring_motions, ring_motions;
     stage_ring::Counter ring_counter;
     std::optional<std::array<stage_switch::Motion, 3>> pending_switch_motions, switch_motions;
+    std::optional<std::array<stage_goal::Motion, 3>> pending_goal_motions, goal_motions;
+    std::optional<GoalReach> goal_reach;
+    std::optional<std::array<stage_checkpoint::Point, 3>> pending_checkpoint_feet, checkpoint_feet;
+    std::optional<CheckpointPass> checkpoint_latest;
+    std::uint64_t checkpoint_passes = 0;
+    std::array<bool, kSlotCount> checkpoint_passed{}; // Host stand-in for the post's condition bit 0x10000.
+    std::optional<std::array<stage_jump_panel::Point, 3>> pending_jump_panel_feet, jump_panel_feet;
+    std::array<std::optional<JumpPanelLaunch>, 3> jump_panel_launches{};
+    std::uint64_t jump_panel_launch_count = 0;
     std::array<bool, kMaxStageLayouts> stage_files_present{};
     std::array<Record, kSlotCount> records{};
     const std::thread::id thread = std::this_thread::get_id();
@@ -333,6 +349,9 @@ struct Binding {
     SpringTask* spring = nullptr;
     RingTask* ring = nullptr;
     SwitchTask* switch_task = nullptr;
+    GoalTask* goal = nullptr;
+    CheckpointTask* checkpoint = nullptr;
+    JumpPanelTask* jump_panel = nullptr;
     StageFactory factory = StageFactory::Unsupported;
     tasks::TaskHandle task;
     std::uint64_t exec_calls = 0;
@@ -353,6 +372,9 @@ struct Binding {
         spring = nullptr;
         ring = nullptr;
         switch_task = nullptr;
+        goal = nullptr;
+        checkpoint = nullptr;
+        jump_panel = nullptr;
         phase = Phase::Released;
     }
     void Commit(tasks::TaskHandle handle) noexcept {
@@ -415,6 +437,9 @@ struct Binding {
         spring = nullptr;
         ring = nullptr;
         switch_task = nullptr;
+        goal = nullptr;
+        checkpoint = nullptr;
+        jump_panel = nullptr;
         phase = Phase::Released;
         state->Revise();
     }
@@ -594,6 +619,78 @@ private:
     }
     stage_switch::Switch object_;
 };
+
+// TObjGoalring host stand-in: source state 1 -> 2 on the first counting member; its Exec stays in
+// assembly, so the range test and kill request come from the shared SET base only.
+class GoalTask final : public NativeSetTask {
+public:
+    GoalTask(std::shared_ptr<Binding> binding, stage_goal::Ring ring)
+        : NativeSetTask("TObjGoalring/host", std::move(binding)), ring_(std::move(ring)) {
+        binding_->goal = this;
+    }
+    GoalSnapshot Snapshot() const noexcept { return {binding_->slot, ring_.Position(), ring_.Current()}; }
+private:
+    void InRange() override {
+        auto& context = *binding_->state;
+        // One clear per runtime: a later ring (or this one after a reload) cannot reach again.
+        if (context.goal_reach || !context.goal_motions) return;
+        const auto reach = ring_.Step(*context.goal_motions);
+        if (!reach) return;
+        context.goal_reach = GoalReach{binding_->slot, reach->member, context.generator_frame.number};
+        context.Revise();
+    }
+    stage_goal::Ring ring_;
+};
+
+// TObjCheckpoint host stand-in: the star's pass check (checkpointStarCheckPass) against host member positions.
+// A pass saves the post's restart; the post stays passed across range unloading (source condition 0x10000).
+class CheckpointTask final : public NativeSetTask {
+public:
+    CheckpointTask(std::shared_ptr<Binding> binding, stage_checkpoint::Post post)
+        : NativeSetTask("TObjCheckpoint/host", std::move(binding)), post_(std::move(post)) {
+        binding_->checkpoint = this;
+    }
+    CheckpointSnapshot Snapshot() const noexcept { return {binding_->slot, post_.Position(), post_.Current()}; }
+private:
+    void InRange() override {
+        auto& context = *binding_->state;
+        if (!context.checkpoint_feet) return;
+        const auto pass = post_.Step(*context.checkpoint_feet);
+        if (!pass) return;
+        context.checkpoint_passed[binding_->slot] = true;
+        context.checkpoint_latest = CheckpointPass{binding_->slot, pass->member, context.generator_frame.number, pass->save};
+        ++context.checkpoint_passes;
+        context.Revise();
+    }
+    stage_checkpoint::Post post_;
+};
+
+// TObjJumppanel host stand-in: JumppanelPlayer's box test and launch against host member feet (sleds omitted).
+class JumpPanelTask final : public NativeSetTask {
+public:
+    JumpPanelTask(std::shared_ptr<Binding> binding, stage_jump_panel::Panel panel)
+        : NativeSetTask("TObjJumppanel/host", std::move(binding)), panel_(std::move(panel)) {
+        binding_->jump_panel = this;
+    }
+    JumpPanelSnapshot Snapshot() const noexcept { return {binding_->slot, panel_.Snapshot()}; }
+private:
+    void InRange() override {
+        auto& context = *binding_->state;
+        if (!context.jump_panel_feet) return;
+        std::array<bool, 3> already{};
+        for (unsigned role = 0; role < 3; ++role) already[role] = context.jump_panel_launches[role].has_value();
+        const auto launches = panel_.Step(*context.jump_panel_feet, already);
+        bool any = false;
+        for (unsigned role = 0; role < 3; ++role) {
+            if (!launches[role]) continue;
+            context.jump_panel_launches[role] = JumpPanelLaunch{binding_->slot, *launches[role]};
+            ++context.jump_panel_launch_count;
+            any = true;
+        }
+        if (any) context.Revise();
+    }
+    stage_jump_panel::Panel panel_;
+};
 } // namespace detail
 
 StageSetRuntime::StageSetRuntime(std::shared_ptr<detail::State> state) noexcept
@@ -762,7 +859,39 @@ FactoryResult SpawnSetTask(const std::shared_ptr<detail::State>& state, tasks::T
     std::optional<stage_spring::Parameters> spring;
     std::optional<stage_ring::Group> ring;
     std::optional<stage_switch::Switch> switch_object;
+    std::optional<stage_goal::Ring> goal;
     std::size_t required_work = 0;
+    if (factory == StageFactory::Goal) {
+        // The class registers no editable parameters; only the placement is used.
+        try {
+            const auto& v = placement.value.position;
+            goal.emplace(stage_goal::Point{v.x, v.y, v.z}, state->config.goal_body_radius);
+        } catch (...) { return {{Error::InvalidObjectParameters}, {}}; }
+    }
+    std::optional<stage_checkpoint::Post> checkpoint;
+    if (factory == StageFactory::Checkpoint) {
+        // One editor parameter; a record without a stage parameter block keeps the constructor's zero.
+        try {
+            std::int16_t kind = 0;
+            if (record.stage_origin && record.stage_origin->misc_slot != 0)
+                kind = stage_checkpoint::DecodeKind(state->stage_misc[record.stage_origin->misc_slot - 1u]);
+            const auto& v = placement.value;
+            checkpoint.emplace(stage_checkpoint::Point{v.position.x, v.position.y, v.position.z}, v.angles.y, kind,
+                               state->config.checkpoint_body_radius, state->checkpoint_passed[slot]);
+        } catch (...) { return {{Error::InvalidObjectParameters}, {}}; }
+    }
+    std::optional<stage_jump_panel::Panel> jump_panel;
+    if (factory == StageFactory::JumpPanel) {
+        // Three editor parameters (ffs); a placement without its parameter block is refused.
+        if (!record.stage_origin || record.stage_origin->misc_slot == 0)
+            return {{Error::InvalidObjectParameters}, {}};
+        try {
+            const auto& v = placement.value;
+            jump_panel.emplace(stage_jump_panel::Point{v.position.x, v.position.y, v.position.z},
+                               stage_jump_panel::Angles{v.angles.x, v.angles.y, v.angles.z},
+                               stage_jump_panel::Decode(state->stage_misc[record.stage_origin->misc_slot - 1u]));
+        } catch (...) { return {{Error::InvalidObjectParameters}, {}}; }
+    }
     if (factory == StageFactory::Spring) {
         if (!record.stage_origin || record.stage_origin->misc_slot == 0)
             return {{Error::InvalidObjectParameters}, {}};
@@ -823,6 +952,11 @@ FactoryResult SpawnSetTask(const std::shared_ptr<detail::State>& state, tasks::T
         if (factory == StageFactory::Spring) created = runtime.Spawn<detail::SpringTask>(parent, binding, *spring);
         else if (factory == StageFactory::Ring) created = runtime.Spawn<detail::RingTask>(parent, binding, *ring);
         else if (factory == StageFactory::Switch) created = runtime.Spawn<detail::SwitchTask>(parent, binding, *switch_object);
+        else if (factory == StageFactory::Goal) created = runtime.Spawn<detail::GoalTask>(parent, binding, *goal);
+        else if (factory == StageFactory::Checkpoint)
+            created = runtime.Spawn<detail::CheckpointTask>(parent, binding, *checkpoint);
+        else if (factory == StageFactory::JumpPanel)
+            created = runtime.Spawn<detail::JumpPanelTask>(parent, binding, *jump_panel);
         else if (factory == StageFactory::System1) created = runtime.Spawn<detail::System1Task>(parent, binding);
         else created = runtime.Spawn<detail::Sample2Task>(parent, binding);
         if (!created) {
@@ -905,6 +1039,9 @@ private:
                        id == 0xfffe ? StageFactory::Sample2 : StageFactory::Unsupported;
         if (id == 1 && state_->config.enable_springs) factory = StageFactory::Spring;
         if (id == 5 && state_->config.enable_switches) factory = StageFactory::Switch;
+        if (id == stage_goal::kObjectId && state_->config.enable_goal) factory = StageFactory::Goal;
+        if (id == stage_checkpoint::kObjectId && state_->config.enable_checkpoint) factory = StageFactory::Checkpoint;
+        if (id == stage_jump_panel::kObjectId && state_->config.enable_jump_panel) factory = StageFactory::JumpPanel;
         if (id == 3 && state_->config.enable_rings) {
             factory = StageFactory::Ring;
             // Kind 4 has moving/scattered-ring behavior, not stationary pickups.
@@ -935,6 +1072,10 @@ private:
         state_->spring_launches.fill(std::nullopt);
         state_->ring_motions = std::exchange(state_->pending_ring_motions, std::nullopt);
         state_->switch_motions = std::exchange(state_->pending_switch_motions, std::nullopt);
+        state_->goal_motions = std::exchange(state_->pending_goal_motions, std::nullopt);
+        state_->checkpoint_feet = std::exchange(state_->pending_checkpoint_feet, std::nullopt);
+        state_->jump_panel_feet = std::exchange(state_->pending_jump_panel_feet, std::nullopt);
+        state_->jump_panel_launches.fill(std::nullopt);
         frame.status = {};
         frame.visited = frame.armed = frame.restored = 0;
         frame.requests.clear();
@@ -1060,6 +1201,85 @@ Query<SwitchFrame> StageSetRuntime::ObserveSwitches() const noexcept {
                 frame.live.push_back(record.lease->switch_task->Snapshot());
         return {{},std::move(frame)};
     } catch (...) { return {{Error::AllocationFailure},{}}; }
+}
+Status StageSetRuntime::SetGoalMotions(const std::array<stage_goal::Motion, 3>& motions) noexcept {
+    detail::Operation operation(*state_);
+    if (!operation) return operation.GetStatus();
+    if (!state_->config.enable_goal || !state_->generator_started) return {Error::InvalidConfig};
+    for (const auto& motion : motions)
+        if (!stage_spring::Valid(motion)) return {Error::InvalidRangeInputs};
+    if (!state_->CanRevise()) return {Error::RevisionExhausted};
+    state_->pending_goal_motions = motions;
+    state_->Revise();
+    return {};
+}
+Query<GoalFrame> StageSetRuntime::ObserveGoal() const noexcept {
+    detail::Operation operation(*state_, true);
+    if (!operation) return {operation.GetStatus(), {}};
+    try {
+        GoalFrame frame;
+        frame.reached = state_->goal_reach;
+        for (const auto& record : state_->records)
+            if (record.lease && record.lease->phase == detail::Binding::Phase::Committed && record.lease->goal)
+                frame.live.push_back(record.lease->goal->Snapshot());
+        return {{}, std::move(frame)};
+    } catch (...) { return {{Error::AllocationFailure}, {}}; }
+}
+Status StageSetRuntime::SetCheckpointFeet(const std::array<stage_checkpoint::Point, 3>& feet) noexcept {
+    detail::Operation operation(*state_);
+    if (!operation) return operation.GetStatus();
+    if (!state_->config.enable_checkpoint || !state_->generator_started) return {Error::InvalidConfig};
+    for (const auto& point : feet)
+        for (float v : point) if (!std::isfinite(v) || std::fabs(v) > 1e10f) return {Error::InvalidRangeInputs};
+    if (!state_->CanRevise()) return {Error::RevisionExhausted};
+    state_->pending_checkpoint_feet = feet;
+    state_->Revise();
+    return {};
+}
+Query<CheckpointFrame> StageSetRuntime::ObserveCheckpoints() const noexcept {
+    detail::Operation operation(*state_, true);
+    if (!operation) return {operation.GetStatus(), {}};
+    try {
+        CheckpointFrame frame;
+        frame.latest = state_->checkpoint_latest;
+        frame.passes = state_->checkpoint_passes;
+        for (const auto& record : state_->records)
+            if (record.lease && record.lease->phase == detail::Binding::Phase::Committed && record.lease->checkpoint)
+                frame.live.push_back(record.lease->checkpoint->Snapshot());
+        return {{}, std::move(frame)};
+    } catch (...) { return {{Error::AllocationFailure}, {}}; }
+}
+Status StageSetRuntime::SetJumpPanelFeet(const std::array<stage_jump_panel::Point, 3>& feet) noexcept {
+    detail::Operation operation(*state_);
+    if (!operation) return operation.GetStatus();
+    if (!state_->config.enable_jump_panel || !state_->generator_started) return {Error::InvalidConfig};
+    for (const auto& point : feet)
+        for (float v : point) if (!std::isfinite(v) || std::fabs(v) > 1e10f) return {Error::InvalidRangeInputs};
+    if (!state_->CanRevise()) return {Error::RevisionExhausted};
+    state_->pending_jump_panel_feet = feet;
+    state_->Revise();
+    return {};
+}
+Query<JumpPanelFrame> StageSetRuntime::ObserveJumpPanels() const noexcept {
+    detail::Operation operation(*state_, true);
+    if (!operation) return {operation.GetStatus(), {}};
+    try {
+        JumpPanelFrame frame;
+        frame.launches = state_->jump_panel_launches;
+        frame.total_launches = state_->jump_panel_launch_count;
+        for (const auto& record : state_->records)
+            if (record.lease && record.lease->phase == detail::Binding::Phase::Committed && record.lease->jump_panel)
+                frame.live.push_back(record.lease->jump_panel->Snapshot());
+        return {{}, std::move(frame)};
+    } catch (...) { return {{Error::AllocationFailure}, {}}; }
+}
+Status StageSetRuntime::ResetRingCount() noexcept {
+    detail::Operation operation(*state_);
+    if (!operation) return operation.GetStatus();
+    if (!state_->CanRevise()) return {Error::RevisionExhausted};
+    state_->ring_counter.rings = 0;
+    state_->Revise();
+    return {};
 }
 Query<GroupState> StageSetRuntime::ObserveGroup(std::uint8_t id) const noexcept {
     detail::Operation operation(*state_);

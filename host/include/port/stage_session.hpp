@@ -3,6 +3,8 @@
 #include "port/set_runtime.hpp"
 #include "port/stage_camera.hpp"
 #include "port/stage_ground.hpp"
+#include "port/stage_death.hpp"
+#include "port/stage_locator.hpp"
 #include "port/stage_team.hpp"
 
 #include <cstdint>
@@ -15,6 +17,24 @@
 namespace port::stage_ccl_frame { class Shadow; }
 
 namespace port::stage_session {
+// Host results state, not the original results screen: the frame a member reached the goal ring and the
+// team's ring count then. After it, the session keeps running objects but gives the team neutral input.
+struct StageClear {
+    std::uint64_t frame = 0; // Stage frame (generator frame number) of the reach.
+    unsigned member = 0;     // Role that touched the ring.
+    unsigned rings = 0;      // Team ring count at the clear.
+    set_runtime::SlotId slot = 0;
+};
+// Host death and restart, not the original death sequence (no animation, lives or fade): on a death the
+// ring count returns to zero and the team restarts at the latest passed checkpoint, else the stage start.
+enum class DeathCause : std::uint8_t { Surface, Void };
+struct StageDeath {
+    std::uint64_t frame = 0;  // Stage frame (generator frame number) of the death.
+    unsigned member = 0;      // Role that crossed the death surface (the void test does not name one: 0).
+    DeathCause cause = DeathCause::Surface;
+    std::uint32_t polygon = 0; // Death surface polygon, for DeathCause::Surface.
+    std::optional<set_runtime::SlotId> checkpoint; // Post restarted at; empty means the stage start.
+};
 struct SummaryData {
     int stage_id = 0;
     std::uint8_t team = 0, leader_history_head = 0;
@@ -24,6 +44,13 @@ struct SummaryData {
     set_runtime::SpringFrame springs;
     set_runtime::RingFrame rings;
     set_runtime::SwitchFrame switches;
+    set_runtime::GoalFrame goal;
+    std::optional<StageClear> clear; // Set once, on the frame the goal ring is reached.
+    set_runtime::CheckpointFrame checkpoints;
+    set_runtime::JumpPanelFrame jump_panels;
+    std::uint64_t deaths = 0;
+    std::optional<StageDeath> last_death;
+    std::size_t death_polygons = 0; // Accepted death surface polygons (EnableDeathSurfaces), 0 when off.
     std::optional<stage_team::BreakableTarget> target;
     std::uint64_t ccl_engine_frames = 0; // frames the opt-in pair engine wrote back (EnableCclEngine)
     std::uint64_t frames = 0, requests = 0, creations = 0, retirements = 0, object_execs = 0;
@@ -59,6 +86,9 @@ public:
     // Stops the per-frame engine run (returns whether it was running), e.g. for the legacy SetCclWorld path.
     bool DisableCclEngine() noexcept;
     bool CclEngineEnabled() const noexcept { return ccl_frame_ != nullptr; }
+    // Opt-in death surfaces from the stage's death collision file (Seaside Hill: s01_xx.cl). Requires a
+    // terrain session; call before the first Tick. Without it only the void test causes a death.
+    void EnableDeathSurfaces(const std::filesystem::path& path);
     void Close();
     ~Session();
     const SummaryData& Summary() const noexcept { return summary_; }
@@ -72,6 +102,9 @@ private:
     std::vector<stage_solids::Update> track_updates_, published_updates_;
     std::vector<SolidTrack> solid_tracks_;
     std::optional<stage_team::Team> team_;
+    std::optional<stage_locator::Start> start_;
+    std::unique_ptr<stage_death::Surfaces> death_;
+    void Die(DeathCause cause, unsigned member, std::uint32_t polygon);
     std::optional<stage_camera::Follow> camera_;
     stage_ccl::World default_ccl_world_; // Empty; the default engine world until EnableCclEngine replaces it.
     std::unique_ptr<stage_ccl_frame::Shadow> ccl_frame_;

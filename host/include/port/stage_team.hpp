@@ -58,6 +58,7 @@ struct State {
     std::array<std::optional<SolidSupport>, 3> ground_solid{};
     std::array<float, 3> vertical_speed{};
     std::uint64_t jumps = 0, landings = 0, airborne_ticks = 0, void_recoveries = 0;
+    std::uint64_t restarts = 0; // Caller-requested Restart calls (checkpoint or start).
     // Automatic follower takeoffs are separate from the controlled jump count.
     std::array<std::uint64_t,3> companion_jumps{};
     std::array<bool,3> pending_companion_jump{};
@@ -102,6 +103,11 @@ public:
                   std::uint8_t roster = 0, const stage_solids::World* solids = nullptr);
     // Caller supplies one normalized pad sample per 60 Hz simulation tick.
     void Step(const input::PadStatus& normalized);
+    // Host restart: places the formation at a new locator as the constructor does (support probe, airborne
+    // start for state 0), clears motion, actions and the handoff transition, and makes the locator the void
+    // recovery target and control basis. Counters other than `restarts` are kept. Throws, leaving the team
+    // unchanged, when the locator is invalid or has no support. Not the original death/restart sequence.
+    void Restart(stage_locator::Start locator);
     // Optional form-9 record world, null by default so existing behavior is
     // unchanged. `body` is the team members' owner kind and push bytes, a host
     // choice (the team has no recovered owner kind). Must outlive this team.
@@ -136,6 +142,8 @@ private:
     const stage_solids::World* solids_;
     bool solid_frame_ = false;
     void StepCore(const input::PadStatus& normalized);
+    void Place(const stage_locator::Start& locator);
+    void ResetMotion();
     void ApplyCcl(const std::array<set_runtime::Vec3,3>& before);
     const stage_ccl::World* ccl_ = nullptr;
     bool materials_ = false;

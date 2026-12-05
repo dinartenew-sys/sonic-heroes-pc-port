@@ -4,6 +4,9 @@
 
 #include <cmath>
 #include <cstdio>
+#include <cstring>
+#include <filesystem>
+#include <fstream>
 #include <iterator>
 #include <limits>
 #include <stdexcept>
@@ -228,6 +231,47 @@ void ElevatedStarts() {
     recovering.Step({});
     Check(restored.positions[0].y == 240 && restored.positions[1].y == 249.75f &&
           restored.positions[2].y == 249.75f, "Post-recovery gravity must resume for airborne members only");
+}
+
+// Host restart (death/checkpoint): placement as at construction, motion cleared, counters kept, and the new
+// locator becomes the void recovery target.
+void RestartCases() {
+    using port::stage_ground::Ground;
+    using port::stage_locator::Start;
+    port::collision::Resource mesh;
+    Platform(mesh, -32, 8, 30);
+    const Ground floor(std::move(mesh));
+    Team team(Start{0,30,0,0,0,0,0}, &floor);
+    for (int tick = 0; tick < 4; ++tick) team.Step(Sample(0,72,port::input::kButtonA));
+    const auto moving = team.Snapshot();
+    Check(moving.jumps == 1 && !moving.grounded[0], "Restart setup must leave the leader airborne");
+
+    const Start post{20,30,-4,16384,0,0,0};
+    team.Restart(post);
+    const auto placed = team.Snapshot();
+    Check(placed.restarts == 1 && placed.jumps == moving.jumps && placed.yaw == 16384 &&
+          Near(placed.positions[placed.leader], {20,30,-4}), "Restart must place the leader at the locator");
+    for (std::size_t role = 0; role < 3; ++role)
+        Check(placed.grounded[role] && placed.vertical_speed[role] == 0 && placed.ground_polygon[role],
+              "Restart must clear motion and land each member on supported ground");
+    Check(placed.action == port::stage_team::Action::None && placed.switch_transition == 0,
+          "Restart must cancel actions and the handoff transition");
+
+    bool rejected = false;
+    try { team.Restart(Start{1000,30,1000,0,0,0,0}); }
+    catch (const std::invalid_argument&) { rejected = true; }
+    Check(rejected && team.Snapshot().restarts == 1, "An unsupported restart must be rejected");
+    for (std::size_t role = 0; role < 3; ++role)
+        Check(Near(team.Snapshot().positions[role], placed.positions[role]),
+              "A rejected restart must leave the team unchanged");
+
+    for (int tick = 0; tick < 400 && team.Snapshot().void_recoveries == moving.void_recoveries; ++tick)
+        team.Step(Sample(0,72));
+    const auto& recovered = team.Snapshot();
+    Check(recovered.void_recoveries == moving.void_recoveries + 1, "Walking off the platform must recover");
+    for (std::size_t role = 0; role < 3; ++role)
+        Check(Near(recovered.positions[role], placed.positions[role]),
+              "Void recovery after a restart must return to the restart placement");
 }
 
 void TerrainCases() {
@@ -994,10 +1038,70 @@ void MovingSolidCases() {
               "Dynamic-world ground subdivisions retain steep walkable slope during dash");
     }
 }
+// Synthetic session death: a checkpoint post (SET 0x0E) at the settled leader, then four death walls around the
+// start (collision_tests --write-death-box). Checks the pass, the surface death and the restart at the post.
+void SessionDeath(const char* zeroPrefix, const char* terrain, const char* deathBox) {
+    using port::stage_session::Session;
+    using port::stage_session::DeathCause;
+    port::set_runtime::Vec3 post{};
+    {
+        auto probe = Session::Open(zeroPrefix, 0, true, terrain);
+        for (int tick = 0; tick < 120; ++tick) probe->Tick();
+        const auto& f = probe->Summary().formation;
+        post = f.positions[f.leader];
+        Check(f.grounded[f.leader] && std::abs(post.x) < 40 && post.z > 2920 && post.z < 3000,
+              "Death box fixture must surround the settled leader");
+        probe->Close();
+    }
+    const auto dir = std::filesystem::path(zeroPrefix).parent_path() / "death-layout";
+    std::filesystem::create_directories(dir);
+    {
+        std::vector<std::uint8_t> b(0x18000 + 72);
+        const auto word = [&](std::size_t o, std::uint32_t v) {
+            for (unsigned i = 0; i < 4; ++i) b.at(o + i) = static_cast<std::uint8_t>(v >> (24 - 8 * i));
+        };
+        const float origin[3]{post.x, post.y, post.z};
+        for (unsigned axis = 0; axis < 3; ++axis) {
+            std::uint32_t bits; std::memcpy(&bits, &origin[axis], 4); word(axis * 4, bits);
+        }
+        word(16, 0x2000); word(24, 1); word(32, 1); b[41] = 0x0E; b[43] = 20;
+        std::ofstream out(dir / "s01_PB.bin", std::ios::binary);
+        out.write(reinterpret_cast<const char*>(b.data()), static_cast<std::streamsize>(b.size()));
+    }
+    auto session = Session::Open((dir / "s01").string(), 0, true, terrain);
+    session->EnableDeathSurfaces(deathBox);
+    Check(session->Summary().death_polygons == 8, "Every death box polygon carries the death attribute");
+    for (int tick = 0; tick < 240 && !session->Summary().checkpoints.passes; ++tick) session->Tick();
+    const auto& s = session->Summary();
+    Check(s.checkpoints.passes == 1 && s.checkpoints.latest && s.checkpoints.latest->slot == 0 &&
+          s.checkpoints.latest->save.yaw == 0x2000, "The team passes the post at its settled start");
+    bool late = false;
+    try { session->EnableDeathSurfaces(deathBox); } catch (const std::logic_error&) { late = true; }
+    Check(late, "Death surfaces must be enabled before the first tick");
+    for (int tick = 0; tick < 300 && !session->Summary().deaths; ++tick) session->Tick(Sample(0,72));
+    const auto& d = session->Summary();
+    Check(d.deaths == 1 && d.last_death && d.last_death->cause == DeathCause::Surface &&
+          d.last_death->frame == d.frames && d.last_death->checkpoint && *d.last_death->checkpoint == 0,
+          "Walking into a death wall is a surface death at the post");
+    const auto& f = d.formation;
+    Check(f.restarts == 1 && f.yaw == 0x2000 && std::abs(f.positions[f.leader].x - post.x) < 1e-3f &&
+          std::abs(f.positions[f.leader].z - post.z) < 1e-3f && d.rings.counter.rings == 0,
+          "The team restarts at the post with its yaw and no rings");
+    Check(d.checkpoints.passes == 1, "Restarting on a passed post does not pass it again");
+    session->Tick();
+    Check(session->Summary().deaths == 1, "The restart tick does not cross a death wall");
+    session->Close();
+    Check(session->Summary().shutdown_clean, "Session with death surfaces shuts down cleanly");
+}
 } // namespace
 
 int main(int argc, char* argv[]) {
     try {
+        if (argc==5 && std::string(argv[1])=="--death") {
+            SessionDeath(argv[2],argv[3],argv[4]);
+            std::printf("Stage death session: %d checks passed (synthetic)\n",checks);
+            return 0;
+        }
         if (argc==3) {
             auto session=port::stage_session::Session::Open(argv[1],0,true,argv[2]);
             const auto initial=session->Summary().formation.positions[0];
@@ -1098,6 +1202,8 @@ int main(int argc, char* argv[]) {
                       "Session engine opt-out stops it once");
                 engine->Tick();
                 Check(engine->Summary().ccl_engine_frames==2,"Disabled session engine no longer writes back");
+                Check(!engine->Summary().clear && !engine->Summary().goal.reached &&
+                      engine->Summary().goal.live.empty(),"Goal ring is out of range at the stage start; no clear");
                 engine->Close();
                 Check(engine->Summary().shutdown_clean,"Session with the pair engine shuts down cleanly");
             }
@@ -1113,6 +1219,7 @@ int main(int argc, char* argv[]) {
         CharacterDispatch();
         TransitionMovement();
         ElevatedStarts();
+        RestartCases();
         ActionCases();
         BodyCases();
         MovingSolidCases();
