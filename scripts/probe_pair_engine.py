@@ -113,6 +113,7 @@ def put(c, scene):
             c.wf(a + 0x60 + 4 * j, o["pos"][j])
             c.wf(a + 0x7C + 4 * j, o["prev"][j])
         c.w32(a + 0x70, o["yaw"])
+        c.w32(a + 0x6C, o.get("ax", 0)); c.w32(a + 0x74, o.get("az", 0))
         c.w32(a + 0x78, o["id"])
         if o["kind"] == 0: c.prev_by_id[o["id"]] = o["prev"]
         for r, rec in enumerate(o["recs"]):
@@ -124,6 +125,7 @@ def put(c, scene):
                 c.wf(ra + 8 + 4 * j, rec["center"][j])
                 c.wf(ra + 0x14 + 4 * j, rec["dims"][j])
             c.w32(ra + 0x28, rec["yaw"])
+            c.w32(ra + 0x24, rec.get("ax", 0)); c.w32(ra + 0x2C, rec.get("az", 0))
         k = o["kind"]
         c.w32(S.KINDS[k][0] + 4 * counts[k], a)
         counts[k] += 1
@@ -214,10 +216,12 @@ def fmt(out, nm, sc, res):
         out.write("owner %d kind %d flags %x range %.9g id %d atk %d hp %d pos %s prev %s yaw %d nrec %d\n" % (
             i, o["kind"], o["flags"], o["range"], o["id"], o["atk"], o["hp"],
             " ".join("%.9g" % x for x in o["pos"]), " ".join("%.9g" % x for x in o["prev"]), o["yaw"], len(o["recs"])))
+        if o.get("ax", 0) or o.get("az", 0): out.write("otilt %d %d %d\n" % (i, o.get("ax", 0), o.get("az", 0)))
         for j, r in enumerate(o["recs"]):
             out.write("rec %d %d form %d push %d dmg %d w4 %x center %s dims %s yaw %d\n" % (
                 i, j, r["form"], r["push"], r["dmg"], r["w4"], " ".join("%.9g" % x for x in r["center"]),
                 " ".join("%.9g" % x for x in r["dims"]), r["yaw"]))
+            if r.get("ax", 0) or r.get("az", 0): out.write("rtilt %d %d %d %d\n" % (i, j, r.get("ax", 0), r.get("az", 0)))
     for i, r in enumerate(res):
         out.write("final %d flags %x hits %d hp %d pos %s dmg %s\n" % (
             i, r["flags"], r["hits"], r["hp"], " ".join("%.9g" % x for x in r["pos"]), ",".join(map(str, r["dmg"])) or "-"))

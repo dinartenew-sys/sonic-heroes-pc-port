@@ -1749,3 +1749,87 @@ rec 1 0 form 11 push 3 dmg 3 w4 8 center 0 0 0 dims 3 3 3 yaw 0
 final 0 flags 11 hits 1 hp 10 pos -2.63401842 1.75 -2.30476618 dmg 2
 hit 0 0 slot 0 other_slot 0 other_owner 1
 final 1 flags 25 hits 0 hp 10 pos 0 0 0 dmg 3
+scene tilt100
+owner 0 kind 9 flags 20 range 100 id 6 atk 2 hp 10 pos 0.5 -0.5 -0.25 prev 0.5 -0.5 -0.25 yaw 4096 nrec 1
+otilt 0 12288 0
+rec 0 0 form 9 push 255 dmg 3 w4 0 center 0.5 0 -1 dims 1.5 1.5 1.5 yaw 0
+owner 1 kind 0 flags 20 range 100 id 5 atk 2 hp 50 pos 0 0 0 prev 0 0 0 yaw 0 nrec 1
+otilt 1 12288 0
+rec 1 0 form 9 push 3 dmg 1 w4 0 center -1 0.5 0 dims 0.5 0.5 0.5 yaw 0
+final 0 flags 21 hits 1 hp 10 pos 0.5 -0.5 -0.25 dmg 3
+hit 0 0 slot 0 other_slot 0 other_owner 1
+final 1 flags 31 hits 1 hp 50 pos -0.0094318958 0 0.00680083409 dmg 1
+hit 1 0 slot 0 other_slot 0 other_owner 0
+scene tilt101
+owner 0 kind 9 flags 20 range 100 id 6 atk 2 hp 10 pos 0.75 0 1 prev 0.75 0 1 yaw 0 nrec 1
+otilt 0 12288 0
+rec 0 0 form 10 push 255 dmg 3 w4 0 center 0 0 0 dims 0.5 0.5 0.5 yaw 0
+owner 1 kind 9 flags 20 range 100 id 5 atk 2 hp 50 pos 0 0 0 prev 0 0 0 yaw 0 nrec 1
+otilt 1 12288 0
+rec 1 0 form 9 push 1 dmg 1 w4 0 center 1 0.5 -1 dims 1 1 1 yaw 0
+final 0 flags 21 hits 1 hp 10 pos 0.75 0 1 dmg 3
+hit 0 0 slot 0 other_slot 0 other_owner 1
+final 1 flags 21 hits 1 hp 50 pos 0 0 0 dmg 1
+hit 1 0 slot 0 other_slot 0 other_owner 0
+scene tilt102
+owner 0 kind 9 flags 20 range 100 id 6 atk 2 hp 10 pos 2.75 1.5 -2.25 prev 2.75 1.5 -2.25 yaw 4096 nrec 1
+rec 0 0 form 9 push 1 dmg 3 w4 0 center -1 1 1 dims 1 1 1 yaw 0
+owner 1 kind 9 flags 20 range 100 id 5 atk 2 hp 50 pos 0 0 0 prev 0 0 0 yaw 4096 nrec 1
+otilt 1 2048 0
+rec 1 0 form 9 push 1 dmg 1 w4 0 center 1 0.5 0 dims 1.5 1.5 1.5 yaw 0
+final 0 flags 21 hits 1 hp 10 pos 2.75 1.5 -2.25 dmg 3
+hit 0 0 slot 0 other_slot 0 other_owner 1
+final 1 flags 21 hits 1 hp 50 pos 0 0 0 dmg 1
+hit 1 0 slot 0 other_slot 0 other_owner 0
+scene tilt103
+owner 0 kind 9 flags 20 range 100 id 6 atk 2 hp 10 pos -2.5 -1.25 -2.25 prev -2.5 -1.25 -2.25 yaw 0 nrec 1
+otilt 0 6144 4096
+rec 0 0 form 9 push 3 dmg 3 w4 0 center 0.5 1 0 dims 1 1 1 yaw 0
+owner 1 kind 9 flags 20 range 100 id 5 atk 2 hp 50 pos 0 0 0 prev 0 0 0 yaw 16384 nrec 1
+otilt 1 0 9216
+rec 1 0 form 9 push 1 dmg 1 w4 0 center 1 0 0 dims 1.5 1.5 1.5 yaw 0
+final 0 flags 21 hits 1 hp 10 pos -2.5 -1.25 -2.25 dmg 3
+hit 0 0 slot 0 other_slot 0 other_owner 1
+final 1 flags 31 hits 1 hp 50 pos 0.000167498714 0 4.93649204e-05 dmg 1
+hit 1 0 slot 0 other_slot 0 other_owner 0
+scene tilt104
+owner 0 kind 0 flags 20 range 100 id 6 atk 2 hp 10 pos 0.75 -2.75 2.75 prev 0.75 -2.75 2.75 yaw 16384 nrec 1
+otilt 0 12288 4096
+rec 0 0 form 9 push 3 dmg 3 w4 0 center 0.5 0.5 0 dims 1.5 1.5 1.5 yaw 0
+owner 1 kind 9 flags 20 range 100 id 5 atk 2 hp 50 pos 0 0 0 prev 0 0 0 yaw 16384 nrec 1
+rec 1 0 form 9 push 255 dmg 1 w4 0 center -1 0 1 dims 1.5 1.5 1.5 yaw 0
+final 0 flags 31 hits 1 hp 10 pos 0.748821914 -2.75 2.75476098 dmg 3
+hit 0 0 slot 0 other_slot 0 other_owner 1
+final 1 flags 21 hits 1 hp 50 pos 0 0 0 dmg 1
+hit 1 0 slot 0 other_slot 0 other_owner 0
+scene tilt105
+owner 0 kind 9 flags 20 range 100 id 6 atk 2 hp 10 pos 1.25 -1.5 0 prev 1.25 -1.5 0 yaw 4096 nrec 1
+rec 0 0 form 9 push 255 dmg 3 w4 0 center -1 1 0 dims 0.5 0.5 0.5 yaw 0
+owner 1 kind 0 flags 20 range 100 id 5 atk 2 hp 50 pos 0 0 0 prev 0 0 0 yaw 0 nrec 1
+otilt 1 2048 4096
+rec 1 0 form 9 push 3 dmg 1 w4 0 center 0.5 0 0 dims 0.5 0.5 0.5 yaw 0
+final 0 flags 21 hits 1 hp 10 pos 1.25 -1.5 0 dmg 3
+hit 0 0 slot 0 other_slot 0 other_owner 1
+final 1 flags 31 hits 1 hp 50 pos 0.0324870236 0 -0.0915350169 dmg 1
+hit 1 0 slot 0 other_slot 0 other_owner 0
+scene tilt106
+owner 0 kind 9 flags 20 range 100 id 6 atk 2 hp 10 pos 1.75 0.75 -0.75 prev 1.75 0.75 -0.75 yaw 16384 nrec 1
+otilt 0 0 4096
+rec 0 0 form 9 push 3 dmg 3 w4 0 center -1 0.5 -1 dims 1.5 1.5 1.5 yaw 0
+owner 1 kind 0 flags 20 range 100 id 5 atk 2 hp 50 pos 0 0 0 prev 0 0 0 yaw 0 nrec 1
+otilt 1 12288 4096
+rec 1 0 form 9 push 255 dmg 1 w4 0 center 0.5 0 1 dims 1.5 1.5 1.5 yaw 0
+final 0 flags 31 hits 1 hp 10 pos 1.30172658 0.75 -1.07913136 dmg 3
+hit 0 0 slot 0 other_slot 0 other_owner 1
+final 1 flags 21 hits 1 hp 50 pos 0 0 0 dmg 1
+hit 1 0 slot 0 other_slot 0 other_owner 0
+scene tilt107
+owner 0 kind 0 flags 20 range 100 id 6 atk 2 hp 10 pos 1.25 1.25 -1.25 prev 1.25 1.25 -1.25 yaw 4096 nrec 1
+rec 0 0 form 9 push 1 dmg 3 w4 0 center -1 1 1 dims 1 1 1 yaw 0
+owner 1 kind 9 flags 20 range 100 id 5 atk 2 hp 50 pos 0 0 0 prev 0 0 0 yaw 0 nrec 1
+otilt 1 2048 9216
+rec 1 0 form 9 push 255 dmg 1 w4 0 center 0.5 1 -1 dims 1 1 1 yaw 0
+final 0 flags 31 hits 1 hp 10 pos 1.28683829 1.25 -1.22614324 dmg 3
+hit 0 0 slot 0 other_slot 0 other_owner 1
+final 1 flags 21 hits 1 hp 50 pos 0 0 0 dmg 1
+hit 1 0 slot 0 other_slot 0 other_owner 0

@@ -21,7 +21,7 @@ namespace ce = port::ccl_engine;
 namespace cp = port::ccl_pairs;
 
 // Honest state of the comparison, see docs/COLLISION_SHAPES.md "Pair-loop engine".
-constexpr int kExpectedScenes = 93;
+constexpr int kExpectedScenes = 101;
 constexpr int kExpectedMismatches = 0;  // measured: synthetic interpreter scenes where host != interpreter
 constexpr int kExpectedSkipped = 3;
 
@@ -35,10 +35,10 @@ struct RecSpec {
     int form = 0, push = 0, dmg = 0;
     unsigned w4 = 0;
     float center[3] = {}, dims[3] = {};
-    int yaw = 0;
+    int yaw = 0, ax = 0, az = 0;
 };
 struct OwnerSpec {
-    int kind = 0, id = 0, atk = 0, hp = 0, yaw = 0;
+    int kind = 0, id = 0, atk = 0, hp = 0, yaw = 0, ax = 0, az = 0;
     unsigned flags = 0;
     float range = 0, pos[3] = {}, prev[3] = {};
     std::vector<RecSpec> recs;
@@ -135,6 +135,16 @@ Golden Parse(const char* path) {
             r.w4 = static_cast<unsigned>(std::stoul(w4, nullptr, 16));
             Check(j == static_cast<int>(scene->owners.at(static_cast<std::size_t>(i)).recs.size()), "rec index");
             scene->owners[static_cast<std::size_t>(i)].recs.push_back(r);
+        } else if (tag == "otilt") {
+            int i;
+            in >> i;
+            OwnerSpec& o = scene->owners.at(static_cast<std::size_t>(i));
+            in >> o.ax >> o.az;
+        } else if (tag == "rtilt") {
+            int i, j;
+            in >> i >> j;
+            RecSpec& r = scene->owners.at(static_cast<std::size_t>(i)).recs.at(static_cast<std::size_t>(j));
+            in >> r.ax >> r.az;
         } else if (tag == "final") {
             int i;
             FinalSpec f;
@@ -181,6 +191,8 @@ void Place(Built& b, ce::Engine& engine, const std::vector<OwnerSpec>& specs) {
             s.center = {r.center[0], r.center[1], r.center[2]};
             s.dims = {r.dims[0], r.dims[1], r.dims[2]};
             s.angle_y = static_cast<std::uint16_t>(r.yaw);
+            s.angle_x = static_cast<std::uint16_t>(r.ax);
+            s.angle_z = static_cast<std::uint16_t>(r.az);
             shapes.push_back(s);
         }
         auto owner = std::make_unique<co::Owner>();
@@ -192,6 +204,8 @@ void Place(Built& b, ce::Engine& engine, const std::vector<OwnerSpec>& specs) {
         owner->pose.position = {spec.pos[0], spec.pos[1], spec.pos[2]};
         owner->pose.previous = {spec.prev[0], spec.prev[1], spec.prev[2]};
         owner->pose.angle_y = static_cast<std::uint16_t>(spec.yaw);
+        owner->pose.angle_x = static_cast<std::uint16_t>(spec.ax);
+        owner->pose.angle_z = static_cast<std::uint16_t>(spec.az);
         ce::Body& body = engine.Bind(*owner);
         body.attack = static_cast<std::int16_t>(spec.atk);
         body.hp = static_cast<std::int16_t>(spec.hp);

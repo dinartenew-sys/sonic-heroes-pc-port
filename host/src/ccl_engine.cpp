@@ -19,6 +19,7 @@ struct Placed {
     Vec3 previous{};
     std::uint16_t yaw = 0;
     bool tilted = false;
+    bool owner_tilted = false; // centre already rotated by the owner's x/y/z angles (valid for sphere centres only)
 };
 
 // The game's sine table (njInitSinTable): float expression with pi truncated to 3.141592f, indexed by the low 16 bits.
@@ -45,7 +46,7 @@ Vec3 Sub(Vec3 a, Vec3 b) noexcept { return {a.x - b.x, a.y - b.y, a.z - b.z}; }
 Placed Place(const Owner& o, const Shape& s, bool game_table = false) noexcept {
     Placed p;
     const bool fixed = (s.word4 & (ccl_owner::kWord4WorldSpace | ccl_owner::kWord4AddOffset)) != 0;
-    if (s.angle_x || s.angle_z || (!fixed && (o.pose.angle_x || o.pose.angle_z))) p.tilted = true;
+    if (s.angle_x || s.angle_z) p.tilted = true;
     const std::uint16_t oy = fixed ? 0 : o.pose.angle_y;
     p.yaw = static_cast<std::uint16_t>(oy + s.angle_y);
     Vec3 c = s.center;
@@ -56,7 +57,18 @@ Placed Place(const Owner& o, const Shape& s, bool game_table = false) noexcept {
         p.previous = o.pose.previous;
         return p;
     }
-    if (oy) {
+    if (!fixed && (o.pose.angle_x || o.pose.angle_z)) {
+        // Owner tilt (interpreter fit over 300 sphere scenes, probe t99): the centre is rotated by Ry, then Rx,
+        // then Rz, each by angle * 2pi / 65536 with the sign convention of ToWorld for Ry.
+        p.owner_tilted = true;
+        const auto rot = [](double a) { return a * (6.283185307179586 / 65536.0); };
+        const double ty = rot(o.pose.angle_y), tx = rot(o.pose.angle_x), tz = rot(o.pose.angle_z);
+        double x = c.x, y = c.y, z = c.z, n;
+        n = std::cos(ty) * x + std::sin(ty) * z; z = -std::sin(ty) * x + std::cos(ty) * z; x = n;
+        n = std::cos(tx) * y - std::sin(tx) * z; z = std::sin(tx) * y + std::cos(tx) * z; y = n;
+        n = std::cos(tz) * x - std::sin(tz) * y; y = std::sin(tz) * x + std::cos(tz) * y; x = n;
+        c = {static_cast<float>(x), static_cast<float>(y), static_cast<float>(z)};
+    } else if (oy) {
         float sn, cn;
         SinCos(oy, sn, cn, game_table);
         c = ToWorld(c, sn, cn);
@@ -156,7 +168,8 @@ void Engine::HandlePair(Owner& a, std::size_t ia, Owner& b, std::size_t ib, Stat
                              second.owner->pose.position, &modelled, this};
         std::uint16_t add1 = 0, add2 = 0;
         int local_form = 0;
-        if (p1.tilted || p2.tilted) {
+        const bool sphere_handler = route.handler == kHandler99 || route.handler == kHandler90 || route.handler == kHandler910;
+        if (p1.tilted || p2.tilted || ((p1.owner_tilted || p2.owner_tilted) && !sphere_handler)) {
             modelled = false;
         } else if (route.handler == kHandler912 && !(route.swapped) && first.shape->form == 9) {
             // 9/12: reference frame is the form-9 record. The handler only reads the horizontal distance, the
