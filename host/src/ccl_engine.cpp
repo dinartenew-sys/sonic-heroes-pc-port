@@ -42,7 +42,7 @@ Vec3 Add(Vec3 a, Vec3 b) noexcept { return {a.x + b.x, a.y + b.y, a.z + b.z}; }
 Vec3 Sub(Vec3 a, Vec3 b) noexcept { return {a.x - b.x, a.y - b.y, a.z - b.z}; }
 
 // Record placement, the same rule as ccl_owner::ExportToWorld.
-Placed Place(const Owner& o, const Shape& s) noexcept {
+Placed Place(const Owner& o, const Shape& s, bool game_table = false) noexcept {
     Placed p;
     const bool fixed = (s.word4 & (ccl_owner::kWord4WorldSpace | ccl_owner::kWord4AddOffset)) != 0;
     if (s.angle_x || s.angle_z || (!fixed && (o.pose.angle_x || o.pose.angle_z))) p.tilted = true;
@@ -58,7 +58,7 @@ Placed Place(const Owner& o, const Shape& s) noexcept {
     }
     if (oy) {
         float sn, cn;
-        SinCos(oy, sn, cn);
+        SinCos(oy, sn, cn, game_table);
         c = ToWorld(c, sn, cn);
     }
     p.position = Add(o.pose.position, c);
@@ -135,7 +135,7 @@ void Engine::HandlePair(Owner& a, std::size_t ia, Owner& b, std::size_t ib, Stat
         ++stats.handler_calls;
         const Side first = route.swapped ? Side{&b, ib, &b.shape(ib)} : Side{&a, ia, &a.shape(ia)};
         const Side second = route.swapped ? Side{&a, ia, &a.shape(ia)} : Side{&b, ib, &b.shape(ib)};
-        const Placed p1 = Place(*first.owner, *first.shape), p2 = Place(*second.owner, *second.shape);
+        const Placed p1 = Place(*first.owner, *first.shape), p2 = Place(*second.owner, *second.shape, route.handler == 0x800383A4);
         struct CallTrace {
             bool on; std::uint32_t handler; const Side &s1, &s2; Body *bd1, *bd2;
             std::uint16_t f1, f2; Vec3 q1, q2; bool* modelled; const Engine* e;
@@ -229,13 +229,14 @@ void Engine::HandlePair(Owner& a, std::size_t ia, Owner& b, std::size_t ib, Stat
             }
         } else if (LocalForm(route.handler, local_form) && first.shape->form == 9) {
             float ys = 0.0f, yc = 1.0f;
+            const std::uint16_t fyaw = local_form == 4 ? static_cast<std::uint16_t>(second.owner->pose.angle_y + second.shape->angle_y) : p2.yaw;
             // Interpreter (seed 1023): 9/4 turns the frame by the partner owner's yaw (+0x70) even when the
             // record is world-space (word4 0x20, which drops the owner yaw from the placement above), and the
             // yawed 9/4, 9/6 and 9/7 frames are not modelled, so that combination is bounded as unmodelled.
             // Frame yaw is the placed partner yaw only. A 9/7 pair whose partner yaw is 0 but whose owner yaw is non-zero
             // (hidden owner yaw) runs in an unyawed frame; with a world-space form-9 record it is bounded as unmodelled below.
             const bool hidden_owner_yaw = p2.yaw == 0 && second.owner->pose.angle_y != 0 &&
-                                          (local_form == 4 || local_form == 5 || local_form == 13);
+                                          (local_form == 5 || local_form == 13);
             // 9/13 reads its previous point through the position-history lookup (fn_8003E2E4) and ignores the
             // result flag; only kind-0 owners have an entry, other kinds leave a stale stack value, so they are
             // bounded as unmodelled.
@@ -245,14 +246,17 @@ void Engine::HandlePair(Owner& a, std::size_t ia, Owner& b, std::size_t ib, Stat
             if (hidden_owner_yaw || (local_form == 7 && (p2.yaw != 0 || second.owner->pose.angle_y != 0) && (first.shape->word4 & ccl_owner::kWord4WorldSpace)) || ((local_form == 13 || local_form == 5) && first.owner->kind() != 0) ||
                 (local_form == 4 && (config_.form91_axis_select < 0 || config_.form91_axis_select > 5))) {
                 modelled = false;
-            } else if (p2.yaw != 0 && local_form != 6) {
-                if (local_form != 2 && local_form != 3 && local_form != 7 && local_form != 8 && local_form != 11) {
+            } else if (fyaw != 0 && local_form != 6) {
+                if (local_form == 4 && (fyaw & 0x3FFF) == 0 && fyaw != 0x8000) {
+                    modelled = false; // quarter-turn frames: the interpreter disagrees on ~12% of probes (unresolved)
+                } else if (local_form == 4 && config_.form91_axis_select != 0) {
+                    modelled = false; // the other mode words shift along world axes; not modelled in a yawed frame
+                } else if (local_form != 2 && local_form != 3 && local_form != 4 && local_form != 7 && local_form != 8 && local_form != 11) {
                     modelled = false;
                 } else {
-                    SinCos(p2.yaw, ys, yc, local_form == 7);
+                    SinCos(fyaw, ys, yc, local_form == 7 || local_form == 4);
                 }
             }
-            if (!modelled && local_form == 4) std::fprintf(stderr, "DBG94 hidden=%d yaw=%x oy=%x ax=%d;", int(hidden_owner_yaw), p2.yaw, second.owner->pose.angle_y, config_.form91_axis_select);
             if (modelled) {
                 cs::LocalInput in;
                 in.form9 = first.shape->dims; in.partner = second.shape->dims;
@@ -266,9 +270,14 @@ void Engine::HandlePair(Owner& a, std::size_t ia, Owner& b, std::size_t ib, Stat
                     in.position = Sub(first.owner->pose.position, ref);
                     in.previous = Sub(first.owner->pose.previous, ref);
                 }
-                if (p2.yaw != 0 && local_form != 6) { in.position = ToLocal(in.position, ys, yc); in.previous = ToLocal(in.previous, ys, yc); }
+                // 9/4 turns the frame by owner yaw + record yaw even for a world-space record (fn_800383A4 0x800387C8),
+                // rotates the position and previous point and applies the mode-0
+                // x shift of -b9 in the turned frame. Quarter-turn totals (0x4000, 0xC000, 0x2000+0x2000) stay unmodelled.
+                if (local_form == 4) {
+                    if (fyaw != 0) { in.position = ToLocal(in.position, ys, yc); in.previous = ToLocal(in.previous, ys, yc); in.yaw_sin = ys; in.yaw_cos = yc; }
+                } else if (p2.yaw != 0 && local_form != 6) { in.position = ToLocal(in.position, ys, yc); in.previous = ToLocal(in.previous, ys, yc); }
                 in.receiver = s1; in.other = s2;
-                in.yawed = p2.yaw != 0 && local_form != 6;
+                in.yawed = fyaw != 0 && local_form != 6;
                 in.owner_flags = first.owner->flags();
                 in.axis_mode = config_.form91_axis_select;
                 if (config_.trace) std::fprintf(stderr, "L form%d pos %g %g %g prev %g %g %g d9 %g %g %g dp %g %g %g yaw %x push %x/%x w4 %x\n", local_form, in.position.x, in.position.y, in.position.z, in.previous.x, in.previous.y, in.previous.z, in.form9.a, in.form9.b, in.form9.c, in.partner.a, in.partner.b, in.partner.c, p2.yaw, s1.push_byte, s2.push_byte, s2.word4);
@@ -302,7 +311,7 @@ void Engine::HandlePair(Owner& a, std::size_t ia, Owner& b, std::size_t ib, Stat
                     add1 = c.form9_flags; add2 = c.partner_flags;
                     if (c.moved) {
                         Vec3 delta = Sub(c.position, in.position);
-                        if (p2.yaw != 0 && local_form != 6) delta = ToWorld(delta, ys, yc);
+                        if (fyaw != 0 && local_form != 6) delta = ToWorld(delta, ys, yc);
                         first.owner->pose.position = Add(first.owner->pose.position, delta);
                         // 9/4 and 9/6 also store the corrected position as the owner's previous position
                         // (+0x7C); 16 of 16 moves each in the interpreter, no other handler does.
@@ -311,7 +320,7 @@ void Engine::HandlePair(Owner& a, std::size_t ia, Owner& b, std::size_t ib, Stat
                     }
                     if (c.partner_moved) {
                         Vec3 pd = c.partner_delta;
-                        if (p2.yaw != 0 && local_form != 6) pd = ToWorld(pd, ys, yc);
+                        if (fyaw != 0 && local_form != 6) pd = ToWorld(pd, ys, yc);
                         second.owner->pose.position = Add(second.owner->pose.position, pd);
                     }
                 }

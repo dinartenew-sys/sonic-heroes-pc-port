@@ -81,6 +81,7 @@ struct LocalInput {
     PushSide receiver{}, other{}; // form-9 owner/record, partner owner/record
     bool yawed = false;           // the partner frame is turned about Y (set by the caller)
     std::uint16_t owner_flags = 0; // form-9 owner flag halfword before the call (9/5 head bump reads bit 0x08)
+    float yaw_sin = 0.0f, yaw_cos = 1.0f; // 9/4: sine and cosine of the frame yaw; the mode-0 world x shift of -b9 turns with the frame
     int axis_mode = 0;             // global word 0x8042C1A0 (0..5): 9/6 axis permutation; other values are unmodelled
 };
 // Partner forms 2, 3, 4, 6, 7, 8 and 11 against an upright partner at the frame
@@ -89,7 +90,8 @@ struct LocalInput {
 // 0x04000000 and 0x10000000), 9/6 (mode words 0..5 as a permuted and mirrored mode-0 frame; partner yaw and owner yaw are ignored) and 9/4 (mode word 0, record flag bits clear; 9/4 also
 // with partner word4 0x04000000 or 0x10000000 in the swept side-push branch), 9/7 box
 // and edge variants (yawed frames use the game sine table in the host engine), 9/11 cap contact and the wall contact (upright and yawed frames).
-// Not implemented (unmodelled): 9/6 with a mode word outside 0..5.
+// 9/4 also models frames turned by owner yaw plus record yaw (game sine table, mode word 0), except quarter-turn totals (0x4000, 0xC000).
+// Not implemented (unmodelled): 9/6 with a mode word outside 0..5; yawed 9/4 with another mode word.
 // Tie rules fitted to the interpreter: 9/4 top landing and 9/6 first branch are strict,
 // 9/11 cap is inclusive. 9/8 halves each move when both sides move. For forms 4 and 6 the
 // caller passes the owner position (not the record centre) as the form-9 centre.

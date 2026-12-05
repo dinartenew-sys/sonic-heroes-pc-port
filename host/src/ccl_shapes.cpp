@@ -335,7 +335,7 @@ Contact Resolve94Body(const LocalInput& in) noexcept {
     const float ap = in.partner.a, bp = in.partner.b, cp = in.partner.c;
     const float x = in.position.x, y = in.position.y, z = in.position.z;
     const float px = in.previous.x, py = in.previous.y, pz = in.previous.z;
-    const float X = x - b9, Z = z;
+    const float X = x - b9 * in.yaw_cos, Z = z - b9 * in.yaw_sin;
     const float f7 = (X * X + Z * Z) - (px * px + pz * pz);
     const float f19 = y - b9, f20 = y + b9, f4 = bp + b9 - 1.0f, PY = py + b9;
     bool top = false;
@@ -390,7 +390,7 @@ Contact Resolve94Body(const LocalInput& in) noexcept {
         }
     }
     if (keep_xz) return Gate(Move(c, {x, y - b9, z}, 0x15, 0x4), in);
-    if (axis == 'x') return Gate(Move(c, {sign * (hx - 0.001f), y - b9, z}, 0x15, 0x4), in);
+    if (axis == 'x') return Gate(Move(c, {sign * (hx - 0.001f), y - b9, Z}, 0x15, 0x4), in);
     return Gate(Move(c, {X, y - b9, sign * (hz - 0.001f)}, 0x15, 0x4), in);
 }
 
