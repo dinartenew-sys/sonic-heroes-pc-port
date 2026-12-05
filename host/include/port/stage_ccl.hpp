@@ -38,6 +38,7 @@ public:
     // Returns false when full or the record has a non-finite value or unsupported form.
     bool Add(const Record& record) noexcept;
     std::size_t Size() const noexcept { return count_; }
+    const Record& At(std::size_t i) const noexcept { return records_[i]; }
     // Form-9 body: centre `center`, previous centre `previous`, radius `radius`.
     // Records are applied in insertion order against the running position.
     Result Resolve(ccl_shapes::Vec3 center, ccl_shapes::Vec3 previous, float radius,
