@@ -913,4 +913,48 @@ DamageOutcome ApplyDamage(const DamageInput& in) noexcept {
     return out;
 }
 
+Contact14 Resolve14(const Input14& in) noexcept {
+    // Constants at r2-relative addresses: 0.6, 0.4, 0.01, 2.0 and the face inset 0.001.
+    const float reach = in.cylinder.a + in.box.a;  // |x| limit (f30)
+    const float depth = in.cylinder.a + in.box.c;  // |z| limit (f29)
+    const float a_top = in.cylinder_y + in.cylinder.b, a_bot = in.cylinder_y - in.cylinder.b;
+    const float b_top = in.box_y + in.box.b, b_bot = in.box_y - in.box.b;
+    const float lx = in.local_x, lz = in.local_z;
+    Contact14 c;
+    const bool inside = -reach < lx && lx < reach && -depth < lz && lz < depth;
+    if (a_bot < b_top && b_top < 0.6f * a_bot + 0.4f * a_top) {
+        if (inside) { c.kind = 1; c.lift_y = (b_top - 0.01f) - a_bot; }
+        return c;
+    }
+    if (a_top > b_bot && 2.0f + b_bot > a_top) {
+        if (inside) { c.kind = 2; c.lift_y = (0.01f + b_bot) - a_top; }
+        return c;
+    }
+    if (!(a_top > b_bot) || !(b_top > a_bot) || !inside) return c;
+    c.kind = 3;
+    int region;
+    if (reach > depth) {
+        const float f1 = lx + reach - depth;
+        const float g1 = lx - reach + depth;
+        if (-f1 > lz && lz > f1) region = 0;
+        else if (!(-g1 < lz) || !(lz < g1)) region = lz < 0 ? 2 : 3;
+        else region = 1;
+    } else {
+        const float f1 = lz + depth - reach;
+        const float g1 = lz - depth + reach;
+        if (-f1 > lx && lx > f1) region = 2;
+        else if (!(-g1 < lx) || !(lx < g1)) region = lx < 0 ? 0 : 1;
+        else region = 3;
+    }
+    c.target_x = lx;
+    c.target_z = lz;
+    switch (region) {
+    case 0: c.target_x = 0.001f - reach; break;
+    case 1: c.target_x = reach - 0.001f; break;
+    case 2: c.target_z = 0.001f - depth; break;
+    default: c.target_z = depth - 0.001f; break;
+    }
+    return c;
+}
+
 } // namespace port::ccl_shapes

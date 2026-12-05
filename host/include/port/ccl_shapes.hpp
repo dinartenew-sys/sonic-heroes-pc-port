@@ -108,6 +108,21 @@ Contact Resolve911(const LocalInput& input) noexcept;
 Contact Resolve915(const LocalInput& input) noexcept; // swept flat slab (landing, head bump, side push), upright unyawed untilted partner
 Contact Resolve913(const LocalInput& input) noexcept; // one-sided swept slab, upright unyawed partner
 
+// 1/4 and 4/1 (fn_800298AC): a form-1 cylinder (+0x14 radius, +0x18 half height) against a form-4 box in the box frame
+// (frame yaw = box owner yaw + box record yaw). Synthetic-interpreter expectation. kind 0: no contact; 1: the cylinder
+// lands on the box top (lift_y moves it up); 2: its head meets the box bottom (lift_y moves it down); 3: side contact,
+// the cylinder is pushed to the nearest face (target_x/target_z in the box frame; the y position is kept).
+struct Input14 {
+    Dims cylinder{}, box{};
+    float cylinder_y = 0, box_y = 0; // world heights of the two record centres
+    float local_x = 0, local_z = 0;  // cylinder centre minus box centre, in the box frame
+};
+struct Contact14 {
+    int kind = 0;
+    float lift_y = 0, target_x = 0, target_z = 0;
+};
+Contact14 Resolve14(const Input14& input) noexcept;
+
 // Centre-based pairs (both owners world-space, no frame). Deltas are applied to
 // the owners by the caller; `applied` records whether the gating let that side move.
 struct SpherePair {

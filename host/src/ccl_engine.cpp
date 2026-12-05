@@ -12,7 +12,7 @@ using ccl_shapes::Vec3;
 namespace cs = ccl_shapes;
 
 constexpr std::uint32_t kHandler90 = 0x800308F0, kHandler99 = 0x8003A7B0, kHandler910 = 0x800282DC,
-                        kHandler91 = 0x8002FD44, kHandler912 = 0x800351F0;
+                        kHandler91 = 0x8002FD44, kHandler912 = 0x800351F0, kHandler14 = 0x800298AC;
 
 struct Placed {
     Vec3 position{};
@@ -135,7 +135,7 @@ void Engine::HandlePair(Owner& a, std::size_t ia, Owner& b, std::size_t ib, Stat
         ++stats.handler_calls;
         const Side first = route.swapped ? Side{&b, ib, &b.shape(ib)} : Side{&a, ia, &a.shape(ia)};
         const Side second = route.swapped ? Side{&a, ia, &a.shape(ia)} : Side{&b, ib, &b.shape(ib)};
-        const Placed p1 = Place(*first.owner, *first.shape), p2 = Place(*second.owner, *second.shape, route.handler == 0x800383A4);
+        const Placed p1 = Place(*first.owner, *first.shape, route.handler == kHandler14), p2 = Place(*second.owner, *second.shape, route.handler == 0x800383A4 || route.handler == kHandler14);
         struct CallTrace {
             bool on; std::uint32_t handler; const Side &s1, &s2; Body *bd1, *bd2;
             std::uint16_t f1, f2; Vec3 q1, q2; bool* modelled; const Engine* e;
@@ -175,6 +175,58 @@ void Engine::HandlePair(Owner& a, std::size_t ia, Owner& b, std::size_t ib, Stat
                 add1 = c.flags1; add2 = c.flags2;
                 if (c.applied1) first.owner->pose.position = Add(first.owner->pose.position, c.delta1);
                 if (c.applied2) second.owner->pose.position = Add(second.owner->pose.position, c.delta2);
+            }
+        } else if (route.handler == kHandler14 && first.shape->form == 1 && second.shape->form == 4) {
+            // fn_800298AC: form-1 cylinder (first) against a form-4 box (second) in the box frame (box owner yaw + record yaw).
+            // Only the cylinder owner moves; the contact and damage calls run before the push gate, so the gate sees
+            // the damage byte a damaged side just received (as in 9/11).
+            float ys = 0.0f, yc = 1.0f, ns = 0.0f, nc = 1.0f;
+            const std::uint16_t fyaw = static_cast<std::uint16_t>(second.owner->pose.angle_y + second.shape->angle_y);
+            if (fyaw != 0) {
+                SinCos(fyaw, ys, yc, true);
+                // The forward rotation is built from the negated angle, so its cosine is the table entry at
+                // (-yaw + 0x4000): exactly 0 for a quarter turn, not the table's sin(pi-truncated) at yaw + 0x4000.
+                const std::uint32_t neg = (0x10000u - fyaw) & 0xFFFFu;
+                ns = -TableSin(neg);
+                nc = TableSin(neg + 0x4000u);
+            }
+            Vec3 d = Sub(p1.position, p2.position);
+            if (fyaw != 0) d = ToLocal(d, ns, nc);
+            cs::Input14 in14;
+            in14.cylinder = first.shape->dims; in14.box = second.shape->dims;
+            in14.cylinder_y = p1.position.y; in14.box_y = p2.position.y;
+            in14.local_x = d.x; in14.local_z = d.z;
+            const cs::Contact14 c14 = cs::Resolve14(in14);
+            if (c14.kind != 0) {
+                reacted = true;
+                add1 = c14.kind == 1 ? 0x8 : c14.kind == 2 ? 0x2 : 0x4;
+                add2 = c14.kind == 1 ? 0x2 : c14.kind == 2 ? 0x8 : 0x4;
+                add1 = static_cast<std::uint16_t>(add1 | cs::kFlagOverlap);
+                cs::PushSide g1 = s1, g2 = s2;
+                std::uint16_t fl1 = first.owner->flags(), fl2 = second.owner->flags();
+                const auto sim = [this](const cs::PushSide& atk, cs::PushSide& vic, std::uint16_t& vf, Owner& vo, const Body& ab, const Body& vb) {
+                    cs::DamageInput dm;
+                    dm.attacker = atk; dm.victim = vic; dm.victim_flags = vf; dm.victim_hp = vb.hp;
+                    dm.attacker_strength = ab.attack;
+                    dm.kind_mask = vo.kind() < config_.damage_kind_mask.size() ? config_.damage_kind_mask[vo.kind()] : 0;
+                    dm.same_team = config_.same_team ? config_.same_team(ab.object_id, vb.object_id) : false;
+                    const cs::DamageOutcome o = cs::ApplyDamage(dm);
+                    if (o.damaged) { vf = o.victim_flags; vic.damage_byte = o.victim_damage_byte; }
+                };
+                sim(g1, g2, fl2, *second.owner, Bind(*first.owner), Bind(*second.owner));
+                sim(g2, g1, fl1, *first.owner, Bind(*second.owner), Bind(*first.owner));
+                if (cs::PushAllowed(g1, g2)) {
+                    add1 = static_cast<std::uint16_t>(add1 | cs::kFlagPushed);
+                    Vec3 pos = first.owner->pose.position;
+                    if (c14.kind == 3) {
+                        const Vec3 w = fyaw != 0 ? ToWorld({c14.target_x, 0.0f, c14.target_z}, ys, yc) : Vec3{c14.target_x, 0.0f, c14.target_z};
+                        pos.x = p2.position.x + w.x;
+                        pos.z = p2.position.z + w.z;
+                    } else {
+                        pos.y += c14.lift_y;
+                    }
+                    first.owner->pose.position = pos;
+                }
             }
         } else if (route.handler == kHandler90 || route.handler == kHandler99 || route.handler == kHandler910 ||
                    route.handler == kHandler91) {
