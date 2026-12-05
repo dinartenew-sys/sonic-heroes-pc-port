@@ -12,7 +12,7 @@ using ccl_shapes::Vec3;
 namespace cs = ccl_shapes;
 
 constexpr std::uint32_t kHandler90 = 0x800308F0, kHandler99 = 0x8003A7B0, kHandler910 = 0x800282DC,
-                        kHandler91 = 0x8002FD44, kHandler912 = 0x800351F0, kHandler14 = 0x800298AC, kHandler04 = 0x8002D338;
+                        kHandler91 = 0x8002FD44, kHandler912 = 0x800351F0, kHandler14 = 0x800298AC, kHandler04 = 0x8002D338, kHandler11 = 0x8002A55C;
 
 struct Placed {
     Vec3 position{};
@@ -135,7 +135,7 @@ void Engine::HandlePair(Owner& a, std::size_t ia, Owner& b, std::size_t ib, Stat
         ++stats.handler_calls;
         const Side first = route.swapped ? Side{&b, ib, &b.shape(ib)} : Side{&a, ia, &a.shape(ia)};
         const Side second = route.swapped ? Side{&a, ia, &a.shape(ia)} : Side{&b, ib, &b.shape(ib)};
-        const Placed p1 = Place(*first.owner, *first.shape, route.handler == kHandler14 || route.handler == kHandler04), p2 = Place(*second.owner, *second.shape, route.handler == 0x800383A4 || route.handler == kHandler14 || route.handler == kHandler04);
+        const Placed p1 = Place(*first.owner, *first.shape, route.handler == kHandler14 || route.handler == kHandler04 || route.handler == kHandler11), p2 = Place(*second.owner, *second.shape, route.handler == 0x800383A4 || route.handler == kHandler14 || route.handler == kHandler04 || route.handler == kHandler11);
         struct CallTrace {
             bool on; std::uint32_t handler; const Side &s1, &s2; Body *bd1, *bd2;
             std::uint16_t f1, f2; Vec3 q1, q2; bool* modelled; const Engine* e;
@@ -234,6 +234,45 @@ void Engine::HandlePair(Owner& a, std::size_t ia, Owner& b, std::size_t ib, Stat
                         pos.y += c14.lift_y;
                     }
                     first.owner->pose.position = pos;
+                }
+            }
+        } else if (route.handler == kHandler11 && first.shape->form == 1 && second.shape->form == 1) {
+            // fn_8002A55C: two form-1 cylinders at their world record centres. A landing moves one owner in y, a side
+            // contact moves both along the centre line; the contact and damage calls run before the push gates.
+            cs::Input11 in11;
+            in11.dims1 = first.shape->dims; in11.dims2 = second.shape->dims;
+            in11.center1 = p1.position; in11.center2 = p2.position;
+            const cs::Contact11 c11 = cs::Resolve11(in11);
+            if (c11.kind != 0) {
+                reacted = true;
+                add1 = c11.kind == 1 ? 0x8 : c11.kind == 2 ? 0x2 : 0x4;
+                add2 = c11.kind == 1 ? 0x2 : c11.kind == 2 ? 0x8 : 0x4;
+                if (c11.kind != 2) add1 = static_cast<std::uint16_t>(add1 | cs::kFlagOverlap);
+                if (c11.kind != 1) add2 = static_cast<std::uint16_t>(add2 | cs::kFlagOverlap);
+                cs::PushSide g1 = s1, g2 = s2;
+                std::uint16_t fl1 = first.owner->flags(), fl2 = second.owner->flags();
+                const auto sim = [this](const cs::PushSide& atk, cs::PushSide& vic, std::uint16_t& vf, Owner& vo, const Body& ab, const Body& vb) {
+                    cs::DamageInput dm;
+                    dm.attacker = atk; dm.victim = vic; dm.victim_flags = vf; dm.victim_hp = vb.hp;
+                    dm.attacker_strength = ab.attack;
+                    dm.kind_mask = vo.kind() < config_.damage_kind_mask.size() ? config_.damage_kind_mask[vo.kind()] : 0;
+                    dm.same_team = config_.same_team ? config_.same_team(ab.object_id, vb.object_id) : false;
+                    const cs::DamageOutcome o = cs::ApplyDamage(dm);
+                    if (o.damaged) { vf = o.victim_flags; vic.damage_byte = o.victim_damage_byte; }
+                };
+                sim(g1, g2, fl2, *second.owner, Bind(*first.owner), Bind(*second.owner));
+                sim(g2, g1, fl1, *first.owner, Bind(*second.owner), Bind(*first.owner));
+                if (c11.kind != 2 && cs::PushAllowed(g1, g2)) {
+                    add1 = static_cast<std::uint16_t>(add1 | cs::kFlagPushed);
+                    Vec3& pos = first.owner->pose.position;
+                    if (c11.kind == 1) pos.y += c11.lift_y;
+                    else { pos.x += c11.push_x; pos.z += c11.push_z; }
+                }
+                if (c11.kind != 1 && cs::PushAllowed(g2, g1)) {
+                    add2 = static_cast<std::uint16_t>(add2 | cs::kFlagPushed);
+                    Vec3& pos = second.owner->pose.position;
+                    if (c11.kind == 2) pos.y += c11.lift_y;
+                    else { pos.x -= c11.normal_x; pos.z -= c11.normal_z; }
                 }
             }
         } else if (route.handler == kHandler90 || route.handler == kHandler99 || route.handler == kHandler910 ||

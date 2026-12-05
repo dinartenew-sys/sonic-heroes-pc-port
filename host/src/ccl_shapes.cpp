@@ -957,4 +957,41 @@ Contact14 Resolve14(const Input14& in) noexcept {
     return c;
 }
 
+Contact11 Resolve11(const Input11& in) noexcept {
+    // Constants: 0.7/0.3 landing bands, 0.001 landing inset, 0.01 minimum squared length, 0.45 push scale, 0.1 fallback.
+    const float reach = in.dims1.a + in.dims2.a;
+    const float dx = in.center1.x - in.center2.x, dz = in.center1.z - in.center2.z;
+    const float d2 = dx * dx + dz * dz;
+    Contact11 c;
+    if (!(d2 < reach * reach)) return c;
+    const float top1 = in.center1.y + in.dims1.b, bot1 = in.center1.y - in.dims1.b;
+    const float top2 = in.center2.y + in.dims2.b, bot2 = in.center2.y - in.dims2.b;
+    if (bot1 < top2 && 0.7f * top2 + 0.3f * bot2 < bot1) {
+        c.kind = 1;
+        c.lift_y = (top2 - 0.001f) - bot1;
+        return c;
+    }
+    if (bot2 < top1 && 0.7f * top1 + 0.3f * bot1 < bot2) {
+        c.kind = 2;
+        c.lift_y = (0.001f + top1) - bot2;
+        return c;
+    }
+    if (!(bot1 < top2) || !(top1 > bot2)) return c;
+    c.kind = 3;
+    const float dist = d2 > 0.0f ? std::sqrt(d2) : d2;
+    float pen = reach - dist;
+    float nx, nz;
+    if (d2 < 0.01f) {
+        nx = 0.0f; nz = 0.1f;
+    } else {
+        nx = dx / dist; nz = dz / dist;
+    }
+    pen *= 0.45f;
+    c.push_x = nx * pen;
+    c.push_z = nz * pen;
+    c.normal_x = nx;
+    c.normal_z = nz;
+    return c;
+}
+
 } // namespace port::ccl_shapes

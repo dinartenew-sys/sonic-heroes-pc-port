@@ -123,6 +123,21 @@ struct Contact14 {
 };
 Contact14 Resolve14(const Input14& input) noexcept;
 
+// 1/1 (fn_8002A55C): two form-1 cylinders (+0x14 radius, +0x18 half height) at their world record centres.
+// Synthetic-interpreter expectation. kind 0: no contact; 1: record 1 lands on record 2 (owner 1 moves up by lift_y);
+// 2: record 2 lands on record 1 (owner 2 moves up by lift_y); 3: side contact, owner 1 moves by (push_x, push_z)
+// and owner 2 by minus the unscaled normal.
+struct Input11 {
+    Dims dims1{}, dims2{};
+    Vec3 center1{}, center2{};
+};
+struct Contact11 {
+    int kind = 0;
+    float lift_y = 0, push_x = 0, push_z = 0; // owner 1 side push (scaled normal)
+    float normal_x = 0, normal_z = 0;        // owner 2 side push is minus the unscaled normal
+};
+Contact11 Resolve11(const Input11& input) noexcept;
+
 // Centre-based pairs (both owners world-space, no frame). Deltas are applied to
 // the owners by the caller; `applied` records whether the gating let that side move.
 struct SpherePair {
