@@ -10,6 +10,7 @@
 #include "port/stage_checkpoint.hpp"
 #include "port/stage_jump_panel.hpp"
 #include "port/stage_cannon.hpp"
+#include "port/stage_balloon.hpp"
 
 #include <array>
 #include <cstddef>
@@ -49,7 +50,7 @@ struct SourceGuards {
     bool generator_available = true;
     bool set_buffer_available = true;
 };
-enum class StageFactory { Unsupported, System1, Sample2, Spring, Ring, Switch, Goal, Checkpoint, JumpPanel, Cannon };
+enum class StageFactory { Unsupported, System1, Sample2, Spring, Ring, Switch, Goal, Checkpoint, JumpPanel, Cannon, Balloon };
 struct GeneratorEvent {
     SlotId slot = 0;
     std::uint16_t object_id = 0;
@@ -72,6 +73,8 @@ struct Config {
     float checkpoint_body_radius = 4.0f; // Feet-to-body-centre lift for the pass point.
     bool enable_jump_panel = false; // Object 0x0F, host launch box (stage_jump_panel.hpp).
     bool enable_cannon = false;     // Object 0x10, host cannon (stage_cannon.hpp).
+    bool enable_balloon = false;    // Object 0x19, host item balloon (stage_balloon.hpp).
+    float balloon_body_radius = 4.0f; // Member sphere radius for balloon contact; the team's kBodyRadius.
 };
 enum class Error {
     None, ParseFailure, InvalidConfig, InvalidSlot, InvalidRangeInputs,
@@ -175,6 +178,19 @@ struct CannonFrame {
     std::array<std::optional<CannonShot>, 3> shots{};
     std::uint64_t total_catches = 0, total_shots = 0;
     std::vector<CannonSnapshot> live;
+};
+struct BalloonSnapshot { SlotId slot = 0; stage_balloon::Point position{}; stage_balloon::Parameters parameters; bool burst = false; };
+struct BalloonBurst {
+    SlotId slot = 0; unsigned member = 0; stage_balloon::Item item = stage_balloon::Item::None;
+    std::uint64_t generator_frame = 0;
+};
+// Bursts and bounces of this generator frame (bounces by role, one balloon per role), cleared each frame.
+struct BalloonFrame {
+    std::vector<BalloonBurst> bursts;
+    std::array<std::optional<SlotId>, 3> bounces{};
+    std::uint64_t total_bursts = 0, item_rings = 0;
+    std::array<std::uint64_t, stage_balloon::kItemKinds> items{}; // Items awarded by kind (recorded only).
+    std::vector<BalloonSnapshot> live;
 };
 struct GroupState { bool all_set = false, all_active = false, none_active = true; };
 struct SwitchSnapshot { SlotId slot = 0; std::uint8_t group = 0; stage_switch::State state; };
@@ -306,6 +322,9 @@ public:
     // Member feet after movement and the leader role for this frame's cannons (enable_cannon).
     Status SetCannonTeam(const std::array<stage_cannon::Point, 3>& feet, std::uint8_t leader) noexcept;
     Query<CannonFrame> ObserveCannons() const noexcept;
+    // Member motions for this frame's item balloons (enable_balloon); ring items add to the ring count.
+    Status SetBalloonMotions(const std::array<stage_balloon::Motion, 3>& motions) noexcept;
+    Query<BalloonFrame> ObserveBalloons() const noexcept;
     // Host restart rule: the ring count returns to zero; collected ring substances stay collected.
     Status ResetRingCount() noexcept;
     // Eligible SET records, including unloaded switches' retained work. Kinds

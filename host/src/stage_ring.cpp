@@ -108,4 +108,5 @@ void Counter::Credit(const Pickups& pickups) noexcept {
         ++collected; ++members[pickups.values[i].member];
     }
 }
+void Counter::Add(unsigned amount) noexcept { rings = amount >= 999 || rings + amount > 999 ? 999 : rings + amount; }
 } // namespace port::stage_ring

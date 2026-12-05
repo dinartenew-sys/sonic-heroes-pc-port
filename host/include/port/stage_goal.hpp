@@ -18,6 +18,10 @@ using Motion = stage_spring::Motion;
 inline constexpr float kRingRadius = 20.0f; // goalRingCclInfo dims[0], form 0
 inline constexpr std::uint16_t kObjectId = 0x1B;
 
+// Earliest fraction in [0,1] at which a sphere centred `lift` above the motion's points touches a sphere of
+// total radius `reach` around `centre`; already overlapping counts as 0. Shared by host sphere contacts.
+std::optional<double> SphereContact(const Motion& motion, Point centre, double lift, double reach) noexcept;
+
 enum class State : std::uint8_t { Waiting = 1, Reached = 2 }; // TObjGoalring::state values used here
 struct Reach { unsigned member = 0; double fraction = 0; };
 

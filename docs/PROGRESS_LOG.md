@@ -92,6 +92,30 @@ collision numbers are synthetic interpreter results, not retail parity.
   `stage_cannon_tests` 230 synthetic checks. Seaside Hill's four cannons decode
   within the limits (fastest 21.6); the asset run idles 600 frames with no
   cannon in range, so no cannon flight on original terrain is verified.
+- Item balloons (5 December, step 4). Source facts (`itembaloon_*.cpp`,
+  `itempanel_effect_all.cpp`; stage01D `itembaloonCclInfo`, `itemBoxIcons`
+  and the `ItempanelInstance` constructor's item switch, still assembly): SET
+  id 0x19; parameters `cf` = item byte and size offset (size = 1 + offset);
+  one sphere of radius 12 * size. `itembaloonPlayer` bounces each touching
+  member straight up at speed 2 (`fn_800E0CC8` turns (0, 2, 0) about Y only),
+  gives the item once (index 0 gives none) and ends the placement (state 1 to
+  2, frame flag 0x10000, `SetEnd`). Items: 0-3 add 1, 5, 10 or 20 rings; 4
+  barrier; 5 `addChallenge` (presumably the extra life); 6 speed up (900
+  frames); 7 team blast gauge; 8 invincibility (1260 frames); 9-11 level up
+  for the speed, power and fly member; 12 an unnamed team flag. Host model
+  (`port::stage_balloon`, labelled simplifications): the member body sphere is
+  swept along its frame motion (as for the goal ring, now the shared
+  `stage_goal::SphereContact`); the earliest contact takes the item (lower
+  role on ties); invincibility and formation exceptions and the control lock
+  are not modelled; only ring items change host state (count capped at 999),
+  others are recorded by kind. A `TObjItembaloon/host` SET task reports
+  bursts and bounces and ends its placement like a collected ring; the session
+  bounces members through `Team::LaunchSpring` unless a spring, panel or
+  cannon moved them that frame; the host report adds `stage_balloons`.
+  Checks: CTest 83/83 in Win32 Release, Debug, ASan Release and x64 Release;
+  `stage_balloon_tests` 92 synthetic checks. Seaside Hill's 15 balloons use
+  items 1-5, 7 and 9-11 with sizes 2 and 2.4; the asset run idles 600 frames
+  with none in range, so no burst on original terrain is verified.
 
 ## Gate 12 collision log (1-5 December 2026)
 

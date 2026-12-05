@@ -38,5 +38,7 @@ struct Counter {
     std::uint64_t collected = 0;
     std::array<std::uint64_t, 3> members{};
     void Credit(const Pickups& pickups) noexcept;
+    // Item rings (balloons, boxes): the displayed count saturates at 999.
+    void Add(unsigned amount) noexcept;
 };
 } // namespace port::stage_ring

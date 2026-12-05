@@ -115,6 +115,8 @@ std::unique_ptr<Session> Session::Open(const std::filesystem::path& prefix, std:
     config.checkpoint_body_radius = stage_team::Team::kBodyRadius;
     config.enable_jump_panel = stage->ground_ != nullptr;
     config.enable_cannon = stage->ground_ != nullptr;
+    config.enable_balloon = stage->ground_ != nullptr;
+    config.balloon_body_radius = stage_team::Team::kBodyRadius;
     auto loaded = sr::StageSetRuntime::LoadStageFiles(paths.value, inputs, config, sr::MissingLayout::EmptyLayer);
     if (!loaded) throw std::runtime_error(std::string("Loading stage layouts: ") +
                                          sr::ErrorName(loaded.status.error) + " " + loaded.detail);
@@ -264,6 +266,7 @@ void Session::Tick(const input::PadStatus& normalized, const std::vector<stage_s
             Check(set_->SetRingMotions(motions), "Recording ring contact motion");
             Check(set_->SetSwitchMotions(motions), "Recording switch contact motion");
             Check(set_->SetGoalMotions(motions), "Recording goal contact motion");
+            Check(set_->SetBalloonMotions(motions), "Recording item balloon contact motion");
             Check(set_->SetCheckpointFeet(feet), "Recording checkpoint positions");
             Check(set_->SetJumpPanelFeet(feet), "Recording jump panel positions");
             Check(set_->SetCannonTeam(feet, team_->Snapshot().leader), "Recording cannon team");
@@ -300,6 +303,14 @@ void Session::Tick(const input::PadStatus& normalized, const std::vector<stage_s
                 team_->LaunchCannon(role, {s->shot.origin[0], s->shot.origin[1], s->shot.origin[2]}, s->shot.launch);
         }
         summary_.cannons = std::move(cannons.value);
+        auto balloons = set_->ObserveBalloons();
+        Check(balloons.status, "Reading item balloons");
+        // A burst bounces each touching member up unless a spring, panel or cannon moved it this frame.
+        for (unsigned role = 0; role < 3; ++role)
+            if (balloons.value.bounces[role] && !summary_.springs.launches[role] && !summary_.jump_panels.launches[role] &&
+                !summary_.cannons.caught[role] && !summary_.cannons.shots[role] && !team_->Snapshot().held[role])
+                team_->LaunchSpring(role, stage_balloon::Balloon::Bounce());
+        summary_.balloons = std::move(balloons.value);
         auto rings = set_->ObserveRings();
         Check(rings.status, "Reading ring pickups");
         summary_.rings = std::move(rings.value);

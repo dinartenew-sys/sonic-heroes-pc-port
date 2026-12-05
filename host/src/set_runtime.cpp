@@ -44,7 +44,9 @@ bool ValidConfig(const Config& config) noexcept {
            std::isfinite(config.goal_body_radius) && config.goal_body_radius >= 0 &&
            config.goal_body_radius <= 100 &&
            std::isfinite(config.checkpoint_body_radius) && config.checkpoint_body_radius >= 0 &&
-           config.checkpoint_body_radius <= 100;
+           config.checkpoint_body_radius <= 100 &&
+           std::isfinite(config.balloon_body_radius) && config.balloon_body_radius >= 0 &&
+           config.balloon_body_radius <= 100;
 }
 std::uint32_t BigWord(const std::uint8_t* bytes) noexcept {
     return (static_cast<std::uint32_t>(bytes[0]) << 24) |
@@ -103,6 +105,7 @@ class GoalTask;
 class CheckpointTask;
 class JumpPanelTask;
 class CannonTask;
+class BalloonTask;
 struct Binding;
 struct Record {
     std::array<std::uint8_t, set_layout::kSlotBytes> raw{};
@@ -154,6 +157,11 @@ struct State {
     std::array<std::optional<CannonCatch>, 3> cannon_caught{};
     std::array<std::optional<CannonShot>, 3> cannon_shots{};
     std::uint64_t cannon_catch_count = 0, cannon_shot_count = 0;
+    std::optional<std::array<stage_balloon::Motion, 3>> pending_balloon_motions, balloon_motions;
+    std::vector<BalloonBurst> balloon_bursts;
+    std::array<std::optional<SlotId>, 3> balloon_bounces{};
+    std::uint64_t balloon_burst_count = 0, balloon_item_rings = 0;
+    std::array<std::uint64_t, stage_balloon::kItemKinds> balloon_items{};
     std::array<bool, kMaxStageLayouts> stage_files_present{};
     std::array<Record, kSlotCount> records{};
     const std::thread::id thread = std::this_thread::get_id();
@@ -359,6 +367,7 @@ struct Binding {
     CheckpointTask* checkpoint = nullptr;
     JumpPanelTask* jump_panel = nullptr;
     CannonTask* cannon = nullptr;
+    BalloonTask* balloon = nullptr;
     StageFactory factory = StageFactory::Unsupported;
     tasks::TaskHandle task;
     std::uint64_t exec_calls = 0;
@@ -383,6 +392,7 @@ struct Binding {
         checkpoint = nullptr;
         jump_panel = nullptr;
         cannon = nullptr;
+        balloon = nullptr;
         phase = Phase::Released;
     }
     void Commit(tasks::TaskHandle handle) noexcept {
@@ -449,6 +459,7 @@ struct Binding {
         checkpoint = nullptr;
         jump_panel = nullptr;
         cannon = nullptr;
+        balloon = nullptr;
         phase = Phase::Released;
         state->Revise();
     }
@@ -735,6 +746,49 @@ private:
     }
     stage_cannon::Cannon cannon_;
 };
+
+// TObjItembaloon host stand-in (stage_balloon.hpp): the first touch gives the item, bounces every touching
+// member and ends the placement (source state 1 -> 2, frame flag 0x10000, SetEnd), so it does not return.
+class BalloonTask final : public NativeSetTask {
+public:
+    BalloonTask(std::shared_ptr<Binding> binding, stage_balloon::Balloon balloon)
+        : NativeSetTask("TObjItembaloon/host", std::move(binding)), balloon_(std::move(balloon)) {
+        binding_->balloon = this;
+    }
+    BalloonSnapshot Snapshot() const noexcept {
+        return {binding_->slot, balloon_.Position(), balloon_.Settings(), balloon_.IsBurst()};
+    }
+private:
+    void InRange() override {
+        auto& context = *binding_->state;
+        if (!context.balloon_motions || balloon_.IsBurst()) return;
+        const auto burst = balloon_.Step(*context.balloon_motions);
+        if (!burst) return;
+        if (!context.config.source_guards.generator_available || !context.CanRevise())
+            throw std::logic_error("Cannot end burst item balloon placement");
+        context.balloon_bursts.push_back({binding_->slot, burst->member, burst->item, context.generator_frame.number});
+        ++context.balloon_burst_count;
+        if (burst->item != stage_balloon::Item::None) {
+            ++context.balloon_items[static_cast<unsigned>(burst->item)];
+            const auto rings = stage_balloon::RingAmount(burst->item);
+            context.ring_counter.Add(rings);
+            context.balloon_item_rings += rings;
+        }
+        for (unsigned role = 0; role < 3; ++role)
+            if (burst->bounced[role] && !context.balloon_bounces[role]) context.balloon_bounces[role] = binding_->slot;
+        auto& record = context.records[binding_->slot];
+        record.conditions[0] &= ~1u;
+        context.dirty[record.raw[0x2a]] = true;
+        binding_->SourceDestroy();
+        context.FreeWork(record);
+        context.Revise();
+        const auto rebuilt = context.Rebuild(record.raw[0x2a]);
+        if (!rebuilt) throw std::logic_error(ErrorName(rebuilt.status.error));
+        const auto killed = Runtime().RequestKill(Handle());
+        if (!killed) throw std::logic_error(tasks::ErrorName(killed.error));
+    }
+    stage_balloon::Balloon balloon_;
+};
 } // namespace detail
 
 StageSetRuntime::StageSetRuntime(std::shared_ptr<detail::State> state) noexcept
@@ -936,6 +990,18 @@ FactoryResult SpawnSetTask(const std::shared_ptr<detail::State>& state, tasks::T
                                stage_jump_panel::Decode(state->stage_misc[record.stage_origin->misc_slot - 1u]));
         } catch (...) { return {{Error::InvalidObjectParameters}, {}}; }
     }
+    std::optional<stage_balloon::Balloon> balloon;
+    if (factory == StageFactory::Balloon) {
+        // Item and size ("cf"); a placement without its parameter block is refused.
+        if (!record.stage_origin || record.stage_origin->misc_slot == 0)
+            return {{Error::InvalidObjectParameters}, {}};
+        try {
+            const auto& v = placement.value;
+            balloon.emplace(stage_balloon::Point{v.position.x, v.position.y, v.position.z},
+                            stage_balloon::Decode(state->stage_misc[record.stage_origin->misc_slot - 1u]),
+                            state->config.balloon_body_radius);
+        } catch (...) { return {{Error::InvalidObjectParameters}, {}}; }
+    }
     std::optional<stage_cannon::Cannon> cannon;
     if (factory == StageFactory::Cannon) {
         // Twelve editor parameters (s x 12); a placement without its parameter block is refused.
@@ -1015,6 +1081,8 @@ FactoryResult SpawnSetTask(const std::shared_ptr<detail::State>& state, tasks::T
             created = runtime.Spawn<detail::JumpPanelTask>(parent, binding, *jump_panel);
         else if (factory == StageFactory::Cannon)
             created = runtime.Spawn<detail::CannonTask>(parent, binding, *cannon);
+        else if (factory == StageFactory::Balloon)
+            created = runtime.Spawn<detail::BalloonTask>(parent, binding, *balloon);
         else if (factory == StageFactory::System1) created = runtime.Spawn<detail::System1Task>(parent, binding);
         else created = runtime.Spawn<detail::Sample2Task>(parent, binding);
         if (!created) {
@@ -1101,6 +1169,7 @@ private:
         if (id == stage_checkpoint::kObjectId && state_->config.enable_checkpoint) factory = StageFactory::Checkpoint;
         if (id == stage_jump_panel::kObjectId && state_->config.enable_jump_panel) factory = StageFactory::JumpPanel;
         if (id == stage_cannon::kObjectId && state_->config.enable_cannon) factory = StageFactory::Cannon;
+        if (id == stage_balloon::kObjectId && state_->config.enable_balloon) factory = StageFactory::Balloon;
         if (id == 3 && state_->config.enable_rings) {
             factory = StageFactory::Ring;
             // Kind 4 has moving/scattered-ring behavior, not stationary pickups.
@@ -1138,6 +1207,9 @@ private:
         state_->cannon_team = std::exchange(state_->pending_cannon_team, std::nullopt);
         state_->cannon_caught.fill(std::nullopt);
         state_->cannon_shots.fill(std::nullopt);
+        state_->balloon_motions = std::exchange(state_->pending_balloon_motions, std::nullopt);
+        state_->balloon_bursts.clear();
+        state_->balloon_bounces.fill(std::nullopt);
         frame.status = {};
         frame.visited = frame.armed = frame.restored = 0;
         frame.requests.clear();
@@ -1359,6 +1431,32 @@ Query<CannonFrame> StageSetRuntime::ObserveCannons() const noexcept {
         for (const auto& record : state_->records)
             if (record.lease && record.lease->phase == detail::Binding::Phase::Committed && record.lease->cannon)
                 frame.live.push_back(record.lease->cannon->Snapshot());
+        return {{}, std::move(frame)};
+    } catch (...) { return {{Error::AllocationFailure}, {}}; }
+}
+Status StageSetRuntime::SetBalloonMotions(const std::array<stage_balloon::Motion, 3>& motions) noexcept {
+    detail::Operation operation(*state_);
+    if (!operation) return operation.GetStatus();
+    if (!state_->config.enable_balloon || !state_->generator_started) return {Error::InvalidConfig};
+    for (const auto& motion : motions) if (!stage_spring::Valid(motion)) return {Error::InvalidRangeInputs};
+    if (!state_->CanRevise()) return {Error::RevisionExhausted};
+    state_->pending_balloon_motions = motions;
+    state_->Revise();
+    return {};
+}
+Query<BalloonFrame> StageSetRuntime::ObserveBalloons() const noexcept {
+    detail::Operation operation(*state_, true);
+    if (!operation) return {operation.GetStatus(), {}};
+    try {
+        BalloonFrame frame;
+        frame.bursts = state_->balloon_bursts;
+        frame.bounces = state_->balloon_bounces;
+        frame.total_bursts = state_->balloon_burst_count;
+        frame.item_rings = state_->balloon_item_rings;
+        frame.items = state_->balloon_items;
+        for (const auto& record : state_->records)
+            if (record.lease && record.lease->phase == detail::Binding::Phase::Committed && record.lease->balloon)
+                frame.live.push_back(record.lease->balloon->Snapshot());
         return {{}, std::move(frame)};
     } catch (...) { return {{Error::AllocationFailure}, {}}; }
 }
