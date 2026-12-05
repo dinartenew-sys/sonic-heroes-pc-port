@@ -121,6 +121,8 @@ class DashRingTask;
 class ItemBoxTask;
 class SignalTask;
 class SetCollisionTask;
+class RuinTask;
+class RuinTriggerTask;
 class EnemyTask;
 struct Binding;
 struct Record {
@@ -202,6 +204,10 @@ struct State {
     std::uint64_t item_box_open_count = 0, item_box_item_rings = 0;
     std::array<std::uint64_t, stage_item_box::kItemKinds> item_box_items{};
     std::uint64_t signal_steps = 0;
+    std::optional<std::array<stage_ruin::Point, 3>> pending_ruin_centres, ruin_centres;
+    std::array<bool, 256> ruin_signalled{}; // Host stand-in for the group's stored communication value.
+    std::array<bool, kSlotCount> ruin_settled{}; // Host stand-in for the ruin's condition bit 0x10000.
+    std::uint64_t ruin_signals = 0, ruin_settles = 0;
     std::array<bool, kMaxStageLayouts> stage_files_present{};
     std::array<Record, kSlotCount> records{};
     const std::thread::id thread = std::this_thread::get_id();
@@ -415,6 +421,8 @@ struct Binding {
     ItemBoxTask* item_box = nullptr;
     SignalTask* signal = nullptr;
     SetCollisionTask* set_collision = nullptr;
+    RuinTask* ruin = nullptr;
+    RuinTriggerTask* ruin_trigger = nullptr;
     EnemyTask* enemy = nullptr;
     StageFactory factory = StageFactory::Unsupported;
     tasks::TaskHandle task;
@@ -449,6 +457,8 @@ struct Binding {
         signal = nullptr;
         set_collision = nullptr;
         enemy = nullptr;
+        ruin = nullptr;
+        ruin_trigger = nullptr;
         phase = Phase::Released;
     }
     void Commit(tasks::TaskHandle handle) noexcept {
@@ -524,6 +534,8 @@ struct Binding {
         signal = nullptr;
         set_collision = nullptr;
         enemy = nullptr;
+        ruin = nullptr;
+        ruin_trigger = nullptr;
         phase = Phase::Released;
         state->Revise();
     }
@@ -869,6 +881,55 @@ public:
 private:
     void InRange() override {}
     stage_set_collision::Volume volume_;
+};
+
+// S01 MOVE ISEKI host stand-in (stage_ruin.hpp): absent until its group is signalled, then rises to its
+// placement; its boxes are reported for the session's moving solids. A settled ruin keeps condition 0x10000.
+class RuinTask final : public NativeSetTask {
+public:
+    RuinTask(std::shared_ptr<Binding> binding, stage_ruin::Ruin ruin, std::uint8_t group)
+        : NativeSetTask("TObjS01MoveIseki/host", std::move(binding)), ruin_(std::move(ruin)), group_(group) {
+        binding_->ruin = this;
+    }
+    RuinSnapshot Snapshot() const noexcept {
+        const auto& p = binding_->placement.position;
+        const stage_ruin::Point placement{p.x, p.y, p.z};
+        return {binding_->slot, group_, placement, ruin_.Position(), ruin_.Settings(), ruin_.Snapshot(), ruin_.Boxes()};
+    }
+private:
+    void InRange() override {
+        auto& context = *binding_->state;
+        const auto before = ruin_.Snapshot().phase;
+        if (ruin_.Step(context.ruin_signalled[group_])) {
+            context.ruin_settled[binding_->slot] = true;
+            ++context.ruin_settles;
+        }
+        if (before != stage_ruin::Phase::Settled) context.Revise();
+    }
+    stage_ruin::Ruin ruin_;
+    std::uint8_t group_ = 0;
+};
+
+// TObjS01Ciseki host stand-in (stage_ruin.hpp): a member body touching the box signals the trigger's group.
+class RuinTriggerTask final : public NativeSetTask {
+public:
+    RuinTriggerTask(std::shared_ptr<Binding> binding, stage_ruin::Trigger trigger)
+        : NativeSetTask("TObjS01Ciseki/host", std::move(binding)), trigger_(std::move(trigger)) {
+        binding_->ruin_trigger = this;
+    }
+    RuinTriggerSnapshot Snapshot() const noexcept {
+        return {binding_->slot, trigger_.Group(), trigger_.Position(), trigger_.Settings()};
+    }
+private:
+    void InRange() override {
+        auto& context = *binding_->state;
+        if (!context.ruin_centres || context.ruin_signalled[trigger_.Group()]) return;
+        if (!trigger_.Touched(*context.ruin_centres, context.config.ruin_body_radius)) return;
+        context.ruin_signalled[trigger_.Group()] = true;
+        ++context.ruin_signals;
+        context.Revise();
+    }
+    stage_ruin::Trigger trigger_;
 };
 
 // TObjSignal host stand-in (stage_signal.hpp): bobs about its placement each in-range frame; its capsule is
@@ -1339,6 +1400,23 @@ FactoryResult SpawnSetTask(const std::shared_ptr<detail::State>& state, tasks::T
                            set_collision::Decode(state->stage_misc[record.stage_origin->misc_slot - 1u]));
         } catch (...) { return {{Error::InvalidObjectParameters}, {}}; }
     }
+    std::optional<stage_ruin::Ruin> ruin;
+    std::optional<stage_ruin::Trigger> ruin_trigger;
+    if (factory == StageFactory::Ruin || factory == StageFactory::RuinTrigger) {
+        // Kind, start height and acceleration, or the trigger box; a placement without its block is refused.
+        if (!record.stage_origin || record.stage_origin->misc_slot == 0)
+            return {{Error::InvalidObjectParameters}, {}};
+        try {
+            const auto& v = placement.value.position;
+            const auto& payload = state->stage_misc[record.stage_origin->misc_slot - 1u];
+            const stage_ruin::Point at{v.x, v.y, v.z};
+            if (factory == StageFactory::Ruin)
+                ruin.emplace(at, stage_ruin::Decode(payload),
+                             state->ruin_settled[slot] || (record.conditions[0] & 0x10000u) != 0);
+            else
+                ruin_trigger.emplace(at, stage_ruin::DecodeTrigger(payload), record.raw[0x2a]);
+        } catch (...) { return {{Error::InvalidObjectParameters}, {}}; }
+    }
     std::optional<stage_signal::Signal> signal;
     if (factory == StageFactory::Signal) {
         // Kind ("c"); a placement without its parameter block is refused.
@@ -1508,6 +1586,10 @@ FactoryResult SpawnSetTask(const std::shared_ptr<detail::State>& state, tasks::T
             created = runtime.Spawn<detail::SignalTask>(parent, binding, *signal);
         else if (factory == StageFactory::SetCollision)
             created = runtime.Spawn<detail::SetCollisionTask>(parent, binding, *volume);
+        else if (factory == StageFactory::Ruin)
+            created = runtime.Spawn<detail::RuinTask>(parent, binding, *ruin, record.raw[0x2a]);
+        else if (factory == StageFactory::RuinTrigger)
+            created = runtime.Spawn<detail::RuinTriggerTask>(parent, binding, *ruin_trigger);
         else if (factory == StageFactory::Enemy)
             created = runtime.Spawn<detail::EnemyTask>(parent, binding, *enemy);
         else if (factory == StageFactory::System1) created = runtime.Spawn<detail::System1Task>(parent, binding);
@@ -1606,6 +1688,8 @@ private:
         if (id == stage_signal::kObjectId && state_->config.enable_signal) factory = StageFactory::Signal;
         if (id == stage_set_collision::kObjectId && state_->config.enable_set_collision)
             factory = StageFactory::SetCollision;
+        if (id == stage_ruin::kRuinId && state_->config.enable_ruins) factory = StageFactory::Ruin;
+        if (id == stage_ruin::kTriggerId && state_->config.enable_ruins) factory = StageFactory::RuinTrigger;
         if ((id == stage_enemy::kPawnId || id == stage_enemy::kSearcherId) && state_->config.enable_enemy)
             factory = StageFactory::Enemy;
         if (id == 3 && state_->config.enable_rings) {
@@ -1662,6 +1746,7 @@ private:
         state_->enemy_defeats.clear();
         state_->enemy_touched.fill(false);
         state_->enemy_touch_centre.fill(std::nullopt);
+        state_->ruin_centres = std::exchange(state_->pending_ruin_centres, std::nullopt);
         frame.status = {};
         frame.visited = frame.armed = frame.restored = 0;
         frame.requests.clear();
@@ -2035,6 +2120,33 @@ Query<BreakableFrame> StageSetRuntime::ObserveBreakables() const noexcept {
         for (const auto& record : state_->records)
             if (record.lease && record.lease->phase == detail::Binding::Phase::Committed && record.lease->breakable)
                 frame.live.push_back(record.lease->breakable->Snapshot());
+        return {{}, std::move(frame)};
+    } catch (...) { return {{Error::AllocationFailure}, {}}; }
+}
+Status StageSetRuntime::SetRuinCentres(const std::array<stage_ruin::Point, 3>& centres) noexcept {
+    detail::Operation operation(*state_);
+    if (!operation) return operation.GetStatus();
+    if (!state_->config.enable_ruins || !state_->generator_started) return {Error::InvalidConfig};
+    for (const auto& point : centres)
+        for (float v : point) if (!std::isfinite(v) || std::fabs(v) > 1e10f) return {Error::InvalidRangeInputs};
+    if (!state_->CanRevise()) return {Error::RevisionExhausted};
+    state_->pending_ruin_centres = centres;
+    state_->Revise();
+    return {};
+}
+Query<RuinFrame> StageSetRuntime::ObserveRuins() const noexcept {
+    detail::Operation operation(*state_, true);
+    if (!operation) return {operation.GetStatus(), {}};
+    try {
+        RuinFrame frame;
+        frame.signalled = state_->ruin_signalled;
+        frame.signals = state_->ruin_signals;
+        frame.settled = state_->ruin_settles;
+        for (const auto& record : state_->records) {
+            if (!record.lease || record.lease->phase != detail::Binding::Phase::Committed) continue;
+            if (record.lease->ruin) frame.live.push_back(record.lease->ruin->Snapshot());
+            if (record.lease->ruin_trigger) frame.triggers.push_back(record.lease->ruin_trigger->Snapshot());
+        }
         return {{}, std::move(frame)};
     } catch (...) { return {{Error::AllocationFailure}, {}}; }
 }

@@ -61,6 +61,9 @@ struct SummaryData {
     set_runtime::ItemBoxFrame item_boxes;
     set_runtime::SignalFrame signals;
     set_runtime::SetCollisionFrame set_collisions;
+    set_runtime::RuinFrame ruins;
+    std::uint64_t ruin_solids = 0;   // moving-solid boxes of present ruins after this frame
+    std::uint64_t ruin_overflow = 0; // ruin boxes refused by a full solid world, summed over frames
     std::uint64_t volume_records = 0;           // volume records in the session engine world this frame
     std::uint64_t volume_unmodelled_frames = 0; // live pitched/rolled volumes, summed over frames
     std::uint64_t object_records = 0;           // unrotated wall and solid item box records in that world this frame
@@ -133,6 +136,11 @@ private:
     stage_solids::World solids_; // Outlives the team's borrowed collision world.
     std::vector<stage_solids::Update> track_updates_, published_updates_;
     std::vector<SolidTrack> solid_tracks_;
+    // Present ruins' boxes as host translating solids (stage_ruin.hpp), published before the next team step.
+    struct RuinSolid { set_runtime::SlotId slot = 0; std::array<stage_solids::Id, 2> ids{}; };
+    std::vector<RuinSolid> ruin_solids_;
+    std::vector<stage_solids::Update> ruin_updates_;
+    void SyncRuinSolids();
     std::optional<stage_team::Team> team_;
     std::optional<stage_locator::Start> start_;
     std::unique_ptr<stage_death::Surfaces> death_;

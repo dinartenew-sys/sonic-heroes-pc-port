@@ -431,6 +431,47 @@ collision numbers are synthetic interpreter results, not retail parity.
   flight and the gravity after it, and a spring test checks the straight
   flight with a solid world present. The 600-frame host stage run is
   unchanged (599384 visible pixels).
+- Moving ruins and the second water gap (5 December, step 6). Id 0x105 is
+  `TObjS01MoveIseki` and 0x108 its trigger `TObjS01Ciseki` (stage01D ctor
+  0x87B18, Exec 0x869E4; upstream `o_s01_ciseki.cpp`), so the earlier
+  "never created" hypothesis was wrong: the 0x105 registration is in module
+  code the opcode scan missed. Team Sonic's layout has 55 ruins (53 in
+  `_P1`, 2 in `_PB`) and 12 triggers. Source observations: a trigger touched
+  by any collision writes communication value 1 into the `originalWork` of
+  every 0x105/0x106/0x107 record of its group (SET byte 0x2A), allocating
+  it on first write; a ruin whose record has no `originalWork` kills itself,
+  so a group without a trigger (Seaside Hill's group 20) never stands. A
+  signalled ruin rises from its start height (payload f32 at 4) to its
+  placement: y += last speed; speed += acceleration (f32 at 8) for 15
+  frames, then x0.94 with a floor of 1.5, cut at the placement; on arrival
+  condition bit 0x10000 keeps it there. Kinds 0 and 1 register two boxes
+  (.data 0xAEF4). Host model (`stage_ruin`, labelled simplifications): no
+  sway, state 4 (placement below start) places the ruin at once, axis
+  aligned boxes as moving solids, a trigger box against member body
+  spheres. Dash ring flight now flies straight along the ring for its
+  no-control time, then falls (host policy, as for springs and cannons;
+  action 0x28 is unread): the ring at (-4511, 285, -13290) then carries the
+  team over the quarter pipe onto the y 400 platform, which the old arc
+  (peak near y 380) could not. Route probe (diagnostic) additions: an
+  overhead dash ring aimed at the next breadcrumb is inserted and the
+  breadcrumbs under its flight dropped; the climb ends at a ring launch;
+  hops between non-launching breadcrumbs that cross over 150 units without
+  floor are removed and the chain redrawn; an item balloon within 40 of the
+  floor is a breadcrumb; a grounded Sonic or Knuckles attacks an enemy
+  within 90; deaths are traced with their cause. Result on original files:
+  post 0 at 2539 frames and post 1 at 5573 frames, both with no deaths or
+  hurts (2527 and 5219 before; the session's ruin tasks shift the timing).
+  From post 1 the ruins rise at z -13215, the team climbs them, takes the
+  ring, follows the shore loop at z -16700 and walks east to x -1715 (frame
+  8200) with no deaths. Blocker: the ruin pillar gap before the jump panels
+  at x -1372. The shore ends at x -1715 and the group 4 pillars at x -1540
+  (tops y 30) leave gaps of about 150; the host's 90-tick Tails flight at
+  1.2 a tick covers about 108 and the speed dash needs ground. A
+  RampRun change tried for the quarter pipe was reverted (it threw the team
+  off after the dash panels near z -6200). Checks: CTest 94/94 in the four
+  configurations; the new ruin test passes 265 synthetic checks; the route
+  test checks blocked hops; the dash ring test checks the straight flight.
+  The 600-frame host stage run is unchanged (599384 visible pixels).
 - Unnamed Seaside Hill ids (5 December, static reading). A scan of the
   revision-0 modules and DOL for `li rX, id` followed by `sth rX, 0x1C(...)`
   finds 89 registered editor ids in stage01D; it names the ids the inventory
@@ -440,6 +481,7 @@ collision numbers are synthetic interpreter results, not retail parity.
   the only layout id with no registration in any module or the DOL (its only
   `li 0x105` uses are a RenderWare plugin), so the generator most likely finds
   no entry for it (hypothesis; not checked by running the original lookup).
+  Corrected the same day: 0x105 is the moving ruin (entry above).
 
 ## Gate 12 collision log (1-5 December 2026)
 

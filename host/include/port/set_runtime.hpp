@@ -18,6 +18,7 @@
 #include "port/stage_dash_ring.hpp"
 #include "port/stage_item_box.hpp"
 #include "port/stage_signal.hpp"
+#include "port/stage_ruin.hpp"
 #include "port/stage_set_collision.hpp"
 
 #include <array>
@@ -58,7 +59,7 @@ struct SourceGuards {
     bool generator_available = true;
     bool set_buffer_available = true;
 };
-enum class StageFactory { Unsupported, System1, Sample2, Spring, Ring, Switch, Goal, Checkpoint, JumpPanel, Cannon, Balloon, FormGate, Breakable, DashPanel, DashRing, ItemBox, Signal, SetCollision, Enemy };
+enum class StageFactory { Unsupported, System1, Sample2, Spring, Ring, Switch, Goal, Checkpoint, JumpPanel, Cannon, Balloon, FormGate, Breakable, DashPanel, DashRing, ItemBox, Signal, SetCollision, Enemy, Ruin, RuinTrigger };
 struct GeneratorEvent {
     SlotId slot = 0;
     std::uint16_t object_id = 0;
@@ -95,6 +96,8 @@ struct Config {
     float item_box_body_radius = 4.0f; // Member sphere radius for item box contact; the team's kBodyRadius.
     bool enable_enemy = false;      // Objects 0x1510 (pawn) and 0x1500 (searcher), host enemy (stage_enemy.hpp).
     float enemy_body_radius = 4.0f; // Member sphere radius for enemy contact; the team's kBodyRadius.
+    bool enable_ruins = false;      // Objects 0x105 (moving ruin) and 0x108 (its trigger), host (stage_ruin.hpp).
+    float ruin_body_radius = 4.0f;  // Member sphere radius for the trigger box; the team's kBodyRadius.
 };
 enum class Error {
     None, ParseFailure, InvalidConfig, InvalidSlot, InvalidRangeInputs,
@@ -255,6 +258,18 @@ struct SetCollisionSnapshot {
     std::optional<stage_ccl::Record> record; // Empty when pitched or rolled (not modelled).
 };
 struct SetCollisionFrame { std::vector<SetCollisionSnapshot> live; };
+struct RuinSnapshot {
+    SlotId slot = 0; std::uint8_t group = 0; stage_ruin::Point placement{}, position{};
+    stage_ruin::Parameters parameters; stage_ruin::State state;
+    std::array<std::optional<stage_ruin::Box>, 2> boxes{}; // Empty while absent and for kind 2.
+};
+struct RuinTriggerSnapshot { SlotId slot = 0; std::uint8_t group = 0; stage_ruin::Point position{}; stage_ruin::TriggerParameters parameters; };
+struct RuinFrame {
+    std::vector<RuinSnapshot> live;
+    std::vector<RuinTriggerSnapshot> triggers;
+    std::array<bool, 256> signalled{}; // Communication value per SET group (byte 0x2A), kept for the stage.
+    std::uint64_t signals = 0, settled = 0; // Groups signalled and ruins settled, in total.
+};
 struct SignalFrame { std::uint64_t steps = 0; std::vector<SignalSnapshot> live; };
 struct ItemBoxSnapshot { SlotId slot = 0; stage_item_box::Point position{}; stage_item_box::Parameters parameters; bool open = false; };
 struct ItemBoxOpen {
@@ -444,6 +459,10 @@ public:
     Query<SignalFrame> ObserveSignals() const noexcept;
     // Collision volumes in range (enable_set_collision) with their engine records.
     Query<SetCollisionFrame> ObserveSetCollisions() const noexcept;
+    // Member body centres after movement for this frame's ruin trigger tests (enable_ruins).
+    Status SetRuinCentres(const std::array<stage_ruin::Point, 3>& centres) noexcept;
+    // Ruins and triggers in range (enable_ruins) and the signalled groups.
+    Query<RuinFrame> ObserveRuins() const noexcept;
     // Host restart rule: the ring count returns to zero; collected ring substances stay collected.
     Status ResetRingCount() noexcept;
     // Eligible SET records, including unloaded switches' retained work. Kinds

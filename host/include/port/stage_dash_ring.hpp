@@ -19,8 +19,8 @@
 //   stage_spring::Orientation({0, y - 0x4000, 0}).
 // Host simplifications, not retail parity: the test point is the member's feet (kind 1 is unresolved); the
 // team-mode branch that also gives the two other members a wait (fn_80091FAC/fn_80091F54) and the carried
-// object pass (radius 25, z -45..25) are not modelled; the member then flies a spring arc (Team::LaunchDashRing),
-// not the unrecovered action 0x28 motion. Sound, rumble, effects and graphics are not modelled.
+// object pass (radius 25, z -45..25) are not modelled; the member then flies straight along the launch for the
+// no-control time and then falls (Team::LaunchDashRing), not the unrecovered action 0x28 motion. Sound, rumble, effects and graphics are not modelled.
 namespace port::stage_dash_ring {
 inline constexpr std::uint16_t kObjectId = 0x0C;
 inline constexpr float kRadius = 20, kBack = -40, kFront = 20, kBias = 5;

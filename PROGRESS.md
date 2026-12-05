@@ -46,8 +46,8 @@ the collision engine as the default stage path (team members push each other;
    placements) that break when the leader's speed dash or power strike reaches
    them; dash panels (object 0x0B, 66 placements) that send
    a member along the ground at the panel speed for its no-control time;
-   dash rings (object 0x0C, 23 placements) that launch a member through the
-   ring in a spring-style arc; item boxes (object 0x18, 26 placements) that
+   dash rings (object 0x0C, 23 placements) that launch a member straight
+   through the ring for its no-control time, then let it fall (host policy); item boxes (object 0x18, 26 placements) that
    open on touch and add ring items to the count (other items are recorded
    only); signals (object 0x25, 22 placements) that bob in place; collision
    volumes
@@ -56,8 +56,10 @@ the collision engine as the default stage path (team members push each other;
    solid item boxes and signals are solid: unrotated walls and boxes through
    the collision engine, rotated walls and signals through a labelled host
    push-out approximation (the engine has no turned or tilted boxes yet).
-   Id 0x105 (55 placements) has no registration in any module or the DOL,
-   so the original most likely never creates it.
+   Moving ruins (object 0x105, 55 placements) rise to their placement once
+   a trigger (object 0x108, 12 placements) of their group is touched, and
+   then stand as solids (no sway; a ruin whose group has no trigger never
+   stands, as in the source).
 5. **In progress:** enemies on the route. Done: Egg Pawns (object 0x1510,
    47 placements) and searchers (object 0x1500, 21 placements) as SET
    tasks that the leader's speed dash or power strike defeats on contact,
@@ -78,11 +80,12 @@ the collision engine as the default stage path (team members push each other;
    during their no-control time, followers set down beside the leader after
    a flight or a death-surface crossing, dash attacks that count when a wall
    ends them, and jump panel arcs that last their jump time (labelled host
-   policies). Beyond post 1, the cannon at z -10940 now throws the team over
-   the water to the shore (z -11830) with no deaths. **Next:** the second
-   water gap at z -12775, where the probe walks off the shore; the collision
-   volumes (object 0x50) at x -4509 look like its stepping stones and are
-   not breadcrumbs yet. Then on to post 2.
+   policies). Beyond post 1, the cannon at z -10940 throws the team over
+   the water; the rising ruins carry it over the second gap, a dash ring
+   over the quarter pipe, and the shore loop leads east to x -1715, all with
+   no deaths. **Next:** the ruin pillar gap before the jump panels at
+   x -1372 (gaps of about 150; host flight covers about 108). Then on to
+   post 2 at x -130.
 Decoration and sound-only types (lights, lens flare, seagulls, waves, hint
 rings) come last. 17 of the 37 types (springs among them) have no register
 record in the reconstruction's stage modules, so their classes must be found
@@ -109,6 +112,13 @@ retail parity.
 
 ## Latest verified checks
 
+- 5 December (moving ruins): full CTest 94/94 in each of Win32 Release,
+  Win32 Debug, Win32 Release AddressSanitizer and x64 Release. The ruin
+  test passes 265 synthetic checks (rise rule, boxes, trigger, SET task).
+  The route probe on original Seaside Hill files reaches post 0 (2539
+  frames) and post 1 (5573 frames) with no deaths or hurts; from post 1 it
+  gets to x -1715, z -16156 (frame 8200) with no deaths. The 600-frame host
+  stage run is unchanged.
 - 5 December (cannon crossing): full CTest 93/93 in each of Win32
   Release, Win32 Debug, Win32 Release AddressSanitizer and x64 Release. The
   route probe on original Seaside Hill files still reaches post 0 (2527

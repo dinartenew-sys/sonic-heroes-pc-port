@@ -98,6 +98,8 @@ void ObjectsAndChain() {
           "Chain orders the short hops from start to target and skips the detour");
     Check(route::Chain({a, off, c, b}, from, to, 20).empty(), "Hops beyond the limit leave only the direct hop");
     Check(route::Chain({}, from, to, 30).empty(), "No breadcrumbs, no chain");
+    const auto around = route::Chain({a, off, c, b}, from, to, 60, [](std::size_t p, std::size_t q) { return p == 2 || q == 2; });
+    Check(around.size() == 2 && around[0].x == 25 && around[1].x == 75, "Blocked hops leave out their breadcrumb");
 }
 } // namespace
 

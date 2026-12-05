@@ -6,6 +6,7 @@
 // whether the target was reached, the closest approach, frames, deaths, hurts and where the leader stalled. The
 // straight line is not the authored route, so a failed segment shows where steering alone stops, not a game bug
 // by itself. Output names stage positions only; keep reports under build/local-reports/.
+#include "port/stage_ground.hpp"
 #include "port/stage_route.hpp"
 #include "port/stage_session.hpp"
 #include "port/stage_spring.hpp"
@@ -18,6 +19,7 @@
 #include <fstream>
 #include <iostream>
 #include <optional>
+#include <set>
 #include <sstream>
 #include <string>
 
@@ -54,6 +56,25 @@ bool IsLauncher(const port::stage_route::Waypoint& w) {
 std::array<std::uint64_t, 3> Launches(const port::stage_team::State& f) {
     return {f.spring_launches[0] + f.ring_launches[0], f.spring_launches[1] + f.ring_launches[1],
             f.spring_launches[2] + f.ring_launches[2]};
+}
+// Objects that throw the team across a gap: launchers, dash panels, jump panels and cannons.
+bool Throws(const port::stage_route::Waypoint& w) {
+    return IsLauncher(w) || w.number == 0x0B || w.number == 0x0F || w.number == 0x10;
+}
+// True when the straight hop from a to b passes over more than 150 planar units without walkable floor within
+// 200 below it (sampled every 10 units).
+bool Gap(const port::stage_ground::Ground& ground, const port::stage_route::Waypoint& a,
+         const port::stage_route::Waypoint& b) {
+    const float length = std::hypot(b.x - a.x, b.z - a.z);
+    if (length <= 150) return false;
+    const int samples = static_cast<int>(length / 10);
+    float open = 0;
+    for (int i = 1; i < samples; ++i) {
+        const float t = static_cast<float>(i) / samples;
+        if (ground.Probe(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t, 60, 200)) open = 0;
+        else if ((open += length / samples) > 150) return true;
+    }
+    return false;
 }
 // The centre of a launcher's trigger box: 4 units along its placement's up axis.
 Vec3 Aim(const port::stage_route::Waypoint& w) {
@@ -108,10 +129,7 @@ int main(int argc, char** argv) {
         const auto waypoints = route::Waypoints(paths.value);
         if (waypoints.empty()) throw std::runtime_error("No checkpoint post or goal ring in the layouts");
         const auto springs = route::Springs(paths.value);
-        // Item balloons float out of reach above the path: not breadcrumbs.
         auto objects = route::RouteObjects(paths.value);
-        objects.erase(std::remove_if(objects.begin(), objects.end(), [](const auto& w) { return w.number == 0x19; }),
-                      objects.end());
         // Waypoint 0 is the stage start; waypoint k > 0 is the (k-1)th post or goal.
         const unsigned count = static_cast<unsigned>(waypoints.size()) + 1;
         const unsigned last = (std::min)(o.to, count - 1);
@@ -119,6 +137,11 @@ int main(int argc, char** argv) {
 
         auto session = ss::Session::Open(o.prefix, static_cast<std::uint8_t>(o.team), true, o.ground);
         if (!o.death.empty()) session->EnableDeathSurfaces(o.death);
+        // Item balloons mostly float out of reach above the path: only one within 40 of walkable floor below it
+        // is a breadcrumb (Seaside Hill's at (-4171, 120, -16698) marks the shore loop).
+        objects.erase(std::remove_if(objects.begin(), objects.end(), [&](const auto& w) {
+                          return w.number == 0x19 && !session->Ground()->Probe(w.x, w.y, w.z, 0, 40); }),
+                      objects.end());
         for (int t = 0; t < 60; ++t) session->Tick(); // settle at the start
         const auto place = [&](unsigned k) {
             const auto& w = waypoints[k - 1];
@@ -145,7 +168,31 @@ int main(int argc, char** argv) {
             if (o.crumbs) {
                 route::Waypoint from;
                 from.x = leader().x; from.y = leader().y; from.z = leader().z;
-                crumbs = route::Chain(objects, from, seg.target, 3000);
+                // A hop between two breadcrumbs that do not launch the team must not cross open water: a run of
+                // over 150 planar units without walkable floor within 200 below the hop removes it, and the chain
+                // is drawn again (Seaside Hill's shore loop at z -16700 past the bay at x -3850..-3400).
+                std::set<std::pair<std::size_t, std::size_t>> blocked;
+                const auto node = [&](std::size_t i) -> const route::Waypoint& {
+                    return i == 0 ? from : i == 1 ? seg.target : objects[i - 2]; };
+                for (int pass = 0; pass < 20; ++pass) {
+                    crumbs = route::Chain(objects, from, seg.target, 3000,
+                                          [&](std::size_t a, std::size_t b) { return blocked.count({a, b}) != 0; });
+                    std::vector<std::size_t> path{0};
+                    for (const auto& c : crumbs)
+                        for (std::size_t i = 0; i < objects.size(); ++i)
+                            if (objects[i].number == c.number && objects[i].x == c.x && objects[i].y == c.y &&
+                                objects[i].z == c.z) { path.push_back(i + 2); break; }
+                    path.push_back(1);
+                    bool changed = false;
+                    for (std::size_t h = 1; h + 1 < path.size() && path.size() == crumbs.size() + 2; ++h) {
+                        const auto& a = node(path[h]);
+                        const auto& b = node(path[h + 1]);
+                        if (Throws(a) || (path[h + 1] != 1 && Throws(b)) || !Gap(*session->Ground(), a, b)) continue;
+                        blocked.insert({path[h], path[h + 1]});
+                        changed = true;
+                    }
+                    if (!changed) break;
+                }
                 // Drop side-facing springs that fire away from the breadcrumb after them (a spring on the far
                 // ledge's face aimed back across the gap): they cannot carry the team onwards.
                 for (std::size_t j = 0; j < crumbs.size();) {
@@ -156,6 +203,37 @@ int main(int argc, char** argv) {
                     if (w.number == 0x01 && std::hypot(ux, uz) > 0.5f && ux * (next.x - w.x) + uz * (next.z - w.z) < 0)
                         crumbs.erase(crumbs.begin() + static_cast<std::ptrdiff_t>(j));
                     else ++j;
+                }
+                // A dash ring hanging 40..150 above a breadcrumb (within 150 planar) whose launch points towards
+                // the breadcrumb after it is the way on: steer to the ring first and drop the breadcrumbs below
+                // it that its flight passes over (within 300 planar along the launch). Seaside Hill's ring at
+                // (-4511, 285, -13290) carries the team over the quarter pipe that the dash panels below it feed.
+                for (std::size_t j = 0; j < crumbs.size(); ++j) {
+                    const auto& w = crumbs[j];
+                    const auto next = j + 1 < crumbs.size() ? crumbs[j + 1] : seg.target;
+                    for (const auto& r : objects) {
+                        if (r.number != 0x0C || Planar({w.x, w.y, w.z}, r.x, r.z) > 150 || r.y < w.y + 40 ||
+                            r.y > w.y + 150 || std::any_of(crumbs.begin(), crumbs.end(), [&](const auto& c) {
+                                return c.number == 0x0C && c.x == r.x && c.y == r.y && c.z == r.z; }))
+                            continue;
+                        const auto pitch = static_cast<std::uint32_t>(r.pitch) & 0xffffu;
+                        const double angle = pitch * (6.2831853071795864769 / 65536);
+                        const auto v = port::stage_spring::TransformVector(
+                            port::stage_spring::Orientation({0, static_cast<std::int32_t>((r.yaw - 0x4000) & 0xffff), 0}),
+                            {static_cast<float>(std::cos(angle)), static_cast<float>(std::sin(angle)), 0});
+                        const double planar = std::hypot(double(v[0]), double(v[2]));
+                        const double dx = double(next.x) - r.x, dz = double(next.z) - r.z, dn = std::hypot(dx, dz);
+                        if (planar < 0.1 || dn < 1 || (v[0] * dx + v[2] * dz) / (planar * dn) < 0.7) continue;
+                        const auto ring = r;
+                        crumbs.insert(crumbs.begin() + static_cast<std::ptrdiff_t>(j), ring);
+                        for (std::size_t m = j + 1; m < crumbs.size();) {
+                            const double along = ((crumbs[m].x - ring.x) * v[0] + (crumbs[m].z - ring.z) * v[2]) / planar;
+                            if (crumbs[m].y < ring.y && along > -50 && along < 300)
+                                crumbs.erase(crumbs.begin() + static_cast<std::ptrdiff_t>(m));
+                            else ++m;
+                        }
+                        break;
+                    }
                 }
             }
             std::size_t crumb = 0;
@@ -233,7 +311,11 @@ int main(int argc, char** argv) {
                 auto pad = route::Steer(*session->ControlYaw(), at, steer_to, 2);
                 if (crumb < crumbs.size() && IsLauncher(crumbs[crumb]) && at.y > to.y + 12 && Planar(at, to.x, to.z) < 6)
                     pad = {};
-                if (lift && launches[lead] > lift_launches[lead]) { lift.reset(); lifted = true; }
+                if (lift && launches[lead] > lift_launches[lead]) {
+                    // A dash ring's straight flight is the way on: end the climb instead of flying from its apex.
+                    if (lift->number == 0x0C) climb = -1;
+                    lift.reset(); lifted = true;
+                }
                 if (climb >= 0 && lift) pad = route::Steer(*session->ControlYaw(), at, {lift->x, lift->y, lift->z}, 0.5f);
                 const auto& form = s.formation;
                 const bool grounded = form.grounded[form.leader];
@@ -259,6 +341,17 @@ int main(int argc, char** argv) {
                     // A launcher well overhead (a dash ring above a gap): fly up to it.
                     climb = 0; ++seg.climbs;
                     lift = crumbs[crumb]; lifted = false; lift_launches = launches;
+                } else if (grounded && form.leader != 2 && form.action == port::stage_team::Action::None && f % 10 == 0 &&
+                           std::any_of(s.enemies.live.begin(), s.enemies.live.end(), [&](const auto& e) {
+                               return Planar(at, e.position[0], e.position[2]) < 90 && std::abs(at.y - e.position[1]) < 40;
+                           })) {
+                    // An enemy within 90 (Seaside Hill's Egg Pawns past the ring at (-2415, 643, -6453)): turn to the
+                    // nearest and attack it (speed dash or power strike).
+                    const auto e = std::min_element(s.enemies.live.begin(), s.enemies.live.end(), [&](const auto& a, const auto& b) {
+                        return Planar(at, a.position[0], a.position[2]) < Planar(at, b.position[0], b.position[2]); });
+                    pad = route::Steer(*session->ControlYaw(), at, {e->position[0], e->position[1], e->position[2]}, 0);
+                    pad.buttons |= port::input::kButtonB;
+                    ++seg.attacks;
                 } else if (stalled && grounded && f % 15 == 0 && wall_tries < 4 &&
                            std::any_of(s.breakables.live.begin(), s.breakables.live.end(), [&](const auto& w) {
                                return w.phase == port::stage_breakable::Phase::Standing &&
@@ -294,6 +387,11 @@ int main(int argc, char** argv) {
                 ++seg.frames;
                 const auto& n = session->Summary();
                 if (n.deaths != deaths_before) {
+                    if (o.trace && n.last_death) {
+                        std::fprintf(stderr, "seg %u death frame %llu member %u cause %d polygon %u (leader before at %.0f %.0f %.0f)\n",
+                                     k, static_cast<unsigned long long>(seg.frames), n.last_death->member,
+                                     int(n.last_death->cause), n.last_death->polygon, trail.back().x, trail.back().y, trail.back().z);
+                    }
                     // Restarted at a post or the start: drop the climb and steer from the first breadcrumb again.
                     crumb = 0; climb = -1; lift.reset(); lifted = false; thrown = false; trail.clear();
                 }

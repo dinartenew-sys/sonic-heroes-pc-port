@@ -130,6 +130,8 @@ std::unique_ptr<Session> Session::Open(const std::filesystem::path& prefix, std:
     config.enemy_body_radius = stage_team::Team::kBodyRadius;
     config.enable_dash_panel = stage->ground_ != nullptr;
     config.enable_dash_ring = stage->ground_ != nullptr;
+    config.enable_ruins = stage->ground_ != nullptr;
+    config.ruin_body_radius = stage_team::Team::kBodyRadius;
     auto loaded = sr::StageSetRuntime::LoadStageFiles(paths.value, inputs, config, sr::MissingLayout::EmptyLayer);
     if (!loaded) throw std::runtime_error(std::string("Loading stage layouts: ") +
                                          sr::ErrorName(loaded.status.error) + " " + loaded.detail);
@@ -266,6 +268,44 @@ void Session::HurtByEnemies() {
     }
 }
 
+void Session::SyncRuinSolids() {
+    // Each present ruin's boxes become translating solids at their new centres from the next frame; a ruin that
+    // left range (or a box refused by a full world) has none.
+    std::vector<RuinSolid> kept;
+    kept.reserve(summary_.ruins.live.size());
+    summary_.ruin_solids = 0;
+    for (const auto& r : summary_.ruins.live) {
+        if (!r.boxes[0]) continue;
+        auto found = std::find_if(ruin_solids_.begin(), ruin_solids_.end(),
+                                  [&](const RuinSolid& s) { return s.slot == r.slot; });
+        RuinSolid solid{r.slot, {}};
+        if (found != ruin_solids_.end()) {
+            solid = *found;
+            found->slot = static_cast<set_runtime::SlotId>(-1); // taken
+        }
+        for (unsigned i = 0; i < 2; ++i) {
+            if (!r.boxes[i]) continue;
+            const auto& b = *r.boxes[i];
+            const stage_solids::Vector centre{b.centre[0], b.centre[1], b.centre[2]};
+            if (solid.ids[i]) {
+                ruin_updates_.push_back({solid.ids[i], centre});
+                ++summary_.ruin_solids;
+                continue;
+            }
+            try {
+                solid.ids[i] = solids_.Insert(centre, {b.half[0], b.half[1], b.half[2]});
+                ++summary_.ruin_solids;
+            } catch (const std::length_error&) { ++summary_.ruin_overflow; }
+        }
+        kept.push_back(solid);
+    }
+    for (const auto& old : ruin_solids_) {
+        if (old.slot == static_cast<set_runtime::SlotId>(-1)) continue;
+        for (auto id : old.ids) if (id) solids_.Erase(id);
+    }
+    ruin_solids_ = std::move(kept);
+}
+
 void Session::PushOutOfHostSolids() {
     // Host approximation after the engine's write-back: each member's body sphere leaves the rotated walls and
     // signals; its flags join the engine's for this frame (overlap, and above when pushed up).
@@ -304,6 +344,8 @@ void Session::Tick(const input::PadStatus& normalized, const std::vector<stage_s
     published_updates_.clear();
     published_updates_.insert(published_updates_.end(), solids.begin(), solids.end());
     published_updates_.insert(published_updates_.end(), track_updates_.begin(), track_updates_.end());
+    published_updates_.insert(published_updates_.end(), ruin_updates_.begin(), ruin_updates_.end());
+    ruin_updates_.clear();
     solids_.Publish(published_updates_);
     sr::Query<std::uint8_t> history;
     if (team_) {
@@ -370,6 +412,10 @@ void Session::Tick(const input::PadStatus& normalized, const std::vector<stage_s
                                       state.action == stage_team::Action::PowerStrike;
             Check(set_->SetBreakableMotions(motions, attacking), "Recording breakable wall contact");
             Check(set_->SetEnemyMotions(motions, attacking), "Recording enemy contact");
+            std::array<stage_ruin::Point, 3> centres;
+            for (unsigned role = 0; role < 3; ++role)
+                centres[role] = {feet[role][0], feet[role][1] + stage_team::Team::kBodyRadius, feet[role][2]};
+            Check(set_->SetRuinCentres(centres), "Recording ruin trigger contact");
         }
         history = set_->RecordTeamPositions(0, state.leader, state.positions);
         summary_.formation = state;
@@ -449,6 +495,10 @@ void Session::Tick(const input::PadStatus& normalized, const std::vector<stage_s
             }
         }
         summary_.set_collisions = std::move(volumes.value);
+        auto ruins = set_->ObserveRuins();
+        Check(ruins.status, "Reading moving ruins");
+        summary_.ruins = std::move(ruins.value);
+        SyncRuinSolids();
         auto gates = set_->ObserveFormGates();
         Check(gates.status, "Reading form gates");
         // The leader passing a gate sets the formation; a held team (cannon) changes nothing.

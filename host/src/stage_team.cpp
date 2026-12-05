@@ -179,6 +179,11 @@ void Team::LaunchDashRing(std::size_t role, stage_spring::Launch impulse) {
         std::hypot(v[0],v[1],v[2]) > stage_dash_ring::kMaxSpeed + 1e-4f || impulse.no_control_ticks > 0x7fff)
         throw std::invalid_argument("Invalid dash ring impulse");
     StartFlight(role, impulse);
+    // Host policy: like a regular spring or cannon, the member flies straight along the ring's launch for the
+    // no-control time, then falls (action 0x28's motion is unread). Seaside Hill's ring at (-4511, 285, -13290)
+    // then carries the team over the quarter pipe onto the y 400 platform; as a walking-gravity arc it peaks
+    // near y 380, below the lip.
+    straight_[role] = true;
     ++state_.ring_launches[role];
 }
 

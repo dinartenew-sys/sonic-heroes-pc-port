@@ -115,6 +115,8 @@ void TeamLaunch() {
     t.Step({});
     s = t.Snapshot();
     Check(s.positions[leader].z < start.z - 14 && s.positions[leader].y > start.y + 19, "The member flies the ring arc");
+    t.Step({});
+    Check(t.Snapshot().vertical_speed[leader] == 20, "Straight along the ring during the no-control time (host policy)");
     for (int i = 0; i < 400 && !t.Snapshot().grounded[leader]; ++i) t.Step({});
     Check(t.Snapshot().grounded[leader] && !t.Snapshot().spring_airborne[leader], "The arc lands");
     t.LaunchDashRing(leader, {{0, 35, 0}, 0});

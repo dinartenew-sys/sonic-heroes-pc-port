@@ -65,14 +65,15 @@ std::vector<Waypoint> RouteObjects(const std::vector<std::filesystem::path>& lay
 }
 
 std::vector<Waypoint> Chain(const std::vector<Waypoint>& crumbs, const Waypoint& from, const Waypoint& to,
-                            float max_hop) {
+                            float max_hop, const std::function<bool(std::size_t, std::size_t)>& blocked) {
     // Nodes: 0 = from, 1 = to, 2.. = crumbs. Dense Dijkstra; layouts hold at most a few thousand objects.
     const std::size_t n = crumbs.size() + 2;
     const auto node = [&](std::size_t i) -> const Waypoint& { return i == 0 ? from : i == 1 ? to : crumbs[i - 2]; };
     const auto cost = [&](std::size_t a, std::size_t b) {
         const auto& p = node(a); const auto& q = node(b);
         const double d = std::hypot(double(p.x) - q.x, double(p.y) - q.y, double(p.z) - q.z);
-        return a == 0 && b == 1 ? d * d : d > max_hop ? std::numeric_limits<double>::infinity() : d * d;
+        if (a == 0 && b == 1) return d * d;
+        return d > max_hop || (blocked && blocked(a, b)) ? std::numeric_limits<double>::infinity() : d * d;
     };
     std::vector<double> best(n, std::numeric_limits<double>::infinity());
     std::vector<std::size_t> previous(n, n);

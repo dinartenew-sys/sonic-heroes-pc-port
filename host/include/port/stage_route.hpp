@@ -5,6 +5,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <initializer_list>
 #include <vector>
 
@@ -34,9 +35,11 @@ std::vector<Waypoint> Springs(const std::vector<std::filesystem::path>& layouts)
 std::vector<Waypoint> RouteObjects(const std::vector<std::filesystem::path>& layouts);
 // The breadcrumbs on the cheapest chain from `from` to `to` (endpoints excluded), costing each hop its squared
 // 3D length so that many short hops beat one long one; hops longer than `max_hop` are not used. Empty when the
-// direct hop is cheapest or no chain exists. A host guess at the authored path, not stage data.
+// direct hop is cheapest or no chain exists. `blocked(a, b)`, when given, removes the hop between nodes a and b
+// (0 = from, 1 = to, k + 2 = crumbs[k]); the direct hop is never removed. A host guess at the authored path, not
+// stage data.
 std::vector<Waypoint> Chain(const std::vector<Waypoint>& crumbs, const Waypoint& from, const Waypoint& to,
-                            float max_hop);
+                            float max_hop, const std::function<bool(std::size_t, std::size_t)>& blocked = {});
 // A normalized pad sample (stick magnitude 72, PADClamp's cardinal cap) that moves a team whose control basis
 // is `control_yaw` from `from` towards `to` in the horizontal plane; neutral within `arrive` of the target.
 input::PadStatus Steer(std::int32_t control_yaw, const set_runtime::Vec3& from, const set_runtime::Vec3& to,
