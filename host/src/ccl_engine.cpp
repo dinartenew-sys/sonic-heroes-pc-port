@@ -12,7 +12,7 @@ using ccl_shapes::Vec3;
 namespace cs = ccl_shapes;
 
 constexpr std::uint32_t kHandler90 = 0x800308F0, kHandler99 = 0x8003A7B0, kHandler910 = 0x800282DC,
-                        kHandler91 = 0x8002FD44, kHandler912 = 0x800351F0, kHandler14 = 0x800298AC;
+                        kHandler91 = 0x8002FD44, kHandler912 = 0x800351F0, kHandler14 = 0x800298AC, kHandler04 = 0x8002D338;
 
 struct Placed {
     Vec3 position{};
@@ -135,7 +135,7 @@ void Engine::HandlePair(Owner& a, std::size_t ia, Owner& b, std::size_t ib, Stat
         ++stats.handler_calls;
         const Side first = route.swapped ? Side{&b, ib, &b.shape(ib)} : Side{&a, ia, &a.shape(ia)};
         const Side second = route.swapped ? Side{&a, ia, &a.shape(ia)} : Side{&b, ib, &b.shape(ib)};
-        const Placed p1 = Place(*first.owner, *first.shape, route.handler == kHandler14), p2 = Place(*second.owner, *second.shape, route.handler == 0x800383A4 || route.handler == kHandler14);
+        const Placed p1 = Place(*first.owner, *first.shape, route.handler == kHandler14 || route.handler == kHandler04), p2 = Place(*second.owner, *second.shape, route.handler == 0x800383A4 || route.handler == kHandler14 || route.handler == kHandler04);
         struct CallTrace {
             bool on; std::uint32_t handler; const Side &s1, &s2; Body *bd1, *bd2;
             std::uint16_t f1, f2; Vec3 q1, q2; bool* modelled; const Engine* e;
@@ -176,7 +176,10 @@ void Engine::HandlePair(Owner& a, std::size_t ia, Owner& b, std::size_t ib, Stat
                 if (c.applied1) first.owner->pose.position = Add(first.owner->pose.position, c.delta1);
                 if (c.applied2) second.owner->pose.position = Add(second.owner->pose.position, c.delta2);
             }
-        } else if (route.handler == kHandler14 && first.shape->form == 1 && second.shape->form == 4) {
+        } else if (((route.handler == kHandler14 && first.shape->form == 1) || (route.handler == kHandler04 && (first.shape->form == 0 || first.shape->form == 9))) && second.shape->form == 4) {
+            // fn_8002D338 (0/4, 4/0, 4/9) is the same test with a sphere-like first body: its +0x14 radius is also the
+            // vertical half extent, and the side push keeps the owner's offset from its record centre.
+            const bool sph = route.handler == kHandler04;
             // fn_800298AC: form-1 cylinder (first) against a form-4 box (second) in the box frame (box owner yaw + record yaw).
             // Only the cylinder owner moves; the contact and damage calls run before the push gate, so the gate sees
             // the damage byte a damaged side just received (as in 9/11).
@@ -193,7 +196,7 @@ void Engine::HandlePair(Owner& a, std::size_t ia, Owner& b, std::size_t ib, Stat
             Vec3 d = Sub(p1.position, p2.position);
             if (fyaw != 0) d = ToLocal(d, ns, nc);
             cs::Input14 in14;
-            in14.cylinder = first.shape->dims; in14.box = second.shape->dims;
+            in14.cylinder = first.shape->dims; if (sph) in14.cylinder.b = in14.cylinder.a; in14.box = second.shape->dims;
             in14.cylinder_y = p1.position.y; in14.box_y = p2.position.y;
             in14.local_x = d.x; in14.local_z = d.z;
             const cs::Contact14 c14 = cs::Resolve14(in14);
@@ -220,8 +223,13 @@ void Engine::HandlePair(Owner& a, std::size_t ia, Owner& b, std::size_t ib, Stat
                     Vec3 pos = first.owner->pose.position;
                     if (c14.kind == 3) {
                         const Vec3 w = fyaw != 0 ? ToWorld({c14.target_x, 0.0f, c14.target_z}, ys, yc) : Vec3{c14.target_x, 0.0f, c14.target_z};
-                        pos.x = p2.position.x + w.x;
-                        pos.z = p2.position.z + w.z;
+                        if (sph) {
+                            pos.x = p2.position.x + ((first.owner->pose.position.x - p1.position.x) + w.x);
+                            pos.z = p2.position.z + ((first.owner->pose.position.z - p1.position.z) + w.z);
+                        } else {
+                            pos.x = p2.position.x + w.x;
+                            pos.z = p2.position.z + w.z;
+                        }
                     } else {
                         pos.y += c14.lift_y;
                     }
