@@ -239,9 +239,7 @@ void Engine::HandlePair(Owner& a, std::size_t ia, Owner& b, std::size_t ib, Stat
             // result flag; only kind-0 owners have an entry, other kinds leave a stale stack value, so they are
             // bounded as unmodelled.
             // 9/4 also reads the mode word (0x8042C1A0, fn_800383A4 at 0x8003846C) and is only modelled for 0.
-            // A yawed 9/7 with a world-space form-9 record (word4 0x20) disagrees with the interpreter (golden seed 43,
-            // the vertical push side), so that combination is bounded as unmodelled.
-            if (hidden_owner_yaw || (local_form == 7 && (p2.yaw != 0 || second.owner->pose.angle_y != 0) && (first.shape->word4 & ccl_owner::kWord4WorldSpace)) || ((local_form == 13 || local_form == 5) && first.owner->kind() != 0) ||
+            if (hidden_owner_yaw || ((local_form == 13 || local_form == 5) && first.owner->kind() != 0) ||
                 (local_form == 4 && (config_.form91_axis_select < 0 || config_.form91_axis_select > 5))) {
                 modelled = false;
             } else if (fyaw != 0 && local_form != 6) {
@@ -257,7 +255,12 @@ void Engine::HandlePair(Owner& a, std::size_t ia, Owner& b, std::size_t ib, Stat
                 cs::LocalInput in;
                 in.form9 = first.shape->dims; in.partner = second.shape->dims;
                 in.position = Sub(p1.position, p2.position);
-                in.previous = Sub(p1.previous, p2.position);
+                Vec3 prev1 = p1.previous;
+                // 9/7 with a world-space form-9 record (interpreter, golden seed 43 and variant sweeps): the record's previous
+                // point is its world offset plus the owner's own step (previous - position), not the owner's previous.
+                if (local_form == 7 && (first.shape->word4 & ccl_owner::kWord4WorldSpace))
+                    prev1 = Add(p1.position, Sub(first.owner->pose.previous, first.owner->pose.position));
+                in.previous = Sub(prev1, p2.position);
                 if (local_form == 4 || local_form == 5 || local_form == 6 || local_form == 13) {
                     Vec3 ref = p2.position;
                     // 9/6 reads the partner record centre unrotated: the owner yaw does not turn it (interpreter, synthetic).

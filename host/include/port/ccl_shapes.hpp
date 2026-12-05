@@ -89,7 +89,7 @@ struct LocalInput {
 // Exact parts: 9/2, 9/3 (including partner word4 0x04000000 and 0x08000000), 9/8 (full, including word4
 // 0x04000000, 0x10000000 and both together), 9/6 (mode words 0..5 as a permuted and mirrored mode-0 frame; partner yaw and owner yaw are ignored) and 9/4 (mode word 0, record flag bits clear; 9/4 also
 // with partner word4 0x04000000 or 0x10000000 in the swept side-push branch), 9/7 box
-// and edge variants (yawed frames use the game sine table in the host engine), 9/11 cap contact and the wall contact (upright and yawed frames).
+// and edge variants (yawed frames use the game sine table in the host engine; a world-space form-9 record's previous point is its offset plus the owner step), 9/11 cap contact and the wall contact (upright and yawed frames).
 // 9/4 also models frames turned by owner yaw plus record yaw (game sine table, mode word 0), including quarter-turn totals (0x4000, 0xC000, 0x2000+0x2000); only exact boundary ties differ.
 // Not implemented (unmodelled): 9/6 with a mode word outside 0..5; yawed 9/4 with another mode word.
 // 9/2 also covers the mid-plane band (|y| <= 0.1 when b9 + b is near 3): +z by 0.1 * (t - |y|), no partner push.
