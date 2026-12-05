@@ -120,6 +120,11 @@ public:
     ~Session();
     const SummaryData& Summary() const noexcept { return summary_; }
     const stage_ground::Ground* Ground() const noexcept { return ground_.get(); }
+    // Host diagnostics (route probe), not game behaviour: the team's control yaw, and a restart at an arbitrary
+    // point facing `yaw` that is not a death (rings, posts and counters are kept). Teleport requires a terrain
+    // session before shutdown and throws, leaving the team unchanged, where the point has no support.
+    std::optional<std::int32_t> ControlYaw() const noexcept;
+    void Teleport(float x, float y, float z, std::int32_t yaw);
 private:
     struct SolidTrack { stage_solids::Id id = 0; tasks::TaskHandle task; };
     Session() = default;

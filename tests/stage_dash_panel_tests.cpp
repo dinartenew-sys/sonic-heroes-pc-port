@@ -114,7 +114,17 @@ void TeamDash() {
           s.spring_no_control[leader] == 0, "The dash follows the floor and ends");
     const auto stop = s.positions[leader];
     t.Step({});
-    Check(t.Snapshot().positions[leader].z == stop.z, "No speed is kept after the dash (host simplification)");
+    s = t.Snapshot();
+    Check(std::fabs(s.positions[leader].z - (stop.z - 7)) < 1e-3f &&
+          std::fabs(std::hypot(s.carry_velocity[leader].x, s.carry_velocity[leader].z) - (7 - port::stage_team::kCarryDecay)) < 1e-4f,
+          "The dash speed is carried after the dash and decays (host speed carry)");
+    for (int i = 0; i < 80; ++i) t.Step({});
+    s = t.Snapshot();
+    Check(s.carry_velocity[leader].x == 0 && s.carry_velocity[leader].z == 0 && s.slope_launches[leader] == 0 &&
+          s.grounded[leader], "On flat ground the carry ends at the walk stride without a launch");
+    const auto rest = s.positions[leader];
+    t.Step({});
+    Check(t.Snapshot().positions[leader].z == rest.z, "No speed is kept after the carry ends");
     t.DashPanel(leader, {{7, 0, 0}, 0});
     t.Step({});
     Check(std::fabs(t.Snapshot().positions[leader].x - (stop.x + 7)) < 1e-3f, "Time 0 still moves one tick");
@@ -130,6 +140,39 @@ void TeamDash() {
     Reject([&] { t.DashPanel(1, {{0, 0, -7}, 0}); });
     port::stage_team::Team noGround({0, 0, 0, 0, 0, 0, 0});
     Reject([&] { noGround.DashPanel(0, {{0, 0, -7}, 0}); });
+}
+
+// Flat floor for z 0..400, then a ramp rising 40 over z 0..-100 (slope 0.4) that ends in a drop.
+port::collision::Resource Ramp() {
+    port::collision::Resource r;
+    r.positions = {{-50, 0, 400}, {50, 0, 400}, {50, 0, 0}, {-50, 0, 0}, {50, 40, -100}, {-50, 40, -100}};
+    for (const auto corners : {std::array<std::uint16_t, 3>{3, 0, 1}, std::array<std::uint16_t, 3>{3, 1, 2},
+                               std::array<std::uint16_t, 3>{5, 3, 2}, std::array<std::uint16_t, 3>{5, 2, 4}}) {
+        port::collision::Polygon q; q.neighbors.fill(0xffff);
+        for (int i = 0; i < 3; ++i) q.indices[i] = corners[i];
+        q.normal = {0, 1, 0}; r.polygons.push_back(q);
+    }
+    r.header.position_count = 6; r.header.polygon_count = 4;
+    r.bounds_min = {-50, 0, -100}; r.bounds_max = {50, 40, 400};
+    return r;
+}
+
+void SlopeLaunch() {
+    const port::stage_ground::Ground ramp(Ramp());
+    port::stage_team::Team t({0, 0, 50, 0, 0, 0, 0}, &ramp);
+    for (int i = 0; i < 5; ++i) t.Step({});
+    const auto leader = t.Snapshot().leader;
+    Check(t.Snapshot().grounded[leader], "Leader stands before the ramp");
+    t.DashPanel(leader, {{0, 0, -10}, 0});
+    for (int i = 0; i < 40 && !t.Snapshot().slope_launches[leader]; ++i) t.Step({});
+    const auto& s = t.Snapshot();
+    const float rise = 10 * std::sin(std::atan(0.4f));
+    Check(s.slope_launches[leader] == 1 && s.spring_airborne[leader] && !s.grounded[leader] &&
+          s.vertical_speed[leader] > 2.5f && s.vertical_speed[leader] < rise &&
+          s.positions[leader].z < -100, "Carried speed (decaying on the ramp) leaves the ramp's end along its slope");
+    Check(s.carry_velocity[leader].x == 0 && s.carry_velocity[leader].z == 0 &&
+          s.spring_planar_velocity[leader].z < -7.5f && s.spring_planar_velocity[leader].z > -9.3f,
+          "The launch turns the carry into a flight along the slope");
 }
 
 // One dash panel (0x0B) at the origin, yaw 0, parameters (2, 40) in misc record 1.
@@ -197,6 +240,7 @@ int main() {
     try {
         Geometry();
         TeamDash();
+        SlopeLaunch();
         Runtime();
         std::cout << "stage_dash_panel_tests: " << checks << " checks passed (synthetic)\n";
         return 0;

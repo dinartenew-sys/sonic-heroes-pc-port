@@ -36,7 +36,9 @@ the collision engine as the default stage path (team members push each other;
 4. **In progress:** the objects the route depends on. Done: jump panels
    (object 0x0F, 11 placements) as a SET task that launches a member through
    the spring launch path; cannons (object 0x10, 4 placements) that catch the
-   team, aim the barrel and fire each member in a cannonball arc; item balloons
+   team, aim the barrel and fire each member straight along it for the
+   formation's no-control time, then under walking gravity (host policy, as
+   for springs; the player's cannon flight code is unread); item balloons
    (object 0x19, 15 placements) that burst on touch, bounce the member up and
    add ring items to the count (other items are recorded only); form gates
    (object 0x26, 6 placements) that make the matching member leader when the
@@ -64,8 +66,23 @@ the collision engine as the default stage path (team members push each other;
    member is knocked back and the team is protected for 120 frames; with
    no rings the touch is a death. Enemies do not move, attack or take
    several hits; the hit sphere, knock-back and protection are host
-   choices, and lost rings are not scattered. **Next:** check the route
-   from the start towards the goal and fix what blocks it.
+   choices, and lost rings are not scattered.
+6. **In progress:** the route check. A host route probe
+   (`HeroesRouteProbe`, a diagnostic, not the authored route) steers the
+   team at each checkpoint post in turn through breadcrumbs (route objects
+   on the cheapest chain between posts) and jumps, attacks walls or flies
+   with Tails when stalled. The team now gets from the start through post 0
+   to post 1 (x -4509, z -6922) with no deaths. That needed host speed
+   carry, slope launches and ramp runs, one-sided walls, the triple spring
+   (object 0x0002), spring flights that slide along walls and fly straight
+   during their no-control time, followers set down beside the leader after
+   a flight or a death-surface crossing, dash attacks that count when a wall
+   ends them, and jump panel arcs that last their jump time (labelled host
+   policies). Beyond post 1, the cannon at z -10940 now throws the team over
+   the water to the shore (z -11830) with no deaths. **Next:** the second
+   water gap at z -12775, where the probe walks off the shore; the collision
+   volumes (object 0x50) at x -4509 look like its stepping stones and are
+   not breadcrumbs yet. Then on to post 2.
 Decoration and sound-only types (lights, lens flare, seagulls, waves, hint
 rings) come last. 17 of the 37 types (springs among them) have no register
 record in the reconstruction's stage modules, so their classes must be found
@@ -91,6 +108,16 @@ shapes, the open team-mode triggers (notes in `docs/COLLISION_SHAPES.md`) and
 retail parity.
 
 ## Latest verified checks
+
+- 5 December (cannon crossing): full CTest 93/93 in each of Win32
+  Release, Win32 Debug, Win32 Release AddressSanitizer and x64 Release. The
+  route probe on original Seaside Hill files still reaches post 0 (2527
+  frames) and post 1 (5219 frames) with no deaths; from post 1 the cannon
+  throws the team to the far shore (landing at z -11830, frame 1030) and the
+  first death is at the next gap (z -12780). The 600-frame host stage run
+  is unchanged. New synthetic checks: straight cannon flight then walking
+  gravity, and straight spring flight with solids present. Earlier: wall
+  normal, breadcrumb chain and objects, carried landing, rescue, attack flag.
 
 - 5 December (enemy damage): full CTest 92/92 in each of Win32 Release,
   Win32 Debug, Win32 Release AddressSanitizer and x64 Release. The enemy

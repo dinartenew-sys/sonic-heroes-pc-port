@@ -61,6 +61,10 @@ void Geometry() {
           "Yaw 0x4000 launches and faces +x");
     Check(sj::Panel({0, 0, 0}, {0, 0, 0}, sj::Decode(Payload(1, 1, -200))).LaunchValue().no_control_ticks == 0,
           "Negative jump time becomes 0");
+    Check(std::fabs(panel.LaunchValue().gravity - 2 * 6.f / 160) < 1e-6f,
+          "Host launch gravity 2*vy/time returns the arc to launch height when the jump time ends");
+    Check(sj::Panel({0, 0, 0}, {0, 0, 0}, sj::Decode(Payload(1, 1, 0))).LaunchValue().gravity == 0,
+          "Jump time 0 keeps the team gravity");
     Reject([] { sj::Panel({0, 0, 0}, {}, sj::Decode(Payload(7, 7, 0))); });
     Reject([] { sj::Panel({std::numeric_limits<float>::infinity(), 0, 0}, {}, {}); });
 

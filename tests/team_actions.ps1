@@ -144,7 +144,8 @@ try {
     $settled = Run $roomOptions 270 'ceiling-landed'
     if ($stopped.team_action.name -ne 'none' -or $stopped.team_ground.wall_contacts[0] -lt 1 -or
         $stopped.stage.leader_position[2] -lt 2924 -or $stopped.stage.leader_position[2] -gt 2924.02 -or
-        $settled.team_ground.ceiling_contacts[2] -lt 1 -or $settled.team_ground.landings -ne 3 -or
+        $settled.team_ground.ceiling_contacts[2] -lt 1 -or $settled.team_ground.landings -ne 1 -or
+        $settled.team_ground.carried_landings -ne 2 -or
         $settled.team_action.ticks[2] -ge 90 -or $settled.team_action.flight_remaining -ne 90 -or
         @($settled.team_ground.grounded -eq $false).Count -gt 0 -or
         ($settled.team_action.starts -join ',') -ne '1,1,1') {

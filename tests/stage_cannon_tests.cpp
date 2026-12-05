@@ -134,13 +134,19 @@ void TeamFlight() {
     Check(t.AnyHeld() && s.positions[1].x == 10 && s.positions[1].y == 1 && s.positions[1].z == 10,
           "Held member stays at the pivot");
     Check(s.positions[0].z == lead.z && s.positions[0].x == lead.x, "Pad input is ignored while a member is held");
-    t.LaunchCannon(1, {10, 26, 10}, {{0, 2, 0}, 0});
+    t.LaunchCannon(1, {10, 26, 10}, {{0, 2, 0}, 3});
     Check(!t.AnyHeld() && t.Snapshot().cannon_launches[1] == 1 && t.Snapshot().cannon_flight[1], "Fire releases the member");
+    // Host policy: straight along the barrel for the formation's no-control time, then walking gravity (0.25).
+    for (int i = 1; i <= 3; ++i) {
+        t.Step({});
+        Check(std::fabs(t.Snapshot().positions[1].y - (26 + 2.f * i)) < 1e-3f && t.Snapshot().vertical_speed[1] == 2,
+              "Cannon flight is straight while its no-control time lasts");
+    }
     t.Step({});
-    Check(std::fabs(t.Snapshot().positions[1].y - (26 + 2 - .1f)) < 1e-3f, "Cannonball gravity is 0.1 a frame");
+    Check(std::fabs(t.Snapshot().vertical_speed[1] - 1.75f) < 1e-4f &&
+          std::fabs(t.Snapshot().positions[1].y - 33.75f) < 1e-3f, "Walking gravity follows the straight flight");
     for (int i = 0; i < 200; ++i) t.Step({});
-    Check(t.Snapshot().grounded[1] && t.Snapshot().vertical_speed[1] >= -5.001f && !t.Snapshot().cannon_flight[1],
-          "Cannonball lands and the flight ends");
+    Check(t.Snapshot().grounded[1] && !t.Snapshot().cannon_flight[1], "Cannon flight lands and ends");
     t.LaunchCannon(0, {0, 0, 0}, {{0, 50, 0}, 0});
     Check(t.Snapshot().cannon_launches[0] == 1, "Speed 50 accepted");
     Reject([&] { t.LaunchCannon(0, {0, 0, 0}, {{0, 51, 0}, 0}); });

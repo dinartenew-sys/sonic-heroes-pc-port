@@ -103,6 +103,8 @@ void Response() {
     const port::stage_ground::Ground ground(r);
     auto m = Move(ground,{0,4,0},{20,0,0},1);
     Check(Near(m.center,{3.99f,4,0},.001f) && m.wall && !m.ceiling && !m.limited, "Stop at nearest wall with separation");
+    Check(Near(m.wall_normal,{1,0,0},.0001f), "The first wall contact reports its triangle's unit winding normal");
+    Check(Near(Move(ground,{0,4,0},{1,0,0},1).wall_normal,{0,0,0}), "No wall contact reports a zero wall normal");
     m = Move(ground,{0,4,0},{10,0,10},1);
     Check(Near(m.center[0],3.99293f,.001f) && Near(m.center[2],10,.001f) && !m.limited, "Slide preserves free component");
     const auto away = Move(ground,m.center,{-3,0,0},1);

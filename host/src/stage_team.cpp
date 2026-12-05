@@ -43,6 +43,10 @@ constexpr Formation formations[] = {
 // Separate the companions during assisted flight so the large power members
 // do not hide the flyer in the shared follow view. This is host spacing.
 constexpr Formation flyingFormation{1.20f, {-18, 18}, {-6, -6}};
+// Host regroup policy: a follower more than this far from its slot for this many ticks, while the leader
+// stands on ground, rejoins the formation. Not a measured retail distance or delay.
+constexpr float kRegroupDistance = 100.0f;
+constexpr std::uint16_t kRegroupTicks = 60;
 
 std::int32_t WrapYaw(std::int32_t yaw) noexcept {
     return static_cast<std::int32_t>(static_cast<std::uint32_t>(yaw) & 0xffffu);
@@ -161,6 +165,11 @@ void Team::LaunchSpring(std::size_t role, stage_spring::Launch impulse) {
         std::hypot(v[0],v[1],v[2]) > 15.00001f || impulse.no_control_ticks > 0x7fff)
         throw std::invalid_argument("Invalid terrain spring impulse");
     StartFlight(role, impulse);
+    // Host policy: a regular spring (no per-flight gravity) flies straight along its axis for its no-control
+    // time, then falls. Seaside Hill pairs side-facing springs at (-1910, 457, -6401) and (-2052, 432, -6425)
+    // whose straight paths meet each other and the y 480 ledge; under gravity they fall about 60 units short.
+    // The retail player spring motion is unread.
+    straight_[role] = impulse.gravity <= 0;
     ++state_.spring_launches[role];
 }
 
@@ -184,10 +193,14 @@ void Team::StartFlight(std::size_t role, stage_spring::Launch impulse) {
     state_.vertical_speed[role] = v[1];
     state_.spring_planar_velocity[role] = {v[0],0,v[2]};
     state_.spring_airborne[role] = true;
+    straight_[role] = false;
     state_.spring_no_control[role] = impulse.no_control_ticks;
+    state_.flight_gravity[role] = std::isfinite(impulse.gravity) && impulse.gravity > 0 ? impulse.gravity : 0;
     state_.cannon_flight[role] = false;
     state_.panel_dash_ticks[role] = 0;
     state_.panel_dash_velocity[role] = {};
+    state_.carry_velocity[role] = {};
+    carry_slope_[role] = 0;
 }
 
 bool Team::SetLeader(std::size_t role) {
@@ -244,9 +257,17 @@ void Team::LaunchCannon(std::size_t role, Vec3 origin, stage_spring::Launch impu
     state_.spring_planar_velocity[role] = {v[0],0,v[2]};
     state_.spring_airborne[role] = true;
     state_.spring_no_control[role] = impulse.no_control_ticks;
+    state_.flight_gravity[role] = 0;
     state_.cannon_flight[role] = true;
     state_.panel_dash_ticks[role] = 0;
     state_.panel_dash_velocity[role] = {};
+    // Host policy: CannonPlayer hands the member to fn_800E0B40, which, like the spring launch fn_800E0CC8,
+    // writes a local velocity (0, speed, 0) turned by the launch angles and keeps the formation time as the
+    // action's no-control value; the player code that moves that action (0x25) is unread. The member flies
+    // straight along the barrel for that time, then falls under walking gravity, as a regular spring does.
+    // Seaside Hill's cannon at (-4505, 34, -10940) then clears the water to the shore past z -11800; the
+    // cannonball's own rule (-0.1 a frame, objCalculateVelocityAsCannonBall) drops it in the water.
+    straight_[role] = true;
     ++state_.cannon_launches[role];
 }
 
@@ -264,6 +285,8 @@ void Team::DashPanel(std::size_t role, stage_spring::Launch impulse) {
     state_.spring_no_control[role] = impulse.no_control_ticks;
     state_.panel_dash_velocity[role] = {v[0],0,v[2]};
     state_.panel_dash_ticks[role] = (std::max)(impulse.no_control_ticks, std::uint16_t{1});
+    state_.carry_velocity[role] = {};
+    carry_slope_[role] = 0;
     ++state_.panel_dashes[role];
 }
 
@@ -313,6 +336,10 @@ void Team::ResetMotion() {
     state_.cannon_flight.fill(false);
     state_.panel_dash_ticks.fill(0);
     state_.panel_dash_velocity.fill({});
+    state_.carry_velocity.fill({});
+    state_.stranded_ticks.fill(0);
+    flew_ = false;
+    carry_slope_.fill(0);
     ClearCompanionJumps();
     CancelAction();
     state_.flight_remaining = kFlightTicks;
@@ -359,6 +386,63 @@ void Team::Place(const stage_locator::Start& locator) {
     UpdateSurfaces();
 }
 
+void Team::Regroup() {
+    const auto leader = state_.leader;
+    const bool settled = state_.grounded[leader] && !state_.spring_airborne[leader] && !state_.held[leader] &&
+                         state_.action != Action::Flight;
+    // Carried landing (host policy): companions still airborne when the flyer lands after a flight are set
+    // down with it, as the original's carried teammates are, instead of dropping from the flying formation's
+    // side slots past a ledge.
+    if (flew_ && settled) {
+        for (std::uint8_t role = 0; role < 3; ++role) {
+            if (role == leader || state_.grounded[role] || state_.held[role]) continue;
+            SetDown(role);
+            ++state_.carried_landings;
+        }
+    }
+    flew_ = state_.action == Action::Flight || (flew_ && !settled);
+    for (std::uint8_t role = 0; role < 3; ++role) {
+        if (role == leader) continue;
+        const auto slot = FollowerTarget(state_, role);
+        const auto& p = state_.positions[role];
+        const bool far = std::hypot(slot.x - p.x, state_.positions[leader].y - p.y, slot.z - p.z) > kRegroupDistance;
+        if (!far || state_.held[role]) { state_.stranded_ticks[role] = 0; continue; }
+        if (state_.stranded_ticks[role] < kRegroupTicks) ++state_.stranded_ticks[role];
+        if (!settled || state_.stranded_ticks[role] < kRegroupTicks) continue;
+        SetDown(role);
+        ++state_.regroups;
+    }
+}
+
+void Team::Rescue(std::size_t role) {
+    if (!ground_ || role >= 3 || role == state_.leader) throw std::invalid_argument("Invalid follower rescue");
+    state_.held[role].reset();
+    SetDown(static_cast<std::uint8_t>(role));
+    ++state_.rescues;
+}
+
+void Team::SetDown(std::uint8_t role) {
+    // Land on the walking slot's floor near the leader's height, else on the leader's own spot.
+    const auto leader = state_.leader;
+    const auto slot = FollowerTarget(state_, role);
+    const auto& l = state_.positions[leader];
+    const auto floor = ground_->Probe(slot.x, l.y, slot.z, 8, 32);
+    state_.positions[role] = floor ? Vec3{slot.x, floor->y, slot.z} : l;
+    state_.ground_polygon[role] = floor ? std::optional<std::uint32_t>(floor->polygon) : state_.ground_polygon[leader];
+    state_.grounded[role] = true;
+    state_.ground_solid[role] = floor ? std::nullopt : state_.ground_solid[leader];
+    state_.vertical_speed[role] = 0;
+    state_.spring_airborne[role] = false;
+    state_.spring_no_control[role] = 0;
+    state_.spring_planar_velocity[role] = {};
+    state_.cannon_flight[role] = false;
+    state_.flight_gravity[role] = 0;
+    state_.panel_dash_ticks[role] = 0;
+    state_.carry_velocity[role] = {};
+    carry_slope_[role] = 0;
+    state_.stranded_ticks[role] = 0;
+}
+
 void Team::UpdateSurfaces() {
     for (unsigned role=0;role<3;++role) {
         if (ground_ && state_.grounded[role] && state_.ground_polygon[role])
@@ -377,6 +461,7 @@ bool Team::MoveBody(std::size_t role, Vec3 delta, bool slide) {
     const auto moved = stage_body::Move(*ground_, {p.x,p.y+bodyRadius,p.z}, {delta.x,delta.y,delta.z}, bodyRadius, slide);
     p = {moved.center[0], moved.center[1]-bodyRadius, moved.center[2]};
     state_.wall_contacts[role] += moved.wall ? 1 : 0;
+    if (moved.wall) wall_normal_[role] = {moved.wall_normal[0], moved.wall_normal[1], moved.wall_normal[2]};
     state_.ceiling_contacts[role] += moved.ceiling ? 1 : 0;
     state_.body_limits += moved.limited ? 1 : 0;
     return moved.contacts != 0;
@@ -426,21 +511,91 @@ void Team::MovePlanar(std::size_t role, float dx, float dz) {
     }
 }
 
+// Ramp run (host policy): a steep rising face met head-on at speed launches the member up along it, standing
+// in for the original's surface following. Uses the first wall normal of the latest move.
+bool Team::RampRun(std::size_t role, Vec3 velocity) {
+    const float speed = std::hypot(velocity.x, velocity.z);
+    const auto n = wall_normal_[role];
+    if (speed < kRampRunSpeed || n.y < kRampRunMinNormal || n.y >= .5f ||
+        (n.x * velocity.x + n.z * velocity.z) / speed >= -kRampRunFacing)
+        return false;
+    const float k = std::sqrt((std::max)(1e-6f, 1 - n.y * n.y));
+    const Vec3 up{-n.x * n.y / k, k, -n.z * n.y / k}; // upward tangent of the face
+    StartFlight(role, {{up.x * speed, up.y * speed, up.z * speed}, 0});
+    ++state_.ramp_runs[role];
+    return true;
+}
+
+void Team::StepCarry(std::size_t role) {
+    auto& carry = state_.carry_velocity[role];
+    if (carry.x == 0 && carry.z == 0) return;
+    if (state_.held[role] || state_.spring_airborne[role]) { carry = {}; carry_slope_[role] = 0; return; }
+    float speed = std::hypot(carry.x, carry.z);
+    // The leader steers the carried speed with the stick (its yaw), as walking does; dashes keep their own yaw.
+    if (role == state_.leader && steering_ && state_.action == Action::None) {
+        const auto d = Rotate(0, 1, state_.yaw);
+        carry = {d.x * speed, 0, d.z * speed};
+    }
+    const auto& p = state_.positions[role];
+    const bool was_grounded = state_.grounded[role];
+    const float y0 = p.y;
+    const auto walls = state_.wall_contacts[role];
+    wall_normal_[role] = {};
+    if (was_grounded) run_velocity_[role] = carry;
+    MovePlanar(role, carry.x, carry.z);
+    if (state_.wall_contacts[role] != walls) {
+        if (!(was_grounded && RampRun(role, carry))) { carry = {}; carry_slope_[role] = 0; }
+        return;
+    }
+    if (!was_grounded) return; // airborne: the carry joins this tick's air motion and does not decay
+    const float slope = state_.grounded[role] ? (p.y - y0) / speed : -1.0f;
+    const float last = carry_slope_[role];
+    if (last > kLaunchSlope && (!state_.grounded[role] || slope < last - kLaunchSlope)) {
+        // Leave along the last rising slope with the carried speed.
+        const float a = std::atan(last), c = std::cos(a), s = std::sin(a);
+        const stage_spring::Launch launch{{carry.x * c, speed * s, carry.z * c}, 0};
+        StartFlight(role, launch);
+        ++state_.slope_launches[role];
+        return;
+    }
+    carry_slope_[role] = slope;
+    speed -= kCarryDecay;
+    if (speed <= formations[0].stride) { carry = {}; carry_slope_[role] = 0; return; }
+    const float scale = speed / (speed + kCarryDecay);
+    carry.x *= scale; carry.z *= scale;
+}
+
+float Team::FlightFall(std::size_t role) const noexcept {
+    const float speed = state_.vertical_speed[role];
+    if (straight_[role] && state_.spring_no_control[role] != 0) return speed;
+    return (std::max)(-maxFallSpeed,speed-(state_.flight_gravity[role] > 0 ? state_.flight_gravity[role] : gravity));
+}
+
 void Team::StepSpring(std::size_t role) {
     auto& p = state_.positions[role];
     auto& planar = state_.spring_planar_velocity[role];
     auto& speed = state_.vertical_speed[role];
-    speed = state_.cannon_flight[role] ? (std::max)(-stage_cannon::kBallMaxFall,speed-stage_cannon::kBallGravity)
-                                       : (std::max)(-maxFallSpeed,speed-gravity);
+    speed = FlightFall(role);
     const auto steering = std::exchange(air_planar_[role],{});
     const Vec3 delta{planar.x+steering.x,speed,planar.z+steering.z};
     const auto foot = ground_->SweepSupport({p.x,p.y,p.z},{p.x+delta.x,p.y+delta.y,p.z+delta.z});
     const Vec3 requested = foot ? Vec3{foot->position[0]-p.x,foot->position[1]-p.y,foot->position[2]-p.z} : delta;
     // Limit the body sweep to the earliest floor, so walls beyond a landing
-    // cannot affect the result. Spring momentum stops on impact; gravity then
-    // resumes. Ordinary walking still uses the existing sliding response.
-    const bool blocked = MoveBody(role,requested,false);
-    if (blocked) { planar = {}; speed = 0; }
+    // cannot affect the result. The flight slides along what it touches (host policy): a wall stops the planar
+    // impulse while the vertical speed continues, so a launch beside a face rises along it. A ceiling, or a
+    // move that makes no progress, ends the flight; walking gravity and the sliding response then take over.
+    const auto before = p;
+    const auto ceilings = state_.ceiling_contacts[role];
+    const bool blocked = MoveBody(role,requested,true);
+    if (blocked) {
+        planar = {};
+        const float wanted = std::hypot(requested.x,requested.y,requested.z);
+        const float moved = std::hypot(p.x-before.x,p.y-before.y,p.z-before.z);
+        if (state_.ceiling_contacts[role] != ceilings || moved < .01f*wanted) {
+            speed = 0;
+            if (!foot) { state_.spring_airborne[role] = false; state_.cannon_flight[role] = false; state_.flight_gravity[role] = 0; }
+        }
+    }
     if (foot && !blocked) {
         p = {foot->position[0],foot->position[1],foot->position[2]};
         planar = {}; speed = 0;
@@ -523,7 +678,7 @@ void Team::MoveSolidSegment(std::size_t role, stage_solids::Vector delta, stage_
     state_.ground_polygon[role].reset();
     state_.ground_solid[role].reset();
     const auto motion=solids_->Move({p.x,p.y+bodyRadius,p.z},delta,bodyRadius,interval,ground_,
-        state_.spring_airborne[role] ? stage_solids::Response::Stop : stage_solids::Response::Slide);
+        stage_solids::Response::Slide);
     float time=interval.begin;
     bool landed=false;
     auto record=[&](const stage_solids::Motion::Segment& segment) {
@@ -531,10 +686,16 @@ void Team::MoveSolidSegment(std::size_t role, stage_solids::Vector delta, stage_
         const bool wall=std::abs(segment.normal[0])>.01f || std::abs(segment.normal[2])>.01f;
         state_.wall_contacts[role]+=wall ? 1 : 0;
         state_.ceiling_contacts[role]+=ceiling ? 1 : 0;
+        if (wall && wall_normal_[role].x==0 && wall_normal_[role].y==0 && wall_normal_[role].z==0)
+            wall_normal_[role]={segment.normal[0],segment.normal[1],segment.normal[2]};
         if (ceiling) state_.vertical_speed[role]=0;
-        if ((wall || ceiling) && state_.spring_airborne[role]) {
+        // Spring flights slide (host policy, as StepSpring): a wall stops the planar impulse, a ceiling ends it.
+        if (wall && state_.spring_airborne[role]) state_.spring_planar_velocity[role]={};
+        if (ceiling && state_.spring_airborne[role]) {
             state_.spring_planar_velocity[role]={};
-            state_.vertical_speed[role]=0;
+            state_.spring_airborne[role]=false;
+            state_.cannon_flight[role]=false;
+            state_.flight_gravity[role]=0;
         }
     };
     for (unsigned i=0;i<motion.count;++i) {
@@ -667,6 +828,7 @@ bool Team::ConsumeCompanionJump(std::size_t role, Vec3 step) {
 
 void Team::Step(const input::PadStatus& pad) {
     previous_feet_ = state_.positions;
+    state_.attacked = false;
     StepCore(AnyHeld() ? input::PadStatus{} : pad);
     if (ccl_) ApplyCcl(previous_feet_);
 }
@@ -753,6 +915,7 @@ void Team::StepCore(const input::PadStatus& pad) {
             CancelAction();
         }
         const bool steering = pad.stick_x || pad.stick_y;
+        steering_ = steering;
         if (steering && state_.action != Action::SpeedDash && state_.action != Action::PowerStrike) {
             const auto turn = static_cast<std::int32_t>(std::lround(std::atan2(pad.stick_x, pad.stick_y) * (65536.0 / tau)));
             state_.yaw = WrapYaw(start_yaw_ + turn);
@@ -778,6 +941,7 @@ void Team::StepCore(const input::PadStatus& pad) {
             jump = false;
             ++state_.action_ticks[state_.leader];
         }
+        state_.attacked = state_.action == Action::SpeedDash || state_.action == Action::PowerStrike;
         if (ground_ && jump && state_.grounded[state_.leader]) {
             const auto direction=steering ? Rotate(0,1,state_.yaw) : Vec3{};
             QueueCompanionJumps(state_.positions[state_.leader],direction);
@@ -803,19 +967,37 @@ void Team::StepCore(const input::PadStatus& pad) {
         previous_buttons_ = teamButtons;
         if (pad.error != 0) ClearCompanionJumps();
     }
+    run_velocity_.fill({});
     std::array<bool,3> panel_dashed{};
     for (unsigned role = 0; role < 3; ++role) {
         if (!state_.panel_dash_ticks[role] || state_.held[role]) continue;
         panel_dashed[role] = true;
         const auto step = state_.panel_dash_velocity[role];
-        if (!--state_.panel_dash_ticks[role]) state_.panel_dash_velocity[role] = {};
+        if (!--state_.panel_dash_ticks[role]) {
+            state_.panel_dash_velocity[role] = {};
+            state_.carry_velocity[role] = step; // host speed carry
+            carry_slope_[role] = 0;
+        }
+        const auto walls = state_.wall_contacts[role];
+        const bool was_grounded = state_.grounded[role];
+        wall_normal_[role] = {};
+        if (was_grounded) run_velocity_[role] = step;
         MovePlanar(role, step.x, step.z);
+        if (state_.wall_contacts[role] != walls && was_grounded && RampRun(role, step)) {
+            state_.panel_dash_ticks[role] = 0;
+            state_.panel_dash_velocity[role] = {};
+            state_.spring_no_control[role] = 0;
+        }
     }
+    for (unsigned role = 0; role < 3; ++role)
+        if (!panel_dashed[role]) StepCarry(role);
     state_.strike_active = state_.action == Action::PowerStrike &&
                            state_.action_tick >= 6 && state_.action_tick < 14;
     for (std::uint8_t role = 0; role < state_.positions.size(); ++role) {
         if (role == state_.leader) continue;
         if (state_.spring_no_control[role] || state_.held[role] || panel_dashed[role]) continue;
+        const auto& carry = state_.carry_velocity[role];
+        if (carry.x != 0 || carry.z != 0) continue;
         const auto target = FollowerTarget(state_, role,air_planar_[state_.leader]);
         const auto& position = state_.positions[role];
         // fn_800EE4D0 turns a leader-relative slot and applies one quarter of
@@ -833,9 +1015,7 @@ void Team::StepCore(const input::PadStatus& pad) {
             for (unsigned index=0;index<3;++index) {
                 const auto role=static_cast<unsigned>((state_.leader+index)%3);
                 if (state_.held[role]) continue;
-                const bool ball=state_.cannon_flight[role] && state_.spring_airborne[role];
-                float vertical=state_.grounded[role] ? 0.f : ball ?
-                    (std::max)(-stage_cannon::kBallMaxFall,state_.vertical_speed[role]-stage_cannon::kBallGravity) :
+                float vertical=state_.grounded[role] ? 0.f : state_.spring_airborne[role] ? FlightFall(role) :
                     (std::max)(-maxFallSpeed,state_.vertical_speed[role]-gravity);
                 if (state_.action == Action::Flight) {
                     vertical=role==state_.leader ? flightRise : std::clamp(.25f*(state_.positions[state_.leader].y-state_.positions[role].y),-1.5f,1.5f);
@@ -846,7 +1026,17 @@ void Team::StepCore(const input::PadStatus& pad) {
                     air_planar_[role].x+=state_.spring_planar_velocity[role].x;
                     air_planar_[role].z+=state_.spring_planar_velocity[role].z;
                 }
+                const auto run_walls=state_.wall_contacts[role];
+                const bool run_grounded=state_.grounded[role];
+                wall_normal_[role]={};
                 MoveWithSolids(role,vertical);
+                // Ramp run on the solids path: the deferred ground move met a steep rising face.
+                if (run_grounded && state_.wall_contacts[role]!=run_walls &&
+                    (run_velocity_[role].x!=0 || run_velocity_[role].z!=0) && RampRun(role,run_velocity_[role])) {
+                    state_.panel_dash_ticks[role]=0;
+                    state_.panel_dash_velocity[role]={};
+                    state_.spring_no_control[role]=0;
+                }
             }
             if (state_.ceiling_contacts[state_.leader]!=ceilings) CancelAction();
             if (state_.action==Action::SpeedDash && state_.wall_contacts[state_.leader]!=walls) CancelAction();
@@ -881,6 +1071,7 @@ void Team::StepCore(const input::PadStatus& pad) {
             ++state_.void_recoveries;
             break;
         }
+        Regroup();
     }
     for (auto& ticks : state_.spring_no_control) if (ticks) --ticks;
     for (unsigned role=0;role<3;++role) state_.pending_companion_jump[role]=jump_cues_[role].remaining!=0;

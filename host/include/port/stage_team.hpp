@@ -22,6 +22,11 @@ inline constexpr std::uint32_t kDashTicks = 18, kStrikeTicks = 30, kFlightTicks 
 // six-tick window includes the handoff tick; the source checks a mid-transition
 // state, but its duration is not recovered, so this duration is a host choice.
 inline constexpr std::uint8_t kSwitchTransitionTicks = 6;
+// Host speed carry (State::carry_velocity); host choices, not source data.
+inline constexpr float kCarryDecay = 0.1f, kLaunchSlope = 0.2f;
+// Host ramp run: a member carrying at least kRampRunSpeed that meets a steep rising face head-on (normal y in
+// kRampRunMinNormal..0.5, against the carry by more than kRampRunFacing) leaves along the face at its speed.
+inline constexpr float kRampRunSpeed = 6.0f, kRampRunMinNormal = 0.05f, kRampRunFacing = 0.5f;
 const char* ActionName(Action action) noexcept;
 
 // Story roster characters in speed, power and fly role order.
@@ -58,6 +63,13 @@ struct State {
     std::array<std::optional<SolidSupport>, 3> ground_solid{};
     std::array<float, 3> vertical_speed{};
     std::uint64_t jumps = 0, landings = 0, airborne_ticks = 0, void_recoveries = 0;
+    // Host regroup policy: ticks each follower has been stranded far from its slot, and how often a stranded
+    // follower rejoined the grounded leader's formation. Retail regroups stranded members; its rule is unread.
+    std::array<std::uint16_t, 3> stranded_ticks{};
+    std::uint64_t regroups = 0;
+    // Host carried-landing policy: companions set down with the flyer when it lands after a flight.
+    std::uint64_t carried_landings = 0;
+    std::uint64_t rescues = 0; // Rescue calls (a follower crossed a death surface)
     std::uint64_t restarts = 0; // Caller-requested Restart calls (checkpoint or start).
     // Automatic follower takeoffs are separate from the controlled jump count.
     std::array<std::uint64_t,3> companion_jumps{};
@@ -65,6 +77,8 @@ struct State {
     Action action = Action::None;
     std::uint32_t action_tick = 0, flight_remaining = kFlightTicks;
     bool strike_active = false;
+    // The leader's speed dash or power strike ran this tick, even if a wall contact ended it in the same tick.
+    bool attacked = false;
     std::array<std::uint64_t, 3> action_starts{}, action_ticks{};
     std::array<std::uint64_t, 3> wall_contacts{}, ceiling_contacts{};
     std::uint64_t body_limits = 0;
@@ -75,8 +89,11 @@ struct State {
     std::array<std::uint16_t, 3> spring_no_control{};
     std::array<set_runtime::Vec3,3> spring_planar_velocity{};
     std::array<bool,3> spring_airborne{};
-    // Cannon (Hold, LaunchCannon): a held member stays at its feet until fired; cannon flight uses the
-    // cannonball rule (objCalculateVelocityAsCannonBall: -0.1 a tick, never below -5) until it lands.
+    // Per-flight fall per tick from Launch::gravity (0: walking gravity). A wall or ceiling that blocks a spring
+    // flight ends it; the member then falls and slides under walking gravity (host policy).
+    std::array<float,3> flight_gravity{};
+    // Cannon (Hold, LaunchCannon): a held member stays at its feet until fired; a fired member flies like a
+    // regular spring (straight for the formation's no-control time, then walking gravity) until it lands.
     std::array<std::optional<set_runtime::Vec3>,3> held{};
     std::array<bool,3> cannon_flight{};
     std::array<std::uint64_t,3> cannon_launches{};
@@ -85,6 +102,14 @@ struct State {
     std::array<std::uint16_t,3> panel_dash_ticks{};
     std::array<std::uint64_t,3> panel_dashes{};
     std::array<std::uint64_t,3> ring_launches{};
+    // Host speed carry (labelled approximation, not the original player physics): when a dash panel's time
+    // ends the member keeps its planar velocity, losing kCarryDecay a grounded tick until it falls to the walk
+    // stride. A carrying member that runs off, or crests, a slope rising more than kLaunchSlope leaves the
+    // ground along that slope (StartFlight; counted in slope_launches). Ramp runs (kRampRunSpeed) stand in for
+    // the original's surface following up quarter-pipes, which the host does not have (counted in ramp_runs).
+    std::array<set_runtime::Vec3,3> carry_velocity{};
+    std::array<std::uint64_t,3> slope_launches{};
+    std::array<std::uint64_t,3> ramp_runs{};
     // Opt-in form-9 record response (SetCclWorld). Counts ticks per role; the
     // flags are the last owner flag halfword. Synthetic expectation, not retail.
     std::array<std::uint64_t,3> ccl_contacts{}, ccl_landings{}, ccl_unmodelled{};
@@ -118,6 +143,8 @@ public:
     // recovery target and control basis. Counters other than `restarts` are kept. Throws, leaving the team
     // unchanged, when the locator is invalid or has no support. Not the original death/restart sequence.
     void Restart(stage_locator::Start locator);
+    // Yaw of the control basis: stick (x, y) moves along Rotate(x, y, ControlYaw()).
+    std::int32_t ControlYaw() const noexcept { return start_yaw_; }
     // Optional form-9 record world, null by default so existing behavior is
     // unchanged. `body` is the team members' owner kind and push bytes, a host
     // choice (the team has no recovered owner kind). Must outlive this team.
@@ -155,6 +182,9 @@ public:
     // Speeds up to stage_cannon::kMaxSpeed (50) are accepted.
     void LaunchCannon(std::size_t role, set_runtime::Vec3 origin, stage_spring::Launch impulse);
     bool AnyHeld() const noexcept;
+    // Host follower rescue: sets companion `role` down beside the leader (its walking slot's floor, else the
+    // leader's spot) with its motion cleared; counted in `rescues`. Throws for the leader or without terrain.
+    void Rescue(std::size_t role);
     // Dash panel (fn_800E0880, action 3) host stand-in: drops any spring or cannon flight and moves `role` by
     // the impulse's planar part each tick, through the walking sweep (slopes, walls, ledges), for
     // max(no_control_ticks, 1) ticks; the no-control time locks pad input as a spring does. The vertical
@@ -199,11 +229,24 @@ private:
     };
     std::array<JumpCue,3> jump_cues_{};
     std::array<set_runtime::Vec3,3> air_planar_{};
+    std::array<set_runtime::Vec3,3> wall_normal_{}; // first wall normal of the latest move, zero without one
+    std::array<set_runtime::Vec3,3> run_velocity_{}; // this tick's grounded dash or carry step (ramp runs)
+    std::array<float,3> carry_slope_{}; // rise per unit of the last grounded carry step
+    void StepCarry(std::size_t role);
     void CancelAction() noexcept;
     void StartFlight(std::size_t role, stage_spring::Launch impulse);
     void UpdateSurfaces();
+    void Regroup();
+    void SetDown(std::uint8_t role); // place a companion on its walking slot's floor, or the leader's spot
+    bool flew_ = false;              // a flight has run since the leader last stood settled
+    // Regular spring and cannon flights hold their launch velocity (no gravity) while their no-control time lasts.
+    std::array<bool,3> straight_{};
+    // Next vertical speed of a spring-airborne member: held while straight, else its flight gravity or walking gravity.
+    float FlightFall(std::size_t role) const noexcept;
+    bool RampRun(std::size_t role, set_runtime::Vec3 velocity);
     bool MoveBody(std::size_t role, set_runtime::Vec3 delta, bool slide);
     std::int32_t start_yaw_ = 0;
     std::uint16_t previous_buttons_ = 0;
+    bool steering_ = false; // the leader's stick was off centre this tick
 };
 } // namespace port::stage_team

@@ -303,7 +303,7 @@ void WriteReport(const std::filesystem::path& path, const Report& report) {
                 }
                 out << "],\"vertical_speed\":[" << formation.vertical_speed[0] << ',' << formation.vertical_speed[1]
                     << ',' << formation.vertical_speed[2] << "],\"jumps\":" << formation.jumps
-                    << ",\"landings\":" << formation.landings << ",\"airborne_ticks\":" << formation.airborne_ticks
+                    << ",\"landings\":" << formation.landings << ",\"carried_landings\":" << formation.carried_landings << ",\"rescues\":" << formation.rescues << ",\"airborne_ticks\":" << formation.airborne_ticks
                     << ",\"void_recoveries\":" << formation.void_recoveries << ",\"companion_jumps\":[";
                 for (std::size_t i = 0; i < 3; ++i) out << (i ? "," : "") << formation.companion_jumps[i];
                 out << "],\"pending_companion_jump\":[";

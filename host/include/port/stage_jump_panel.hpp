@@ -17,7 +17,8 @@
 // Host simplifications, not retail parity: the test point is the member's feet (kind 1 is unresolved; the box
 // is 6 units thick, so a raised body centre would miss it); the wait counter counts down at the start of each
 // panel frame (the decrement site is not recovered); negative jump times become 0; speeds above the team's
-// 15-unit impulse limit are rejected. Sleds, sound and rumble are not modelled.
+// 15-unit impulse limit are rejected; the launch gravity is 2·vy/time, so the arc returns to launch height
+// when the jump time ends (host policy, retail launched gravity unread). Sleds, sound and rumble are not modelled.
 namespace port::stage_jump_panel {
 inline constexpr std::uint16_t kObjectId = 0x0F;
 inline constexpr std::int32_t kPitchOffset = -0x1200; // jumpPanelPitchOffset, -25.3125 degrees

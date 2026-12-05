@@ -64,14 +64,27 @@ claim of identical console trigonometric samples or retail runtime parity.
   The fixed three-entry response buffer cannot grow with contact count.
 - Contact cancels the current role action. The impulse sets vertical and planar
   velocity at the current feet; it does not teleport the member to the center.
-  On subsequent ticks gravity changes Y speed while planar momentum persists.
+  A regular spring (no per-flight gravity) flies straight along its axis while
+  its no-control time lasts; gravity then changes Y speed while planar momentum
+  persists. This straight phase is a host policy inferred from Seaside Hill:
+  the paired side springs at (-1910, 457, -6401) and (-2052, 432, -6425) aim
+  their straight paths at each other and at the y 480 ledge, which a gravity
+  arc misses by about 60 units; the retail player spring motion is unread.
+  The straight phase applies with or without solids present (`Team::FlightFall`).
+  Cannon flights share it: a fired member flies straight along the barrel for
+  the formation's no-control time, then falls under walking gravity.
   The complete diagonal foot segment finds its earliest one-sided walkable
   contact, including a narrow platform between frame endpoints. The body sweeps
-  only as far as that floor contact. A wall or ceiling impact stops the impulse;
-  gravity resumes on the following tick. Landing clears spring momentum.
+  only as far as that floor contact. The flight slides along what it touches:
+  a wall stops the planar impulse while the vertical speed continues, so a
+  launch beside a face rises along it; a ceiling, or a move that makes no
+  progress, ends the flight and walking gravity resumes. Landing clears spring
+  momentum. Tri-springs (SET 0x0002) fall at `kTripleFlightGravity` (0.125).
+  These are host policies.
 - While any member has a nonzero spring interval, leader steering, switching,
   jumping and role actions are suppressed. A locked companion also pauses its
-  planar following. Gravity still runs, and held action/switch buttons require
+  planar following. Gravity still runs for flights with their own gravity
+  (tri-springs, dash rings, jump panels), and held action/switch buttons require
   release before retriggering. After release, steering and companion following
   add their usual planar movement while the spring impulse continues. Handoffs
   leave spatial momentum with the launched member. Starting flight replaces

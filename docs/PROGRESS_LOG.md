@@ -336,6 +336,101 @@ collision numbers are synthetic interpreter results, not retail parity.
   synthetic checks (ten-ring box, hit, knock-back, protection, enemy death
   at the start). The real stage run (600 frames, team demo) exits 0 with no
   enemy in range.
+- Route to the first post (5 December). New host diagnostic
+  `HeroesRouteProbe` (`port::stage_route`): it reads the posts (0x0E,
+  sorted by editor number) and goal rings (0x1B) from the stage layouts and
+  steers the leader straight at each in turn. When stalled it alternates a
+  jump with a climb (switch to Tails, jump, fly from the apex towards a
+  spring overhead, then fly again from the spring's apex). It reports
+  frames, deaths, stalls, climbs and regroups per segment. Its route is not
+  the authored route. Fixes found on the way, labelled:
+  - Host speed carry and slope launch: dash speed carries after a panel
+    dash and decays by `kCarryDecay`; a member leaving an upward slope with
+    carry becomes airborne (host policy). This crosses the first gap.
+  - One-sided walls in stage sessions (`Ground::SetOneSidedBodies`), after
+    the facing test observed in `fn_800E59D0` (source observation; other
+    users keep two-sided walls).
+  - Triple spring (object 0x0002, `DecodeTriple`): source facts from
+    `TObjTriSpring` (payload sizeA, sizeB and launch time; impulse 5 +
+    sizeA up; launch time as no-control; per-member timer 4). Host
+    policies: trigger half-width 8 + 4 x (1 + sizeB), flight gravity 0.125.
+  - Spring flight against a wall slides: the wall clears the planar speed
+    but the rise continues; a ceiling ends the flight (host policy).
+  - Regroup (host policy): a follower more than 100 units from its slot for
+    60 ticks rejoins the formation once the leader stands on ground, not
+    in flight. Retail regroups stranded members; its rule is unread.
+  - Jump panel launch gravity 2 x vy / jump time, so a panel's arc lasts its
+    authored jump time (host policy; retail launched gravity is unread).
+    The 160-tick panel at z -2990 now clears the 950-unit gap.
+  Result on original files: post 0 (z -4215) reached in 2830 frames with no
+  deaths. Later segments fail: the route between posts bends away from the
+  straight line (for example post 1 is at x -4509). Checks: CTest 93/93
+  (Win32 Release, Debug, ASan Release, x64 Release); new
+  `stage_route_tests` (16 synthetic checks), triple spring and jump panel
+  gravity checks, and a regroup case in `stage_team_tests`. The 600-frame
+  host stage run passes with the earlier terrain pixel counts.
+- Route probe to post 1 (5 December, step 6). The probe (`--crumbs`) now
+  steers through breadcrumbs: route objects on the cheapest chain of hops of
+  at most 3000 units between posts (`stage_route::Chain`, squared hop cost;
+  item balloons are left out because they float above the path, and side
+  springs that fire away from the next breadcrumb are dropped). Springs,
+  tri-springs and dash rings are passed only when they launch the leader; the
+  probe aims at a launcher's trigger centre on its up axis, jumps onto raised
+  springs, flies up to launchers overhead, flies on after a launch towards a
+  breadcrumb that is not below, attacks a standing breakable wall when
+  stalled (at most four tries a stall) and leads its target by the spring
+  drift once steering returns. Host policies added for the route (labelled,
+  not retail parity): a ramp run uses the hit triangle's winding normal
+  (`stage_body::Motion::wall_normal`); followers carried in a flight are set
+  down beside the leader when it lands (`carried_landings`); a follower that
+  crosses a death surface is set down beside the leader instead of killing
+  the team (`Team::Rescue`, `rescues`; the retail rule is unread); a regular
+  spring flies straight along its axis during its no-control time (paired
+  side springs at (-1910, 457) and (-2052, 432) aim at each other and at the
+  y 480 ledge, and the pitched spring at (-483, 330, -6582) ends straight
+  above the tri-spring at (-612, 430, -6650)); and a speed dash or power
+  strike a wall ends in the same tick still counts as an attack that tick
+  (`State::attacked`), so a dash pressed against a breakable wall breaks it.
+  Result on original files: segments 1 and 2 run chained from the start to
+  post 1 (-4509, 180, -6922) with no deaths (segment 2 in 5219 frames, 30 of
+  30 breadcrumbs). Segment 3 stops at the cannon at (-4505, 34, -10940):
+  its speed formation launch (elevation -36, azimuth 4, power 28, so speed
+  7.8) under the sourced cannonball gravity (0.1 a frame) peaks about 200
+  units above the barrel, while the target pillar top at (-4400, 300,
+  -11360) is about 266 above it and 430 away; the cannon's player flight
+  code is still assembly. Tests: wall normal (stage_body_tests), Objects and
+  Chain (stage_route_tests 22 checks), carried landing, rescue and the attack
+  flag (stage_team_tests), straight spring flight and its gravity opt-out
+  (stage_spring_tests, stage_springs.ps1).
+- Cannon crossing (5 December, step 6). `CannonPlayer` hands each fired
+  member to `fn_800E0B40` (src/game), which sets player action 0x25, keeps
+  the formation's time as the action's no-control value and writes a local
+  velocity (0, speed, 0) turned by the launch angles, the same shape as the
+  spring launch `fn_800E0CC8`. `objCalculateVelocityAsCannonBall` belongs to
+  the object's cannonball; the player code that moves action 0x25 is still
+  unread. Host policy (labelled, not retail parity): a fired member flies
+  like a regular spring, straight along the barrel for the formation's
+  no-control time, then under walking gravity. Seaside Hill's speed
+  formation (109 frames at 7.8) then clears the water to the shore past
+  z -11800. The pillar at (-4400, 300, -11360) is not its target: none of
+  the three formations' azimuths (4, 28, -134 degrees, placement yaw 0)
+  points at it, and a ballistic fit would need gravity 0.08 and still lands
+  in the water. The straight phase also now applies when solids are present
+  (`Team::FlightFall` serves both the terrain-only and the solids frame;
+  the solids frame used to apply gravity from the first tick). The probe
+  resumes, on landing from a cannon, at the nearest of the next five
+  breadcrumbs that is not more than 100 above the leader (the pillar's
+  rings, jump panel and the dash ring it feeds are skipped). Result on
+  original files: posts 0 and 1 are reached in the same frames as before
+  (2527, 5219) with no deaths; from post 1 the team lands on the shore at
+  z -11830 (frame 1030) with no deaths and walks off the next shore at
+  z -12760 (x -4550). The gap beyond has no terrain to z -13300; collision
+  volumes (0x50) at (-4509, 12, -12834), (-4509, 48, -12981) and (-4509, 48,
+  -13087) are the likely stepping stones (not yet checked). Checks: CTest
+  93/93 in the four configurations; the cannon test now checks the straight
+  flight and the gravity after it, and a spring test checks the straight
+  flight with a solid world present. The 600-frame host stage run is
+  unchanged (599384 visible pixels).
 - Unnamed Seaside Hill ids (5 December, static reading). A scan of the
   revision-0 modules and DOL for `li rX, id` followed by `sth rX, 0x1C(...)`
   finds 89 registered editor ids in stage01D; it names the ids the inventory

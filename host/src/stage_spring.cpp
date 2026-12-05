@@ -13,11 +13,11 @@ namespace {
 bool Finite(const Point& p) noexcept {
     return std::all_of(p.begin(), p.end(), [](float x) { return std::isfinite(x); });
 }
-bool Contact(const Motion& m, const State& state) noexcept {
+bool Contact(const Motion& m, const State& state, double half_width) noexcept {
     // Continuous segment/slab intersection, including tangency and endpoints.
     // Double differences also bound extreme but finite input coordinates.
     double enter = 0, leave = 1;
-    constexpr double lower[] = {-8, 0, -8}, upper[] = {8, 8, 8};
+    const double lower[] = {-half_width, 0, -8}, upper[] = {half_width, 8, 8};
     // A few float ULPs at the box's eight-unit extent retain inclusive faces
     // after rotation, including tiny sin(pi) residuals in world-space motion.
     // Keep this fixed in local units; distant placements must not grow it.
@@ -91,10 +91,31 @@ Parameters Decode(const std::array<std::uint8_t, 32>& p) {
         throw std::invalid_argument("Invalid spring power or no-control time");
     return {power, ticks};
 }
+Parameters DecodeTriple(const std::array<std::uint8_t, 32>& p) {
+    const auto f32 = [&](unsigned o) {
+        const std::uint32_t bits = (std::uint32_t(p[o]) << 24) | (std::uint32_t(p[o + 1]) << 16) |
+                                   (std::uint32_t(p[o + 2]) << 8) | p[o + 3];
+        float v; std::memcpy(&v, &bits, sizeof(v)); return v;
+    };
+    const float size_a = f32(0), size_b = 1 + f32(4);
+    const auto launch = static_cast<std::int16_t>((p[8] << 8) | p[9]);
+    if (!std::isfinite(size_a) || size_a < -5 || size_a > 10 || !std::isfinite(size_b) || size_b < 0 ||
+        size_b > 16 || launch < 0)
+        throw std::invalid_argument("Invalid triple spring size or launch time");
+    Parameters out;
+    out.power = size_a;
+    out.no_control_ticks = static_cast<std::uint16_t>(launch);
+    out.half_width = 8 + 4 * size_b;
+    out.cooldown = 4;
+    out.flight_gravity = kTripleFlightGravity;
+    return out;
+}
 bool Valid(const Motion& motion) noexcept { return Finite(motion.before) && Finite(motion.after); }
 Spring::Spring(Point position, Parameters parameters, Angles angles) : parameters_(parameters) {
     if (!Finite(position) || !std::isfinite(parameters.power) || parameters.power < -5 ||
-        parameters.power > 10 || parameters.no_control_ticks > 0x7fff)
+        parameters.power > 10 || parameters.no_control_ticks > 0x7fff || !std::isfinite(parameters.half_width) ||
+        parameters.half_width <= 0 || parameters.half_width > 200 || !std::isfinite(parameters.flight_gravity) ||
+        parameters.flight_gravity < 0 || parameters.flight_gravity > 1)
         throw std::invalid_argument("Invalid spring");
     state_.position = position;
     state_.angles = angles;
@@ -108,9 +129,10 @@ std::array<std::optional<Launch>, 3> Spring::Step(
     std::array<std::optional<Launch>, 3> result;
     for (unsigned role = 0; role < 3; ++role) {
         if (motions && !already_launched[role] && state_.cooldown[role] == 0 &&
-            Contact((*motions)[role], state_)) {
-            result[role] = Launch{TransformVector(state_.basis,{0,5+parameters_.power,0}), parameters_.no_control_ticks};
-            state_.cooldown[role] = 9;
+            Contact((*motions)[role], state_, parameters_.half_width)) {
+            result[role] = Launch{TransformVector(state_.basis,{0,5+parameters_.power,0}), parameters_.no_control_ticks,
+                                  parameters_.flight_gravity};
+            state_.cooldown[role] = parameters_.cooldown;
             phase_ = 0;
             amplitude_ = .5f;
             ++state_.launches;

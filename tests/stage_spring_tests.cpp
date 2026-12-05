@@ -131,6 +131,24 @@ void Pure() {
         Reject([&] { ss::Decode(payload); });
     }
     Reject([] { ss::Spring s({0,0,0},{5,32768}); });
+    // Tri-spring (0x0002): f32 sizeA (power), f32 sizeB, s16 launch time; host trigger half-width and gravity.
+    std::array<std::uint8_t,32> triple{};
+    const auto put = [&](std::size_t at, float v) {
+        std::uint32_t bits; std::memcpy(&bits,&v,4);
+        for (unsigned i=0;i<4;++i) triple[at+i] = static_cast<std::uint8_t>(bits >> (24-8*i));
+    };
+    put(0,3.f); put(4,0.f); triple[8]=0; triple[9]=20;
+    const auto t = ss::DecodeTriple(triple);
+    Check(t.power == 3 && t.no_control_ticks == 20 && t.half_width == 12 && t.cooldown == 4 &&
+          t.flight_gravity == ss::kTripleFlightGravity, "Tri-spring payload: power, launch time, host width and gravity");
+    ss::Spring tri({0,0,0},t);
+    const auto wide = tri.Step(Motions({11.5f,1,0},{11.5f,1,0}));
+    Check(wide[0] && Near(wide[0]->velocity,{0,8,0}) && wide[0]->gravity == ss::kTripleFlightGravity &&
+          wide[0]->no_control_ticks == 20, "Tri-spring launches 5+sizeA up across its width with its flight gravity");
+    Check(!ss::Spring({0,0,0},t).Step(Motions({12.5f,1,0},{12.5f,1,0}))[0], "Outside the tri-spring width");
+    put(0,10.5f); Reject([&] { ss::DecodeTriple(triple); });
+    put(0,3.f); put(4,15.5f); Reject([&] { ss::DecodeTriple(triple); });
+    put(4,0.f); triple[8]=0x80; Reject([&] { ss::DecodeTriple(triple); });
     Reject([] { ss::Spring s({0,std::numeric_limits<float>::infinity(),0},{}); });
     ss::Spring s({0,0,0},params);
     const auto hit = s.Step(Motions());
@@ -279,9 +297,13 @@ void TeamResponse() {
         t.Step(controls);
         Check(t.Snapshot().leader == 0 && t.Snapshot().switches == 0 && t.Snapshot().positions[0].z == z &&
               t.Snapshot().spring_no_control[0] == 3-i,"Exact no-control duration blocks steering, actions and handoff");
-        Check(Near(t.Snapshot().positions[0].y,10.f*i-.125f*i*(i+1)),"Spring impulse enters existing gravity");
+        // Host policy: a regular spring flight keeps its launch velocity while its no-control time lasts.
+        Check(Near(t.Snapshot().positions[0].y,10.f*i) && t.Snapshot().vertical_speed[0] == 10,
+              "Spring flight holds its launch velocity during the no-control time");
     }
     t.Step(controls);
+    Check(Near(t.Snapshot().positions[0].y,30.f+9.75f) && t.Snapshot().vertical_speed[0] == 9.75f,
+          "Gravity resumes when the no-control time ends");
     Check(t.Snapshot().leader == 0 && t.Snapshot().positions[0].z > z,"Steering resumes without a buffered switch");
     for (int i=0;i<100;++i) t.Step({});
     Check(t.Snapshot().grounded[0] && t.Snapshot().positions[0].y == 0 && t.Snapshot().landings == 1 &&
@@ -346,7 +368,8 @@ void DirectionalTeam() {
     using port::stage_team::Team;
     const port::stage_ground::Ground floor(Floor());
     Team t({0,0,0,0,0,0,0},&floor);
-    t.LaunchSpring(0,{{3,4,0},80});
+    // An explicit per-flight gravity (here the walking value) opts out of the straight no-control flight.
+    t.LaunchSpring(0,{{3,4,0},80,.25f});
     for (int tick=1;tick<=30;++tick) {
         port::input::PadStatus input; input.buttons=port::input::kButtonY|port::input::kButtonB; input.stick_y=72;
         if (tick==4) input.error=-1;
@@ -366,40 +389,50 @@ void DirectionalTeam() {
     AddQuad(geometry,{{{12,-10,-100},{12,100,-100},{12,100,100},{12,-10,100}}});
     const port::stage_ground::Ground wall(std::move(geometry));
     Team impacted({0,0,0,0,0,0,0},&wall);
-    impacted.LaunchSpring(0,{{10,10,0},10}); impacted.Step({});
+    impacted.LaunchSpring(0,{{10,10,0},10,.25f}); impacted.Step({});
     auto s=impacted.Snapshot();
-    Check(s.wall_contacts[0] && s.positions[0].x < 8.001f && s.vertical_speed[0] == 0 &&
-          s.spring_planar_velocity[0].x == 0 && s.positions[0].y > 7,
-          "Oblique body sweep hits wall at the time of contact and stops impulse");
+    Check(s.wall_contacts[0] && s.positions[0].x < 8.001f && s.vertical_speed[0] == 9.75f &&
+          s.spring_planar_velocity[0].x == 0 && s.positions[0].y > 9.7f && s.spring_airborne[0],
+          "Oblique body sweep slides up the wall: the planar impulse stops, the climb continues (host policy)");
     port::stage_solids::World distant;
     distant.Insert({500,0,0},{1,1,1});
     Team mixedImpact({0,0,0,0,0,0,0},&wall,0,&distant);
-    mixedImpact.LaunchSpring(0,{{10,10,0},10});
+    mixedImpact.LaunchSpring(0,{{10,10,0},10,.25f});
     distant.Publish({}); mixedImpact.Step({});
     const auto& mixed=mixedImpact.Snapshot();
     // The static solver stops .01 units short; the mixed solver retains the
     // exact contact time so continuing object motion remains coherent.
-    Check(Near(mixed.positions[0].x,8) && Near(mixed.positions[0].y,7.8f) &&
+    Check(Near(mixed.positions[0].x,8) && Near(mixed.positions[0].y,9.75f) &&
           std::hypot(mixed.positions[0].x-s.positions[0].x,mixed.positions[0].y-s.positions[0].y)<.011f &&
-          mixed.vertical_speed[0]==0 && mixed.spring_planar_velocity[0].x==0,
-          "Mixed-world spring impact stops at contact instead of sliding the remaining impulse");
+          mixed.vertical_speed[0]==9.75f && mixed.spring_planar_velocity[0].x==0 && mixed.spring_airborne[0],
+          "Mixed-world spring impact stops the planar impulse and slides up like the static path");
     port::stage_solids::World solidWall;
     const auto box=solidWall.Insert({13,40,0},{1,50,100});
     Team boxImpact({0,0,0,0,0,0,0},&floor,0,&solidWall);
-    boxImpact.LaunchSpring(0,{{10,10,0},10}); solidWall.Publish({}); boxImpact.Step({});
+    boxImpact.LaunchSpring(0,{{10,10,0},10,.25f}); solidWall.Publish({}); boxImpact.Step({});
     Check(Near(boxImpact.Snapshot().positions[0].x,mixed.positions[0].x) &&
           Near(boxImpact.Snapshot().positions[0].y,mixed.positions[0].y),
           "Solid-box spring impact matches the equivalent static terrain wall");
+    Team mixedStraight({0,0,0,0,0,0,0},&floor,0,&distant);
+    mixedStraight.LaunchSpring(0,{{0,10,0},3});
+    for (int tick=1;tick<=3;++tick) {
+        distant.Publish({}); mixedStraight.Step({});
+        Check(Near(mixedStraight.Snapshot().positions[0].y,10.f*tick) && mixedStraight.Snapshot().vertical_speed[0]==10,
+              "Mixed-world regular spring flight is straight while its no-control time lasts");
+    }
+    distant.Publish({}); mixedStraight.Step({});
+    Check(mixedStraight.Snapshot().vertical_speed[0]==9.75f && Near(mixedStraight.Snapshot().positions[0].y,39.75f),
+          "Mixed-world gravity resumes after the straight flight");
     Team pushed({0,0,0,0,0,0,0},&floor,0,&solidWall);
-    pushed.LaunchSpring(0,{{10,10,0},10});
+    pushed.LaunchSpring(0,{{10,10,0},10,.25f});
     solidWall.Publish({{box,{3,40,0}}}); pushed.Step({});
-    Check(Near(pushed.Snapshot().positions[0].x,-2) && Near(pushed.Snapshot().positions[0].y,3.9f) &&
-          pushed.Snapshot().vertical_speed[0]==0 && pushed.Snapshot().spring_planar_velocity[0].x==0 &&
+    Check(Near(pushed.Snapshot().positions[0].x,-2) && Near(pushed.Snapshot().positions[0].y,9.75f) &&
+          pushed.Snapshot().vertical_speed[0]==9.75f && pushed.Snapshot().spring_planar_velocity[0].x==0 &&
           !pushed.Snapshot().body_overlap[0],
-          "Spring momentum stops but the wall continues pushing until frame end");
-    for (int tick=0;tick<50;++tick) impacted.Step({});
+          "The planar impulse stops, the climb continues and the wall keeps pushing until frame end");
+    for (int tick=0;tick<100;++tick) impacted.Step({});
     Check(impacted.Snapshot().grounded[0] && impacted.Snapshot().landings == 1 &&
-          impacted.Snapshot().body_limits == 0,"Wall impact resumes gravity and lands");
+          impacted.Snapshot().body_limits == 0,"After a wall impact the flight falls and lands");
 
     auto narrow=Floor();
     for (auto& p:narrow.positions) p[1]-=100;
@@ -407,7 +440,7 @@ void DirectionalTeam() {
     AddQuad(narrow,{{{115,0,-10},{115,0,10},{117,0,10},{117,0,-10}}});
     const port::stage_ground::Ground plank(std::move(narrow));
     Team crossing({0,90,0,0,0,0,0},&plank);
-    crossing.LaunchSpring(0,{{12,-8,0},20}); // |v| < 15.
+    crossing.LaunchSpring(0,{{12,-8,0},20,.25f}); // |v| < 15.
     for (int tick=0;tick<9;++tick) crossing.Step({});
     Check(!crossing.Snapshot().grounded[0],"Airborne traversal before narrow support");
     crossing.Step({});
@@ -423,7 +456,7 @@ void DirectionalTeam() {
     port::stage_solids::World movingDeck;
     const auto deck=movingDeck.Insert({0,50,0},{32,2,32});
     Team landing({0,90,0,0,0,0,0},&lowFloor,0,&movingDeck);
-    landing.LaunchSpring(0,{{12,-8,0},20});
+    landing.LaunchSpring(0,{{12,-8,0},20,.25f});
     movingDeck.Publish({{deck,{20,90,0}}}); landing.Step({});
     const float fraction=38.f/48.25f;
     const float landingX=12*fraction+20*(1-fraction);

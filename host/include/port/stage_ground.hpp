@@ -39,9 +39,14 @@ public:
     // Equal contact fractions use the lowest file ID; coplanar travel is unobstructed.
     std::optional<Obstruction> FirstObstruction(const std::array<float, 3>& start,
                                                 const std::array<float, 3>& end) const;
+    // Host body sweeps (stage_body::Move) treat walls as one-sided when on (fn_800E59D0 facing test). Off by
+    // default for authored fixtures of arbitrary winding; stage sessions turn it on for stage files.
+    void SetOneSidedBodies(bool on) noexcept { one_sided_bodies_ = on; }
+    bool OneSidedBodies() const noexcept { return one_sided_bodies_; }
     // All polygon bounding boxes overlapping this closed X/Z rectangle, in file order.
     std::vector<std::uint32_t> Candidates(float min_x, float min_z, float max_x, float max_z) const;
 private:
+    bool one_sided_bodies_ = false;
     struct Bounds {
         float x0, z0, x1, z1;
         bool Overlaps(const Bounds& other) const noexcept;

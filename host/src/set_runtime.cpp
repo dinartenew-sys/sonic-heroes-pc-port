@@ -1426,7 +1426,9 @@ FactoryResult SpawnSetTask(const std::shared_ptr<detail::State>& state, tasks::T
     if (factory == StageFactory::Spring) {
         if (!record.stage_origin || record.stage_origin->misc_slot == 0)
             return {{Error::InvalidObjectParameters}, {}};
-        try { spring = stage_spring::Decode(state->stage_misc[record.stage_origin->misc_slot - 1u]); }
+        const auto id = static_cast<std::uint16_t>((record.raw[0x28] << 8) | record.raw[0x29]);
+        const auto& misc = state->stage_misc[record.stage_origin->misc_slot - 1u];
+        try { spring = id == stage_spring::kTripleObjectId ? stage_spring::DecodeTriple(misc) : stage_spring::Decode(misc); }
         catch (...) { return {{Error::InvalidObjectParameters}, {}}; }
     }
     if (factory == StageFactory::Ring) {
@@ -1588,7 +1590,8 @@ private:
         // First matching registration in the shared modules' stageSlotB.
         auto factory = id == 0xfff0 ? StageFactory::System1 :
                        id == 0xfffe ? StageFactory::Sample2 : StageFactory::Unsupported;
-        if (id == 1 && state_->config.enable_springs) factory = StageFactory::Spring;
+        if ((id == 1 || id == stage_spring::kTripleObjectId) && state_->config.enable_springs)
+            factory = StageFactory::Spring;
         if (id == 5 && state_->config.enable_switches) factory = StageFactory::Switch;
         if (id == stage_goal::kObjectId && state_->config.enable_goal) factory = StageFactory::Goal;
         if (id == stage_checkpoint::kObjectId && state_->config.enable_checkpoint) factory = StageFactory::Checkpoint;

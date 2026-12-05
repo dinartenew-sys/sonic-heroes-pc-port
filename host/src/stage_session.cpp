@@ -83,6 +83,7 @@ std::unique_ptr<Session> Session::Open(const std::filesystem::path& prefix, std:
             auto decoded = collision::ReadFile(ground_path);
             if (!decoded.ok) throw std::runtime_error("Loading stage ground: " + decoded.error);
             stage->ground_ = std::make_unique<stage_ground::Ground>(std::move(decoded.resource));
+            stage->ground_->SetOneSidedBodies(true); // fn_800E59D0 facing test for stage walls
         }
         stage->team_.emplace(*start, stage->ground_.get(), team, &stage->solids_);
         stage->start_ = *start;
@@ -226,6 +227,21 @@ void Session::Die(DeathCause cause, unsigned member, std::uint32_t polygon) {
     summary_.last_death = StageDeath{summary_.frames + 1, member, cause, polygon, post};
 }
 
+std::optional<std::int32_t> Session::ControlYaw() const noexcept {
+    if (!team_) return std::nullopt;
+    return team_->ControlYaw();
+}
+
+void Session::Teleport(float x, float y, float z, std::int32_t yaw) {
+    if (summary_.shutdown_clean || !team_ || !ground_) throw std::logic_error("Teleport requires a live terrain stage");
+    auto locator = *start_;
+    locator.x = x; locator.y = y; locator.z = z; locator.yaw = yaw;
+    locator.state = 0;
+    team_->Restart(locator);
+    summary_.formation = team_->Snapshot();
+    summary_.leader_position = summary_.formation.positions[summary_.formation.leader];
+}
+
 void Session::HurtByEnemies() {
     // Host damage policy (stage_enemy.hpp). The lowest touching role takes the hit; nothing happens after the
     // clear, during protection, or on a frame that already restarted the team.
@@ -304,9 +320,21 @@ void Session::Tick(const input::PadStatus& normalized, const std::vector<stage_s
             // A void recovery is a death too; it restarts at the latest checkpoint rather than the spawn.
             if (restarted) Die(DeathCause::Void, 0, 0);
             else if (death_) {
-                if (const auto hit = death_->Crossed(before.positions, team_->Snapshot().positions)) {
+                // Host follower policy: only the leader's crossing is a death; a follower that crosses a death
+                // surface is set down beside the leader (the retail rule for fallen teammates is unread).
+                const auto leader = team_->Snapshot().leader;
+                const auto after = team_->Snapshot().positions;
+                auto only = [&](unsigned role) {
+                    auto moved = before.positions;
+                    moved[role] = after[role];
+                    return death_->Crossed(before.positions, moved);
+                };
+                if (const auto hit = only(leader)) {
                     Die(DeathCause::Surface, hit->member, hit->polygon);
                     restarted = true;
+                } else {
+                    for (unsigned role = 0; role < 3; ++role)
+                        if (role != leader && only(role)) team_->Rescue(role);
                 }
             }
         }
@@ -335,9 +363,10 @@ void Session::Tick(const input::PadStatus& normalized, const std::vector<stage_s
             Check(set_->SetDashRingFeet(feet), "Recording dash ring positions");
             Check(set_->SetCannonTeam(feet, team_->Snapshot().leader), "Recording cannon team");
             Check(set_->SetFormGateLeader(motions[state.leader], state.leader), "Recording form gate leader");
-            // Host attack policy: the leader during a speed dash or power strike.
+            // Host attack policy: the leader during a speed dash or power strike, including one a wall
+            // contact ended this tick (a dash pressed against a breakable wall).
             std::array<bool, 3> attacking{};
-            attacking[state.leader] = state.action == stage_team::Action::SpeedDash ||
+            attacking[state.leader] = state.attacked || state.action == stage_team::Action::SpeedDash ||
                                       state.action == stage_team::Action::PowerStrike;
             Check(set_->SetBreakableMotions(motions, attacking), "Recording breakable wall contact");
             Check(set_->SetEnemyMotions(motions, attacking), "Recording enemy contact");

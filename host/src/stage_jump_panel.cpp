@@ -54,6 +54,11 @@ Panel::Panel(Point position, Angles angles, Parameters parameters) {
     const auto action = stage_spring::Orientation({angles[0], angles[1] - 0x4000, 0});
     launch_.velocity = stage_spring::TransformVector(action, {parameters.speed_h, parameters.speed_v, 0});
     launch_.no_control_ticks = static_cast<std::uint16_t>(parameters.time < 0 ? 0 : parameters.time);
+    // Host policy: the arc returns to launch height when the jump time ends (gravity 2·vy/time), so the
+    // authored time sets the flight's length. Retail launched gravity is unread; host gravity 0.25 would
+    // drop a 160-tick panel's team far short of its landing.
+    if (launch_.no_control_ticks > 0 && launch_.velocity[1] > 0)
+        launch_.gravity = 2 * launch_.velocity[1] / launch_.no_control_ticks;
 }
 
 Point Panel::Local(Point world) const noexcept {

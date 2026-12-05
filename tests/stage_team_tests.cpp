@@ -235,6 +235,46 @@ void ElevatedStarts() {
 
 // Host restart (death/checkpoint): placement as at construction, motion cleared, counters kept, and the new
 // locator becomes the void recovery target.
+// Host regroup policy: a follower stranded on a floor 150 below rejoins the grounded leader's slot after
+// 60 ticks; a nearby follower and a leader in the air do not trigger it.
+void RegroupCases() {
+    using port::stage_ground::Ground;
+    port::collision::Resource mesh;
+    Platform(mesh, -64, 64, 0);
+    Platform(mesh, -64, 64, -150);
+    const Ground floor(std::move(mesh));
+    Team team({0,0,0,0,0,0,0}, &floor);
+    for (int i = 0; i < 3; ++i) team.Step(Sample());
+    const auto leader = team.Snapshot().leader;
+    const auto stranded = static_cast<std::size_t>((leader + 1) % 3);
+    const auto other = static_cast<std::size_t>((leader + 2) % 3);
+    const auto at = team.Snapshot().positions[stranded];
+    team.Hold(stranded, {at.x, -140, at.z});
+    team.LaunchCannon(stranded, {at.x, -140, at.z}, {{0, 0, 0}, 0});
+    for (int i = 0; i < 20; ++i) team.Step(Sample());
+    Check(team.Snapshot().grounded[stranded] && team.Snapshot().positions[stranded].y == -150 &&
+          team.Snapshot().regroups == 0, "The follower lands on the lower floor");
+    for (int i = 0; i < 30; ++i) team.Step(Sample());
+    Check(team.Snapshot().regroups == 0 && team.Snapshot().positions[stranded].y == -150,
+          "A follower stranded under 60 ticks stays put");
+    for (int i = 0; i < 20; ++i) team.Step(Sample());
+    const auto& s = team.Snapshot();
+    Check(s.regroups == 1 && s.grounded[stranded] && s.positions[stranded].y == 0 && s.stranded_ticks[stranded] == 0 &&
+          std::hypot(s.positions[stranded].x - s.positions[leader].x, s.positions[stranded].z - s.positions[leader].z) < 20,
+          "After 60 stranded ticks the follower rejoins its slot on the leader's floor");
+    Check(s.positions[other].y == 0 && s.stranded_ticks[other] == 0, "A follower near its slot is not counted");
+    // The leader in the air (a spring) defers the regroup, which happens once it lands.
+    const auto again = team.Snapshot().positions[stranded];
+    team.Hold(stranded, {again.x, -140, again.z});
+    team.LaunchCannon(stranded, {again.x, -140, again.z}, {{0, 0, 0}, 0});
+    team.LaunchSpring(leader, {{0, 8, 0}, 0});
+    for (int i = 0; i < 62; ++i) team.Step(Sample());
+    Check(team.Snapshot().regroups == 1 && !team.Snapshot().grounded[leader], "No regroup while the leader is airborne");
+    for (int i = 0; i < 20 && team.Snapshot().regroups == 1; ++i) team.Step(Sample());
+    Check(team.Snapshot().regroups == 2 && team.Snapshot().grounded[leader] && team.Snapshot().positions[stranded].y == 0,
+          "The regroup follows the leader's landing");
+}
+
 void RestartCases() {
     using port::stage_ground::Ground;
     using port::stage_locator::Start;
@@ -662,6 +702,19 @@ void BodyCases() {
     for (int tick = 0; tick < 4; ++tick) interrupted.Step(Sample(0,0, tick == 3 ? a : b));
     Check(interrupted.Snapshot().action_ticks[0] == 4 && interrupted.Snapshot().jumps == 0,
           "Wall impact counts the last dash tick without accepting its simultaneous jump");
+    // Host attack policy input: a dash a wall ends still attacked on that tick, and only that tick.
+    Team pressed(start,&walls);
+    bool ended = false;
+    for (int tick = 0; tick < 10 && !ended; ++tick) {
+        pressed.Step(Sample(0,0,b));
+        const auto& p = pressed.Snapshot();
+        if (p.action == Action::None && p.action_ticks[0] > 0) {
+            Check(p.attacked && p.wall_contacts[0] > 0, "A dash ended by a wall still reports this tick's attack");
+            ended = true;
+        } else Check(p.attacked == (p.action == Action::SpeedDash), "A running dash reports its attack");
+    }
+    pressed.Step(Sample(0,0));
+    Check(ended && !pressed.Snapshot().attacked, "The attack flag clears on the next tick without an action");
     for (int tick = 0; tick < 40; ++tick) {
         dash.Step(Sample(36,36));
         for (const auto& p : d.positions) Check(p.z <= 14.001f, "Leader and followers must remain on the wall's near side");
@@ -698,8 +751,20 @@ void BodyCases() {
     }
     const auto& f = fly.Snapshot();
     Check(f.ceiling_contacts[2] > 0 && f.action_starts[2] == 1 && f.action_ticks[2] < 90 &&
-          f.action == Action::None && f.flight_remaining == 90 && f.landings == 3 && f.body_limits == 0,
-          "Ceiling must cancel flight, let all members land and require a new press");
+          f.action == Action::None && f.flight_remaining == 90 && f.landings == 1 && f.carried_landings == 2 &&
+          f.body_limits == 0,
+          "Ceiling must cancel flight, land the flyer, set the carried members down and require a new press");
+    // Host follower policy: a rescued follower is set down beside the leader; the leader cannot be rescued.
+    Team rescued(start,&ceiling);
+    bool refused = false;
+    try { rescued.Rescue(rescued.Snapshot().leader); } catch (const std::invalid_argument&) { refused = true; }
+    try { rescued.Rescue(3); refused = false; } catch (const std::invalid_argument&) {}
+    rescued.Rescue(1);
+    const auto& r = rescued.Snapshot();
+    const auto& lp = r.positions[r.leader];
+    Check(refused && r.rescues == 1 && r.grounded[1] &&
+          std::hypot(r.positions[1].x-lp.x,r.positions[1].z-lp.z) < 40 && std::abs(r.positions[1].y-lp.y) < 1,
+          "Rescue sets a follower down near the leader and refuses the leader or an invalid role");
     port::collision::Resource ramp;
     Platform(ramp,-40,40,-10,.25f); roof(ramp,14);
     Ground tunnel(std::move(ramp));
@@ -1296,6 +1361,7 @@ int main(int argc, char* argv[]) {
         CharacterDispatch();
         TransitionMovement();
         ElevatedStarts();
+        RegroupCases();
         RestartCases();
         ActionCases();
         BodyCases();

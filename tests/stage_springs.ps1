@@ -55,8 +55,8 @@ try {
             ($rise.stage_springs.live[0].cooldown -join ',') -ne '2,0,0' -or
             $rise.stage_springs.visible_pixels -lt 100 -or $rise.stage_springs.deformed_pixels -lt 100 -or
             $rise.team_control.final_clips[0] -ne 'forward_jump' -or $rise.team_ground.grounded[0] -or
-            $rise.team_ground.vertical_speed[0] -ne 4.5 -or
-            [Math]::Abs($rise.stage.leader_position[1]-35.75) -gt .001 -or
+            $rise.team_ground.vertical_speed[0] -ne 6 -or
+            [Math]::Abs($rise.stage.leader_position[1]-41) -gt .001 -or
             $rise.team_action.name -ne 'none' -or $rise.team_action.ticks[0] -ne 2) {
             throw "Spring did not interrupt dash, animate and launch team $team"
         }
@@ -77,8 +77,8 @@ try {
             if ($rise.stage_springs.total_launches -ne 1 -or $rise.stage_springs.visible_pixels -lt 30 -or
                 $rise.stage_springs.deformed_pixels -lt 30 -or !$rise.stage_springs.airborne[0] -or
                 $rise.team_control.final_clips[0] -ne 'forward_jump' -or $rise.team_action.name -ne 'none' -or
-                [Math]::Abs($rise.stage.leader_position[1]-(5+$velocity*$n-.125*$n*($n+1))) -gt .01 -or
-                [Math]::Abs($rise.team_ground.vertical_speed[0]-($velocity-.25*$n)) -gt .001 -or
+                [Math]::Abs($rise.stage.leader_position[1]-(5+$velocity*$n)) -gt .01 -or
+                [Math]::Abs($rise.team_ground.vertical_speed[0]-$velocity) -gt .001 -or
                 [Math]::Abs($axis[1]-1/[Math]::Sqrt(2)) -gt .00001) {
                 throw "Missing oriented launch or visible deformation: team $team $variant"
             }
@@ -122,8 +122,11 @@ try {
     $wall = Run 0 60 'angled-wall' $room
     if ($wall.team_ground.wall_contacts[0] -lt 1 -or
         $wall.stage.leader_position[2] -lt 2924 -or $wall.stage.leader_position[2] -gt 2924.02 -or
-        ($wall.stage_springs.planar_velocity[0] -join ',') -ne '0,0' -or $wall.team_ground.vertical_speed[0] -gt 0) {
-        throw 'Directional spring tunneled through wall or retained blocked momentum'
+        ($wall.stage_springs.planar_velocity[0] -join ',') -ne '0,0') {
+        # Host policy: the wall stops the planar impulse; the vertical climb continues along the face.
+        throw ("Directional spring tunneled through wall or retained blocked momentum: walls " +
+               "$($wall.team_ground.wall_contacts[0]) z $($wall.stage.leader_position[2]) planar " +
+               "$($wall.stage_springs.planar_velocity[0] -join ',') vy $($wall.team_ground.vertical_speed[0])")
     }
     $bounded = @('--team-assets',$assets,'--warp','--stage-prefix',$prefix,'--stage-team','0','--frames','1')
     if ((InvokeHost ($bounded+@('--team-spring-demo'))) -eq 0 -or

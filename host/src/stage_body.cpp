@@ -135,6 +135,7 @@ Motion Move(const stage_ground::Ground& ground, const Vector& center, const Vect
             static_cast<float>((std::max)(p.x,end.x)+radius+skin),
             static_cast<float>((std::max)(p.z,end.z)+radius+skin));
         std::optional<Hit> nearest;
+        D nearestFace{};
         std::array<D,8> overlapNormals{};
         unsigned overlapCount = 0;
         bool trapped = false;
@@ -146,6 +147,8 @@ Motion Move(const stage_ground::Ground& ground, const Vector& center, const Vect
             const auto n = Cross(b-a,c-a);
             // Same geometric 60-degree support rule as Ground::Probe.
             if (n.y > 0 && 3*n.y*n.y >= n.x*n.x+n.z*n.z) continue;
+            // One-sided (fn_800E59D0 facing test): a centre behind the plane does not collide.
+            if (ground.OneSidedBodies() && Dot(p-a,n) < 0) continue;
             const auto hit = SweepUnchecked(p,remaining,radius,a,b,c);
             if (hit && hit->penetration > 0) {
                 const auto normal = Wide(hit->normal);
@@ -161,7 +164,10 @@ Motion Move(const stage_ground::Ground& ground, const Vector& center, const Vect
                 }
             }
             if (hit && (!nearest || hit->fraction < nearest->fraction ||
-                (hit->fraction == nearest->fraction && hit->penetration > nearest->penetration))) nearest = hit;
+                (hit->fraction == nearest->fraction && hit->penetration > nearest->penetration))) {
+                nearest = hit;
+                nearestFace = n*(1/(std::max)(Length(n),epsilon));
+            }
         }
         if (trapped) {
             // Opposed penetrations have no separating translation. Do not push
@@ -178,6 +184,7 @@ Motion Move(const stage_ground::Ground& ground, const Vector& center, const Vect
         }
         ++result.contacts;
         const auto n = Wide(nearest->normal);
+        if (std::abs(n.y) < .5 && !result.wall) result.wall_normal = Narrow(nearestFace);
         result.wall |= std::abs(n.y) < .5;
         result.ceiling |= n.y < -.5;
         if (nearest->penetration > 0) {
