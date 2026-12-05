@@ -54,11 +54,15 @@ the collision engine as the default stage path (team members push each other;
    solid item boxes and signals are solid: unrotated walls and boxes through
    the collision engine, rotated walls and signals through a labelled host
    push-out approximation (the engine has no turned or tilted boxes yet).
-   **Next:** step 5, enemies. Id 0x105 (55 placements) has no
-   registration in any module or the DOL, so the original most likely never
-   creates it.
-5. Enemies on the route: `searcher` (21) and id 0x1510 (47), with defeat by
-   the existing role actions (gate 14).
+   Id 0x105 (55 placements) has no registration in any module or the DOL,
+   so the original most likely never creates it.
+5. **In progress:** enemies on the route. Done: Egg Pawns (object 0x1510,
+   47 placements) and searchers (object 0x1500, 21 placements) as SET
+   tasks that the leader's speed dash or power strike defeats on contact,
+   adding the source score (pawn 200 or 400, searcher 100 or 200). They do
+   not move, attack, take several hits or hurt the team yet; their hit
+   sphere is a host choice. **Next:** enemy behaviour the route needs
+   (team damage on contact), then the remaining route check.
 Decoration and sound-only types (lights, lens flare, seagulls, waves, hint
 rings) come last. 17 of the 37 types (springs among them) have no register
 record in the reconstruction's stage modules, so their classes must be found
@@ -85,6 +89,11 @@ retail parity.
 
 ## Latest verified checks
 
+- 5 December (enemies): full CTest 92/92 in each of Win32 Release, Win32
+  Debug, Win32 Release AddressSanitizer and x64 Release. The enemy test
+  passes 109 synthetic checks (settings clamps, scores, attack defeat,
+  touch count, SET task for both ids). No enemy is in range of the Seaside
+  Hill start, so no defeat on original terrain has been exercised.
 - 5 December (solid walls, boxes and signals): full CTest 91/91 in each of
   Win32 Release, Win32 Debug, Win32 Release AddressSanitizer and x64
   Release. The solids test passes 28 synthetic checks (records, push-out

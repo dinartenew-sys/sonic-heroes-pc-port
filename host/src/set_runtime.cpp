@@ -52,7 +52,9 @@ bool ValidConfig(const Config& config) noexcept {
            std::isfinite(config.form_gate_body_radius) && config.form_gate_body_radius >= 0 &&
            config.form_gate_body_radius <= 100 &&
            std::isfinite(config.breakable_body_radius) && config.breakable_body_radius >= 0 &&
-           config.breakable_body_radius <= 100;
+           config.breakable_body_radius <= 100 &&
+           std::isfinite(config.enemy_body_radius) && config.enemy_body_radius >= 0 &&
+           config.enemy_body_radius <= 100;
 }
 std::uint32_t BigWord(const std::uint8_t* bytes) noexcept {
     return (static_cast<std::uint32_t>(bytes[0]) << 24) |
@@ -119,6 +121,7 @@ class DashRingTask;
 class ItemBoxTask;
 class SignalTask;
 class SetCollisionTask;
+class EnemyTask;
 struct Binding;
 struct Record {
     std::array<std::uint8_t, set_layout::kSlotBytes> raw{};
@@ -191,6 +194,10 @@ struct State {
     std::uint64_t dash_ring_launch_count = 0;
     std::optional<std::array<stage_item_box::Motion, 3>> pending_item_box_motions, item_box_motions;
     std::vector<ItemBoxOpen> item_box_opened;
+    std::optional<BreakableInput> pending_enemy_input, enemy_input;
+    std::vector<EnemyDefeat> enemy_defeats;
+    std::array<bool, 3> enemy_touched{};
+    std::uint64_t enemy_defeat_count = 0, enemy_score = 0, enemy_touch_frames = 0;
     std::uint64_t item_box_open_count = 0, item_box_item_rings = 0;
     std::array<std::uint64_t, stage_item_box::kItemKinds> item_box_items{};
     std::uint64_t signal_steps = 0;
@@ -407,6 +414,7 @@ struct Binding {
     ItemBoxTask* item_box = nullptr;
     SignalTask* signal = nullptr;
     SetCollisionTask* set_collision = nullptr;
+    EnemyTask* enemy = nullptr;
     StageFactory factory = StageFactory::Unsupported;
     tasks::TaskHandle task;
     std::uint64_t exec_calls = 0;
@@ -439,6 +447,7 @@ struct Binding {
         item_box = nullptr;
         signal = nullptr;
         set_collision = nullptr;
+        enemy = nullptr;
         phase = Phase::Released;
     }
     void Commit(tasks::TaskHandle handle) noexcept {
@@ -513,6 +522,7 @@ struct Binding {
         item_box = nullptr;
         signal = nullptr;
         set_collision = nullptr;
+        enemy = nullptr;
         phase = Phase::Released;
         state->Revise();
     }
@@ -921,6 +931,48 @@ private:
     stage_item_box::Box box_;
 };
 
+// TObjEnemyPawn / TObjEnemySearcher host stand-in (stage_enemy.hpp): a stationary hit sphere; the attacking
+// leader defeats it and the placement ends for good (the pawn removes itself in pawn_md_destroy.cpp).
+class EnemyTask final : public NativeSetTask {
+public:
+    EnemyTask(std::shared_ptr<Binding> binding, stage_enemy::Enemy enemy)
+        : NativeSetTask(enemy.Settings().kind == stage_enemy::Kind::Pawn ? "TObjEnemyPawn/host" : "TObjEnemySearcher/host",
+                        std::move(binding)), enemy_(std::move(enemy)) {
+        binding_->enemy = this;
+    }
+    EnemySnapshot Snapshot() const noexcept { return {binding_->slot, enemy_.Position(), enemy_.Settings()}; }
+private:
+    void InRange() override {
+        auto& context = *binding_->state;
+        if (!context.enemy_input || enemy_.Defeated()) return;
+        const auto contact = enemy_.Step(context.enemy_input->motions, context.enemy_input->attacking);
+        for (unsigned role = 0; role < 3; ++role) {
+            if (!contact.touched[role] || context.enemy_touched[role]) continue;
+            context.enemy_touched[role] = true;
+            ++context.enemy_touch_frames;
+        }
+        if (!contact.defeated_by) return;
+        if (!context.config.source_guards.generator_available || !context.CanRevise())
+            throw std::logic_error("Cannot end defeated enemy placement");
+        const auto score = stage_enemy::Score(enemy_.Settings());
+        context.enemy_defeats.push_back({binding_->slot, *contact.defeated_by, enemy_.Settings().kind, score,
+                                         context.generator_frame.number});
+        ++context.enemy_defeat_count;
+        context.enemy_score += score;
+        auto& record = context.records[binding_->slot];
+        record.conditions[0] &= ~1u;
+        context.dirty[record.raw[0x2a]] = true;
+        binding_->SourceDestroy();
+        context.FreeWork(record);
+        context.Revise();
+        const auto rebuilt = context.Rebuild(record.raw[0x2a]);
+        if (!rebuilt) throw std::logic_error(ErrorName(rebuilt.status.error));
+        const auto killed = Runtime().RequestKill(Handle());
+        if (!killed) throw std::logic_error(tasks::ErrorName(killed.error));
+    }
+    stage_enemy::Enemy enemy_;
+};
+
 // TObjFormGate/TObjFormGateSub host stand-in (stage_form_gate.hpp): the leader entering the armed trigger
 // requests a formation; the placement stays and re-arms once the leader is outside.
 class FormGateTask final : public NativeSetTask {
@@ -1309,6 +1361,20 @@ FactoryResult SpawnSetTask(const std::shared_ptr<detail::State>& state, tasks::T
                              state->config.item_box_body_radius);
         } catch (...) { return {{Error::InvalidObjectParameters}, {}}; }
     }
+    std::optional<stage_enemy::Enemy> enemy;
+    if (factory == StageFactory::Enemy) {
+        // Settings bytes 0..3; a placement without its parameter block is refused.
+        if (!record.stage_origin || record.stage_origin->misc_slot == 0)
+            return {{Error::InvalidObjectParameters}, {}};
+        try {
+            const auto& v = placement.value;
+            const auto& payload = state->stage_misc[record.stage_origin->misc_slot - 1u];
+            const auto id = static_cast<std::uint16_t>((record.raw[0x28] << 8) | record.raw[0x29]);
+            enemy.emplace(stage_enemy::Point{v.position.x, v.position.y, v.position.z},
+                          id == stage_enemy::kPawnId ? stage_enemy::DecodePawn(payload) : stage_enemy::DecodeSearcher(payload),
+                          state->config.enemy_body_radius);
+        } catch (...) { return {{Error::InvalidObjectParameters}, {}}; }
+    }
     std::optional<stage_balloon::Balloon> balloon;
     if (factory == StageFactory::Balloon) {
         // Item and size ("cf"); a placement without its parameter block is refused.
@@ -1438,6 +1504,8 @@ FactoryResult SpawnSetTask(const std::shared_ptr<detail::State>& state, tasks::T
             created = runtime.Spawn<detail::SignalTask>(parent, binding, *signal);
         else if (factory == StageFactory::SetCollision)
             created = runtime.Spawn<detail::SetCollisionTask>(parent, binding, *volume);
+        else if (factory == StageFactory::Enemy)
+            created = runtime.Spawn<detail::EnemyTask>(parent, binding, *enemy);
         else if (factory == StageFactory::System1) created = runtime.Spawn<detail::System1Task>(parent, binding);
         else created = runtime.Spawn<detail::Sample2Task>(parent, binding);
         if (!created) {
@@ -1533,6 +1601,8 @@ private:
         if (id == stage_signal::kObjectId && state_->config.enable_signal) factory = StageFactory::Signal;
         if (id == stage_set_collision::kObjectId && state_->config.enable_set_collision)
             factory = StageFactory::SetCollision;
+        if ((id == stage_enemy::kPawnId || id == stage_enemy::kSearcherId) && state_->config.enable_enemy)
+            factory = StageFactory::Enemy;
         if (id == 3 && state_->config.enable_rings) {
             factory = StageFactory::Ring;
             // Kind 4 has moving/scattered-ring behavior, not stationary pickups.
@@ -1583,6 +1653,9 @@ private:
         state_->dash_ring_launches.fill(std::nullopt);
         state_->item_box_motions = std::exchange(state_->pending_item_box_motions, std::nullopt);
         state_->item_box_opened.clear();
+        state_->enemy_input = std::exchange(state_->pending_enemy_input, std::nullopt);
+        state_->enemy_defeats.clear();
+        state_->enemy_touched.fill(false);
         frame.status = {};
         frame.visited = frame.armed = frame.restored = 0;
         frame.requests.clear();
@@ -1915,6 +1988,33 @@ Status StageSetRuntime::SetBreakableMotions(const std::array<stage_breakable::Mo
     state_->pending_breakable_input = detail::State::BreakableInput{motions, attacking};
     state_->Revise();
     return {};
+}
+Status StageSetRuntime::SetEnemyMotions(const std::array<stage_enemy::Motion, 3>& motions,
+                                        const std::array<bool, 3>& attacking) noexcept {
+    detail::Operation operation(*state_);
+    if (!operation) return operation.GetStatus();
+    if (!state_->config.enable_enemy || !state_->generator_started) return {Error::InvalidConfig};
+    for (const auto& motion : motions) if (!stage_spring::Valid(motion)) return {Error::InvalidRangeInputs};
+    if (!state_->CanRevise()) return {Error::RevisionExhausted};
+    state_->pending_enemy_input = detail::State::BreakableInput{motions, attacking};
+    state_->Revise();
+    return {};
+}
+Query<EnemyFrame> StageSetRuntime::ObserveEnemies() const noexcept {
+    detail::Operation operation(*state_, true);
+    if (!operation) return {operation.GetStatus(), {}};
+    try {
+        EnemyFrame frame;
+        frame.defeats = state_->enemy_defeats;
+        frame.touched = state_->enemy_touched;
+        frame.total_defeats = state_->enemy_defeat_count;
+        frame.score = state_->enemy_score;
+        frame.touch_frames = state_->enemy_touch_frames;
+        for (const auto& record : state_->records)
+            if (record.lease && record.lease->phase == detail::Binding::Phase::Committed && record.lease->enemy)
+                frame.live.push_back(record.lease->enemy->Snapshot());
+        return {{}, std::move(frame)};
+    } catch (...) { return {{Error::AllocationFailure}, {}}; }
 }
 Query<BreakableFrame> StageSetRuntime::ObserveBreakables() const noexcept {
     detail::Operation operation(*state_, true);

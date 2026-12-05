@@ -65,6 +65,7 @@ struct SummaryData {
     std::uint64_t host_pushes = 0;              // members moved by the host push-out, summed over frames
     set_runtime::FormGateFrame form_gates;
     set_runtime::BreakableFrame breakables;
+    set_runtime::EnemyFrame enemies;
     std::uint64_t deaths = 0;
     std::optional<StageDeath> last_death;
     std::size_t death_polygons = 0; // Accepted death surface polygons (EnableDeathSurfaces), 0 when off.

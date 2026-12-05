@@ -295,6 +295,28 @@ collision numbers are synthetic interpreter results, not retail parity.
   checks, including a dashing leader pushed out of an unrotated (engine) and
   a rotated (host) wall that still breaks it. The real stage run (600 frames,
   team demo) exits 0 with none of these objects in range.
+- Enemies, first pass (5 December, step 5). Source facts: Egg Pawn
+  (`TObjEnemyPawn`, SET id 0x1510, registered by stage01D `pawnRegister`)
+  reads settings bytes 0-3 as move (0..6), kind (0..7), weapon (0..6: none,
+  lance, shots, four machine-gun spreads) and shield (0..3); its score is
+  400 for kinds 2 and 3, else 200 (a +100 variant flag at +0x38C is not
+  decoded). Searcher (SET id 0x1500) reads quality, shadow, move (wait,
+  walk, wander, idle) and weapon (0..6, 6 = searchlight); score 200 with the
+  searchlight, else 100. The enemy base (`TObjEnemy`, CheckDamage2 at
+  0x800A3F60) and the constructors are assembly only, so hit points, damage
+  and the original collision are not modelled. Host model (`port::
+  stage_enemy`, labelled simplification): a radius-8 hit sphere centred 8
+  above the placement; each member's body sphere is swept against it; the
+  earliest contact by an attacking member (the leader in speed dash or power
+  strike) defeats it, other contacts are counted as touches. A
+  `TObjEnemyPawn/host` or `TObjEnemySearcher/host` SET task records the
+  defeat and score and ends the placement as the item box does. Report
+  `stage_enemies` (live, defeats, score, touch frames). Seaside data: pawn
+  settings mostly (0,0,1,0) x23 and (0,0,0,0) x10; searchers (0,0,0,0) x9,
+  (0,1,0,2) x6. Not modelled: movement, attacks, several hits, shields,
+  team damage. Checks: CTest 92/92 in Win32 Release, Debug, ASan Release and
+  x64 Release; `stage_enemy_tests` 109 synthetic checks. The real stage run
+  (600 frames, team demo) exits 0 with no enemy in range.
 - Unnamed Seaside Hill ids (5 December, static reading). A scan of the
   revision-0 modules and DOL for `li rX, id` followed by `sth rX, 0x1C(...)`
   finds 89 registered editor ids in stage01D; it names the ids the inventory

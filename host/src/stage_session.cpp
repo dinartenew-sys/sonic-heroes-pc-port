@@ -125,6 +125,8 @@ std::unique_ptr<Session> Session::Open(const std::filesystem::path& prefix, std:
     config.form_gate_body_radius = stage_team::Team::kBodyRadius;
     config.enable_breakable = stage->ground_ != nullptr;
     config.breakable_body_radius = stage_team::Team::kBodyRadius;
+    config.enable_enemy = stage->ground_ != nullptr;
+    config.enemy_body_radius = stage_team::Team::kBodyRadius;
     config.enable_dash_panel = stage->ground_ != nullptr;
     config.enable_dash_ring = stage->ground_ != nullptr;
     auto loaded = sr::StageSetRuntime::LoadStageFiles(paths.value, inputs, config, sr::MissingLayout::EmptyLayer);
@@ -314,6 +316,7 @@ void Session::Tick(const input::PadStatus& normalized, const std::vector<stage_s
             attacking[state.leader] = state.action == stage_team::Action::SpeedDash ||
                                       state.action == stage_team::Action::PowerStrike;
             Check(set_->SetBreakableMotions(motions, attacking), "Recording breakable wall contact");
+            Check(set_->SetEnemyMotions(motions, attacking), "Recording enemy contact");
         }
         history = set_->RecordTeamPositions(0, state.leader, state.positions);
         summary_.formation = state;
@@ -401,6 +404,9 @@ void Session::Tick(const input::PadStatus& normalized, const std::vector<stage_s
         auto walls = set_->ObserveBreakables();
         Check(walls.status, "Reading breakable walls");
         summary_.breakables = std::move(walls.value);
+        auto enemies = set_->ObserveEnemies();
+        Check(enemies.status, "Reading enemies");
+        summary_.enemies = std::move(enemies.value);
         // Standing walls, closed solid item boxes and signals are solid from the next frame: unrotated walls and
         // boxes in the engine world, rotated walls and signals in the host push-out world.
         summary_.object_records = 0;

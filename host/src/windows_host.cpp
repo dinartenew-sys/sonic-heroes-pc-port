@@ -405,6 +405,9 @@ void WriteReport(const std::filesystem::path& path, const Report& report) {
             out << "  \"stage_set_collisions\": {\"live\":" << s.set_collisions.live.size()
                 << ",\"records\":" << s.volume_records << ",\"unmodelled_frames\":" << s.volume_unmodelled_frames
                 << ",\"engine_overflow\":" << s.engine_overflow << "},\n";
+            out << "  \"stage_enemies\": {\"live\":" << s.enemies.live.size() << ",\"total_defeats\":"
+                << s.enemies.total_defeats << ",\"score\":" << s.enemies.score << ",\"touch_frames\":"
+                << s.enemies.touch_frames << "},\n";
             out << "  \"stage_object_solids\": {\"engine_records\":" << s.object_records << ",\"host_solids\":"
                 << s.host_solids << ",\"host_overflow\":" << s.host_overflow << ",\"host_pushes\":" << s.host_pushes
                 << "},\n";

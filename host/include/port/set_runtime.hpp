@@ -13,6 +13,7 @@
 #include "port/stage_balloon.hpp"
 #include "port/stage_form_gate.hpp"
 #include "port/stage_breakable.hpp"
+#include "port/stage_enemy.hpp"
 #include "port/stage_dash_panel.hpp"
 #include "port/stage_dash_ring.hpp"
 #include "port/stage_item_box.hpp"
@@ -57,7 +58,7 @@ struct SourceGuards {
     bool generator_available = true;
     bool set_buffer_available = true;
 };
-enum class StageFactory { Unsupported, System1, Sample2, Spring, Ring, Switch, Goal, Checkpoint, JumpPanel, Cannon, Balloon, FormGate, Breakable, DashPanel, DashRing, ItemBox, Signal, SetCollision };
+enum class StageFactory { Unsupported, System1, Sample2, Spring, Ring, Switch, Goal, Checkpoint, JumpPanel, Cannon, Balloon, FormGate, Breakable, DashPanel, DashRing, ItemBox, Signal, SetCollision, Enemy };
 struct GeneratorEvent {
     SlotId slot = 0;
     std::uint16_t object_id = 0;
@@ -92,6 +93,8 @@ struct Config {
     bool enable_set_collision = false; // Object 0x50, host collision volume (stage_set_collision.hpp).
     bool enable_signal = false;     // Object 0x25, host signal (stage_signal.hpp); reported, not solid.
     float item_box_body_radius = 4.0f; // Member sphere radius for item box contact; the team's kBodyRadius.
+    bool enable_enemy = false;      // Objects 0x1510 (pawn) and 0x1500 (searcher), host enemy (stage_enemy.hpp).
+    float enemy_body_radius = 4.0f; // Member sphere radius for enemy contact; the team's kBodyRadius.
 };
 enum class Error {
     None, ParseFailure, InvalidConfig, InvalidSlot, InvalidRangeInputs,
@@ -259,6 +262,18 @@ struct ItemBoxOpen {
     std::uint64_t generator_frame = 0;
 };
 // Boxes opened in this generator frame (cleared each frame) and running totals.
+struct EnemySnapshot { SlotId slot = 0; stage_enemy::Point position{}; stage_enemy::Parameters parameters; };
+struct EnemyDefeat {
+    SlotId slot = 0; unsigned member = 0; stage_enemy::Kind kind = stage_enemy::Kind::Pawn; unsigned score = 0;
+    std::uint64_t generator_frame = 0;
+};
+// Defeats and touching members of this generator frame (cleared each frame) and running totals.
+struct EnemyFrame {
+    std::vector<EnemyDefeat> defeats;
+    std::array<bool, 3> touched{};
+    std::uint64_t total_defeats = 0, score = 0, touch_frames = 0; // touch_frames: member-frames of plain touches
+    std::vector<EnemySnapshot> live;
+};
 struct ItemBoxFrame {
     std::vector<ItemBoxOpen> opened;
     std::uint64_t total_opened = 0, item_rings = 0;
@@ -411,6 +426,10 @@ public:
     Status SetBreakableMotions(const std::array<stage_breakable::Motion, 3>& motions,
                                const std::array<bool, 3>& attacking) noexcept;
     Query<BreakableFrame> ObserveBreakables() const noexcept;
+    // Member motions and attacking members for this frame's enemies (enable_enemy).
+    Status SetEnemyMotions(const std::array<stage_enemy::Motion, 3>& motions,
+                           const std::array<bool, 3>& attacking) noexcept;
+    Query<EnemyFrame> ObserveEnemies() const noexcept;
     // Member feet after movement for this frame's dash panel tests (enable_dash_panel).
     Status SetDashPanelFeet(const std::array<stage_dash_panel::Point, 3>& feet) noexcept;
     Query<DashPanelFrame> ObserveDashPanels() const noexcept;
