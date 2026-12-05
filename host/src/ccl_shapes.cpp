@@ -675,11 +675,16 @@ SpherePair Resolve912(const PairInput& in) noexcept {
     const float A = in.dims1.a, a = in.dims2.a, b = in.dims2.b;
     const float x = in.center2.x - in.center1.x, y = -(in.center2.y - in.center1.y), z = in.center2.z - in.center1.z;
     const float rho = Hyp(x, z);
+    const float f6 = y + b;
+    const float f30 = a == 2.0f * b ? 0.5f * (f6 - rho - a) : (4.0f * a * b * b + 2.0f * a * b * f6 - rho * a * a) / (a * a - 4.0f * b * b);
     if (!(rho <= A + a && -(A + b) <= y && y <= A - b)) {
-        // The interpreter also reacts just above the plain gate (distance-to-segment path);
-        // that rule is not decoded, so the band is bounded as unmodelled.
-        if (rho <= A + a && A - b < y && y <= A + b) p.unmodelled = true;
-        return p;
+        // Otherwise fn_800351F0 (0x80035A38..0x80035AA8) also reacts when the distance from the point (rho, y) to
+        // the foot (f30, yseg) on the segment is below A, f30 > 0 and |yseg| < b, with
+        // yseg = -2b (f30 - a) / a - b (interpreter fit, see docs).
+        const float yseg = (-(2.0f * b) * (f30 - a)) / a - b;
+        const float dr = std::fabs(f30 - rho), dy = std::fabs(yseg - y);
+        const float dist = std::sqrt(dr * dr + dy * dy);
+        if (!(dist < A && f30 > 0.0f && std::fabs(yseg) < b)) return p;
     }
     const float py = -(in.previous2.y - in.previous1.y);
     if (py < -(A + b)) {
@@ -693,8 +698,6 @@ SpherePair Resolve912(const PairInput& in) noexcept {
         if (p.applied1) { p.delta1 = {0.0f, -dy, 0.0f}; p.flags1 |= kFlagPushed; }
         return p;
     }
-    const float f6 = y + b;
-    const float f30 = a == 2.0f * b ? 0.5f * (f6 - rho - a) : (4.0f * a * b * b + 2.0f * a * b * f6 - rho * a * a) / (a * a - 4.0f * b * b);
     float ux = 1.0f, uz = 0.0f;
     if (rho * rho > 0.01f) { ux = -x / rho; uz = -z / rho; }
     else {

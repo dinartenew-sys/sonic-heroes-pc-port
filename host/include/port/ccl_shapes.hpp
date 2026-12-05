@@ -126,7 +126,7 @@ struct PairInput {
 SpherePair Resolve99(const PairInput& input) noexcept;
 // 9/12 fn_800351F0 (form-9 record first = reference frame, form-12 record second), upright frames only:
 // contact segment from (rho 0, +b) to (rho a, -b), mirror push of rho - 2*f30 along the horizontal direction.
-// `unmodelled` is set for the vertical-push path (previous local height below -(A + b)).
+// The reaction gate is the plain box test or the distance-to-segment test (foot (f30, yseg) closer than A with f30 > 0 and |yseg| < b); the vertical push path (previous local height below -(A + b)) is modelled too.
 SpherePair Resolve912(const PairInput& input) noexcept;
 // 9/0: symmetric 0.49 push; a vertical direction when form-0 word4 has 0x10000000.
 SpherePair Resolve90(const PairInput& input) noexcept;
