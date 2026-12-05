@@ -146,6 +146,10 @@ public:
     // Speeds up to stage_cannon::kMaxSpeed (50) are accepted.
     void LaunchCannon(std::size_t role, set_runtime::Vec3 origin, stage_spring::Launch impulse);
     bool AnyHeld() const noexcept;
+    // Form gate formation change (fn_80091830 with an absolute form): makes `role` leader the way a pad switch
+    // does (companion jump cues cleared, action cancelled, handoff transition started, `switches` counted) but
+    // ignores the transition lock. Returns false, changing nothing, when `role` already leads.
+    bool SetLeader(std::size_t role);
     BreakableTarget PlaceStrikeTarget() const;
     const State& Snapshot() const noexcept { return state_; }
 private:

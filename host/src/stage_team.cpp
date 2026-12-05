@@ -172,6 +172,18 @@ void Team::LaunchSpring(std::size_t role, stage_spring::Launch impulse) {
     ++state_.spring_launches[role];
 }
 
+bool Team::SetLeader(std::size_t role) {
+    if (role >= 3) throw std::invalid_argument("Invalid team leader role");
+    if (role == state_.leader) return false;
+    ClearCompanionJumps();
+    state_.leader = static_cast<std::uint8_t>(role);
+    state_.last_switch = static_cast<std::int32_t>(role);
+    state_.switch_transition = kSwitchTransitionTicks;
+    ++state_.switches;
+    CancelAction();
+    return true;
+}
+
 bool Team::AnyHeld() const noexcept {
     return std::any_of(state_.held.begin(), state_.held.end(), [](const auto& h) { return h.has_value(); });
 }

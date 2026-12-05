@@ -50,6 +50,7 @@ struct SummaryData {
     set_runtime::JumpPanelFrame jump_panels;
     set_runtime::CannonFrame cannons;
     set_runtime::BalloonFrame balloons;
+    set_runtime::FormGateFrame form_gates;
     std::uint64_t deaths = 0;
     std::optional<StageDeath> last_death;
     std::size_t death_polygons = 0; // Accepted death surface polygons (EnableDeathSurfaces), 0 when off.

@@ -117,6 +117,8 @@ std::unique_ptr<Session> Session::Open(const std::filesystem::path& prefix, std:
     config.enable_cannon = stage->ground_ != nullptr;
     config.enable_balloon = stage->ground_ != nullptr;
     config.balloon_body_radius = stage_team::Team::kBodyRadius;
+    config.enable_form_gate = stage->ground_ != nullptr;
+    config.form_gate_body_radius = stage_team::Team::kBodyRadius;
     auto loaded = sr::StageSetRuntime::LoadStageFiles(paths.value, inputs, config, sr::MissingLayout::EmptyLayer);
     if (!loaded) throw std::runtime_error(std::string("Loading stage layouts: ") +
                                          sr::ErrorName(loaded.status.error) + " " + loaded.detail);
@@ -270,6 +272,7 @@ void Session::Tick(const input::PadStatus& normalized, const std::vector<stage_s
             Check(set_->SetCheckpointFeet(feet), "Recording checkpoint positions");
             Check(set_->SetJumpPanelFeet(feet), "Recording jump panel positions");
             Check(set_->SetCannonTeam(feet, team_->Snapshot().leader), "Recording cannon team");
+            Check(set_->SetFormGateLeader(motions[state.leader], state.leader), "Recording form gate leader");
         }
         history = set_->RecordTeamPositions(0, state.leader, state.positions);
         summary_.formation = state;
@@ -311,6 +314,11 @@ void Session::Tick(const input::PadStatus& normalized, const std::vector<stage_s
                 !summary_.cannons.caught[role] && !summary_.cannons.shots[role] && !team_->Snapshot().held[role])
                 team_->LaunchSpring(role, stage_balloon::Balloon::Bounce());
         summary_.balloons = std::move(balloons.value);
+        auto gates = set_->ObserveFormGates();
+        Check(gates.status, "Reading form gates");
+        // The leader passing a gate sets the formation; a held team (cannon) changes nothing.
+        if (gates.value.request && !team_->AnyHeld()) team_->SetLeader(*gates.value.request);
+        summary_.form_gates = std::move(gates.value);
         auto rings = set_->ObserveRings();
         Check(rings.status, "Reading ring pickups");
         summary_.rings = std::move(rings.value);

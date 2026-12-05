@@ -116,6 +116,28 @@ collision numbers are synthetic interpreter results, not retail parity.
   `stage_balloon_tests` 92 synthetic checks. Seaside Hill's 15 balloons use
   items 1-5, 7 and 9-11 with sizes 2 and 2.4; the asset run idles 600 frames
   with none in range, so no burst on original terrain is verified.
+- Form gates (5 December, step 4). Source facts (`formgate_*.cpp`; stage01D
+  `formgateSubCclInfo` and the gate and sub constructors, still assembly):
+  SET id 0x26 (editor id 38); parameters `cff` = kind (0 speed/blue, 1
+  fly/yellow, 2 power/red), width, height; `SetParameter` halves the width
+  (rodata 0x1044) and the height only raises the gate's top record. The gate
+  spawns one `TObjFormGateSub` whose trigger is a box record (form 4) centred
+  at (0, 14, 10) with half extents (20 + half width, 14, 4). Its Exec state 0
+  takes the first touching member that is the leader (not in states 0x3B or
+  0x3C), sets passed and calls `fn_80091830` with form 0, 2 or 1 for kinds 0,
+  1, 2; state 1 waits until no leader touches, then re-arms. Host model
+  (`port::stage_form_gate`, labelled simplifications): the leader's body
+  sphere centre is swept along its frame motion through the box grown by the
+  body radius, in the placement's full rotation; the record's own angles, the
+  poles' collision and the 0x3B/0x3C exception are not modelled. A
+  `TObjFormGate/host` SET task reports passes; the session makes the
+  requested role leader through the new `Team::SetLeader` (pad-switch
+  bookkeeping without the transition lock) unless a member is held by a
+  cannon; the host report adds `stage_form_gates`. Checks: CTest 84/84 in
+  Win32 Release, Debug, ASan Release and x64 Release; `stage_form_gate_tests`
+  93 synthetic checks. Seaside Hill's 6 gates (kinds 0-2, widths 20-50) are
+  out of range of the idle start run, so no pass on original terrain is
+  verified.
 
 ## Gate 12 collision log (1-5 December 2026)
 

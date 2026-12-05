@@ -46,7 +46,9 @@ bool ValidConfig(const Config& config) noexcept {
            std::isfinite(config.checkpoint_body_radius) && config.checkpoint_body_radius >= 0 &&
            config.checkpoint_body_radius <= 100 &&
            std::isfinite(config.balloon_body_radius) && config.balloon_body_radius >= 0 &&
-           config.balloon_body_radius <= 100;
+           config.balloon_body_radius <= 100 &&
+           std::isfinite(config.form_gate_body_radius) && config.form_gate_body_radius >= 0 &&
+           config.form_gate_body_radius <= 100;
 }
 std::uint32_t BigWord(const std::uint8_t* bytes) noexcept {
     return (static_cast<std::uint32_t>(bytes[0]) << 24) |
@@ -106,6 +108,7 @@ class CheckpointTask;
 class JumpPanelTask;
 class CannonTask;
 class BalloonTask;
+class FormGateTask;
 struct Binding;
 struct Record {
     std::array<std::uint8_t, set_layout::kSlotBytes> raw{};
@@ -162,6 +165,10 @@ struct State {
     std::array<std::optional<SlotId>, 3> balloon_bounces{};
     std::uint64_t balloon_burst_count = 0, balloon_item_rings = 0;
     std::array<std::uint64_t, stage_balloon::kItemKinds> balloon_items{};
+    struct FormGateInput { stage_form_gate::Motion motion{}; std::uint8_t leader = 0; };
+    std::optional<FormGateInput> pending_form_gate_leader, form_gate_leader;
+    std::vector<FormGatePass> form_gate_passes;
+    std::uint64_t form_gate_pass_count = 0;
     std::array<bool, kMaxStageLayouts> stage_files_present{};
     std::array<Record, kSlotCount> records{};
     const std::thread::id thread = std::this_thread::get_id();
@@ -368,6 +375,7 @@ struct Binding {
     JumpPanelTask* jump_panel = nullptr;
     CannonTask* cannon = nullptr;
     BalloonTask* balloon = nullptr;
+    FormGateTask* form_gate = nullptr;
     StageFactory factory = StageFactory::Unsupported;
     tasks::TaskHandle task;
     std::uint64_t exec_calls = 0;
@@ -393,6 +401,7 @@ struct Binding {
         jump_panel = nullptr;
         cannon = nullptr;
         balloon = nullptr;
+        form_gate = nullptr;
         phase = Phase::Released;
     }
     void Commit(tasks::TaskHandle handle) noexcept {
@@ -460,6 +469,7 @@ struct Binding {
         jump_panel = nullptr;
         cannon = nullptr;
         balloon = nullptr;
+        form_gate = nullptr;
         phase = Phase::Released;
         state->Revise();
     }
@@ -789,6 +799,33 @@ private:
     }
     stage_balloon::Balloon balloon_;
 };
+
+// TObjFormGate/TObjFormGateSub host stand-in (stage_form_gate.hpp): the leader entering the armed trigger
+// requests a formation; the placement stays and re-arms once the leader is outside.
+class FormGateTask final : public NativeSetTask {
+public:
+    FormGateTask(std::shared_ptr<Binding> binding, stage_form_gate::Gate gate)
+        : NativeSetTask("TObjFormGate/host", std::move(binding)), gate_(std::move(gate)) {
+        binding_->form_gate = this;
+    }
+    FormGateSnapshot Snapshot() const noexcept {
+        return {binding_->slot, gate_.Position(), gate_.Rotation(), gate_.Settings(), gate_.Passed()};
+    }
+private:
+    void InRange() override {
+        auto& context = *binding_->state;
+        if (!context.form_gate_leader) return;
+        const bool before = gate_.Passed();
+        const auto role = gate_.Step(context.form_gate_leader->motion);
+        if (role) {
+            context.form_gate_passes.push_back({binding_->slot, context.form_gate_leader->leader, *role,
+                                                context.generator_frame.number});
+            ++context.form_gate_pass_count;
+        }
+        if (role || gate_.Passed() != before) context.Revise();
+    }
+    stage_form_gate::Gate gate_;
+};
 } // namespace detail
 
 StageSetRuntime::StageSetRuntime(std::shared_ptr<detail::State> state) noexcept
@@ -1002,6 +1039,19 @@ FactoryResult SpawnSetTask(const std::shared_ptr<detail::State>& state, tasks::T
                             state->config.balloon_body_radius);
         } catch (...) { return {{Error::InvalidObjectParameters}, {}}; }
     }
+    std::optional<stage_form_gate::Gate> form_gate;
+    if (factory == StageFactory::FormGate) {
+        // Kind, width and height ("cff"); a placement without its parameter block is refused.
+        if (!record.stage_origin || record.stage_origin->misc_slot == 0)
+            return {{Error::InvalidObjectParameters}, {}};
+        try {
+            const auto& v = placement.value;
+            form_gate.emplace(stage_form_gate::Point{v.position.x, v.position.y, v.position.z},
+                              stage_form_gate::Angles{v.angles.x, v.angles.y, v.angles.z},
+                              stage_form_gate::Decode(state->stage_misc[record.stage_origin->misc_slot - 1u]),
+                              state->config.form_gate_body_radius);
+        } catch (...) { return {{Error::InvalidObjectParameters}, {}}; }
+    }
     std::optional<stage_cannon::Cannon> cannon;
     if (factory == StageFactory::Cannon) {
         // Twelve editor parameters (s x 12); a placement without its parameter block is refused.
@@ -1083,6 +1133,8 @@ FactoryResult SpawnSetTask(const std::shared_ptr<detail::State>& state, tasks::T
             created = runtime.Spawn<detail::CannonTask>(parent, binding, *cannon);
         else if (factory == StageFactory::Balloon)
             created = runtime.Spawn<detail::BalloonTask>(parent, binding, *balloon);
+        else if (factory == StageFactory::FormGate)
+            created = runtime.Spawn<detail::FormGateTask>(parent, binding, *form_gate);
         else if (factory == StageFactory::System1) created = runtime.Spawn<detail::System1Task>(parent, binding);
         else created = runtime.Spawn<detail::Sample2Task>(parent, binding);
         if (!created) {
@@ -1170,6 +1222,7 @@ private:
         if (id == stage_jump_panel::kObjectId && state_->config.enable_jump_panel) factory = StageFactory::JumpPanel;
         if (id == stage_cannon::kObjectId && state_->config.enable_cannon) factory = StageFactory::Cannon;
         if (id == stage_balloon::kObjectId && state_->config.enable_balloon) factory = StageFactory::Balloon;
+        if (id == stage_form_gate::kObjectId && state_->config.enable_form_gate) factory = StageFactory::FormGate;
         if (id == 3 && state_->config.enable_rings) {
             factory = StageFactory::Ring;
             // Kind 4 has moving/scattered-ring behavior, not stationary pickups.
@@ -1210,6 +1263,8 @@ private:
         state_->balloon_motions = std::exchange(state_->pending_balloon_motions, std::nullopt);
         state_->balloon_bursts.clear();
         state_->balloon_bounces.fill(std::nullopt);
+        state_->form_gate_leader = std::exchange(state_->pending_form_gate_leader, std::nullopt);
+        state_->form_gate_passes.clear();
         frame.status = {};
         frame.visited = frame.armed = frame.restored = 0;
         frame.requests.clear();
@@ -1457,6 +1512,30 @@ Query<BalloonFrame> StageSetRuntime::ObserveBalloons() const noexcept {
         for (const auto& record : state_->records)
             if (record.lease && record.lease->phase == detail::Binding::Phase::Committed && record.lease->balloon)
                 frame.live.push_back(record.lease->balloon->Snapshot());
+        return {{}, std::move(frame)};
+    } catch (...) { return {{Error::AllocationFailure}, {}}; }
+}
+Status StageSetRuntime::SetFormGateLeader(const stage_form_gate::Motion& motion, std::uint8_t leader) noexcept {
+    detail::Operation operation(*state_);
+    if (!operation) return operation.GetStatus();
+    if (!state_->config.enable_form_gate || !state_->generator_started) return {Error::InvalidConfig};
+    if (!stage_spring::Valid(motion) || leader >= 3) return {Error::InvalidRangeInputs};
+    if (!state_->CanRevise()) return {Error::RevisionExhausted};
+    state_->pending_form_gate_leader = detail::State::FormGateInput{motion, leader};
+    state_->Revise();
+    return {};
+}
+Query<FormGateFrame> StageSetRuntime::ObserveFormGates() const noexcept {
+    detail::Operation operation(*state_, true);
+    if (!operation) return {operation.GetStatus(), {}};
+    try {
+        FormGateFrame frame;
+        frame.passes = state_->form_gate_passes;
+        if (!frame.passes.empty()) frame.request = frame.passes.front().role;
+        frame.total_passes = state_->form_gate_pass_count;
+        for (const auto& record : state_->records)
+            if (record.lease && record.lease->phase == detail::Binding::Phase::Committed && record.lease->form_gate)
+                frame.live.push_back(record.lease->form_gate->Snapshot());
         return {{}, std::move(frame)};
     } catch (...) { return {{Error::AllocationFailure}, {}}; }
 }

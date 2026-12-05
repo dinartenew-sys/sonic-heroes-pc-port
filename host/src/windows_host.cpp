@@ -390,6 +390,15 @@ void WriteReport(const std::filesystem::path& path, const Report& report) {
                     << b.position[1] << ',' << b.position[2] << "]}";
             }
             out << "]},\n";
+            out << "  \"stage_form_gates\": {\"total_passes\":" << s.form_gates.total_passes << ",\"live\":[";
+            for (std::size_t i = 0; i < s.form_gates.live.size(); ++i) {
+                const auto& g = s.form_gates.live[i];
+                out << (i ? ",{" : "{") << "\"slot\":" << g.slot << ",\"kind\":" << unsigned(g.parameters.kind)
+                    << ",\"half_width\":" << (port::stage_form_gate::kBoxHalfX + g.parameters.width)
+                    << ",\"passed\":" << (g.passed ? "true" : "false") << ",\"position\":[" << g.position[0] << ','
+                    << g.position[1] << ',' << g.position[2] << "]}";
+            }
+            out << "]},\n";
             out << "  \"stage_checkpoints\": {\"live\":[";
             for (std::size_t i = 0; i < s.checkpoints.live.size(); ++i) {
                 const auto& c = s.checkpoints.live[i];

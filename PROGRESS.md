@@ -38,8 +38,9 @@ the collision engine as the default stage path (team members push each other;
    the spring launch path; cannons (object 0x10, 4 placements) that catch the
    team, aim the barrel and fire each member in a cannonball arc; item balloons
    (object 0x19, 15 placements) that burst on touch, bounce the member up and
-   add ring items to the count (other items are recorded only). **Next:** form
-   gates (6), the breakable `s01_koware` pieces (39) and
+   add ring items to the count (other items are recorded only); form gates
+   (object 0x26, 6 placements) that make the matching member leader when the
+   leader passes through. **Next:** the breakable `s01_koware` pieces (39) and
    the unnamed common classes with many placements (ids 0x0B, 0x0C, 0x18, 0x25,
    0x50, 0x105).
 5. Enemies on the route: `searcher` (21) and id 0x1510 (47), with defeat by
@@ -70,6 +71,12 @@ retail parity.
 
 ## Latest verified checks
 
+- 5 December (form gates): full CTest 84/84 in each of Win32 Release,
+  Win32 Debug, Win32 Release AddressSanitizer and x64 Release. The form gate
+  test passes 93 synthetic checks (settings, kind-to-member map, swept trigger
+  box, re-arming, SET task, team leader change). The Seaside Hill run reports
+  no gate in range of the idle start, so no pass on original terrain has been
+  exercised.
 - 5 December (item balloons): full CTest 83/83 in each of Win32 Release,
   Win32 Debug, Win32 Release AddressSanitizer and x64 Release. The balloon test
   passes 92 synthetic checks (settings, item table, swept contact, burst, ring
@@ -133,7 +140,7 @@ retail parity.
 | --- | --- |
 | Game runtime integration | The task foundation and first Sample2 object work; player/enemy classes and the action loop still need integration. |
 | Object loading and behavior | The stage session runs switches, grouped directional springs and stationary ring pickups. Moving rings/parents, original graphics/sound and other interactive object classes remain unfinished. |
-| Playable teams and camera | Gate 10 checked: four rosters, three formation families, position-preserving handoffs with a six-tick transition, a focus-blended follow camera, per-character action dispatch and terrain movement are verified. Character-specific combat, enemy reactions and special formation gates remain under gates 13, 14 and 19. |
+| Playable teams and camera | Gate 10 checked: four rosters, three formation families, position-preserving handoffs with a six-tick transition, a focus-blended follow camera, per-character action dispatch and terrain movement are verified. Host form gates set the leader on Seaside Hill; character-specific combat, enemy reactions and the original form gate collision and effects remain under gates 13, 14 and 19. |
 | Gameplay collision | Feet support slopes and swept landings; a common sphere handles terrain and authored translating solids. Platform carry, spring impacts, surface masks and bounded local overlap recovery are tested. Rotating solids, character-specific shapes, material responses and crush damage remain open. |
 | Game startup and stage flow | Stage sessions start at the original start locator; checkpoint posts record a restart point; a death restarts the team there; touching the goal ring sets a host clear state. Menus, lives, the original death and results sequences and progression are not running. |
 | Other game systems | Audio, saving, cutscenes and the rest of the original runtime need host implementations and integration. |

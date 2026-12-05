@@ -11,6 +11,7 @@
 #include "port/stage_jump_panel.hpp"
 #include "port/stage_cannon.hpp"
 #include "port/stage_balloon.hpp"
+#include "port/stage_form_gate.hpp"
 
 #include <array>
 #include <cstddef>
@@ -50,7 +51,7 @@ struct SourceGuards {
     bool generator_available = true;
     bool set_buffer_available = true;
 };
-enum class StageFactory { Unsupported, System1, Sample2, Spring, Ring, Switch, Goal, Checkpoint, JumpPanel, Cannon, Balloon };
+enum class StageFactory { Unsupported, System1, Sample2, Spring, Ring, Switch, Goal, Checkpoint, JumpPanel, Cannon, Balloon, FormGate };
 struct GeneratorEvent {
     SlotId slot = 0;
     std::uint16_t object_id = 0;
@@ -75,6 +76,8 @@ struct Config {
     bool enable_cannon = false;     // Object 0x10, host cannon (stage_cannon.hpp).
     bool enable_balloon = false;    // Object 0x19, host item balloon (stage_balloon.hpp).
     float balloon_body_radius = 4.0f; // Member sphere radius for balloon contact; the team's kBodyRadius.
+    bool enable_form_gate = false;  // Object 0x26, host form gate trigger (stage_form_gate.hpp).
+    float form_gate_body_radius = 4.0f; // Leader sphere radius for the gate trigger; the team's kBodyRadius.
 };
 enum class Error {
     None, ParseFailure, InvalidConfig, InvalidSlot, InvalidRangeInputs,
@@ -191,6 +194,18 @@ struct BalloonFrame {
     std::uint64_t total_bursts = 0, item_rings = 0;
     std::array<std::uint64_t, stage_balloon::kItemKinds> items{}; // Items awarded by kind (recorded only).
     std::vector<BalloonSnapshot> live;
+};
+struct FormGateSnapshot {
+    SlotId slot = 0; stage_form_gate::Point position{}; stage_form_gate::Angles angles{};
+    stage_form_gate::Parameters parameters; bool passed = false;
+};
+struct FormGatePass { SlotId slot = 0; unsigned leader = 0, role = 0; std::uint64_t generator_frame = 0; };
+// Passes of this generator frame, cleared each frame. `request` is the first pass's formation role.
+struct FormGateFrame {
+    std::vector<FormGatePass> passes;
+    std::optional<unsigned> request;
+    std::uint64_t total_passes = 0;
+    std::vector<FormGateSnapshot> live;
 };
 struct GroupState { bool all_set = false, all_active = false, none_active = true; };
 struct SwitchSnapshot { SlotId slot = 0; std::uint8_t group = 0; stage_switch::State state; };
@@ -325,6 +340,9 @@ public:
     // Member motions for this frame's item balloons (enable_balloon); ring items add to the ring count.
     Status SetBalloonMotions(const std::array<stage_balloon::Motion, 3>& motions) noexcept;
     Query<BalloonFrame> ObserveBalloons() const noexcept;
+    // Leader role and its motion for this frame's form gates (enable_form_gate).
+    Status SetFormGateLeader(const stage_form_gate::Motion& motion, std::uint8_t leader) noexcept;
+    Query<FormGateFrame> ObserveFormGates() const noexcept;
     // Host restart rule: the ring count returns to zero; collected ring substances stay collected.
     Status ResetRingCount() noexcept;
     // Eligible SET records, including unloaded switches' retained work. Kinds
