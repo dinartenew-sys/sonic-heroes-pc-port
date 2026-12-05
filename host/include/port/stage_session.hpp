@@ -11,6 +11,9 @@
 #include <optional>
 #include <vector>
 
+// Forward-declared: the engine headers use names (near) that <windows.h> defines as macros.
+namespace port::stage_ccl_frame { class Shadow; }
+
 namespace port::stage_session {
 struct SummaryData {
     int stage_id = 0;
@@ -22,6 +25,7 @@ struct SummaryData {
     set_runtime::RingFrame rings;
     set_runtime::SwitchFrame switches;
     std::optional<stage_team::BreakableTarget> target;
+    std::uint64_t ccl_engine_frames = 0; // frames the opt-in pair engine wrote back (EnableCclEngine)
     std::uint64_t frames = 0, requests = 0, creations = 0, retirements = 0, object_execs = 0;
     std::size_t imported_slots = 0, live_objects = 0; // Live after the last frame, before shutdown.
     bool shutdown_clean = false;
@@ -44,7 +48,19 @@ public:
     void TrackSolid(stage_solids::Id id, std::vector<stage_solids::Vector> positions);
     bool RemoveSolid(stage_solids::Id id);
     const stage_solids::World& Solids() const noexcept { return solids_; }
+    // ADR-0001: after each team Step, run the pair engine once over the three team bodies and `world`'s records
+    // and write the result back. Bodies get object ids team*3+1..+3 (a host choice; retail player ids are
+    // 1..6). Phase 3: a session with stage ground enables it at Open with an empty session-owned world and
+    // kDefaultCclBody, so team members push each other; this call replaces that world. Refused (returns
+    // false) without a team or while the team has a legacy SetCclWorld world. `world` must outlive the
+    // session. Synthetic, not retail parity.
+    static constexpr ccl_shapes::PushSide kDefaultCclBody{0, 1, 0, 0};
+    bool EnableCclEngine(const stage_ccl::World& world, ccl_shapes::PushSide body);
+    // Stops the per-frame engine run (returns whether it was running), e.g. for the legacy SetCclWorld path.
+    bool DisableCclEngine() noexcept;
+    bool CclEngineEnabled() const noexcept { return ccl_frame_ != nullptr; }
     void Close();
+    ~Session();
     const SummaryData& Summary() const noexcept { return summary_; }
     const stage_ground::Ground* Ground() const noexcept { return ground_.get(); }
 private:
@@ -57,6 +73,8 @@ private:
     std::vector<SolidTrack> solid_tracks_;
     std::optional<stage_team::Team> team_;
     std::optional<stage_camera::Follow> camera_;
+    stage_ccl::World default_ccl_world_; // Empty; the default engine world until EnableCclEngine replaces it.
+    std::unique_ptr<stage_ccl_frame::Shadow> ccl_frame_;
     std::unique_ptr<set_runtime::StageSetRuntime> set_;
     tasks::TaskRuntime tasks_; // Destroy tasks before their stage.
 };

@@ -1071,6 +1071,36 @@ int main(int argc, char* argv[]) {
             rejected=false;
             try { session->AddSolid({},{1,1,1}); } catch (const std::logic_error&) { rejected=true; }
             Check(rejected,"Closed session refuses new collision ownership");
+
+            // ADR-0001 phase 2: opt-in pair-engine write-back, once per frame after the team Step.
+            {
+                auto engine=port::stage_session::Session::Open(argv[1],0,true,argv[2]);
+                const auto& start=engine->Summary().formation;
+                const auto lead=start.leader;
+                const auto feet=start.positions[lead];
+                port::stage_ccl::World records;
+                port::stage_ccl::Record plain;
+                plain.form=0;
+                plain.position={feet.x+6,feet.y+port::stage_team::Team::kBodyRadius,feet.z};
+                plain.dims={4,0,0};
+                plain.side={0,1,0,0};
+                Check(records.Add(plain),"Session engine record accepted");
+                Check(engine->CclEngineEnabled(),"Phase 3: a terrain session runs the pair engine by default");
+                Check(engine->EnableCclEngine(records,{0,1,0,0}),"Session enables the pair engine");
+                engine->Tick();
+                const auto& after=engine->Summary();
+                Check(after.frames==1 && after.ccl_engine_frames==1,"Session runs the pair engine once per frame");
+                Check(after.formation.ccl_contacts[lead]==1 && after.formation.positions[lead].x<feet.x,
+                      "Session engine pushes the leader away from the record");
+                engine->Tick();
+                Check(engine->Summary().ccl_engine_frames==2,"Session engine runs every frame");
+                Check(engine->DisableCclEngine() && !engine->CclEngineEnabled() && !engine->DisableCclEngine(),
+                      "Session engine opt-out stops it once");
+                engine->Tick();
+                Check(engine->Summary().ccl_engine_frames==2,"Disabled session engine no longer writes back");
+                engine->Close();
+                Check(engine->Summary().shutdown_clean,"Session with the pair engine shuts down cleanly");
+            }
             std::printf("Stage solid session: %d checks passed\n",checks);
             return 0;
         }

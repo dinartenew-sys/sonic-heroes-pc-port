@@ -69,6 +69,16 @@ void Pair92_93_98() {
           "9/2 landing on the underside");
     r = Resolve92(Make(d9, dp, {2.6f, 1.5f, 0}, {9, 1.5f, 0}));
     Check(r.reacted && !r.moved && r.form9_flags == 0x1 && r.partner_flags == 0x4, "9/2 ring reports flags only");
+    {
+        // Interpreter (authored record w4 0x780204, 12-case probe): partner word4 0x04 drops the form-9 overlap bit in
+        // the ring only, except for a kind-1 partner.
+        LocalInput in = Make(d9, dp, {2.6f, 1.5f, 0}, {9, 1.5f, 0});
+        in.other.word4 = 0x04;
+        r = Resolve92(in);
+        Check(r.reacted && r.form9_flags == 0x0 && r.partner_flags == 0x4, "9/2 ring with partner word4 0x04 drops the overlap bit");
+        in.other.kind = 1;
+        Check(Resolve92(in).form9_flags == 0x1, "9/2 ring keeps the overlap bit for a kind-1 partner");
+    }
 
     // 9/3: landing at T - 0.05 by previous y, side push to exactly R.
     r = Resolve93(Make(d9, dp, {0.3f, 0.2f, 0}, {0.3f, 4, 0}));

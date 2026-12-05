@@ -151,6 +151,10 @@ struct SpherePair {
     std::uint16_t flags1 = 0, flags2 = 0;
     bool unmodelled = false;
     bool second_side_exact = true; // false: 9/9 second-side scale is not reconciled
+    // 9/9 only: the second side's table-object write (0x8003AF48..0x8003AF94) is -(dir * 0.51 * depth),
+    // without the 0.49 * depth factor of its own push; set when applied2.
+    bool has_table2 = false;
+    Vec3 table2{};
 };
 struct PairInput {
     Vec3 center1{}, center2{};

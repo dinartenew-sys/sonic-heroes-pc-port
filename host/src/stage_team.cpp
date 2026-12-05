@@ -18,6 +18,7 @@ constexpr std::uint16_t teamButtons = switchButtons | input::kButtonA | input::k
 // owns walls and ceilings. This is not a recovered player collision shape.
 constexpr float spawnRise = 4, spawnDrop = 64, stepHeight = 2;
 constexpr float bodyRadius = 4;
+static_assert(bodyRadius == Team::kBodyRadius, "Team::kBodyRadius must match the body sphere");
 constexpr float elevatedSpawnDrop = 256;
 // A one-unit horizontal interval rises by at most sqrt(3) on a walkable face.
 constexpr float groundSampleSpacing = 1;
@@ -515,30 +516,35 @@ bool Team::ConsumeCompanionJump(std::size_t role, Vec3 step) {
 }
 
 void Team::Step(const input::PadStatus& pad) {
-    const auto before = state_.positions;
+    previous_feet_ = state_.positions;
     StepCore(pad);
-    if (ccl_) ApplyCcl(before);
+    if (ccl_) ApplyCcl(previous_feet_);
 }
 
 void Team::ApplyCcl(const std::array<Vec3,3>& before) {
     for (std::size_t role = 0; role < 3; ++role) {
-        auto& p = state_.positions[role];
+        const auto& p = state_.positions[role];
         // Positions are feet; the form-9 centre is one body radius above.
         const ccl_shapes::Vec3 centre{p.x, p.y + bodyRadius, p.z};
         const ccl_shapes::Vec3 prev{before[role].x, before[role].y + bodyRadius, before[role].z};
         const auto r = ccl_->Resolve(centre, prev, bodyRadius, ccl_body_);
-        state_.ccl_flags[role] = r.flags;
-        state_.ccl_unmodelled[role] += r.unmodelled ? 1 : 0;
-        if (!r.reacted && !r.moved) continue;
-        ++state_.ccl_contacts[role];
-        if (!r.moved) continue;
-        p = {r.position.x, r.position.y - bodyRadius, r.position.z};
-        // Standing on a record cancels downward speed; the next tick's gravity
-        // re-lands it, so grounded/support ownership is left to terrain and solids.
-        if ((r.flags & ccl_shapes::kFlagAbove) && state_.vertical_speed[role] < 0) {
-            state_.vertical_speed[role] = 0;
-            ++state_.ccl_landings[role];
-        }
+        ApplyCollision(role, {{r.position.x, r.position.y - bodyRadius, r.position.z}, r.flags, r.reacted, r.moved, r.unmodelled});
+    }
+}
+
+void Team::ApplyCollision(std::size_t role, const CollisionResult& r) {
+    if (role >= 3) return;
+    state_.ccl_flags[role] = r.flags;
+    state_.ccl_unmodelled[role] += r.unmodelled ? 1 : 0;
+    if (!r.reacted && !r.moved) return;
+    ++state_.ccl_contacts[role];
+    if (!r.moved) return;
+    state_.positions[role] = r.feet;
+    // Standing on a record cancels downward speed; the next tick's gravity
+    // re-lands it, so grounded/support ownership is left to terrain and solids.
+    if ((r.flags & ccl_shapes::kFlagAbove) && state_.vertical_speed[role] < 0) {
+        state_.vertical_speed[role] = 0;
+        ++state_.ccl_landings[role];
     }
 }
 

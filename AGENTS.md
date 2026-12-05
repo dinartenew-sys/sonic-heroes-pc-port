@@ -20,11 +20,22 @@ are separate workspaces; changes here must not alter them.
   source observations and retail parity, which is currently unverified.
 - Keep `PROGRESS.md` current with every saved checkpoint. It is the user's
   plain-language status page: state what works, what remains, the next milestone
-  and the latest verified checks. Do not invent a whole-game percentage or count
-  the separate co-op mod's gameplay as native-port progress.
+  and the latest verified checks. Keep it short; put detailed dated entries in
+  `docs/PROGRESS_LOG.md` and replace, rather than append to, stale status
+  lines. Do not invent a whole-game percentage or count the separate co-op
+  mod's gameplay as native-port progress.
 - Its progress bar is the percentage of checked gates in the fixed 20-gate
   delivery checklist, not a coding-effort estimate. Update the checked count,
   percentage and 20-segment bar together after a gate is integrated and verified.
   Partial work stays unchecked; explain any roadmap scope/denominator change.
 - Use 32-bit Windows for the first host target. Handle serialized endian and
   pointer-width contracts explicitly before widening gameplay structures.
+
+## Git
+
+- Do not run `git commit`, `git push`, `git tag`, `git merge`, `git rebase` or
+  other commands that write to history or remotes; the user runs them manually.
+  Read-only commands (`git status`, `git diff`, `git log`) are fine.
+- At a checkpoint, leave the changes in the working tree and give the user a
+  `git add` list of the specific files (never `.claude/` or ignored paths) and
+  a ready commit message.

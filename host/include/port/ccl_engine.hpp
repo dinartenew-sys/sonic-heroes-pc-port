@@ -26,6 +26,16 @@ struct Body {
     std::uint32_t object_id = 0;
     std::uint32_t handle = 0; // 1-based bind order; stands for the owner pointer in hit-list entries
     ccl_shapes::ContactList contacts; // flags/count are synchronised with the owner after every pair
+    std::size_t unmodelled_calls = 0; // unmodelled handler calls this owner took part in (never reset by the engine)
+    // Writes to the object at 0x802AD0D0[object_id - 1] (+0x48..0x50) for owners with object id >= 1. The engine
+    // has no such object; it sums the writes here for the caller. Never reset by the engine.
+    // table_delta: every write. Most handlers mirror a push there and also add it to the owner's own position
+    // (e.g. 0x8003AE24, 0x8003A4C8), so the engine adds every position change of an owner with id >= 1.
+    // redirect_delta / table_pushes: only the 9/0 pushes of fn_800308F0 (0x80030F98..0x80031034) for kind-0
+    // owners, which go to the table object instead of the owner's position.
+    ccl_shapes::Vec3 table_delta{};
+    ccl_shapes::Vec3 redirect_delta{};
+    std::size_t table_pushes = 0;
 };
 
 struct Config {

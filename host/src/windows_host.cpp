@@ -400,7 +400,8 @@ void WriteReport(const std::filesystem::path& path, const Report& report) {
             << ',' << s.leader_position.z << "],\"imported_slots\":" << s.imported_slots
             << ",\"requests\":" << s.requests << ",\"creations\":" << s.creations
             << ",\"retirements\":" << s.retirements << ",\"object_execs\":" << s.object_execs
-            << ",\"live_objects\":" << s.live_objects << ",\"shutdown_clean\":"
+            << ",\"live_objects\":" << s.live_objects << ",\"ccl_engine_frames\":" << s.ccl_engine_frames
+            << ",\"shutdown_clean\":"
             << (s.shutdown_clean ? "true" : "false") << ",\"tick_elapsed_microseconds\":"
             << report.stageTickMicroseconds << "},\n";
         out.precision(precision);
@@ -1536,6 +1537,7 @@ struct Options {
     bool teamRingDemo = false, teamFollowDemo = false, teamSolidDemo = false;
     bool teamConcurrentSolidDemo = false;
     bool teamTarget = false;
+    bool noCclEngine = false; // ADR-0001 phase 3 opt-out: keep the stage session off the default pair engine.
     int controllerSlot = -1;
     unsigned int frameLimit = 0;
     std::size_t textureIndex = 0;
@@ -1579,6 +1581,10 @@ Options ParseOptions() {
         else if (arg == L"--team-target") {
             if (options.teamTarget) throw std::runtime_error("Choose --team-target once");
             options.teamTarget = true;
+        }
+        else if (arg == L"--no-ccl-engine") {
+            if (options.noCclEngine) throw std::runtime_error("Choose --no-ccl-engine once");
+            options.noCclEngine = true;
         }
         else if (arg == L"--team-camera") {
             if (++i == args.size() || args[i] != L"follow" || options.teamFollowCamera)
@@ -2578,6 +2584,7 @@ int Interactive(HINSTANCE instance, int show, const Options& options, Report& re
         if (options.stageTeam)
             stage = port::stage_session::Session::Open(options.stagePrefix, *options.stageTeam, team.has_value(),
                                                        options.teamGround, options.teamFollowCamera, options.teamTarget);
+        if (stage && options.noCclEngine) stage->DisableCclEngine();
         if (team) model = team->Bind(stage->Summary());
         if (options.teamSolidDemo || options.teamConcurrentSolidDemo) {
             const auto& p=stage->Summary().formation.positions[0];

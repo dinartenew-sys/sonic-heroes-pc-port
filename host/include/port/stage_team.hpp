@@ -108,6 +108,20 @@ public:
     void SetCclWorld(const stage_ccl::World* world, ccl_shapes::PushSide body) noexcept {
         ccl_ = world; ccl_body_ = body;
     }
+    bool HasCclWorld() const noexcept { return ccl_ != nullptr; }
+    // ADR-0001 pose interface for an external collision pass run once per frame
+    // after Step (port::stage_ccl_frame). Positions are feet. PreviousFeet is
+    // the feet at the start of the last Step.
+    const std::array<set_runtime::Vec3,3>& PreviousFeet() const noexcept { return previous_feet_; }
+    struct CollisionResult {
+        set_runtime::Vec3 feet{}; // used only when moved
+        std::uint16_t flags = 0;  // owner flag halfword of the frame
+        bool reacted = false, moved = false, unmodelled = false;
+    };
+    // Same bookkeeping as the legacy SetCclWorld response: flags, contact,
+    // landing and unmodelled counters; a landing cancels downward speed.
+    void ApplyCollision(std::size_t role, const CollisionResult& result);
+    static constexpr float kBodyRadius = 4.0f; // form-9 centre is this far above the feet
     // Opt-in classification of support surfaces by decoded attribute bits.
     // Default off, so existing behavior and snapshots are unchanged.
     void EnableSurfaceMaterials(bool on) noexcept { materials_ = on; }
@@ -129,6 +143,7 @@ private:
     void MoveWithSolids(std::size_t role, float vertical);
     void MoveSolidSegment(std::size_t role, stage_solids::Vector delta, stage_solids::Interval interval);
     std::array<set_runtime::Vec3, 3> spawn_positions_{};
+    std::array<set_runtime::Vec3, 3> previous_feet_{};
     std::array<std::optional<std::uint32_t>, 3> spawn_polygons_{};
     std::uint8_t start_leader_ = 0;
     void MovePlanar(std::size_t role, float dx, float dz);

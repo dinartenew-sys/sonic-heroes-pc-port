@@ -1,4 +1,5 @@
 #include "port/stage_session.hpp"
+#include "port/stage_ccl_frame.hpp"
 #include "port/stage_locator.hpp"
 #include "game/storyTable.h"
 
@@ -84,6 +85,9 @@ std::unique_ptr<Session> Session::Open(const std::filesystem::path& prefix, std:
             stage->ground_ = std::make_unique<stage_ground::Ground>(std::move(decoded.resource));
         }
         stage->team_.emplace(*start, stage->ground_.get(), team, &stage->solids_);
+        // ADR-0001 phase 3: terrain sessions run the pair engine by default (team bodies only until stage objects
+        // contribute records). Host convenience, not a parity claim; DisableCclEngine turns it off.
+        if (stage->ground_) stage->EnableCclEngine(stage->default_ccl_world_, kDefaultCclBody);
         if (diagnostic_target) stage->summary_.target = stage->team_->PlaceStrikeTarget();
         const auto& state = stage->team_->Snapshot();
         if (follow_camera) {
@@ -163,6 +167,22 @@ bool Session::RemoveSolid(stage_solids::Id id) {
     return solids_.Erase(id);
 }
 
+Session::~Session() = default;
+
+bool Session::EnableCclEngine(const stage_ccl::World& world, ccl_shapes::PushSide body) {
+    if (!team_ || team_->HasCclWorld()) return false;
+    ccl_frame_ = std::make_unique<stage_ccl_frame::Shadow>(world, body, stage_team::Team::kBodyRadius);
+    const std::uint32_t base = static_cast<std::uint32_t>(summary_.team) * 3u;
+    ccl_frame_->SetBodyIds({base + 1, base + 2, base + 3});
+    return true;
+}
+
+bool Session::DisableCclEngine() noexcept {
+    const bool was = ccl_frame_ != nullptr;
+    ccl_frame_.reset();
+    return was;
+}
+
 void Session::Tick(const input::PadStatus& normalized, const std::vector<stage_solids::Update>& solids) {
     if (summary_.shutdown_clean) throw std::logic_error("Stage frame after shutdown");
     if (solids.size() > stage_solids::World::capacity)
@@ -179,6 +199,8 @@ void Session::Tick(const input::PadStatus& normalized, const std::vector<stage_s
     if (team_) {
         const auto before = team_->Snapshot();
         team_->Step(normalized);
+        // Once per frame after the team (the only collision owner here) has moved, as fn_800215A8 runs.
+        if (ccl_frame_ && ccl_frame_->WriteBack(*team_)) ++summary_.ccl_engine_frames;
         const auto& state = team_->Snapshot();
         if (ground_) {
             std::array<stage_spring::Motion, 3> motions;

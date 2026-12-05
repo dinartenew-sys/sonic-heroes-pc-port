@@ -163,6 +163,11 @@ void Engine::HandlePair(Owner& a, std::size_t ia, Owner& b, std::size_t ib, Stat
         };
         const cs::PushSide s1 = PushOf(*first.owner, *first.shape), s2 = PushOf(*second.owner, *second.shape);
         bool reacted = false, modelled = true, repeat_post = false;
+        // Table mirror (see Body::table_delta): off for 9/6, which moves its owner without a table write;
+        // 9/9 writes a different vector for its second side (table2).
+        bool mirror_push = true;
+        bool has_table2 = false;
+        Vec3 table2{};
         CallTrace call_trace{config_.trace, route.handler, first, second, &Bind(*first.owner), &Bind(*second.owner),
                              first.owner->flags(), second.owner->flags(), first.owner->pose.position,
                              second.owner->pose.position, &modelled, this};
@@ -331,7 +336,7 @@ void Engine::HandlePair(Owner& a, std::size_t ia, Owner& b, std::size_t ib, Stat
                 reacted = c.reacted;
                 add1 = c.flags1; add2 = c.flags2;
                 // fn_800308F0 (0x80030F98..0x80031034): a kind-0 owner whose object id (+0x78) is at least 1
-                // moves the object in pointer table 0x802BD0D0[id-1] (+0x48..0x50) instead of its own
+                // moves the object in pointer table 0x802AD0D0[id-1] (+0x48..0x50) instead of its own
                 // position (+0x60); kind 0 with id 0 and every other kind move their own position.
                 auto movesSelf = [this](const Owner& o) {
                     if (o.kind() != 0) return true;
@@ -339,10 +344,20 @@ void Engine::HandlePair(Owner& a, std::size_t ia, Owner& b, std::size_t ib, Stat
                     const std::int32_t id = it == bodies_.end() ? 0 : static_cast<std::int32_t>(it->second.object_id);
                     return id < 1;
                 };
-                if (c.applied1 && !(route.handler == kHandler90 && !movesSelf(*first.owner)))
-                    first.owner->pose.position = Add(first.owner->pose.position, c.delta1);
-                if (c.applied2 && !(route.handler == kHandler90 && !movesSelf(*second.owner)))
-                    second.owner->pose.position = Add(second.owner->pose.position, c.delta2);
+                auto push = [&](Owner& o, bool applied, Vec3 delta) {
+                    if (!applied) return;
+                    if (route.handler == kHandler90 && !movesSelf(o)) {
+                        Body& b = Bind(o);
+                        b.table_delta = Add(b.table_delta, delta);
+                        b.redirect_delta = Add(b.redirect_delta, delta);
+                        ++b.table_pushes;
+                    } else {
+                        o.pose.position = Add(o.pose.position, delta);
+                    }
+                };
+                push(*first.owner, c.applied1, c.delta1);
+                push(*second.owner, c.applied2, c.delta2);
+                if (c.has_table2) { has_table2 = true; table2 = c.table2; }
             }
         } else if (LocalForm(route.handler, local_form) && first.shape->form == 9) {
             float ys = 0.0f, yc = 1.0f;
@@ -428,6 +443,7 @@ void Engine::HandlePair(Owner& a, std::size_t ia, Owner& b, std::size_t ib, Stat
                     reacted = c.reacted;
                     repeat_post = c.repeat;
                     add1 = c.form9_flags; add2 = c.partner_flags;
+                    if (local_form == 6) mirror_push = false;
                     if (c.moved) {
                         Vec3 delta = Sub(c.position, in.position);
                         if (fyaw != 0 && local_form != 6) delta = ToWorld(delta, ys, yc);
@@ -450,9 +466,22 @@ void Engine::HandlePair(Owner& a, std::size_t ia, Owner& b, std::size_t ib, Stat
         if (!modelled) {
             ++stats.unmodelled_calls;
             ++stats.unmodelled_by_handler[route.handler];
+            ++Bind(*first.owner).unmodelled_calls;
+            ++Bind(*second.owner).unmodelled_calls;
             continue;
         }
         ++stats.modelled_calls;
+        // Table mirror: handlers that move an owner with object id >= 1 add the same push to its table object.
+        const auto mirror = [this](const Owner& o, Vec3 before, const Vec3* written) {
+            Body* b = Find(o);
+            if (!b || b->object_id < 1) return;
+            const Vec3 d = written ? *written : Sub(o.pose.position, before);
+            if (d.x != 0.0f || d.y != 0.0f || d.z != 0.0f) b->table_delta = Add(b->table_delta, d);
+        };
+        if (mirror_push) {
+            mirror(*first.owner, call_trace.q1, nullptr);
+            if (second.owner != first.owner) mirror(*second.owner, call_trace.q2, has_table2 ? &table2 : nullptr);
+        }
         first.owner->ForceFlags(static_cast<std::uint16_t>(first.owner->flags() | add1));
         second.owner->ForceFlags(static_cast<std::uint16_t>(second.owner->flags() | add2));
         if (!reacted) continue;

@@ -27,7 +27,8 @@ function Run([string[]]$Options, [int]$Frames, [string]$Name) {
         $r.team_ground.visible_pixels -lt 64 -or $r.team_ground.body_limits -ne 0 -or $r.object_contribution_pixels.Count -ne 3 -or
         @($r.object_contribution_pixels -lt 4).Count -gt 0 -or
         @($r.team_control.sample_frames -ne $Frames).Count -gt 0 -or
-        ($r.team_control.member_positions[$r.team_control.leader] -join ',') -ne ($r.stage.leader_position -join ',')) {
+        ($r.team_control.member_positions[$r.team_control.leader] -join ',') -ne ($r.stage.leader_position -join ',') -or
+        $r.stage.ccl_engine_frames -ne $(if ($Options -contains '--no-ccl-engine') { 0 } else { $Frames })) {
         throw "Missing stage, input, rendering, or history evidence in $Name"
     }
     return $r
@@ -80,10 +81,14 @@ try {
         if ($strike.team_action.name -ne 'power_strike' -or !$strike.team_action.strike_active -or
             $strike.team_control.final_clips[1] -ne 'power_strike' -or $strike.team_action.tick -ne 8 -or
             ($strike.team_action.starts -join ',') -ne '1,1,0') { throw 'Power strike missed its contact phase' }
-        $strikeStart = Run $options 80 "team-$id-strike-start"
-        $p = $strike.stage.leader_position
+        # The strike itself must not move the leader. With the default pair engine (ADR-0001 phase 3) teammates
+        # arriving in formation push the leader, so this hold is checked with the engine turned off.
+        $isolated = $options + @('--no-ccl-engine')
+        $strikeStart = Run $isolated 80 "team-$id-strike-start"
+        $strikeIsolated = Run $isolated 89 "team-$id-strike-isolated"
+        $p = $strikeIsolated.stage.leader_position
         $q = $strikeStart.stage.leader_position
-        if ($strike.team_control.leader -ne $strikeStart.team_control.leader -or
+        if ($strikeIsolated.team_control.leader -ne $strikeStart.team_control.leader -or
             [Math]::Abs($p[0]-$q[0]) -gt .01 -or [Math]::Abs($p[1]-$q[1]) -gt .01 -or
             [Math]::Abs($p[2]-$q[2]) -gt .01) {
             throw 'Strike moved the leader after the completed dash'

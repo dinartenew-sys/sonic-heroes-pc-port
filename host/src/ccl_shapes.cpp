@@ -143,7 +143,10 @@ Contact Resolve92(const LocalInput& in) noexcept {
         // generic gate would have), unlike the side branch above.
         return NoPartnerPush(Gate(Move(c, {x, std::copysign(t, y), z}, top ? 0x19 : 0x11, top ? 0x6 : 0x4), in));
     }
-    return Flags(c, 0x1, 0x4); // ring between c9 + a and a9 + a: flags only
+    // Ring between c9 + a and a9 + a: flags only. Partner word4 0x04 drops the form-9 overlap bit here (interpreter,
+    // authored record w4 0x780204 and a 12-case probe; the side and cap branches keep it; a kind-1 partner keeps it).
+    if ((in.other.word4 & 0x04u) != 0 && in.other.kind != 1) return Flags(c, 0x0, 0x4);
+    return Flags(c, 0x1, 0x4);
 }
 
 // 9/3 fn_800361FC: cylinder, landing face from the previous local y.
@@ -684,7 +687,9 @@ SpherePair Resolve99(const PairInput& in) noexcept {
     const float depth = r - dist;
     const float k = depth * 0.49f, k2 = depth * 0.51f;
     const Vec3 d1{dir.x * k, 0.0f, dir.z * k};
-    return Finish(p, in, d1, {-(d1.x * k2), -(d1.y * k2), -(d1.z * k2)});
+    p = Finish(p, in, d1, {-(d1.x * k2), -(d1.y * k2), -(d1.z * k2)});
+    if (p.applied2) { p.has_table2 = true; p.table2 = {-dir.x * k2, -dir.y * k2, -dir.z * k2}; }
+    return p;
 }
 
 SpherePair Resolve912(const PairInput& in) noexcept {
@@ -828,6 +833,9 @@ CylinderPair Resolve91(const PairInput& in, bool zero_push, int axis_select) noe
             // half of (a1 + a2 - distance - 0.1); the form-1 owner does not move. Flags 0x04 on both.
             out.reacted = true;
             out.flags9 = out.flags1 = kFlagSide;
+            // The form-9 owner also gets the overlap bit whatever the word4 bits say (interpreter, 54-case probe from the
+            // damage sweep: form-9 word4 0x08 and form-1 word4 0x04, which skip the contact record, still leave it).
+            out.flags9 |= kFlagOverlap;
             Vec3 dir{0.0f, 0.0f, 0.1f};
             float pen = a1 + a2;
             if (h2 >= 0.01f) {

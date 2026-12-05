@@ -1,6 +1,6 @@
 # ADR-0001: Wiring the CCL pair engine to the live team code
 
-**Status:** Proposed
+**Status:** Accepted; phases 1 (shadow), 2 (opt-in write-back) and 3 (default in terrain sessions) implemented
 **Date:** 2026-12-05
 **Deciders:** Project owner
 
@@ -137,17 +137,44 @@ the extra component.
 
 ## Action Items
 
-1. [ ] Define the pose interface on `Team` (read feet and previous, apply delta
-       and landing) and keep `ccl_engine.hpp` out of `stage_team.hpp`.
+1. [x] Define the pose interface on `Team`: `PreviousFeet()`, `CollisionResult` and `ApplyCollision(role, result)`
+       (same bookkeeping as the legacy response: flags, contact, landing and unmodelled counters). `stage_team.hpp`
+       does not include `ccl_engine.hpp`; the legacy `ApplyCcl` now goes through `ApplyCollision` unchanged.
 2. [x] Implement `stage_ccl_frame` (shadow mode: `Shadow::Run`; takes feet positions, so no `Team` pose interface is needed yet).
-3. [~] Add a shadow-diff test: authored upright records, engine versus `World`,
+3. [x] Add a shadow-diff test: authored upright records, engine versus `World`,
        with expected differences listed (team pairs, damage). Done for one body against one record:
        a 660-scene sweep over 11 forms with 0 differences. The 18 earlier differences were legacy `World` bugs,
        traced in the interpreter: the missing overlap bit on form 1, and no owner range test.
-       Team-versus-team pairs and multi-record scenes are still pending.
-4. [ ] Decide where the stage session calls it (once per frame, after owner updates).
-5. [ ] Add opt-in `WriteBack` behind a flag; run full CTest in Win32 Release,
-       Win32 Debug, Win32 Release ASan and x64 Release.
+       Multi-record (400 scenes) shows 0 differences against `World`. Team (`Shadow::RunTeam`, 300 scenes) has 290
+       scenes changed by team-versus-team pushes, as expected. All 999 reacting scenes replay through the interpreter
+       with 0 mismatches, provided the position-history lookup (`fn_8003E2E4`, id - 1) resolves the shadow's id-0 bodies
+       (`--history-id0`). Without that, 115 scenes with 9/3, 9/4, 9/6 or 9/7 pairs take their push direction from the
+       record position.
+       With real ids (bodies 1..3, records after them; `Shadow::SetBodyIds`) the 999 dumped scenes also replay with 0
+       mismatches, without `--history-id0`, and the replay now compares the table objects too. The table is at
+       **0x802AD0D0** (`addis 0x802b` + `addi -12080`; an earlier note said 0x802BD0D0). Owners with id >= 1 write it in
+       two ways: most handlers *mirror* a push (add it to the table object and to their own position; e.g. 0x8003A4C8,
+       0x8003AE24), 9/0 kind-0 owners *redirect* it (table object only), 9/6 writes no table object, and the 9/9 second
+       side writes `-(dir * 0.51 * depth)` rather than its own push (0x8003AF48..0x8003AF94). `Body::table_delta` holds
+       every write, `Body::redirect_delta` only the redirects.
+       Authored records and damage (5 December): 301 authored records from the disc (1984 single, 496 team scenes) and
+       a 300-scene damage sweep. Engine versus `World` on authored records: 31 differences, all legacy missing the
+       word4 pair-loop filters. Real-id interpreter replay of all 2564 dumped scenes, hit points included: 0
+       mismatches, after two engine fixes (9/2 ring and 9/1 side overlap bit). Kind-1 records against team bodies
+       stay unmodelled.
+4. [x] The stage session calls it once per frame after `Team::Step` (`Session::EnableCclEngine(world, body)`, ids
+       team * 3 + 1..3; `SummaryData::ccl_engine_frames`). No other owners exist in the session yet.
+5. [x] Opt-in `Shadow::WriteBack(Team&)`: one `RunTeam` frame on the team's feet and previous feet, applied through
+       `ApplyCollision`. It refuses while the team has a legacy world, so the two paths never both run. Host
+       interpretation, not verified: the table object of a player id is the player itself, so a redirected 9/0 push
+       moves the body (`position + redirect_delta`); mirrored writes repeat a push already in `position` and are not
+       added again. Full CTest passes in Win32 Release, Win32 Debug, Win32 Release ASan and x64 Release.
 6. [ ] Update `PROGRESS.md` at each saved checkpoint; keep the 11/20 bar unchanged
        and describe results as synthetic.
-7. [ ] Revisit the default-on decision after the open mismatches are explained.
+7. [x] Default on (phase 3, 5 December): every stage session with ground enables the engine at `Open` with an
+       empty session-owned world and `Session::kDefaultCclBody` (`{0,1,0,0}`), so the three team bodies push each
+       other; `EnableCclEngine` swaps in a record world, `DisableCclEngine` (host flag `--no-ccl-engine`) turns it
+       off, and the legacy `SetCclWorld` path still requires it off. The host report adds
+       `stage.ccl_engine_frames`. The one changed render check (`team_actions.ps1`, leader holds during the power
+       strike) now runs with `--no-ccl-engine`, because teammates arriving in formation push the leader; every
+       other run asserts the engine ran each frame. Host convenience, not a parity claim.
