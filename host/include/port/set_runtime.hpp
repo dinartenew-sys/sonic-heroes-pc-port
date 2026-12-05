@@ -16,6 +16,7 @@
 #include "port/stage_dash_panel.hpp"
 #include "port/stage_dash_ring.hpp"
 #include "port/stage_item_box.hpp"
+#include "port/stage_signal.hpp"
 
 #include <array>
 #include <cstddef>
@@ -55,7 +56,7 @@ struct SourceGuards {
     bool generator_available = true;
     bool set_buffer_available = true;
 };
-enum class StageFactory { Unsupported, System1, Sample2, Spring, Ring, Switch, Goal, Checkpoint, JumpPanel, Cannon, Balloon, FormGate, Breakable, DashPanel, DashRing, ItemBox };
+enum class StageFactory { Unsupported, System1, Sample2, Spring, Ring, Switch, Goal, Checkpoint, JumpPanel, Cannon, Balloon, FormGate, Breakable, DashPanel, DashRing, ItemBox, Signal };
 struct GeneratorEvent {
     SlotId slot = 0;
     std::uint16_t object_id = 0;
@@ -87,6 +88,7 @@ struct Config {
     bool enable_dash_panel = false; // Object 0x0B, host dash box (stage_dash_panel.hpp).
     bool enable_dash_ring = false;  // Object 0x0C, host dash ring (stage_dash_ring.hpp).
     bool enable_item_box = false;   // Object 0x18, host item box (stage_item_box.hpp).
+    bool enable_signal = false;     // Object 0x25, host signal (stage_signal.hpp); reported, not solid.
     float item_box_body_radius = 4.0f; // Member sphere radius for item box contact; the team's kBodyRadius.
 };
 enum class Error {
@@ -238,6 +240,11 @@ struct DashPanelFrame {
 };
 struct DashRingSnapshot { SlotId slot = 0; stage_dash_ring::State state; };
 struct DashRingLaunch { SlotId slot = 0; stage_spring::Launch impulse; };
+struct SignalSnapshot {
+    SlotId slot = 0; stage_signal::Parameters parameters; stage_signal::Point base{}, position{};
+    stage_signal::Capsule capsule;
+};
+struct SignalFrame { std::uint64_t steps = 0; std::vector<SignalSnapshot> live; };
 struct ItemBoxSnapshot { SlotId slot = 0; stage_item_box::Point position{}; stage_item_box::Parameters parameters; bool open = false; };
 struct ItemBoxOpen {
     SlotId slot = 0; unsigned member = 0; stage_item_box::Item item = stage_item_box::Item::None;
@@ -405,6 +412,8 @@ public:
     // Member motions for this frame's item boxes (enable_item_box); ring items add to the ring count.
     Status SetItemBoxMotions(const std::array<stage_item_box::Motion, 3>& motions) noexcept;
     Query<ItemBoxFrame> ObserveItemBoxes() const noexcept;
+    // Signals in range (enable_signal): bobbed position and reported capsule; Exec runs every frame.
+    Query<SignalFrame> ObserveSignals() const noexcept;
     // Host restart rule: the ring count returns to zero; collected ring substances stay collected.
     Status ResetRingCount() noexcept;
     // Eligible SET records, including unloaded switches' retained work. Kinds

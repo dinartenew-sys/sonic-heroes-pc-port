@@ -117,6 +117,7 @@ class BreakableTask;
 class DashPanelTask;
 class DashRingTask;
 class ItemBoxTask;
+class SignalTask;
 struct Binding;
 struct Record {
     std::array<std::uint8_t, set_layout::kSlotBytes> raw{};
@@ -191,6 +192,7 @@ struct State {
     std::vector<ItemBoxOpen> item_box_opened;
     std::uint64_t item_box_open_count = 0, item_box_item_rings = 0;
     std::array<std::uint64_t, stage_item_box::kItemKinds> item_box_items{};
+    std::uint64_t signal_steps = 0;
     std::array<bool, kMaxStageLayouts> stage_files_present{};
     std::array<Record, kSlotCount> records{};
     const std::thread::id thread = std::this_thread::get_id();
@@ -402,6 +404,7 @@ struct Binding {
     DashPanelTask* dash_panel = nullptr;
     DashRingTask* dash_ring = nullptr;
     ItemBoxTask* item_box = nullptr;
+    SignalTask* signal = nullptr;
     StageFactory factory = StageFactory::Unsupported;
     tasks::TaskHandle task;
     std::uint64_t exec_calls = 0;
@@ -432,6 +435,7 @@ struct Binding {
         dash_panel = nullptr;
         dash_ring = nullptr;
         item_box = nullptr;
+        signal = nullptr;
         phase = Phase::Released;
     }
     void Commit(tasks::TaskHandle handle) noexcept {
@@ -504,6 +508,7 @@ struct Binding {
         dash_panel = nullptr;
         dash_ring = nullptr;
         item_box = nullptr;
+        signal = nullptr;
         phase = Phase::Released;
         state->Revise();
     }
@@ -832,6 +837,26 @@ private:
         if (!killed) throw std::logic_error(tasks::ErrorName(killed.error));
     }
     stage_balloon::Balloon balloon_;
+};
+
+// TObjSignal host stand-in (stage_signal.hpp): bobs about its placement each in-range frame; its capsule is
+// reported, not solid. Out of range it ends and returns through the generator, as other placements do.
+class SignalTask final : public NativeSetTask {
+public:
+    SignalTask(std::shared_ptr<Binding> binding, stage_signal::Signal signal)
+        : NativeSetTask("TObjSignal/host", std::move(binding)), signal_(std::move(signal)) {
+        binding_->signal = this;
+    }
+    SignalSnapshot Snapshot() const noexcept {
+        return {binding_->slot, signal_.Settings(), signal_.Base(), signal_.Position(), signal_.Collision()};
+    }
+private:
+    void InRange() override {
+        auto& context = *binding_->state;
+        signal_.Step(context.generator_frame.number);
+        ++context.signal_steps;
+    }
+    stage_signal::Signal signal_;
 };
 
 // TObjItembox host stand-in (stage_item_box.hpp): the first touch opens the box, gives its item and ends the
@@ -1227,6 +1252,18 @@ FactoryResult SpawnSetTask(const std::shared_ptr<detail::State>& state, tasks::T
                                stage_dash_ring::Decode(state->stage_misc[record.stage_origin->misc_slot - 1u]));
         } catch (...) { return {{Error::InvalidObjectParameters}, {}}; }
     }
+    std::optional<stage_signal::Signal> signal;
+    if (factory == StageFactory::Signal) {
+        // Kind ("c"); a placement without its parameter block is refused.
+        if (!record.stage_origin || record.stage_origin->misc_slot == 0)
+            return {{Error::InvalidObjectParameters}, {}};
+        try {
+            const auto& v = placement.value;
+            signal.emplace(stage_signal::Point{v.position.x, v.position.y, v.position.z},
+                           stage_signal::Angles{v.angles.x, v.angles.y, v.angles.z},
+                           stage_signal::Decode(state->stage_misc[record.stage_origin->misc_slot - 1u]));
+        } catch (...) { return {{Error::InvalidObjectParameters}, {}}; }
+    }
     std::optional<stage_item_box::Box> item_box;
     if (factory == StageFactory::ItemBox) {
         // Item and flag ("cc"); a placement without its parameter block is refused.
@@ -1364,6 +1401,8 @@ FactoryResult SpawnSetTask(const std::shared_ptr<detail::State>& state, tasks::T
             created = runtime.Spawn<detail::DashRingTask>(parent, binding, *dash_ring);
         else if (factory == StageFactory::ItemBox)
             created = runtime.Spawn<detail::ItemBoxTask>(parent, binding, *item_box);
+        else if (factory == StageFactory::Signal)
+            created = runtime.Spawn<detail::SignalTask>(parent, binding, *signal);
         else if (factory == StageFactory::System1) created = runtime.Spawn<detail::System1Task>(parent, binding);
         else created = runtime.Spawn<detail::Sample2Task>(parent, binding);
         if (!created) {
@@ -1456,6 +1495,7 @@ private:
         if (id == stage_dash_panel::kObjectId && state_->config.enable_dash_panel) factory = StageFactory::DashPanel;
         if (id == stage_dash_ring::kObjectId && state_->config.enable_dash_ring) factory = StageFactory::DashRing;
         if (id == stage_item_box::kObjectId && state_->config.enable_item_box) factory = StageFactory::ItemBox;
+        if (id == stage_signal::kObjectId && state_->config.enable_signal) factory = StageFactory::Signal;
         if (id == 3 && state_->config.enable_rings) {
             factory = StageFactory::Ring;
             // Kind 4 has moving/scattered-ring behavior, not stationary pickups.
@@ -1753,6 +1793,18 @@ Query<BalloonFrame> StageSetRuntime::ObserveBalloons() const noexcept {
         for (const auto& record : state_->records)
             if (record.lease && record.lease->phase == detail::Binding::Phase::Committed && record.lease->balloon)
                 frame.live.push_back(record.lease->balloon->Snapshot());
+        return {{}, std::move(frame)};
+    } catch (...) { return {{Error::AllocationFailure}, {}}; }
+}
+Query<SignalFrame> StageSetRuntime::ObserveSignals() const noexcept {
+    detail::Operation operation(*state_, true);
+    if (!operation) return {operation.GetStatus(), {}};
+    try {
+        SignalFrame frame;
+        frame.steps = state_->signal_steps;
+        for (const auto& record : state_->records)
+            if (record.lease && record.lease->phase == detail::Binding::Phase::Committed && record.lease->signal)
+                frame.live.push_back(record.lease->signal->Snapshot());
         return {{}, std::move(frame)};
     } catch (...) { return {{Error::AllocationFailure}, {}}; }
 }

@@ -232,6 +232,22 @@ collision numbers are synthetic interpreter results, not retail parity.
   in Win32 Release, Debug, ASan Release and x64 Release; `stage_item_box_tests`
   112 synthetic checks. The real stage runs (600 frames idle and with the team
   demo) exit 0 with no box in range.
+- Signals (5 December, step 4). Source facts (`signal_class.inc`,
+  `signal_exec.cpp`, `signal_assets.cpp`; stage01D `signalCtor` 0x46578,
+  collision record .data 0x4B2C, rodata 0xB90..0xBD4): SET id 0x25 ("SIGNAL
+  OBJECT"), parameter `c` = sign kind (texture). Exec bobs the height by
+  0.8 * sin(frame counter << 8) (a 256-frame period) and re-enters the
+  collision at the new position. The collision is one record, owner kind 4,
+  form 8 (capsule): centre (0, 0, 2), radius 4, axis half length 10, record
+  angles (0, 0, 0x4000), so the capsule lies level along the sign's local x.
+  Host model (`port::stage_signal`, labelled simplifications): the bob uses
+  the generator frame number; the capsule is reported but not solid, since
+  the host collision engine has no tilted form-8 record; only the placement
+  yaw turns it (no Seaside Hill signal has pitch or roll). Report
+  `stage_signals`. Data: 22 Seaside Hill signals (kinds 0/1/2: 6/13/3).
+  Checks: CTest 89/89 in Win32 Release, Debug, ASan Release and x64 Release;
+  `stage_signal_tests` 84 synthetic checks. The real stage runs (600 frames
+  idle and with the team demo) exit 0 with no signal in range.
 - Unnamed Seaside Hill ids (5 December, static reading). A scan of the
   revision-0 modules and DOL for `li rX, id` followed by `sth rX, 0x1C(...)`
   finds 89 registered editor ids in stage01D; it names the ids the inventory

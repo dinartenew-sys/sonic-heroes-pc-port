@@ -119,6 +119,7 @@ std::unique_ptr<Session> Session::Open(const std::filesystem::path& prefix, std:
     config.balloon_body_radius = stage_team::Team::kBodyRadius;
     config.enable_item_box = stage->ground_ != nullptr;
     config.item_box_body_radius = stage_team::Team::kBodyRadius;
+    config.enable_signal = stage->ground_ != nullptr;
     config.enable_form_gate = stage->ground_ != nullptr;
     config.form_gate_body_radius = stage_team::Team::kBodyRadius;
     config.enable_breakable = stage->ground_ != nullptr;
@@ -349,6 +350,9 @@ void Session::Tick(const input::PadStatus& normalized, const std::vector<stage_s
         auto boxes = set_->ObserveItemBoxes();
         Check(boxes.status, "Reading item boxes");
         summary_.item_boxes = std::move(boxes.value);
+        auto signals = set_->ObserveSignals();
+        Check(signals.status, "Reading signals");
+        summary_.signals = std::move(signals.value);
         auto gates = set_->ObserveFormGates();
         Check(gates.status, "Reading form gates");
         // The leader passing a gate sets the formation; a held team (cannon) changes nothing.

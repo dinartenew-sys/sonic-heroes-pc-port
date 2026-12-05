@@ -53,6 +53,7 @@ struct SummaryData {
     set_runtime::CannonFrame cannons;
     set_runtime::BalloonFrame balloons;
     set_runtime::ItemBoxFrame item_boxes;
+    set_runtime::SignalFrame signals;
     set_runtime::FormGateFrame form_gates;
     set_runtime::BreakableFrame breakables;
     std::uint64_t deaths = 0;

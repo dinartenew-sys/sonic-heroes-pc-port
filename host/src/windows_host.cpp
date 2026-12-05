@@ -400,6 +400,8 @@ void WriteReport(const std::filesystem::path& path, const Report& report) {
                 << ",\"item_rings\":" << s.item_boxes.item_rings << ",\"items\":[";
             for (std::size_t i = 0; i < s.item_boxes.items.size(); ++i) out << (i ? "," : "") << s.item_boxes.items[i];
             out << "],\"live\":" << s.item_boxes.live.size() << "},\n";
+            out << "  \"stage_signals\": {\"steps\":" << s.signals.steps << ",\"live\":" << s.signals.live.size()
+                << "},\n";
             out << "  \"stage_form_gates\": {\"total_passes\":" << s.form_gates.total_passes << ",\"live\":[";
             for (std::size_t i = 0; i < s.form_gates.live.size(); ++i) {
                 const auto& g = s.form_gates.live[i];

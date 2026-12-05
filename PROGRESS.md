@@ -47,8 +47,10 @@ the collision engine as the default stage path (team members push each other;
    dash rings (object 0x0C, 23 placements) that launch a member through the
    ring in a spring-style arc; item boxes (object 0x18, 26 placements) that
    open on touch and add ring items to the count (other items are recorded
-   only; not yet solid). **Next:** signals (0x25), then collision volumes
-   (0x50); their registrations are in assembly only. Id 0x105 (55 placements) has no
+   only; not yet solid); signals (object 0x25, 22 placements) that bob in
+   place and report their capsule (not yet solid). **Next:** collision
+   volumes (0x50); then making walls, boxes and signals solid, which needs
+   tilted shapes in the collision engine. Id 0x105 (55 placements) has no
    registration in any module or the DOL, so the original most likely never
    creates it.
 5. Enemies on the route: `searcher` (21) and id 0x1510 (47), with defeat by
@@ -79,6 +81,10 @@ retail parity.
 
 ## Latest verified checks
 
+- 5 December (signals): full CTest 89/89 in each of Win32 Release, Win32
+  Debug, Win32 Release AddressSanitizer and x64 Release. The signal test
+  passes 84 synthetic checks (kind, bob, capsule placement, SET task). No
+  Seaside Hill signal is in range of the start.
 - 5 December (item boxes): full CTest 88/88 in each of Win32 Release,
   Win32 Debug, Win32 Release AddressSanitizer and x64 Release. The item box
   test passes 112 synthetic checks (item clamp, sphere contact, opening, ring
