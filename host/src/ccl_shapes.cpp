@@ -123,6 +123,11 @@ Contact Resolve92(const LocalInput& in) noexcept {
         if (rho * rho < 0.01f) return Gate(Move(c, {x, y, z + 0.1f * s}, 0x11, 0x5), in);
         return Gate(Move(c, Horizontal(x, y, z, x / rho * s, z / rho * s), 0x11, 0x5), in);
     }
+    if (y <= 0.1f && y > -0.1f) {
+        // Thin band around the partner mid-plane when t = b9 + bp is within 0.1 of 3: the interpreter
+        // pushes +z by 0.1 * (t - |y|) (the rho < 0.1 fallback form), whatever rho is.
+        return NoPartnerPush(Gate(Move(c, {x, y, z + 0.1f * (t - std::fabs(y))}, 0x11, 0x4), in));
+    }
     if (rho < c9 + ap) {
         const bool top = y > 0.0f;
         // Cap contact never pushes the partner in the interpreter (3 of 3 fuzz scenes where the
