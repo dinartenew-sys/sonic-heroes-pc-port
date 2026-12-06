@@ -1,6 +1,6 @@
 # Sonic Heroes Windows port progress
 
-Updated 5 December 2026. This page is the plain-language status. The full dated
+Updated 6 December 2026. This page is the plain-language status. The full dated
 history is in [the detailed progress log](docs/PROGRESS_LOG.md) and in git.
 
 **11 of 20 delivery gates verified (55%)**
@@ -82,10 +82,11 @@ the collision engine as the default stage path (team members push each other;
    ends them, and jump panel arcs that last their jump time (labelled host
    policies). Beyond post 1, the cannon at z -10940 throws the team over
    the water; the rising ruins carry it over the second gap, a dash ring
-   over the quarter pipe, and the shore loop leads east to x -1715, all with
-   no deaths. **Next:** the ruin pillar gap before the jump panels at
-   x -1372 (gaps of about 150; host flight covers about 108). Then on to
-   post 2 at x -130.
+   over the quarter pipe, and the shore loop leads east to x -1715. Tails
+   then flies onto a ruin pillar and on to the jump panels (host flight
+   stride 2.0 a tick, a host choice), which throw the team to post 2
+   (x -130, z -16150). From the start to post 2: no deaths. **Next:** from
+   post 2 to the next post.
 Decoration and sound-only types (lights, lens flare, seagulls, waves, hint
 rings) come last. 17 of the 37 types (springs among them) have no register
 record in the reconstruction's stage modules, so their classes must be found
@@ -112,6 +113,11 @@ retail parity.
 
 ## Latest verified checks
 
+- 6 December (ruin pillar gap): full CTest 94/94 in each of Win32 Release,
+  Win32 Debug, Win32 Release AddressSanitizer and x64 Release, with a new
+  synthetic flight stride check. The route probe on original Seaside Hill
+  files reaches post 0 (2530 frames), post 1 (5215) and post 2 (8623) with
+  no deaths or hurts. The 600-frame host stage run is unchanged.
 - 5 December (moving ruins): full CTest 94/94 in each of Win32 Release,
   Win32 Debug, Win32 Release AddressSanitizer and x64 Release. The ruin
   test passes 265 synthetic checks (rise rule, boxes, trigger, SET task).

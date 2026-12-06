@@ -248,6 +248,7 @@ int main(int argc, char** argv) {
             // Climb script: frame offsets from its start (switch, jump, hold B, then wait to land and switch back).
             std::int64_t climb = -1;
             std::optional<route::Waypoint> lift; // launcher overhead the climb flies to
+            std::optional<Vec3> hop;             // a shore flight's landing: a standing ruin top or the breadcrumb
             std::array<std::uint64_t, 3> lift_launches{}; // launches when the climb began
             bool lifted = false;                  // the climb's launcher has launched the team
             unsigned wall_tries = 0;              // attacks during the current stall
@@ -316,7 +317,9 @@ int main(int argc, char** argv) {
                     if (lift->number == 0x0C) climb = -1;
                     lift.reset(); lifted = true;
                 }
+                if (climb < 0) hop.reset();
                 if (climb >= 0 && lift) pad = route::Steer(*session->ControlYaw(), at, {lift->x, lift->y, lift->z}, 0.5f);
+                if (climb >= 0 && hop) pad = route::Steer(*session->ControlYaw(), at, *hop, 2);
                 const auto& form = s.formation;
                 const bool grounded = form.grounded[form.leader];
                 // Stalled: under 3 units of planar travel over the last 30 frames.
@@ -328,7 +331,8 @@ int main(int argc, char** argv) {
                     else if (t == 8 && grounded) pad.buttons |= port::input::kButtonA;
                     // Fly from the jump apex: to the spring when there is one (keeping the rest of the budget),
                     // then again from the launch apex to carry the team over the ledge.
-                    else if (t >= 22 && t < 22 + 100 && !lifted && (!lift || at.y < lift->y + 2))
+                    else if (t >= 22 && t < 22 + 100 && !lifted && (!lift || at.y < lift->y + 2) &&
+                             (!hop || Planar(at, hop->x, hop->z) > 8))
                         pad.buttons |= port::input::kButtonB;
                     else if (lifted && !grounded && form.vertical_speed[form.leader] < 0.5f)
                         pad.buttons |= port::input::kButtonB;
@@ -341,6 +345,29 @@ int main(int argc, char** argv) {
                     // A launcher well overhead (a dash ring above a gap): fly up to it.
                     climb = 0; ++seg.climbs;
                     lift = crumbs[crumb]; lifted = false; lift_launches = launches;
+                } else if (grounded && f % 15 == 0 && crumb < crumbs.size() && Throws(crumbs[crumb]) && std::fabs(to.y - at.y) < 60 &&
+                           Planar(at, to.x, to.z) > 60 && Planar(at, to.x, to.z) < 400 && [&] {
+                               // Open water ahead: no walkable floor within 150 below a point 40 units on.
+                               const float d = Planar(at, to.x, to.z);
+                               return !session->Ground()->Probe(at.x + (to.x - at.x) * 40 / d, at.y,
+                                                                at.z + (to.z - at.z) * 40 / d, 20, 150);
+                           }()) {
+                    // At the shore of a gap before a panel or launcher (Seaside Hill's ruin pillars at x -1540
+                    // between the shore at x -1715 and the jump panels at x -1372): jump and fly on towards it.
+                    climb = 0; ++seg.climbs;
+                    lift.reset(); lifted = false; lift_launches = launches;
+                    // Land on the nearest standing ruin top ahead (within 250), else fly on to the breadcrumb;
+                    // the flight stops once over the landing.
+                    hop = to;
+                    const float d = Planar(at, to.x, to.z);
+                    float best = 250;
+                    for (const auto& r : s.ruins.live) {
+                        if (!r.boxes[0] || r.state.phase != port::stage_ruin::Phase::Settled) continue;
+                        const auto& b = *r.boxes[0];
+                        const float ahead = ((b.centre[0] - at.x) * (to.x - at.x) + (b.centre[2] - at.z) * (to.z - at.z)) / d;
+                        const float dist = Planar(at, b.centre[0], b.centre[2]);
+                        if (ahead > 20 && ahead < d && dist < best) { best = dist; hop = Vec3{b.centre[0], b.centre[1] + b.half[1], b.centre[2]}; }
+                    }
                 } else if (grounded && form.leader != 2 && form.action == port::stage_team::Action::None && f % 10 == 0 &&
                            std::any_of(s.enemies.live.begin(), s.enemies.live.end(), [&](const auto& e) {
                                return Planar(at, e.position[0], e.position[2]) < 90 && std::abs(at.y - e.position[1]) < 40;

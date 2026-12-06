@@ -27,6 +27,10 @@ constexpr float elevatedSpawnDrop = 256;
 constexpr float groundSampleSpacing = 1;
 constexpr float jumpSpeed = 3.5f, gravity = .25f, maxFallSpeed = 12;
 constexpr float dashStride = 4.5f, flightRise = .75f;
+// Host flight stride: the flying leader's planar travel per tick at full stick (host choice; the original flight
+// speed is unread). Tails' walking stride (1.2) gave a 90-tick flight about 108 units, short of Seaside Hill's
+// ruin pillar gaps (about 150 between the shore at x -1715, the pillars at x -1540 and the jump panels).
+constexpr float flightStride = 2.0f;
 constexpr float strikeReach = 6.0f;
 
 // fn_80091830 maps these thirteen locator modes to three base formations.
@@ -962,7 +966,7 @@ void Team::StepCore(const input::PadStatus& pad) {
             // PADClamp caps a cardinal axis at 72. Saturate the disk as a final
             // bound for callers supplying a pair outside its octagonal range.
             const float x = pad.stick_x, y = pad.stick_y;
-            const float scale = formations[state_.leader].stride /
+            const float scale = (state_.action == Action::Flight ? flightStride : formations[state_.leader].stride) /
                                 (std::max)(72.0f, std::hypot(x, y));
             const auto step = Rotate(x * scale, y * scale, start_yaw_);
             MovePlanar(state_.leader, step.x, step.z);

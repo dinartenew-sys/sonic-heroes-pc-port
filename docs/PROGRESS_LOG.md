@@ -472,6 +472,20 @@ collision numbers are synthetic interpreter results, not retail parity.
   configurations; the new ruin test passes 265 synthetic checks; the route
   test checks blocked hops; the dash ring test checks the straight flight.
   The 600-frame host stage run is unchanged (599384 visible pixels).
+- Ruin pillar gap to post 2 (6 December, host policy and probe). The shore at
+  x -1715 is about 150 units from the ruin pillar tops (x -1566..-1514, y 30)
+  and the pillars about 140 from the jump panels at x -1372. Tails' walking
+  stride (1.2) gave a 90-tick flight about 108 units, so the team now flies at
+  a host flight stride of 2.0 a tick (the original flight speed is unread).
+  The route probe gained a shore-flight rule: when grounded, the next
+  breadcrumb is a panel or launcher 60-400 away at a similar height (within 60)
+  and no floor lies 40 ahead, Tails flies toward it, stopping over the nearest
+  standing ruin top ahead (within 250) or the breadcrumb. Without the height
+  limit the rule fired on a high ledge in the first ruin area and caused deaths.
+  Result on original files: post 0 at 2530 frames, post 1 at 5215, post 2 at
+  8623, no deaths or hurts. A synthetic team check confirms 2.0 a tick at full
+  stick. Full CTest 94/94 in four configurations; the host stage run is
+  unchanged. Not retail parity.
 - Unnamed Seaside Hill ids (5 December, static reading). A scan of the
   revision-0 modules and DOL for `li rX, id` followed by `sth rX, 0x1C(...)`
   finds 89 registered editor ids in stage01D; it names the ids the inventory

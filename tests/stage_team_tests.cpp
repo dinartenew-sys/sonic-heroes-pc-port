@@ -592,6 +592,14 @@ void ActionCases() {
     Check(handoff.Snapshot().leader == 0 && handoff.Snapshot().action == Action::None &&
           !handoff.Snapshot().strike_active, "Handoff cancels a power strike");
 
+    // Host flight stride (host policy): a full-stick flight moves the flyer 2.0 a tick, not Tails' walking 1.2.
+    Team steered(start(2), &ground);
+    steered.Step(Sample(0,0,b));
+    const float flight_z = steered.Snapshot().positions[2].z;
+    steered.Step(Sample(0,72,b));
+    Check(steered.Snapshot().action == Action::Flight &&
+          std::abs(steered.Snapshot().positions[2].z - flight_z - 2.0f) < 1e-4f, "Flight stride 2.0 at full stick");
+
     Team flight(start(2), &ground);
     for (unsigned tick = 0; tick < kFlightTicks; ++tick) {
         flight.Step(Sample(0,0,b));
