@@ -796,7 +796,7 @@ public:
         : NativeSetTask("TObjCannon/host", std::move(binding)), cannon_(std::move(cannon)) {
         binding_->cannon = this;
     }
-    CannonSnapshot Snapshot() const noexcept { return {binding_->slot, cannon_.Snapshot()}; }
+    CannonSnapshot Snapshot() const noexcept { return {binding_->slot, cannon_.Snapshot(), cannon_.Settings()}; }
 private:
     void InRange() override {
         auto& context = *binding_->state;

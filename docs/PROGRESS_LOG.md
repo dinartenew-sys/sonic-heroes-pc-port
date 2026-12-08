@@ -472,6 +472,32 @@ collision numbers are synthetic interpreter results, not retail parity.
   configurations; the new ruin test passes 265 synthetic checks; the route
   test checks blocked hops; the dash ring test checks the straight flight.
   The 600-frame host stage run is unchanged (599384 visible pixels).
+- Post 2 to post 3 (8 December, source reading, host policy and probe).
+  Source: the moving ruin's Exec state 4 (stage01D 0x87538), chosen when the
+  placement is below the start height, sinks the ruin: y += last speed, speed
+  -= 0.05 (rodata 0x1608), clamped at the placement, then state 5. The host
+  ruin now sinks this way with its boxes present (Seaside Hill's group 101
+  ruins at z -16684 start at 335 and settle at 132). Host policies: Tails'
+  flight budget is 180 ticks (was 90; the original value is unread); a
+  ceiling that ends a spring, dash ring or cannon flight also ends its
+  control lock; a dash ring flight drops its planar drift when its
+  no-control time ends (the ring at (1056, 746, -18837) has a 40-tick time
+  that ends over the y 670 platform; with the drift kept, the team flew 400
+  units past it into the sea). The cannon snapshot now carries its aims.
+  Probe: feeder springs (a lower spring whose axis points at a high spring)
+  are inserted before high spring breadcrumbs; a replan from the landing
+  point after a fall more than 170 below the next breadcrumb (restored to the
+  first plan after a death); a side-facing spring climb hovers 4 units under
+  the spring's centre before moving in (contact from a rising flight sent
+  the team 4 units over the next spring's 8-unit trigger); before a cannon,
+  the leader becomes the member whose formation aim points most towards the
+  breadcrumb after it (Tails at z -17967); a cannon-thrown Tails flies on
+  from the fall and stops over the next breadcrumb; and breadcrumbs that a
+  launch flight leaves behind are skipped. Result on original files: post 0
+  at 2518 frames, post 1 at 5285, post 2 at 8096, post 3 at 4081, no deaths
+  or hurts. Synthetic checks: the ruin test covers sinking (268 checks) and
+  the team test covers dash ring drift (1244 checks). Full CTest 94/94 in
+  four configurations; the host stage run is unchanged.
 - Ruin pillar gap to post 2 (6 December, host policy and probe). The shore at
   x -1715 is about 150 units from the ruin pillar tops (x -1566..-1514, y 30)
   and the pillars about 140 from the jump panels at x -1372. Tails' walking

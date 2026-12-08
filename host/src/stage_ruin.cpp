@@ -60,12 +60,19 @@ bool Ruin::Step(bool signalled) noexcept {
     switch (state_.phase) {
     case Phase::Absent:
         if (!signalled) return false;
-        if (placement_[1] <= parameters_.start_y) {
-            // State 4 (not modelled): placed at once.
-            state_ = {Phase::Settled, placement_[1], 0, 0, 0};
+        state_ = {placement_[1] < parameters_.start_y ? Phase::Sinking : Phase::Rising, parameters_.start_y, 0, 0, 0};
+        return false;
+    case Phase::Sinking:
+        state_.last_speed = state_.speed;
+        state_.y += state_.last_speed;
+        state_.speed -= kSinkAcceleration;
+        if (state_.y + state_.speed < placement_[1]) state_.speed = placement_[1] - state_.y;
+        ++state_.frames;
+        if (state_.y == placement_[1]) {
+            state_.phase = Phase::Settled;
+            state_.speed = state_.last_speed = 0;
             return true;
         }
-        state_ = {Phase::Rising, parameters_.start_y, 0, 0, 0};
         return false;
     case Phase::Rising: {
         state_.last_speed = state_.speed;

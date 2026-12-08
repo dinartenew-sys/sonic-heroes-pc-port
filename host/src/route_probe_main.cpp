@@ -82,6 +82,14 @@ Vec3 Aim(const port::stage_route::Waypoint& w) {
                                                         {0, 4, 0});
     return {w.x + up[0], w.y + up[1], w.z + up[2]};
 }
+// A regular spring whose launch axis is mostly horizontal. Its launch line depends on the contact height,
+// so a climb hovers 4 units under its centre and drifts in: Seaside Hill's wall springs at (623, 513, -16179)
+// then feed the spring at (351, 595, -16217) inside its 8-unit trigger, while contact from a rising flight
+// near the centre passes over it.
+bool Sideways(const port::stage_route::Waypoint& w) {
+    const auto aim = Aim(w);
+    return w.number == 0x01 && std::hypot(aim.x - w.x, aim.z - w.z) > 2;
+}
 // Every member grounded within 40 units of the leader: safe to hand the lead back after a climb.
 bool Together(const port::stage_team::State& f) {
     for (unsigned r = 0; r < 3; ++r) {
@@ -96,7 +104,7 @@ struct Segment {
     unsigned index = 0;
     route::Waypoint target;
     bool reached = false;
-    std::uint64_t frames = 0, deaths = 0, hurts = 0, jumps = 0, stalls = 0, climbs = 0, regroups = 0, crumbs = 0,
+    std::uint64_t frames = 0, deaths = 0, hurts = 0, jumps = 0, stalls = 0, climbs = 0, regroups = 0, crumbs = 0, replans = 0,
                   crumbs_passed = 0, attacks = 0;
     float start_distance = 0, closest = 0;
     Vec3 closest_at{}, end_at{};
@@ -164,10 +172,28 @@ int main(int argc, char** argv) {
             const auto regroups0 = session->Summary().formation.regroups;
             std::vector<Vec3> trail;
             // Breadcrumbs (--crumbs): route objects on the cheapest chain from here to the target.
-            std::vector<route::Waypoint> crumbs;
-            if (o.crumbs) {
+            // Breadcrumbs are planned from the segment start and again from wherever the team lands below an
+            // unreachable breadcrumb.
+            // A replan (`reach`) also removes hops that climb more than 170 to anything but a fed spring from a point
+            // that does not launch the team: a flight climbs about 160.
+            // The nearest (to `prev`) lower spring within 400 of spring `w` whose launch axis points at it.
+            const auto feed = [&](const route::Waypoint& w, const route::Waypoint& prev) {
+                std::optional<route::Waypoint> feeder;
+                for (const auto& s : objects) {
+                    if (s.number != 0x01 || s.y >= w.y || (s.x == w.x && s.y == w.y && s.z == w.z)) continue;
+                    const auto aim = Aim(s);
+                    const float dx = w.x - s.x, dy = w.y - s.y, dz = w.z - s.z, dn = std::sqrt(dx * dx + dy * dy + dz * dz);
+                    if (dn > 400 || ((aim.x - s.x) * dx + (aim.y - s.y) * dy + (aim.z - s.z) * dz) / (4 * dn) < 0.9f)
+                        continue;
+                    if (!feeder || Planar({prev.x, prev.y, prev.z}, s.x, s.z) < Planar({prev.x, prev.y, prev.z}, feeder->x, feeder->z))
+                        feeder = s;
+                }
+                return feeder;
+            };
+            const auto plan = [&](const Vec3& start, bool reach) {
+                std::vector<route::Waypoint> crumbs;
                 route::Waypoint from;
-                from.x = leader().x; from.y = leader().y; from.z = leader().z;
+                from.x = start.x; from.y = start.y; from.z = start.z;
                 // A hop between two breadcrumbs that do not launch the team must not cross open water: a run of
                 // over 150 planar units without walkable floor within 200 below the hop removes it, and the chain
                 // is drawn again (Seaside Hill's shore loop at z -16700 past the bay at x -3850..-3400).
@@ -184,14 +210,30 @@ int main(int argc, char** argv) {
                                 objects[i].z == c.z) { path.push_back(i + 2); break; }
                     path.push_back(1);
                     bool changed = false;
-                    for (std::size_t h = 1; h + 1 < path.size() && path.size() == crumbs.size() + 2; ++h) {
+                    for (std::size_t h = reach ? 0 : 1; h + 1 < path.size() && path.size() == crumbs.size() + 2; ++h) {
                         const auto& a = node(path[h]);
                         const auto& b = node(path[h + 1]);
-                        if (Throws(a) || (path[h + 1] != 1 && Throws(b)) || !Gap(*session->Ground(), a, b)) continue;
+                        if (reach && !Throws(a) && path[h + 1] != 1 && b.y > a.y + 170 && (b.number != 0x01 || !feed(b, a))) {
+                            blocked.insert({path[h], path[h + 1]});
+                            changed = true;
+                            continue;
+                        }
+                        if (h == 0 || Throws(a) || (path[h + 1] != 1 && Throws(b)) || !Gap(*session->Ground(), a, b)) continue;
                         blocked.insert({path[h], path[h + 1]});
                         changed = true;
                     }
                     if (!changed) break;
+                }
+                // Drop upward springs whose next breadcrumb is no more than 40 above them and is reached on foot (no
+                // open gap): their launch is not the way on. Seaside Hill's triple spring at (1165, 60, -17491)
+                // sits inside a breakable box on the floor path to the cannon at (1101, 29, -17967).
+                for (std::size_t j = 0; j < crumbs.size();) {
+                    const auto& w = crumbs[j];
+                    const auto& next = j + 1 < crumbs.size() ? crumbs[j + 1] : seg.target;
+                    if ((w.number == 0x01 || w.number == 0x02) && Aim(w).y - w.y > 3.6f && next.y < w.y + 40 &&
+                        !Gap(*session->Ground(), w, next))
+                        crumbs.erase(crumbs.begin() + static_cast<std::ptrdiff_t>(j));
+                    else ++j;
                 }
                 // Drop side-facing springs that fire away from the breadcrumb after them (a spring on the far
                 // ledge's face aimed back across the gap): they cannot carry the team onwards.
@@ -235,7 +277,22 @@ int main(int argc, char** argv) {
                         break;
                     }
                 }
-            }
+                // A spring breadcrumb more than 150 above the point before it is fed by another spring: the
+                // nearest lower spring within 400 whose launch axis points at it (within about 25 degrees) goes
+                // first. Seaside Hill's wall springs at (623, 513, -16155..-16202) throw the team west up to the
+                // spring at (351, 595, -16217) that feeds the dash rings onto the ledge at y 535.
+                for (std::size_t j = 0; j < crumbs.size(); ++j) {
+                    const auto& w = crumbs[j];
+                    const auto& prev = j ? crumbs[j - 1] : from;
+                    if (w.number != 0x01 || w.y < prev.y + 150) continue;
+                    const auto feeder = feed(w, prev);
+                    if (feeder) { crumbs.insert(crumbs.begin() + static_cast<std::ptrdiff_t>(j), *feeder); ++j; }
+                }
+                return crumbs;
+            };
+            std::vector<route::Waypoint> crumbs;
+            if (o.crumbs) crumbs = plan(leader(), false);
+            const auto first_plan = crumbs; // restored after a death (the restart point is behind any replan)
             std::size_t crumb = 0;
             auto crumb_launches = Launches(session->Summary().formation);
             bool air_climb = false; // a spring breadcrumb launched the team towards a higher one
@@ -252,6 +309,7 @@ int main(int argc, char** argv) {
             std::array<std::uint64_t, 3> lift_launches{}; // launches when the climb began
             bool lifted = false;                  // the climb's launcher has launched the team
             unsigned wall_tries = 0;              // attacks during the current stall
+            std::uint64_t replan_at = 0;          // earliest frame of the next replan
             for (std::uint64_t f = 0; f < o.segment_frames; ++f) {
                 const auto& s = session->Summary();
                 const Vec3 at = leader();
@@ -279,9 +337,21 @@ int main(int argc, char** argv) {
                     air_climb = false; climb = 0; ++seg.climbs; lift.reset(); lifted = true;
                 }
                 if (air_climb && s.formation.grounded[lead] && launches[lead] == crumb_launches[lead]) air_climb = false;
+                // A cannon counts once it has caught the team (or a later breadcrumb is reached).
+                if (crumb < crumbs.size() && crumbs[crumb].number == 0x10 && s.formation.cannon_flight[lead]) ++crumb;
                 for (std::size_t j = crumb; j < crumbs.size(); ++j)
-                    if (!IsLauncher(crumbs[j]) && Planar(at, crumbs[j].x, crumbs[j].z) < 40 &&
+                    if (!IsLauncher(crumbs[j]) && crumbs[j].number != 0x10 && Planar(at, crumbs[j].x, crumbs[j].z) < 40 &&
                         std::abs(at.y - crumbs[j].y) < 80) crumb = j + 1;
+                // A launch flight that has carried the leader past a breadcrumb beside its line (Seaside Hill's dash
+                // ring at (1056, 746, -18837) passes 150 units off the ring line at (1112, 678, -19128)): skip a
+                // breadcrumb that lies behind the flight while the next one is ahead.
+                if (s.formation.spring_airborne[lead] && climb < 0) {
+                    const auto& v = s.formation.spring_planar_velocity[lead];
+                    const auto ahead = [&](const route::Waypoint& w) { return (w.x - at.x) * v.x + (w.z - at.z) * v.z; };
+                    while (crumb + 1 < crumbs.size() && !IsLauncher(crumbs[crumb]) && crumbs[crumb].number != 0x10 &&
+                           std::hypot(v.x, v.z) > 1 && ahead(crumbs[crumb]) < 0 && ahead(crumbs[crumb + 1]) > 0)
+                        ++crumb;
+                }
                 // A cannon formation can throw the team past breadcrumbs that only another formation's aim
                 // reaches (Seaside Hill's speed shot flies over the pillar rings and jump panel to the shore):
                 // on landing, resume at the nearest of the next five that is not over 100 above the leader
@@ -295,7 +365,31 @@ int main(int argc, char** argv) {
                             Planar(at, crumbs[j].x, crumbs[j].z) < Planar(at, crumbs[best].x, crumbs[best].z))) best = j;
                     if (best < crumbs.size()) crumb = best;
                 }
+                // Tails thrown by a cannon, falling with control back and the next breadcrumb still away: fly on
+                // to it (the fly shot at z -17967 stops under an overhang 350 above the ring line).
+                if (thrown && climb < 0 && lead == 2 && !s.formation.grounded[lead] && s.formation.vertical_speed[lead] < 0 &&
+                    s.formation.spring_no_control[lead] == 0 && crumb < crumbs.size() &&
+                    Planar(at, crumbs[crumb].x, crumbs[crumb].z) > 40) {
+                    climb = 0; ++seg.climbs; lift.reset(); lifted = true;
+                    hop = Vec3{crumbs[crumb].x, crumbs[crumb].y, crumbs[crumb].z}; // drop once over it
+                }
                 crumb_launches = launches;
+                // Landed more than 170 below the next breadcrumb (unless a feeder spring serves it): replan
+                // from here without hops a flight cannot climb (at most every 300 frames). Seaside Hill's ledge
+                // edge at z -16668 drops the team past the sinking ruins to the floor at y 95, under the dash ring
+                // at y 613; the lower path leads on through the cannon at z -17967.
+                if (o.crumbs && climb < 0 && s.formation.grounded[lead] && crumb < crumbs.size() &&
+                    crumbs[crumb].y > at.y + 170 && f >= replan_at && [&] {
+                        route::Waypoint here; here.x = at.x; here.y = at.y; here.z = at.z;
+                        return crumbs[crumb].number != 0x01 || !feed(crumbs[crumb], here);
+                    }()) {
+                    crumbs = plan(at, true);
+                    crumb = 0; crumb_launches = launches; replan_at = f + 300; ++seg.replans;
+                    if (o.trace)
+                        for (std::size_t j = 0; j < crumbs.size(); ++j)
+                            std::fprintf(stderr, "seg %u replan crumb %zu id %04x at %.0f %.0f %.0f\n", k, j,
+                                         crumbs[j].number, crumbs[j].x, crumbs[j].y, crumbs[j].z);
+                }
                 seg.crumbs_passed = crumb;
                 Vec3 to{seg.target.x, seg.target.y, seg.target.z};
                 if (crumb < crumbs.size()) to = {crumbs[crumb].x, crumbs[crumb].y, crumbs[crumb].z};
@@ -318,10 +412,45 @@ int main(int argc, char** argv) {
                     lift.reset(); lifted = true;
                 }
                 if (climb < 0) hop.reset();
-                if (climb >= 0 && lift) pad = route::Steer(*session->ControlYaw(), at, {lift->x, lift->y, lift->z}, 0.5f);
+                if (climb >= 0 && lift) {
+                    // A side-facing spring (on a wall under a lip): rise 12 units out along its axis, then move in
+                    // (the flight below hovers 4 under its centre; see Sideways).
+                    Vec3 target{lift->x, lift->y, lift->z};
+                    const auto aim = Aim(*lift);
+                    const float ux = (aim.x - lift->x) / 4, uz = (aim.z - lift->z) / 4;
+                    if (Sideways(*lift) && at.y < lift->y - 6) {
+                        target.x += 12 * ux; target.z += 12 * uz;
+                    }
+                    pad = route::Steer(*session->ControlYaw(), at, target, 0.5f);
+                }
                 if (climb >= 0 && hop) pad = route::Steer(*session->ControlYaw(), at, *hop, 2);
                 const auto& form = s.formation;
                 const bool grounded = form.grounded[form.leader];
+                // Before a cannon: lead with the formation whose barrel aim points (planar) the most towards the
+                // breadcrumb after it (Seaside Hill's cannon at (1101, 29, -17967): only the fly aim heads for the
+                // ring line at z -18055; the speed aim throws the team into the sea). X steps the lead back, Y on.
+                if (climb < 0 && grounded && f % 10 == 0 && crumb + 1 < crumbs.size() && crumbs[crumb].number == 0x10 &&
+                    Planar(at, crumbs[crumb].x, crumbs[crumb].z) < 150) {
+                    const auto& c = crumbs[crumb];
+                    const auto& next = crumbs[crumb + 1];
+                    const port::set_runtime::CannonSnapshot* cannon = nullptr;
+                    for (const auto& l : s.cannons.live)
+                        if (std::hypot(l.state.position[0] - c.x, l.state.position[2] - c.z) < 2) cannon = &l;
+                    const float nx = next.x - c.x, nz = next.z - c.z, nd = std::hypot(nx, nz);
+                    if (cannon && nd > 1) {
+                        unsigned best = form.leader;
+                        float best_cos = -2;
+                        for (unsigned r = 0; r < 3; ++r) {
+                            const auto& aim = cannon->settings.aims[r];
+                            const auto d = port::stage_cannon::Direction(aim.pitch, aim.yaw);
+                            const float dl = std::hypot(d[0], d[2]);
+                            const float cosine = dl > 1e-3f ? (d[0] * nx + d[2] * nz) / (dl * nd) : -1;
+                            if (cosine > best_cos + 1e-3f) { best_cos = cosine; best = r; }
+                        }
+                        if (best != static_cast<unsigned>(form.leader))
+                            pad.buttons |= (form.leader + 1u) % 3 == best ? port::input::kButtonY : port::input::kButtonX;
+                    }
+                }
                 // Stalled: under 3 units of planar travel over the last 30 frames.
                 const bool stalled = trail.size() > 30 && Planar(trail[trail.size() - 31], at.x, at.z) < 3;
                 if (!stalled) wall_tries = 0;
@@ -331,10 +460,14 @@ int main(int argc, char** argv) {
                     else if (t == 8 && grounded) pad.buttons |= port::input::kButtonA;
                     // Fly from the jump apex: to the spring when there is one (keeping the rest of the budget),
                     // then again from the launch apex to carry the team over the ledge.
-                    else if (t >= 22 && t < 22 + 100 && !lifted && (!lift || at.y < lift->y + 2) &&
+                    else if (t >= 22 && t < 22 + (lift ? 200 : 100) && !lifted &&
+                             (!lift || at.y < lift->y + (Sideways(*lift) ? -4.f : 2.f)) &&
                              (!hop || Planar(at, hop->x, hop->z) > 8))
                         pad.buttons |= port::input::kButtonB;
-                    else if (lifted && !grounded && form.vertical_speed[form.leader] < 0.5f)
+                    // Release B for a frame when a ceiling cancelled the flight, so the next press starts it again.
+                    else if (lifted && !grounded && form.vertical_speed[form.leader] < 0.5f &&
+                             (form.action == port::stage_team::Action::Flight || t % 2 == 0) &&
+                             (!hop || Planar(at, hop->x, hop->z) > 8))
                         pad.buttons |= port::input::kButtonB;
                     else if (t >= 120 && grounded && Together(form)) {
                         if (form.leader != 0) pad.buttons |= port::input::kButtonY;
@@ -420,6 +553,7 @@ int main(int argc, char** argv) {
                                      int(n.last_death->cause), n.last_death->polygon, trail.back().x, trail.back().y, trail.back().z);
                     }
                     // Restarted at a post or the start: drop the climb and steer from the first breadcrumb again.
+                    crumbs = first_plan; replan_at = 0;
                     crumb = 0; climb = -1; lift.reset(); lifted = false; thrown = false; trail.clear();
                 }
                 const Vec3 now = leader();
@@ -470,7 +604,7 @@ int main(int argc, char** argv) {
                 << ",\"start_distance\":" << g.start_distance << ",\"closest\":" << g.closest << ",\"closest_at\":["
                 << g.closest_at.x << ',' << g.closest_at.y << ',' << g.closest_at.z << "],\"end_at\":[" << g.end_at.x
                 << ',' << g.end_at.y << ',' << g.end_at.z << "],\"deaths\":" << g.deaths << ",\"hurts\":" << g.hurts
-                << ",\"stalls\":" << g.stalls << ",\"stall_jumps\":" << g.jumps << ",\"climbs\":" << g.climbs << ",\"attacks\":" << g.attacks << ",\"regroups\":" << g.regroups << ",\"crumbs\":" << g.crumbs << ",\"crumbs_passed\":" << g.crumbs_passed << '}' << (i + 1 < segments.size() ? "," : "") << '\n';
+                << ",\"stalls\":" << g.stalls << ",\"stall_jumps\":" << g.jumps << ",\"climbs\":" << g.climbs << ",\"attacks\":" << g.attacks << ",\"regroups\":" << g.regroups << ",\"crumbs\":" << g.crumbs << ",\"replans\":" << g.replans << ",\"crumbs_passed\":" << g.crumbs_passed << '}' << (i + 1 < segments.size() ? "," : "") << '\n';
         }
         out << "  ],\n  \"totals\": {\"frames\":" << s.frames << ",\"deaths\":" << s.deaths << ",\"hurts\":" << s.hurts
             << ",\"rings\":" << s.rings.counter.rings << ",\"enemy_defeats\":" << s.enemies.total_defeats

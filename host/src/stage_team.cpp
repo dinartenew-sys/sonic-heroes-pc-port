@@ -186,8 +186,11 @@ void Team::LaunchDashRing(std::size_t role, stage_spring::Launch impulse) {
     // Host policy: like a regular spring or cannon, the member flies straight along the ring's launch for the
     // no-control time, then falls (action 0x28's motion is unread). Seaside Hill's ring at (-4511, 285, -13290)
     // then carries the team over the quarter pipe onto the y 400 platform; as a walking-gravity arc it peaks
-    // near y 380, below the lip.
+    // near y 380, below the lip. When that time ends the member keeps no planar momentum and falls straight down
+    // under walking gravity: Seaside Hill's ring at (1056, 746, -18837), whose 40-tick time ends over the y 670
+    // platform at (1300, -19250), would otherwise carry the team 400 units past it into the sea.
     straight_[role] = true;
+    ring_flight_[role] = true;
     ++state_.ring_launches[role];
 }
 
@@ -203,6 +206,7 @@ void Team::StartFlight(std::size_t role, stage_spring::Launch impulse) {
     state_.spring_planar_velocity[role] = {v[0],0,v[2]};
     state_.spring_airborne[role] = true;
     straight_[role] = false;
+    ring_flight_[role] = false;
     state_.spring_no_control[role] = impulse.no_control_ticks;
     state_.flight_gravity[role] = std::isfinite(impulse.gravity) && impulse.gravity > 0 ? impulse.gravity : 0;
     state_.cannon_flight[role] = false;
@@ -277,6 +281,7 @@ void Team::LaunchCannon(std::size_t role, Vec3 origin, stage_spring::Launch impu
     // Seaside Hill's cannon at (-4505, 34, -10940) then clears the water to the shore past z -11800; the
     // cannonball's own rule (-0.1 a frame, objCalculateVelocityAsCannonBall) drops it in the water.
     straight_[role] = true;
+    ring_flight_[role] = false;
     ++state_.cannon_launches[role];
 }
 
@@ -602,7 +607,12 @@ void Team::StepSpring(std::size_t role) {
         const float moved = std::hypot(p.x-before.x,p.y-before.y,p.z-before.z);
         if (state_.ceiling_contacts[role] != ceilings || moved < .01f*wanted) {
             speed = 0;
-            if (!foot) { state_.spring_airborne[role] = false; state_.cannon_flight[role] = false; state_.flight_gravity[role] = 0; }
+            // The flight has ended, so its control lock ends with it (host policy): Seaside Hill's fly shot from the
+            // cannon at (1101, 29, -17967) meets the overhang at y 905 above the ring line at (737, 559, -18055).
+            if (!foot) {
+                state_.spring_airborne[role] = false; state_.cannon_flight[role] = false; state_.flight_gravity[role] = 0;
+                state_.spring_no_control[role] = 0;
+            }
         }
     }
     if (foot && !blocked) {
@@ -705,6 +715,7 @@ void Team::MoveSolidSegment(std::size_t role, stage_solids::Vector delta, stage_
             state_.spring_airborne[role]=false;
             state_.cannon_flight[role]=false;
             state_.flight_gravity[role]=0;
+            state_.spring_no_control[role]=0;
         }
     };
     for (unsigned i=0;i<motion.count;++i) {
@@ -1082,7 +1093,12 @@ void Team::StepCore(const input::PadStatus& pad) {
         }
         Regroup();
     }
-    for (auto& ticks : state_.spring_no_control) if (ticks) --ticks;
+    for (unsigned role=0;role<3;++role) {
+        auto& ticks=state_.spring_no_control[role];
+        if (ticks && !--ticks && ring_flight_[role] && state_.spring_airborne[role])
+            state_.spring_planar_velocity[role]={};
+        if (!ticks) ring_flight_[role]=false;
+    }
     for (unsigned role=0;role<3;++role) state_.pending_companion_jump[role]=jump_cues_[role].remaining!=0;
     for (unsigned role=0;role<3;++role) {
         auto& p=state_.positions[role];

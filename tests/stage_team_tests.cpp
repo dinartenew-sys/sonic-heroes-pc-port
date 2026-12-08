@@ -275,6 +275,30 @@ void RegroupCases() {
           "The regroup follows the leader's landing");
 }
 
+// Host policy: a dash ring flight flies straight for its no-control time, then drops its planar drift and falls.
+void DashRingDriftCases() {
+    port::collision::Resource mesh;
+    Platform(mesh, -400, 400, 0);
+    const port::stage_ground::Ground floor(std::move(mesh));
+    Team ring(port::stage_locator::Start{0,0,0,0,0,0,0}, &floor);
+    ring.LaunchDashRing(0, {{0, 1, 3}, 10});
+    for (int tick = 0; tick < 9; ++tick) ring.Step({});
+    Check(ring.Snapshot().spring_no_control[0] == 1 && ring.Snapshot().spring_planar_velocity[0].z == 3 &&
+          ring.Snapshot().vertical_speed[0] == 1, "A dash ring flight holds its launch for the no-control time");
+    ring.Step({});
+    const auto ended = ring.Snapshot();
+    Check(ended.spring_no_control[0] == 0 && ended.spring_airborne[0] && ended.spring_planar_velocity[0].x == 0 &&
+          ended.spring_planar_velocity[0].z == 0, "A dash ring flight drops its planar drift when control returns");
+    const float z = ended.positions[0].z;
+    for (int tick = 0; tick < 40 && !ring.Snapshot().grounded[0]; ++tick) ring.Step({});
+    Check(ring.Snapshot().grounded[0] && std::abs(ring.Snapshot().positions[0].z - z) < 1e-3f,
+          "The member then falls straight down");
+    Team spring(port::stage_locator::Start{0,0,0,0,0,0,0}, &floor);
+    spring.LaunchSpring(0, {{0, 1, 3}, 10});
+    for (int tick = 0; tick < 10; ++tick) spring.Step({});
+    Check(spring.Snapshot().spring_planar_velocity[0].z == 3, "A regular spring flight keeps its drift");
+}
+
 void RestartCases() {
     using port::stage_ground::Ground;
     using port::stage_locator::Start;
@@ -604,14 +628,14 @@ void ActionCases() {
     for (unsigned tick = 0; tick < kFlightTicks; ++tick) {
         flight.Step(Sample(0,0,b));
         const auto& s = flight.Snapshot();
-        Check(s.action == Action::Flight && s.action_tick == tick && s.flight_remaining == 89 - tick &&
+        Check(s.action == Action::Flight && s.action_tick == tick && s.flight_remaining == kFlightTicks - 1 - tick &&
               s.positions[2].y == .75f * (tick + 1) && !s.grounded[0] && !s.grounded[1] && !s.grounded[2] &&
               !s.ground_polygon[0] && !s.ground_polygon[1] && !s.ground_polygon[2],
               "Held flight lifts all three members and spends exactly one shared tick");
     }
     const auto peak = flight.Snapshot();
     Check(peak.positions[0].y > 65 && peak.positions[1].y > 65 && peak.action_starts[2] == 1 &&
-          peak.action_ticks[2] == 90, "Both companions must travel with the flyer");
+          peak.action_ticks[2] == kFlightTicks, "Both companions must travel with the flyer");
     Check(std::abs(peak.positions[0].x + 18) < .001f && std::abs(peak.positions[1].x - 18) < .001f &&
           std::abs(peak.positions[0].z + 6) < .001f && std::abs(peak.positions[1].z + 6) < .001f,
           "Assisted flight must spread both companions to keep the flyer visible");
@@ -624,15 +648,15 @@ void ActionCases() {
           "An airborne re-press cannot bypass an exhausted flight budget");
     for (int tick = 0; tick < 60; ++tick) flight.Step(Sample(0,0,b));
     const auto& landed = flight.Snapshot();
-    Check(landed.action == Action::None && landed.flight_remaining == 90 && landed.landings == 3 &&
+    Check(landed.action == Action::None && landed.flight_remaining == kFlightTicks && landed.landings == 3 &&
           landed.grounded[0] && landed.grounded[1] && landed.grounded[2] && landed.void_recoveries == 0,
           "Flight must land each member and recharge only after the full formation lands");
     flight.Step({});
     flight.Step(Sample(0,0,b));
-    Check(landed.action == Action::Flight && landed.action_starts[2] == 2 && landed.flight_remaining == 89,
+    Check(landed.action == Action::Flight && landed.action_starts[2] == 2 && landed.flight_remaining == kFlightTicks - 1,
           "A landed and rearmed flight can begin again");
     flight.Step(Sample(0,0,kButtonY | b));
-    Check(landed.action == Action::None && landed.leader == 0 && landed.flight_remaining == 89 &&
+    Check(landed.action == Action::None && landed.leader == 0 && landed.flight_remaining == kFlightTicks - 1 &&
           !landed.grounded[0], "Airborne handoff cancels flight without refilling or dropping motion");
 
     Team released(start(2), &ground);
@@ -641,14 +665,14 @@ void ActionCases() {
     Check(released.Snapshot().action == Action::Flight, "Flight can start from a jump");
     released.Step({});
     const auto allowance = released.Snapshot().flight_remaining;
-    Check(released.Snapshot().action == Action::None && allowance == 89,
+    Check(released.Snapshot().action == Action::None && allowance == kFlightTicks - 1,
           "Releasing B cancels flight without a midair recharge");
     released.Step(Sample(0,0,b));
     Check(released.Snapshot().flight_remaining == allowance - 1 && released.Snapshot().action_tick == 0,
           "Airborne flight resumes using the remainder of the same allowance");
     released.Step(lost);
     released.Step(Sample(0,0,b));
-    Check(released.Snapshot().action == Action::None && released.Snapshot().flight_remaining == 88,
+    Check(released.Snapshot().action == Action::None && released.Snapshot().flight_remaining == kFlightTicks - 2,
           "Disconnect stops flight and a held reconnect cannot restart it");
 
     port::collision::Resource island;
@@ -661,7 +685,7 @@ void ActionCases() {
           "A dash cancels after it loses ground support");
     for (int tick = 0; tick < 90 && !falling.Snapshot().void_recoveries; ++tick) falling.Step({});
     Check(falling.Snapshot().void_recoveries == 1 && falling.Snapshot().action == Action::None &&
-          falling.Snapshot().flight_remaining == 90, "Void recovery clears transient action state");
+          falling.Snapshot().flight_remaining == kFlightTicks, "Void recovery clears transient action state");
     Team planar(start(0));
     planar.Step(Sample(0,0,b));
     Check(planar.Snapshot().action == Action::None && Near(planar.Snapshot().positions[0], {0,10,0}),
@@ -759,7 +783,7 @@ void BodyCases() {
     }
     const auto& f = fly.Snapshot();
     Check(f.ceiling_contacts[2] > 0 && f.action_starts[2] == 1 && f.action_ticks[2] < 90 &&
-          f.action == Action::None && f.flight_remaining == 90 && f.landings == 1 && f.carried_landings == 2 &&
+          f.action == Action::None && f.flight_remaining == kFlightTicks && f.landings == 1 && f.carried_landings == 2 &&
           f.body_limits == 0,
           "Ceiling must cancel flight, land the flyer, set the carried members down and require a new press");
     // Host follower policy: a rescued follower is set down beside the leader; the leader cannot be rescued.
@@ -1370,6 +1394,7 @@ int main(int argc, char* argv[]) {
         TransitionMovement();
         ElevatedStarts();
         RegroupCases();
+        DashRingDriftCases();
         RestartCases();
         ActionCases();
         BodyCases();

@@ -1,6 +1,6 @@
 # Sonic Heroes Windows port progress
 
-Updated 6 December 2026. This page is the plain-language status. The full dated
+Updated 8 December 2026. This page is the plain-language status. The full dated
 history is in [the detailed progress log](docs/PROGRESS_LOG.md) and in git.
 
 **11 of 20 delivery gates verified (55%)**
@@ -47,7 +47,8 @@ the collision engine as the default stage path (team members push each other;
    them; dash panels (object 0x0B, 66 placements) that send
    a member along the ground at the panel speed for its no-control time;
    dash rings (object 0x0C, 23 placements) that launch a member straight
-   through the ring for its no-control time, then let it fall (host policy); item boxes (object 0x18, 26 placements) that
+   through the ring for its no-control time, then drop its drift and let it
+   fall (host policy); item boxes (object 0x18, 26 placements) that
    open on touch and add ring items to the count (other items are recorded
    only); signals (object 0x25, 22 placements) that bob in place; collision
    volumes
@@ -57,7 +58,8 @@ the collision engine as the default stage path (team members push each other;
    the collision engine, rotated walls and signals through a labelled host
    push-out approximation (the engine has no turned or tilted boxes yet).
    Moving ruins (object 0x105, 55 placements) rise to their placement once
-   a trigger (object 0x108, 12 placements) of their group is touched, and
+   a trigger (object 0x108, 12 placements) of their group is touched, or
+   sink to it when placed below their start height (source state 4), and
    then stand as solids (no sway; a ruin whose group has no trigger never
    stands, as in the source).
 5. **In progress:** enemies on the route. Done: Egg Pawns (object 0x1510,
@@ -85,8 +87,14 @@ the collision engine as the default stage path (team members push each other;
    over the quarter pipe, and the shore loop leads east to x -1715. Tails
    then flies onto a ruin pillar and on to the jump panels (host flight
    stride 2.0 a tick, a host choice), which throw the team to post 2
-   (x -130, z -16150). From the start to post 2: no deaths. **Next:** from
-   post 2 to the next post.
+   (x -130, z -16150). From post 2, wall springs and a spring feed two dash
+   rings onto the ledge; the team drops past the sinking ruins to the lower
+   path, and Tails leads into the cannon at z -17967 (the only aim towards
+   the ring line), flies from under an overhang to the ring line, and dash
+   rings carry the team to post 3 (x 900, z -20605). Host choices on the way:
+   a 180-tick flight budget, a ceiling that ends a launch's control lock, and
+   dash ring flights that drop their drift when control returns. From the
+   start to post 3: no deaths. **Next:** from post 3 to the goal ring.
 Decoration and sound-only types (lights, lens flare, seagulls, waves, hint
 rings) come last. 17 of the 37 types (springs among them) have no register
 record in the reconstruction's stage modules, so their classes must be found
@@ -113,6 +121,12 @@ retail parity.
 
 ## Latest verified checks
 
+- 8 December (post 2 to post 3): full CTest 94/94 in each of Win32 Release,
+  Win32 Debug, Win32 Release AddressSanitizer and x64 Release, with new
+  synthetic checks for sinking ruins and dash ring drift. The route probe on
+  original Seaside Hill files reaches post 0 (2518 frames), post 1 (5285),
+  post 2 (8096) and post 3 (4081) with no deaths or hurts. The 600-frame
+  host stage run is unchanged.
 - 6 December (ruin pillar gap): full CTest 94/94 in each of Win32 Release,
   Win32 Debug, Win32 Release AddressSanitizer and x64 Release, with a new
   synthetic flight stride check. The route probe on original Seaside Hill

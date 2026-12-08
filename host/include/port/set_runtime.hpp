@@ -192,7 +192,7 @@ struct JumpPanelFrame {
     std::uint64_t total_launches = 0;
     std::vector<JumpPanelSnapshot> live;
 };
-struct CannonSnapshot { SlotId slot = 0; stage_cannon::State state; };
+struct CannonSnapshot { SlotId slot = 0; stage_cannon::State state; stage_cannon::Parameters settings; };
 struct CannonCatch { SlotId slot = 0; stage_cannon::Point pivot{}; };
 struct CannonShot { SlotId slot = 0; stage_cannon::Shot shot; };
 // Catches and shots of this generator frame by role (one cannon per role per frame), cleared each frame.

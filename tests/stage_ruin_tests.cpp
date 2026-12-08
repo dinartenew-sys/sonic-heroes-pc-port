@@ -79,8 +79,18 @@ void Model() {
     ru::Ruin done({0, 80, 0}, ru::Decode(RuinPayload(0, -100, 0)), true);
     Check(done.Snapshot().phase == ru::Phase::Settled && done.Snapshot().y == 80 && done.Boxes()[0],
           "Condition 0x10000 starts at the placement");
+    // A placement below the start sinks (state 4): speed 0, then -0.05 a frame, cut at the placement.
     ru::Ruin lower({0, -200, 0}, ru::Decode(RuinPayload(0, -100, 0)), false);
-    Check(lower.Step(true) && lower.Snapshot().y == -200, "A placement below the start is placed at once (state 4 not modelled)");
+    Check(!lower.Step(true) && lower.Snapshot().phase == ru::Phase::Sinking && lower.Snapshot().y == -100 &&
+          lower.Boxes()[0], "Signal starts the sink at the start height, solid");
+    lower.Step(true);
+    Check(lower.Snapshot().y == -100 && Near(lower.Snapshot().speed, -0.05f), "First sinking frame moves by speed 0");
+    lower.Step(true);
+    Check(Near(lower.Snapshot().y, -100.05f) && Near(lower.Snapshot().speed, -0.1f), "Speed drops 0.05 a frame");
+    int sunk = 3;
+    while (!lower.Step(true) && sunk < 200) ++sunk;
+    Check(lower.Snapshot().y == -200 && lower.Snapshot().phase == ru::Phase::Settled && sunk > 60 && sunk < 66,
+          "Settles exactly at the placement about 64 frames after the signal");
     Check(!ru::Ruin({0, 50, 0}, ru::Decode(RuinPayload(2, 0, 0)), true).Boxes()[0], "Kind 2 has no collision");
     Reject([] { ru::Ruin({std::numeric_limits<float>::infinity(), 0, 0}, {}, false); });
 

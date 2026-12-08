@@ -93,7 +93,7 @@ try {
             [Math]::Abs($p[2]-$q[2]) -gt .01) {
             throw 'Strike moved the leader after the completed dash'
         }
-        if ($fly.team_action.name -ne 'flight' -or $fly.team_action.flight_remaining -ne 54 -or
+        if ($fly.team_action.name -ne 'flight' -or $fly.team_action.flight_remaining -ne 144 -or
             ($fly.team_action.starts -join ',') -ne '1,1,1' -or
             ($fly.team_control.final_clips -join ',') -ne 'carried_flight,carried_flight,flight' -or
             ($fly.team_control.action_clip_ticks -join ',') -ne '18,30,36' -or
@@ -102,7 +102,7 @@ try {
             @($fly.team_control.member_positions | Where-Object { $_[1] -le 28 }).Count -ne 0) {
             throw 'Flight failed to lift or animate the whole team'
         }
-        if ($end.team_action.name -ne 'none' -or $end.team_action.flight_remaining -ne 90 -or
+        if ($end.team_action.name -ne 'none' -or $end.team_action.flight_remaining -ne 180 -or
             ($end.team_action.starts -join ',') -ne '1,1,1' -or
             ($end.team_action.ticks -join ',') -ne '18,30,90' -or
             ($end.team_control.final_clips -join ',') -ne 'idle,idle,idle' -or
@@ -146,7 +146,7 @@ try {
         $stopped.stage.leader_position[2] -lt 2924 -or $stopped.stage.leader_position[2] -gt 2924.02 -or
         $settled.team_ground.ceiling_contacts[2] -lt 1 -or $settled.team_ground.landings -ne 1 -or
         $settled.team_ground.carried_landings -ne 2 -or
-        $settled.team_action.ticks[2] -ge 90 -or $settled.team_action.flight_remaining -ne 90 -or
+        $settled.team_action.ticks[2] -ge 90 -or $settled.team_action.flight_remaining -ne 180 -or
         @($settled.team_ground.grounded -eq $false).Count -gt 0 -or
         ($settled.team_action.starts -join ',') -ne '1,1,1') {
         throw 'Stage body failed to stop dash/flight and settle after wall and ceiling contacts'

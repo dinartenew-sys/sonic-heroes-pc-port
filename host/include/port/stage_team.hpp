@@ -17,7 +17,7 @@ namespace port::stage_ground { class Ground; }
 namespace port::stage_team {
 // Host-authored role actions; these are not reconstructed retail dispatch.
 enum class Action { None, SpeedDash, PowerStrike, Flight };
-inline constexpr std::uint32_t kDashTicks = 18, kStrikeTicks = 30, kFlightTicks = 90;
+inline constexpr std::uint32_t kDashTicks = 18, kStrikeTicks = 30, kFlightTicks = 180;
 // New formation requests are refused for the five ticks after a handoff. The
 // six-tick window includes the handoff tick; the source checks a mid-transition
 // state, but its duration is not recovered, so this duration is a host choice.
@@ -241,6 +241,8 @@ private:
     bool flew_ = false;              // a flight has run since the leader last stood settled
     // Regular spring and cannon flights hold their launch velocity (no gravity) while their no-control time lasts.
     std::array<bool,3> straight_{};
+    // Dash ring flights drop their planar momentum when the no-control time ends (host policy, LaunchDashRing).
+    std::array<bool,3> ring_flight_{};
     // Next vertical speed of a spring-airborne member: held while straight, else its flight gravity or walking gravity.
     float FlightFall(std::size_t role) const noexcept;
     bool RampRun(std::size_t role, set_runtime::Vec3 velocity);
